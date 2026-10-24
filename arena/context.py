@@ -949,7 +949,8 @@ def _team_section(model: str | None, golf: dict | None = None, worker: str | Non
     workers = golf["workers"] if golf else _SESSION_CONCURRENCY[WORKER_MODEL]
     prices = load()["models"]
     # One simple rule: how many times cheaper a worker's output token is than the orchestrator's.
-    ratio = round(prices[model]["price"]["output"] / prices[worker_model]["price"]["output"])
+    worker_price = prices[worker_model]["price"]["output"]
+    ratio = round(prices[model]["price"]["output"] / worker_price) if worker_price else 0  # self-hosted: price 0
     cost = render_text("packet/team-cost", ratio=ratio) if ratio > 1 else ""
     return render_text(
         "packet/golf-team" if golf else "packet/team", workers=workers, worker_model=worker_model, cost=cost
