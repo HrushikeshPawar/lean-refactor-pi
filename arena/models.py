@@ -303,6 +303,7 @@ def pi_providers(config: dict | None = None) -> dict:
                 "contextWindow": model["context_window"],
                 "maxTokens": model["max_tokens"],
                 **({"compat": _camelize(model["compat"])} if "compat" in model else {}),
+                **({"thinkingLevelMap": model["thinking_level_map"]} if "thinking_level_map" in model else {}),
             }
             for name, model in config["models"].items()
             if model.get("provider") == key
