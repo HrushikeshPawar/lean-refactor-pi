@@ -7,9 +7,12 @@ Owner commands (from the repo root):
   modal run tools/modal/qwen_batch.py --preset qwen38 --spec mtp --kv-fp8 --worker-effort low --label mtp-kv8-wlow
   modal run tools/modal/qwen_batch.py --preset gemma31 --download-only
   modal run tools/modal/qwen_batch.py --preset gemma31 --spec mtp --kv-fp8 --label mtp-kv8
+  modal run tools/modal/qwen_batch.py --preset leanstral --download-only
+  modal run tools/modal/qwen_batch.py --preset leanstral --label tp2
 Each run prints a stamp; fetch it with: modal volume get qwen-replay <stamp> runs/qwen-replay/
 """
 
+import hashlib
 import json
 import os
 import re
@@ -65,6 +68,18 @@ PRESETS = {
         "serve_args": QWEN_SERVE, "spec": QWEN_MTP, "extra_repos": [],
         "template_kwargs": {"preserve_thinking": False}, "effort": True,
     },
+    # Mistral format: Mistral tool-call ids must be 9 alphanumerics, so history ids are remapped (mistral_ids).
+    # Effort is "none" or "high" only, so it is fixed and ignores recorded/worker effort.
+    "leanstral": {
+        "repo": "mistralai/Leanstral-1.5-119B-A6B", "revision": "81592da95d94ab0439bfce16df1d55b402e598b6",
+        "gpu": "A100-80GB:2",
+        "serve_args": ["--tensor-parallel-size", "2", "--tokenizer-mode", "mistral", "--config-format", "mistral",
+                       "--load-format", "mistral", "--attention-backend", "TRITON_MLA", "--enable-auto-tool-choice",
+                       "--tool-call-parser", "mistral", "--reasoning-parser", "mistral",
+                       "--limit-mm-per-prompt", '{"image":0}'],
+        "spec": None, "extra_repos": [], "template_kwargs": {}, "effort": True, "fixed_effort": "high",
+        "top_k": None, "top_p": None, "mistral_ids": True,
+    },
 }
 BASE = "http://127.0.0.1:8000"
 CU13_LIB = "/usr/local/lib/python3.12/site-packages/nvidia/cu13/lib"
@@ -81,6 +96,21 @@ SMOKE_TOOL = {
 SMOKE_MESSAGE = "Call the compile tool with proof `by simp`."
 # OpenAI/OpenRouter-only fields that vLLM would reject or ignore; `thinking` is DeepSeek-specific.
 DROP_KEYS = ("provider", "reasoning", "store", "prompt_cache_key", "stream_options", "thinking")
+MISTRAL_KEYS = ("role", "content", "tool_calls", "tool_call_id", "name")  # mistral_common rejects anything else
+
+
+def _mistral_id(call_id: str) -> str:
+    return hashlib.sha1(call_id.encode()).hexdigest()[:9]  # same id -> same 9 chars in call and result
+
+
+def _mistral_msg(m: dict) -> dict:
+    m = {k: v for k, v in m.items() if k in MISTRAL_KEYS}
+    if m.get("tool_calls"):
+        m["content"] = m.get("content") or ""
+        m["tool_calls"] = [{**c, "id": _mistral_id(c["id"])} for c in m["tool_calls"]]
+    if m.get("tool_call_id"):
+        m["tool_call_id"] = _mistral_id(m["tool_call_id"])
+    return m
 
 
 def _normalize(payload: dict, max_tokens: int, preset: str, effort_override: str = "") -> dict:
@@ -94,21 +124,29 @@ def _normalize(payload: dict, max_tokens: int, preset: str, effort_override: str
     effort = effort_override or recorded
     if effort:
         effort = effort if effort in ("medium", "low") else "xhigh"
+    effort = cfg.get("fixed_effort") or effort
     for key in DROP_KEYS:
         payload.pop(key, None)
     # Recorded history holds DeepSeek's OpenRouter `reasoning_details`; Qwen keeps no prior thinking anyway.
     payload["messages"] = [{k: v for k, v in m.items() if k != "reasoning_details"} for m in payload["messages"]]
+    if cfg.get("mistral_ids"):
+        payload["messages"] = [_mistral_msg(m) for m in payload["messages"]]
     payload.update(
         model="llm",
         stream=False,
         temperature=1.0,
-        top_p=0.95,
-        top_k=cfg.get("top_k", 20),  # model-card sampling: Qwen 20, Gemma 64
+        top_p=cfg.get("top_p", 0.95),
+        top_k=cfg.get("top_k", 20),  # model-card sampling: Qwen 20, Gemma 64; None omits
         chat_template_kwargs=dict(cfg["template_kwargs"]),
     )
+    for key in ("top_p", "top_k"):
+        if payload[key] is None:
+            del payload[key]
     if effort and cfg["effort"]:  # the Qwen template reads it as a template kwarg
         payload["reasoning_effort"] = effort
         payload["chat_template_kwargs"]["reasoning_effort"] = effort
+    if cfg.get("mistral_ids"):  # mistral_common renders the prompt; vLLM rejects any chat_template kwargs
+        del payload["chat_template_kwargs"]
     return payload
 
 
@@ -130,7 +168,7 @@ def _serve_cmd(preset: str, tool_parser: str, concurrency: int, spec: str, kv_fp
     ]
     cmd += [tool_parser if arg == "{parser}" else arg for arg in cfg["serve_args"]]
     if spec == "mtp":
-        cmd += ["--speculative-config", cfg["spec"]]
+        cmd += ["--speculative-config", cfg["spec"]]  # main() rejects mtp for presets without one
     if kv_fp8:
         cmd += ["--kv-cache-dtype", "fp8"]
     return cmd
@@ -278,6 +316,13 @@ def batch_a100(preset, payloads_json, tool_parser="qwen3_coder", max_tokens=1638
                       spec, kv_fp8, worker_effort, label)
 
 
+@APP.function(image=IMAGE, gpu="A100-80GB:2", timeout=90 * 60, volumes=VOLUMES)
+def batch_a100x2(preset, payloads_json, tool_parser="qwen3_coder", max_tokens=16384, concurrency=8, smoke_only=False,
+                 spec="none", kv_fp8=False, worker_effort="", label="") -> str:
+    return _run_batch(preset, payloads_json, tool_parser, max_tokens, concurrency, smoke_only,
+                      spec, kv_fp8, worker_effort, label)
+
+
 @APP.function(image=IMAGE, gpu="L4", timeout=20 * 60, volumes=VOLUMES)
 def batch_l4(preset, payloads_json, tool_parser="qwen3_coder", max_tokens=16384, concurrency=8, smoke_only=False,
              spec="none", kv_fp8=False, worker_effort="", label="") -> str:
@@ -285,7 +330,7 @@ def batch_l4(preset, payloads_json, tool_parser="qwen3_coder", max_tokens=16384,
                       spec, kv_fp8, worker_effort, label)
 
 
-@APP.function(image=IMAGE, timeout=40 * 60, volumes={"/root/.cache/huggingface": HF_VOL})
+@APP.function(image=IMAGE, timeout=60 * 60, volumes={"/root/.cache/huggingface": HF_VOL})
 def download(preset: str) -> None:
     from huggingface_hub import snapshot_download
 
@@ -313,13 +358,15 @@ def main(
         raise SystemExit(f"unknown preset {preset}; choose from {sorted(PRESETS)}")
     if spec not in ("none", "mtp"):
         raise SystemExit(f"unknown spec {spec}; choose none or mtp")
+    if spec == "mtp" and PRESETS[preset]["spec"] is None:
+        raise SystemExit(f"preset {preset} has no MTP speculative config; run it with --spec none")
     if worker_effort not in ("", "low", "medium", "xhigh"):
         raise SystemExit(f"unknown worker effort {worker_effort}; choose low, medium or xhigh")
     if download_only:
         download.remote(preset)
         print(f"downloaded {preset}")
         return
-    run = batch_a100 if PRESETS[preset]["gpu"] == "A100-80GB" else batch_l4
+    run = {"A100-80GB": batch_a100, "A100-80GB:2": batch_a100x2, "L4": batch_l4}[PRESETS[preset]["gpu"]]
     stamp = run.remote(preset, Path(payloads).read_text(), parser, max_tokens, concurrency, smoke_only,
                        spec, kv_fp8, worker_effort, label)
     print(f"stamp: {stamp}")
