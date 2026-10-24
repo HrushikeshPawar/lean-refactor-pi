@@ -3,6 +3,7 @@
 Owner commands (from the repo root; the secret holds the bearer key the harness sends as MODAL_LLM_KEY):
   modal secret create lean-llm-key LLM_API_KEY=<key>
   modal deploy tools/modal/serve.py
+  LEANSTRAL_SPEC=ngram modal deploy tools/modal/serve.py::APP   # spec is read locally at deploy, then baked in
   modal app stop lean-llm-serve          # when the tests are done; containers also scale down after 5 idle minutes
 Deployed URLs follow https://<workspace>--<app>-<function>.modal.run (Modal web-endpoint rule; confirm in the deploy output):
   https://hrushikeshpawar96--lean-llm-serve-leanstral.us-east.modal.run   (2xA100-80GB, Leanstral 1.5, via llm_proxy)
@@ -21,7 +22,14 @@ import modal
 from qwen_batch import CU13_LIB, HF_VOL, IMAGE, VLLM_VOL, _serve_cmd
 
 APP = modal.App("lean-llm-serve")
-SERVE_IMAGE = IMAGE.add_local_python_source("qwen_batch", "llm_proxy")
+# Deploy-time spec choice. modal deploy imports this file locally (sees the shell env) and again in the container
+# (no shell env there), so the values are baked into the image with .env(); the container then reads the same values.
+LEANSTRAL_SPEC = os.environ.get("LEANSTRAL_SPEC", "none")  # Leanstral has no MTP head: none or ngram
+QWEN_SPEC = os.environ.get("QWEN_SPEC", "mtp")
+if LEANSTRAL_SPEC not in ("none", "ngram") or QWEN_SPEC not in ("none", "mtp", "ngram"):
+    raise SystemExit(f"bad spec: LEANSTRAL_SPEC={LEANSTRAL_SPEC} QWEN_SPEC={QWEN_SPEC}")
+SERVE_IMAGE = (IMAGE.env({"LEANSTRAL_SPEC": LEANSTRAL_SPEC, "QWEN_SPEC": QWEN_SPEC})
+               .add_local_python_source("qwen_batch", "llm_proxy"))  # .env before the local-source mount
 VOLUMES = {"/root/.cache/huggingface": HF_VOL, "/root/.cache/vllm": VLLM_VOL}
 SECRETS = [modal.Secret.from_name("lean-llm-key")]  # LLM_API_KEY
 PORT = 8000
@@ -48,11 +56,11 @@ COMMON = dict(image=SERVE_IMAGE, volumes=VOLUMES, secrets=SECRETS, min_container
 @modal.concurrent(max_inputs=32)
 @modal.web_server(port=PORT, startup_timeout=20 * 60)
 def leanstral() -> None:
-    _start("leanstral", "none", mode="mistral")
+    _start("leanstral", LEANSTRAL_SPEC, mode="mistral")
 
 
 @APP.function(gpu="A100-80GB", **COMMON)
 @modal.concurrent(max_inputs=32)
 @modal.web_server(port=PORT, startup_timeout=20 * 60)
 def qwen38() -> None:
-    _start("qwen38", "mtp", mode="qwen")
+    _start("qwen38", QWEN_SPEC, mode="qwen")

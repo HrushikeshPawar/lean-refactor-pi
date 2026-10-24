@@ -9,6 +9,7 @@ Owner commands (from the repo root):
   modal run tools/modal/qwen_batch.py --preset gemma31 --spec mtp --kv-fp8 --label mtp-kv8
   modal run tools/modal/qwen_batch.py --preset leanstral --download-only
   modal run tools/modal/qwen_batch.py --preset leanstral --label tp2
+  modal run tools/modal/qwen_batch.py --preset leanstral --spec ngram --label tp2-ngram
 Each run prints a stamp; fetch it with: modal volume get qwen-replay <stamp> runs/qwen-replay/
 """
 
@@ -47,6 +48,7 @@ VOLUMES = {"/root/.cache/huggingface": HF_VOL, "/root/.cache/vllm": VLLM_VOL, "/
 QWEN_SERVE = ["--language-model-only", "--reasoning-parser", "qwen3",
               "--enable-auto-tool-choice", "--tool-call-parser", "{parser}"]  # {parser} = --parser
 QWEN_MTP = '{"method":"mtp","num_speculative_tokens":3}'
+NGRAM = '{"method":"ngram_gpu","num_speculative_tokens":4,"prompt_lookup_max":5,"prompt_lookup_min":2}'  # any preset
 PRESETS = {
     "qwen38": {
         "repo": "Qwen/Qwen3.8-27B-FP8", "revision": "017b9c7af6b5689d5dd426a76e0bc077eb5ca20a", "gpu": "A100-80GB",
@@ -168,7 +170,11 @@ def _serve_cmd(preset: str, tool_parser: str, concurrency: int, spec: str, kv_fp
     ]
     cmd += [tool_parser if arg == "{parser}" else arg for arg in cfg["serve_args"]]
     if spec == "mtp":
-        cmd += ["--speculative-config", cfg["spec"]]  # main() rejects mtp for presets without one
+        if cfg["spec"] is None:  # main() also rejects this; serve.py reaches here directly
+            raise ValueError(f"preset {preset} has no MTP speculative config; use spec none or ngram")
+        cmd += ["--speculative-config", cfg["spec"]]
+    elif spec == "ngram":
+        cmd += ["--speculative-config", NGRAM]
     if kv_fp8:
         cmd += ["--kv-cache-dtype", "fp8"]
     return cmd
@@ -356,8 +362,8 @@ def main(
 ):
     if preset not in PRESETS:
         raise SystemExit(f"unknown preset {preset}; choose from {sorted(PRESETS)}")
-    if spec not in ("none", "mtp"):
-        raise SystemExit(f"unknown spec {spec}; choose none or mtp")
+    if spec not in ("none", "mtp", "ngram"):
+        raise SystemExit(f"unknown spec {spec}; choose none, mtp or ngram")
     if spec == "mtp" and PRESETS[preset]["spec"] is None:
         raise SystemExit(f"preset {preset} has no MTP speculative config; run it with --spec none")
     if worker_effort not in ("", "low", "medium", "xhigh"):
