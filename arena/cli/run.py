@@ -560,6 +560,8 @@ class RunOptions:
     plain: bool = False
     # Run in OpenCode Go peak hours (2x pricing) anyway. Without it a run refuses to start in a peak, and stops when one begins.
     allow_peak: Annotated[bool, Parameter(negative="")] = False
+    # Open-model track: an idle-worker notice for the orchestrator and a clearer `read` description. Off by default.
+    open_track: Annotated[bool, Parameter(negative="")] = False
 
 
 def _release_setup() -> None:
@@ -721,6 +723,7 @@ def run(options: RunOptions) -> int:
             print("error: resume cards setting differs from the original run", file=sys.stderr)
             return 2
         args.cards = bool(config.get("cards"))
+        args.open_track = bool(config.get("open_track"))
         prompt = text.render("messages/run.resume")
     else:
         prompt = (
@@ -806,6 +809,7 @@ def run(options: RunOptions) -> int:
                     **({"worker_model": args.worker_model} if args.worker_model is not None else {}),
                     **({"golf": True, **golf_team} if golf_team else {}),
                     **({"cards": True} if args.cards else {}),
+                    **({"open_track": True} if args.open_track else {}),
                     "merge_worker": args.merge_worker,
                     "compact_at_tokens": args.compact_at_tokens,
                     "compact_keep_tokens": args.compact_keep_tokens,
@@ -844,6 +848,8 @@ def run(options: RunOptions) -> int:
     env["ARENA_RUN_ID"] = args.run_id
     if args.cards:
         env["ARENA_CARDS"] = "1"
+    if args.open_track:
+        env["ARENA_OPEN_TRACK"] = "1"
     env["ARENA_MODEL"] = args.model
     env["ARENA_PI_MODEL_ID"] = CONFIG["models"][args.model].get("id", args.model)
     env["ARENA_MODELS_JSON"] = model_config.pi_json(CONFIG)

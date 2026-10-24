@@ -115,6 +115,7 @@ def worker_launch(
             **({"ARENA_GENERATION": generation} if generation is not None else {}),
             **({"ARENA_ISLAND": "1"} if island else {}),
             **({"ARENA_CARDS": "1"} if cards else {}),
+            **({"ARENA_OPEN_TRACK": "1"} if run_config.get("open_track") else {}),
             "ARENA_RUN_ID": run_id,
             "ARENA_ACTOR_ID": worker_actor_id,
             "ARENA_SESSION_ID": worker_session_id,

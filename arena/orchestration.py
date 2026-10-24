@@ -58,6 +58,10 @@ def is_golf(directory: Path) -> bool:
     return bool(_run_config(directory).get("golf"))
 
 
+def is_open_track(directory: Path) -> bool:
+    return bool(_run_config(directory).get("open_track"))
+
+
 def is_cards(directory: Path) -> bool:
     return bool(_run_config(directory).get("cards"))
 
@@ -2506,6 +2510,13 @@ def idle_slots(directory: Path) -> int:
     first = next(iter(events(directory)), None)
     started = (first or {}).get("ts")
     if not isinstance(started, (int, float)) or time.time() - started < text.numbers()["idle_note_after_minutes"] * 60:
+        return 0
+    return max(0, slot_limit(directory) - _slot_count(directory))
+
+
+def open_track_idle(directory: Path) -> int:
+    """Free worker slots while no delegate job has ever been started in this run, else 0 (see team_reply.notices)."""
+    if _delegations(directory):
         return 0
     return max(0, slot_limit(directory) - _slot_count(directory))
 

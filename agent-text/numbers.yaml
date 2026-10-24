@@ -160,3 +160,6 @@ merge_recipe_steps: 6
 # percent of the run best's heartbeats.
 merge_recipe_min_tokens: 2
 merge_recipe_min_hb_pct: 0.5
+# --open-track: the orchestrator is told of idle worker slots after this many of its tool calls, then every open_track_idle_every calls, until a job has been delegated.
+open_track_idle_first_call: 2
+open_track_idle_every: 3

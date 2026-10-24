@@ -114,6 +114,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `messages/notices.block_shell` | 7 | Agent messages and notices | when the matching event occurs |
 | `messages/notices.block_workspace` | 4 | Agent messages and notices | when the matching event occurs |
 | `messages/notices.closest_tool` | 4 | Agent messages and notices | when the matching event occurs |
+| `messages/open-track.read_description` | 51 | Agent messages and notices | when the matching event occurs |
 | `messages/phase.stall_focus` | 14 | Agent messages and notices | when the matching event occurs |
 | `messages/prior-work.call` | 3 | Initial theorem packet | once per seeded run |
 | `messages/prior-work.digest_heading` | 8 | Initial theorem packet | once per seeded run |
@@ -439,6 +440,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/team.open_ask_line` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/team.open_floor` | 10 | Tool replies | when the matching tool result occurs |
 | `replies/team.open_requests_head` | 23 | Tool replies | when the matching tool result occurs |
+| `replies/team.open_track_idle` | 16 | Tool replies | when the matching tool result occurs |
 | `replies/team.open_unmeasured` | 33 | Tool replies | when the matching tool result occurs |
 | `replies/team.recipe_axis` | 5 | Tool replies | when the matching tool result occurs |
 | `replies/team.recipe_head` | 17 | Tool replies | when the matching tool result occurs |
