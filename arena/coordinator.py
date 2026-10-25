@@ -99,6 +99,7 @@ class Coordinator:
         while not self._closed.wait(text.numbers()["merge_auto_poll_seconds"]):
             try:
                 orchestration.start_merge(self.directory, self._open_child)
+                orchestration.start_open_track(self.directory, self._open_child)
             except Exception:  # noqa: BLE001 - a failed check must not end the loop; the next poll tries again
                 pass
 

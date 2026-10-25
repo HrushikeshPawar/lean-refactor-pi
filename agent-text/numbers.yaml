@@ -163,3 +163,5 @@ merge_recipe_min_hb_pct: 0.5
 # --open-track: the orchestrator is told of idle worker slots after this many of its tool calls, then every open_track_idle_every calls, until a job has been delegated.
 open_track_idle_first_call: 2
 open_track_idle_every: 3
+# --open-track: when the orchestrator has delegated nothing this many seconds into the run, the harness starts worker jobs itself (arena/orchestration.py start_open_track).
+open_track_auto_after_seconds: 90

@@ -2,6 +2,7 @@
 
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -62,3 +63,34 @@ class ReadDescriptionTests(unittest.TestCase):
         self.assertIn('process.env.ARENA_OPEN_TRACK === "1" ? "messages/open-track.read_description" : "tools/read.description"',
                       source)
         self.assertEqual(source.count("tools/read.description"), 1)
+
+
+class HarnessStartTests(unittest.TestCase):
+    def test_harness_starts_island_jobs_once_after_the_delay_and_only_with_the_flag(self):
+        started = []
+
+        def fake_delegate(directory, **kwargs):
+            started.append(kwargs)
+            return {"operation_id": kwargs["operation_id"]}
+
+        def run(config, age):
+            with tempfile.TemporaryDirectory() as name:
+                Path(name, "run-config.json").write_text(json.dumps({"theorem": "demo", "workers": 4, **config}))
+                firsts = {f"j{i}": {"creator": "harness", "operation_id": item["operation_id"]}
+                          for i, item in enumerate(started)}
+                with patch.object(orchestration, "events", return_value=[{"ts": time.time() - age}]), \
+                        patch.object(orchestration, "_run_status", return_value="running"), \
+                        patch.object(orchestration, "_slot_open", return_value=True), \
+                        patch.object(orchestration, "_delegations", return_value=list(firsts.values())), \
+                        patch.object(orchestration, "_first_delegations", return_value=firsts), \
+                        patch.object(orchestration, "run_best", return_value=None), \
+                        patch.object(orchestration, "delegate", fake_delegate):
+                    return orchestration.start_open_track(Path(name), None)
+
+        self.assertEqual(run({}, 1000), [])
+        self.assertEqual(run({"open_track": True}, 10), [])
+        self.assertEqual(len(run({"open_track": True}, 1000)), 2)
+        self.assertEqual([item["objective"] for item in started], ["tokens", "heartbeats"])
+        self.assertTrue(all(item["creator"] == "harness" for item in started))
+        self.assertEqual(run({"open_track": True}, 1000), [])
+        self.assertEqual(len(started), 2)
