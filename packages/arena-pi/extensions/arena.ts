@@ -22,6 +22,7 @@ import { abortActiveStream, installDispatchGate, pythonDispatch, readSharedSpend
 import { renderReply } from "./reply.ts";
 import { turnContext, type ToolContext } from "./context.ts";
 import { executableTools, loadToolSchemas, parametersFor } from "./tool_schema.ts";
+import { runSnippet } from "./codemode.ts";
 
 const root = resolve(import.meta.dirname, "../../..");
 const workspaces = resolve(root, "workspaces");
@@ -797,6 +798,63 @@ export default async function arenaExtension(pi: ExtensionAPI) {
       return invokeTool("scratch", params, Object.keys(scratchParams.properties));
     },
   });
+
+  // Code mode (--code-mode): one tool runs a snippet whose tool calls take the same path as the direct tools above.
+  if (process.env.ARENA_CODE_MODE === "1") {
+    const runParams = await parametersFor("run", toolSchemas.tools.run, sharedNumbers);
+    const innerParams: Record<string, any> = { compile: compileParams, goal: goalParams, search: searchParams, read: readParams, scratch: scratchParams };
+    // Placeholders are filled per call, since the snippet's messages are sync; the markers stand in until then.
+    const [countMark, toolsMark, messageMark] = ["\u0001", "\u0002", "\u0003"];
+    const fill = (template: string, mark: string) => (value: string) => template.replace(mark, () => value);
+    // --code-open: this actor's programs run on its own sandboxed machine (arena/code_open.py wrote the description).
+    const open = process.env.ARENA_CODE_OPEN === "1" && runDirectory
+      ? JSON.parse(readFileSync(resolve(runDirectory, "code-sandbox.json"), "utf8")) as { argv: string[]; root: string; actor: string; project: string; file: string }
+      : undefined;
+    const actorId = process.env.ARENA_ACTOR_ID || "sol";
+    const sandbox = open?.argv.map(item => item.replaceAll(open.actor, actorId));
+    const project = open?.project.replaceAll(open.actor, actorId);
+    if (open) for (const part of ["upper", "work", "project"]) mkdirSync(resolve(open.root, actorId, part), { recursive: true });
+    await registerTool({ name: "run", label: "run",
+      description: open ? await renderText("tools/run.open_description", { file: open.file, project: project! }) : await renderText("tools/run.description"),
+      parameters: runParams,
+      async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal) {
+        const store = toolContext.getStore()!;
+        const scriptError = fill(await renderText("messages/code-mode.script_error", { message: messageMark }), messageMark);
+        const callsTemplate = await renderText("messages/code-mode.calls", { count: countMark, tools: toolsMark });
+        const texts = {
+          callCap: await renderText("messages/code-mode.call_cap"),
+          timeout: await renderText("messages/code-mode.timeout"),
+          outputCut: await renderText("messages/code-mode.output_cut"),
+          scriptError,
+          calls: (count: number, tools: string) => callsTemplate.replace(countMark, () => String(count)).replace(toolsMark, () => tools),
+        };
+        const limits = {
+          maxCalls: open ? Infinity : sharedNumbers.code_mode_max_calls, parallel: open ? Infinity : sharedNumbers.code_mode_parallel,
+          seconds: sharedNumbers.code_mode_seconds, syncMs: sharedNumbers.code_mode_sync_ms,
+          outputChars: sharedNumbers.code_mode_output_chars,
+        };
+        // A snippet edits the source it read: drafts compiled without a base are filed under the last node it read.
+        let readNode: string | undefined;
+        const call = async (tool: string, args: unknown, index: number) => {
+          const id = `${store.toolCallId}-c${index}`;
+          const schema = innerParams[tool];
+          const input = normalizeToolArguments(args ?? {}, schema) as Record<string, unknown>;
+          if (tool === "read" && typeof input.node === "string") readNode = input.node;
+          if (tool === "compile" && readNode && input.drafts !== undefined && input.base === undefined && input.node === undefined)
+            input.base = readNode;
+          const reply = await toolContext.run({ ...store, toolCallId: id },
+            () => invokeTool(tool, input, Object.keys(schema.properties)));
+          if (tool === "compile") kickAutocheck();
+          const ok = !reply.isError;
+          const text = reply.content.map(part => part.text).join("\n");
+          appendTrace({ kind: "code_mode_call", parent: store.toolCallId, id, tool, arguments: input, ok, text });
+          return { ok, text, details: reply.details };
+        };
+        const result = await runSnippet(String(params.code ?? ""), call, limits, texts, signal, sandbox);
+        return { isError: result.isError, content: [{ type: "text" as const, text: result.text }], details: { calls: result.calls } };
+      },
+    });
+  }
 
   for (const name of ["delegate", "jobs", "cancel", "card", "ideas"]) {
     if (!executableTools(toolSchemas, actorRole).includes(name)) continue;

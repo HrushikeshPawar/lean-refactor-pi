@@ -1129,7 +1129,8 @@ _ISLAND_PACKETS = {None: "packet/island", "tokens": "packet/island_tokens", "hea
 
 def worker_packet(name: str, *, task: str, anchor: dict, node, families: list[str] | None = None,
                   objective: str | None = None, trim: bool = False, golf: bool = False,
-                  cards: tuple[str, str] | None = None, merge: list[str] | None = None, best: bool = False) -> str:
+                  cards: tuple[str, str] | None = None, merge: list[str] | None = None, best: bool = False,
+                  code_mode: bool = False) -> str:
     """First prompt of a delegated worker: the shared startup contract plus its anchor. No Sol-only sections.
 
     `node` is the graph node the anchor resolved to, so the proof text and goals are the saved ones.
@@ -1138,6 +1139,7 @@ def worker_packet(name: str, *, task: str, anchor: dict, node, families: list[st
     `cards` (runs with --cards) is (step id, rendered reference cards) for the anchor's costliest step.
     `merge` (merge jobs) is the chosen nodes as lines (see orchestration._merge_lines); the base is the first node.
     `best` (island jobs) says the anchor is the run best rather than the original proof.
+    `code_mode` (runs with --code-mode workers or all) adds the `run` tool's guidance.
     """
     island = families is not None
     row = problem(name)
@@ -1165,6 +1167,8 @@ def worker_packet(name: str, *, task: str, anchor: dict, node, families: list[st
            (template("packet/sections.titles.merge").strip(), merge)] if merge is not None else []),
         *([(render_text("packet/sections.titles.cards", step=cards[0]),
             [template("packet/cards-worker").strip(), "", *cards[1].splitlines()])] if cards else []),
+        *([("", [template("packet/code-mode.worker"), *render_text("packet/code-mode.ideas").splitlines()])]
+          if code_mode else []),
         ("", template("packet/search").strip().splitlines()),
         (render_text("packet/sections.titles.anchored", node=node.id), numbered),
         ("", anchored[:1]),

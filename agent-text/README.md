@@ -20,6 +20,11 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | --- | ---: | --- | --- |
 | `messages/assembly.assembled` | 13 | Agent messages and notices | when the matching event occurs |
 | `messages/assembly.assembly_failed` | 8 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.call_cap` | 10 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.calls` | 4 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.output_cut` | 5 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.script_error` | 4 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.timeout` | 16 | Agent messages and notices | when the matching event occurs |
 | `messages/compaction-memory.best` | 7 | Agent messages and notices | when the matching event occurs |
 | `messages/compaction-memory.compaction_header` | 8 | Agent messages and notices | when the matching event occurs |
 | `messages/compaction-memory.evidence` | 2 | Agent messages and notices | when the matching event occurs |
@@ -136,6 +141,10 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `messages/trim.result_stub` | 9 | Agent messages and notices | when a repeat is shortened |
 | `packet/cards-team` | 33 | Initial theorem packet | once per run |
 | `packet/cards-worker` | 40 | Initial theorem packet | once per run |
+| `packet/code-mode.ideas` | 241 | Initial theorem packet | once per run |
+| `packet/code-mode.sol` | 19 | Initial theorem packet | once per run |
+| `packet/code-mode.sol_and_workers` | 18 | Initial theorem packet | once per run |
+| `packet/code-mode.worker` | 13 | Initial theorem packet | once per run |
 | `packet/golf-start` | 44 | Initial theorem packet | once per run |
 | `packet/golf-team` | 312 | Initial theorem packet | once per run |
 | `packet/golf-worker` | 75 | Initial theorem packet | once per run |
@@ -705,6 +714,9 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/read.params.ref` | 3 | Model tool definitions | every request |
 | `tools/read.params.step` | 9 | Model tool definitions | every request |
 | `tools/read.params.view` | 17 | Model tool definitions | every request |
+| `tools/run.description` | 92 | Model tool definitions | every request |
+| `tools/run.open_description` | 125 | Model tool definitions | every request |
+| `tools/run.params.code` | 6 | Model tool definitions | every request |
 | `tools/scratch.description` | 67 | Model tool definitions | every request |
 | `tools/scratch.params.at` | 40 | Model tool definitions | every request |
 | `tools/scratch.params.at_hole` | 12 | Model tool definitions | every request |

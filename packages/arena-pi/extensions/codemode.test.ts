@@ -1,0 +1,134 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { runSnippet, type CodeCall, type CodeLimits, type CodeTexts } from "./codemode.ts";
+
+const limits: CodeLimits = { maxCalls: 24, parallel: 3, seconds: 5, syncMs: 200, outputChars: 8000 };
+const texts: CodeTexts = {
+  callCap: "CAP",
+  timeout: "TIMEOUT",
+  scriptError: message => `ERROR ${message}`,
+  outputCut: "[CUT]",
+  calls: (count, tools) => `CALLS ${count} ${tools}`,
+};
+const reply = (text: string) => ({ ok: true, text, details: { text } });
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+test("a loop with Promise.all gives unique call indexes and holds the parallel cap", async () => {
+  let inFlight = 0;
+  let peak = 0;
+  const seen: Array<{ index: number; tool: string }> = [];
+  const call: CodeCall = async (tool, args, index) => {
+    seen.push({ index, tool });
+    inFlight += 1;
+    peak = Math.max(peak, inFlight);
+    await sleep(5);
+    inFlight -= 1;
+    return reply(`${tool}:${JSON.stringify(args)}`);
+  };
+  const code = `
+    const results = await Promise.all([1, 2, 3, 4, 5, 6].map(n => tools.compile({ draft: n })));
+    print("first", results[0].text);
+    return results.map(result => result.ok).length;`;
+  const outcome = await runSnippet(code, call, limits, texts);
+  assert.equal(outcome.isError, false);
+  assert.deepEqual(seen.map(item => item.index).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6]);
+  assert.equal(new Set(seen.map(item => item.index)).size, 6);
+  assert.ok(peak <= limits.parallel, `peak ${peak}`);
+  assert.equal(peak, limits.parallel);
+  assert.match(outcome.text, /^first compile:\{"draft":1\}\n6\nCALLS 6 compile$/);
+  assert.deepEqual(outcome.calls.map(item => item.index), [1, 2, 3, 4, 5, 6]);
+});
+
+test("the call after the cap throws the cap text", async () => {
+  const call: CodeCall = async () => reply("ok");
+  const code = `
+    for (let n = 0; n < 3; n++) await tools.goal({ n });
+    return "done";`;
+  const outcome = await runSnippet(code, call, { ...limits, maxCalls: 2 }, texts);
+  assert.equal(outcome.isError, true);
+  assert.equal(outcome.text, "ERROR CAP");
+  assert.equal(outcome.calls.length, 2);
+});
+
+test("output longer than outputChars is cut with the cut text", async () => {
+  const outcome = await runSnippet(`print("x".repeat(100)); return "y".repeat(100);`, async () => reply(""),
+    { ...limits, outputChars: 50 }, texts);
+  assert.equal(outcome.isError, false);
+  const full = ["x".repeat(100), JSON.stringify("y".repeat(100)), "CALLS 0 "].join("\n");
+  assert.equal(outcome.text, `${full.slice(0, 50)}[CUT]`);
+});
+
+test("thrown and syntax errors give the script error text with printed output before it", async () => {
+  const thrown = await runSnippet(`print("before"); throw new Error("boom");`, async () => reply(""), limits, texts);
+  assert.deepEqual([thrown.isError, thrown.text], [true, "before\nERROR boom"]);
+  const rejected = await runSnippet(`await Promise.reject(new TypeError("async boom"));`, async () => reply(""), limits, texts);
+  assert.deepEqual([rejected.isError, rejected.text], [true, "ERROR async boom"]);
+  const syntax = await runSnippet(`return (;`, async () => reply(""), limits, texts);
+  assert.equal(syntax.isError, true);
+  assert.match(syntax.text, /^ERROR /);
+  assert.doesNotMatch(syntax.text, /\n\s+at /);
+});
+
+test("a synchronous infinite loop stops at syncMs", async () => {
+  const started = Date.now();
+  const outcome = await runSnippet(`while (true) {}`, async () => reply(""), { ...limits, syncMs: 100 }, texts);
+  assert.equal(outcome.isError, true);
+  assert.match(outcome.text, /^ERROR .*timed out/);
+  assert.ok(Date.now() - started < 3000);
+});
+
+test("the wall limit returns without waiting for an in-flight call, which finishes on its own", async () => {
+  let finished = false;
+  const call: CodeCall = async () => { await sleep(1000); finished = true; return reply("filed"); };
+  const code = `print("started"); await tools.compile({}); return "never";`;
+  const started = Date.now();
+  const outcome = await runSnippet(code, call, { ...limits, seconds: 0.5 }, texts);
+  assert.ok(Date.now() - started < 900);
+  assert.equal(outcome.isError, false);
+  assert.equal(outcome.text, "started\nTIMEOUT\nCALLS 1 compile");
+  assert.equal(finished, false);
+  await sleep(1200);
+  assert.equal(finished, true);
+});
+
+test("a snippet blocked after an await is stopped by the wall limit", async () => {
+  const started = Date.now();
+  const outcome = await runSnippet(`await tools.read({}); while (true) {}`, async () => reply("read"),
+    { ...limits, seconds: 0.5 }, texts);
+  assert.ok(Date.now() - started < 2000);
+  assert.equal(outcome.isError, false);
+  assert.equal(outcome.text, "TIMEOUT\nCALLS 1 read");
+});
+
+test("after the wall limit a queued call never reaches call", async () => {
+  const seen: number[] = [];
+  const call: CodeCall = async (_tool, _args, index) => { seen.push(index); await sleep(400); return reply("slow"); };
+  const code = `await Promise.all([tools.compile({ n: 1 }), tools.compile({ n: 2 })]); return "never";`;
+  const outcome = await runSnippet(code, call, { ...limits, parallel: 1, seconds: 0.3 }, texts);
+  assert.match(outcome.text, /^TIMEOUT\nCALLS /);
+  await sleep(600);
+  assert.deepEqual(seen, [1]);
+});
+
+test("the outer signal stops the run the same way", async () => {
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), 300);
+  const call: CodeCall = async () => { await sleep(1000); return reply("late"); };
+  const outcome = await runSnippet(`await tools.read({}); return 1;`, call, limits, texts, controller.signal);
+  assert.equal(outcome.text, "TIMEOUT\nCALLS 1 read");
+});
+
+test("require and process are not visible to the snippet", async () => {
+  const outcome = await runSnippet(`return [typeof require, typeof process, typeof setTimeout];`, async () => reply(""), limits, texts);
+  assert.equal(outcome.text, `["undefined","undefined","undefined"]\nCALLS 0 `);
+});
+
+test("a snippet that climbs out of the vm still cannot reach processes, files or the network", async () => {
+  const escape = `const P = tools.read.constructor("return process")();`;
+  for (const reach of [`P.getBuiltinModule("child_process").execSync("true")`, `P.getBuiltinModule("fs").readFileSync("/etc/hostname")`,
+    `await fetch("http://127.0.0.1:9")`]) {
+    const outcome = await runSnippet(`${escape}\n${reach};\nreturn "open";`, async () => reply(""), limits, texts);
+    assert.equal(outcome.isError, true, reach);
+    assert.doesNotMatch(outcome.text, /open/);
+  }
+});

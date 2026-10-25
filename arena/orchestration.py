@@ -66,6 +66,12 @@ def is_cards(directory: Path) -> bool:
     return bool(_run_config(directory).get("cards"))
 
 
+def workers_code_mode(directory: Path) -> bool:
+    """Workers get the `run` guidance: code mode for workers, and not the open machine (that one comes unguided)."""
+    config = _run_config(directory)
+    return config.get("code_mode") in ("workers", "all") and not config.get("code_open")
+
+
 def worker_tools(directory: Path) -> list[str]:
     """The tools a worker of this run has: the base set, plus `patterns` in a run started with --cards."""
     return [*WORKER_TOOLS, *([CARDS_TOOL] if is_cards(directory) else [])]
@@ -1057,7 +1063,8 @@ def _worker_packet(directory: Path, stored: dict) -> str:
     best = top is not None and top.id == stored["anchor"]["node"]
     return context.worker_packet(theorem, task=stored["task"], anchor=stored["anchor"], node=node, families=families,
                                  objective=stored.get("objective"), trim=stored["scope"] == "trim",
-                                 golf=is_golf(directory), cards=cards, merge=merge, best=best)
+                                 golf=is_golf(directory), cards=cards, merge=merge, best=best,
+                                 code_mode=workers_code_mode(directory))
 
 
 def _open_activation(directory: Path, stored: dict, open_child, command_id: str,

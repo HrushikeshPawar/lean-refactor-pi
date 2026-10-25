@@ -165,3 +165,13 @@ open_track_idle_first_call: 2
 open_track_idle_every: 3
 # --open-track: when the orchestrator has delegated nothing this many seconds into the run, the harness starts worker jobs itself (arena/orchestration.py start_open_track).
 open_track_auto_after_seconds: 90
+# --code-mode: the run tool. At most this many inner tool calls per snippet; the next call fails with the call_cap text.
+code_mode_max_calls: 24
+# Inner calls in flight at once; extra calls wait in order.
+code_mode_parallel: 3
+# Wall time for one snippet; on expiry in-flight calls are aborted.
+code_mode_seconds: 900
+# The vm timeout for a snippet's synchronous code.
+code_mode_sync_ms: 2000
+# The most output characters the model sees from one snippet; longer output is cut.
+code_mode_output_chars: 8000

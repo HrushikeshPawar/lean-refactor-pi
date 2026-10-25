@@ -469,6 +469,16 @@
           "description": "tactic"
         }
       }
+    },
+    "run": {
+      "handler": true,
+      "properties": {
+        "code": {
+          "type": "string",
+          "required": true,
+          "description": "code"
+        }
+      }
     }
   }
 }

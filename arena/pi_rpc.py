@@ -9,6 +9,7 @@ from pathlib import Path
 WORKER_MODEL = "deepseek-v4.1-flash"
 WORKER_TOOLS = ("compile", "goal", "search", "read", "scratch", "card", "ideas")
 CARDS_TOOL = "patterns"  # added to the worker tools only in a run started with --cards
+CODE_TOOL = "run"  # added to the worker tools only in a run started with --code-mode workers or all
 
 
 class FrameReader:
@@ -87,7 +88,8 @@ def worker_launch(
     root = Path(__file__).resolve().parents[1]
     session_dir = directory / "sessions" / worker_session_id
     cards = bool(run_config.get("cards"))
-    tools = ",".join((*WORKER_TOOLS, *([CARDS_TOOL] if cards else [])))
+    code_mode = run_config.get("code_mode") in ("workers", "all")
+    tools = ",".join((*WORKER_TOOLS, *([CARDS_TOOL] if cards else []), *([CODE_TOOL] if code_mode else [])))
     return {
         "argv": [
             "pi",
@@ -116,6 +118,8 @@ def worker_launch(
             **({"ARENA_ISLAND": "1"} if island else {}),
             **({"ARENA_CARDS": "1"} if cards else {}),
             **({"ARENA_OPEN_TRACK": "1"} if run_config.get("open_track") else {}),
+            **({"ARENA_CODE_MODE": "1"} if code_mode else {}),
+            **({"ARENA_CODE_OPEN": "1"} if code_mode and run_config.get("code_open") else {}),
             "ARENA_RUN_ID": run_id,
             "ARENA_ACTOR_ID": worker_actor_id,
             "ARENA_SESSION_ID": worker_session_id,

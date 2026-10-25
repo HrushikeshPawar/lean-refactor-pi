@@ -24,7 +24,7 @@ from typing import Annotated, TypedDict
 from cyclopts import Parameter
 from rich.console import Console
 
-from arena import campaign, lean_health, lean_session, orchestration, run_control, text
+from arena import campaign, code_open, lean_health, lean_session, orchestration, run_control, text
 from arena import models as model_config
 from arena.campaign import _runtime_event, autocheck, init, packet, run_dir, submission, write_state
 from arena.cli import live, run_report
@@ -49,6 +49,8 @@ CONFIG = model_config.load()
 MODELS = model_config.models()
 GOLF_WORKER_MODEL = "deepseek-v4.1-flash"  # the default worker model, as in every run
 GOLF_WORKERS = 2
+# --code-mode: which actors get the `run` tool. "off" adds nothing to any run.
+CODE_MODES = ("off", "sol", "workers", "all")
 GOLF_MAX_WORKERS = 3
 # After Pi exits, pending background full checks get this long before the submission is chosen.
 DRAIN_S = 180  # wall-clock cap on the closing drain; candidates left unchecked are recorded in the summary
@@ -530,6 +532,12 @@ def stop_lean_session() -> None:
         pass
 
 
+def code_mode_packet(mode: str) -> str:
+    """Sol's `run` guidance in a run with --code-mode sol or all."""
+    intro = text.render("packet/code-mode.sol_and_workers" if mode == "all" else "packet/code-mode.sol")
+    return "\n" + intro + "\n" + text.render("packet/code-mode.ideas") + "\n"
+
+
 @dataclass(frozen=True)
 class RunOptions:
     model: str
@@ -562,6 +570,10 @@ class RunOptions:
     allow_peak: Annotated[bool, Parameter(negative="")] = False
     # Open-model track: an idle-worker notice for the orchestrator and a clearer `read` description. Off by default.
     open_track: Annotated[bool, Parameter(negative="")] = False
+    # Code mode: the `run` tool (a JavaScript snippet that calls the Lean tools) for sol, workers, or all. Off by default.
+    code_mode: str = "off"
+    # With --code-mode: the program runs on a sandboxed machine of its own (shell, files, network), not the tools alone.
+    code_open: Annotated[bool, Parameter(negative="")] = False
 
 
 def _release_setup() -> None:
@@ -656,6 +668,12 @@ def run(options: RunOptions) -> int:
     if args.workers is not None and not args.golf:
         print("error: --workers need --golf", file=sys.stderr)
         return 2
+    if args.code_mode not in CODE_MODES:
+        print(f"error: unknown code mode {args.code_mode!r}; choose from {', '.join(CODE_MODES)}", file=sys.stderr)
+        return 2
+    if args.code_open and args.code_mode == "off":
+        print("error: --code-open needs --code-mode", file=sys.stderr)
+        return 2
     golf_team = None
     if args.golf:
         if not args.resume_run and args.seed_proof is None:
@@ -724,6 +742,8 @@ def run(options: RunOptions) -> int:
             return 2
         args.cards = bool(config.get("cards"))
         args.open_track = bool(config.get("open_track"))
+        args.code_mode = config.get("code_mode") or "off"
+        args.code_open = bool(config.get("code_open"))
         prompt = text.render("messages/run.resume")
     else:
         prompt = (
@@ -731,6 +751,7 @@ def run(options: RunOptions) -> int:
             if args.preflight
             else packet(args.theorem, args.model, golf=golf_team, worker=args.worker_model)
             + ("\n" + text.render("packet/cards-team") + "\n" if args.cards else "")
+            + (code_mode_packet(args.code_mode) if args.code_mode in ("sol", "all") and not args.code_open else "")
             + ("\nAdditional instructions:\n" + extra + "\n" if extra else "")
         )
     if args.no_langfuse and not args.test_extension:
@@ -810,6 +831,8 @@ def run(options: RunOptions) -> int:
                     **({"golf": True, **golf_team} if golf_team else {}),
                     **({"cards": True} if args.cards else {}),
                     **({"open_track": True} if args.open_track else {}),
+                    **({"code_mode": args.code_mode} if args.code_mode != "off" else {}),
+                    **({"code_open": True} if args.code_open else {}),
                     "merge_worker": args.merge_worker,
                     "compact_at_tokens": args.compact_at_tokens,
                     "compact_keep_tokens": args.compact_keep_tokens,
@@ -850,6 +873,11 @@ def run(options: RunOptions) -> int:
         env["ARENA_CARDS"] = "1"
     if args.open_track:
         env["ARENA_OPEN_TRACK"] = "1"
+    if args.code_mode in ("sol", "all"):
+        env["ARENA_CODE_MODE"] = "1"
+    if args.code_open:
+        code_open.prepare(directory, args.theorem)
+        env["ARENA_CODE_OPEN"] = "1"
     env["ARENA_MODEL"] = args.model
     env["ARENA_PI_MODEL_ID"] = CONFIG["models"][args.model].get("id", args.model)
     env["ARENA_MODELS_JSON"] = model_config.pi_json(CONFIG)
