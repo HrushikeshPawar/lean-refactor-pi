@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Report the benchmark measures for a Lean file: proof tokens, heartbeats, and compile result per Lean version.
+
+Fast mode (default) checks the first/measured version. --full checks every version and gives the overall proxy score.
+FILE defaults to $SCORE_TARGET. The server socket is $SCORE_SOCK (default /run/score/score.sock).
+"""
+
+import argparse
+import json
+import os
+import socket
+import sys
+
+parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+parser.add_argument("file", nargs="?", default=os.environ.get("SCORE_TARGET"))
+parser.add_argument("--full", action="store_true", help="check every Lean version")
+parser.add_argument("--json", action="store_true", help="print the raw reply")
+args = parser.parse_args()
+if not args.file:
+    sys.exit("score: no FILE and SCORE_TARGET is not set")
+with open(args.file, encoding="utf-8") as handle:
+    file_text = handle.read()
+request = {"file_text": file_text, "mode": "full" if args.full else "fast"}
+try:
+    with socket.socket(socket.AF_UNIX) as conn:
+        folder, name = os.path.split(os.environ.get("SCORE_SOCK", "/run/score/score.sock"))
+        os.chdir(folder or ".")  # connect by relative name: socket paths are limited to ~100 bytes
+        conn.connect(name)
+        conn.sendall((json.dumps(request) + "\n").encode())
+        data = b""
+        while not data.endswith(b"\n"):
+            chunk = conn.recv(65536)
+            if not chunk:
+                break
+            data += chunk
+    reply = json.loads(data)
+except (OSError, ValueError) as error:
+    sys.exit(f"score: no answer from the score server: {error}")
+if args.json:
+    print(json.dumps(reply, indent=2))
+elif not reply.get("ok"):
+    print("error:", reply.get("error"))
+else:
+    print(f"mode: {reply['mode']}  ({reply['note']})")
+    print(f"tokens: {reply['tokens']} (reference {reply['reference_tokens']})")
+    print(f"heartbeats: {reply['heartbeats']} (measured on {reply['measured_on']})")
+    if reply.get("local_proxy") is not None:
+        print(f"proxy score: {reply['local_proxy']}")
+    elif reply.get("proxy_if_all_pass") is not None:
+        print(f"proxy score if every version passes: {reply['proxy_if_all_pass']}")
+    for version, info in reply["versions"].items():
+        beats = f", heartbeats {info['heartbeats']}" if info["heartbeats"] is not None else ""
+        print(f"{version}: {'pass' if info['passed'] else 'FAIL'}{beats}")
+        for message in info["errors"]:
+            print("  " + message.replace("\n", "\n  "))
