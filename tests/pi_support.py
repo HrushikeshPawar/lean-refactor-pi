@@ -66,6 +66,7 @@ class FakeRun:
             limit,
             "--test-extension",
             str(FAKE),
+            "--allow-peak",  # the provider is scripted, so peak pricing never applies
             *([] if golf else ["--no-golf"]),  # the closing golf pass runs real Lean for minutes
             *([] if langfuse else ["--no-langfuse"]),
             *([] if session else ["--no-lean-session"]),
