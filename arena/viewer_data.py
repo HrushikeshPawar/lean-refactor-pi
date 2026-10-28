@@ -214,7 +214,7 @@ def hub_row(run_id: str, directory: Path, campaign: str | None = None, now: floa
         for e in lifecycle
         if e.get("kind") == "phase" and phase_state.get(e.get("phase_id") or f"legacy:{e.get('phase')}")
     ]
-    primary_phases = {"model", "closing_drain", "cold_verify", "golf", "summary"}
+    primary_phases = {"model", "closing_drain", "cold_verify", "summary"}
     active_phase_event = next(
         (e for e in reversed(active_phases) if e.get("phase") in primary_phases),
         active_phases[-1] if active_phases else None,
@@ -842,7 +842,7 @@ def shape_langfuse(run_id: str, rows: list[dict], base: str, project: str | None
 
 # A call field above this is cut. 200 KB, so one node panel cannot ship a whole journal.
 _FIELD_LIMIT = 200 * 1024
-_HARNESS_ORIGINS = {"reference", "auto_merge", "assembly", "seed", "golf"}
+_HARNESS_ORIGINS = {"reference", "auto_merge", "assembly", "seed"}
 _CALL_KEYS = ("tool_call_id", "name", "args", "delivered", "untrimmed", "trimmed", "footer", "is_error")
 
 

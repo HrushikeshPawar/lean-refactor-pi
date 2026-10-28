@@ -30,7 +30,6 @@ SKIPPED_KINDS = frozenset(
         "limit",
         "control",
         "seeded",
-        "golf",
     }
 )
 # Ids of the earlier session's tool calls and requests mean nothing in the new session.

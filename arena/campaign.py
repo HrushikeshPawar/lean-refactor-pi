@@ -754,11 +754,11 @@ def _source_hint(name: str, symbol: str) -> tuple[str, str | None, tuple[int, in
     return symbol, module, span
 
 
-def packet(name: str, model: str | None = None, golf: dict | None = None, worker: str | None = None) -> str:
+def packet(name: str, model: str | None = None, worker: str | None = None) -> str:
     """Kickoff packet: task, exchange rates, source-derived context. The model is the orchestrating one."""
     from arena.context import render_packet
 
-    return render_packet(name, model=model, golf=golf, worker=worker)
+    return render_packet(name, model=model, worker=worker)
 
 
 def _append(directory: Path, event: dict) -> None:
@@ -2016,7 +2016,7 @@ def record_evaluation(
                             lane=lane,
                             request_class=(
                                 ("full_check" if mode == "full" else "opportunistic")
-                                if origin in {"assembly", "golf"} or trigger == "golf"
+                                if origin == "assembly"
                                 # a harness-submitted check is promising; a worker's own tool call stays its own class
                                 else "full_check"
                                 if trigger == "auto"
@@ -4806,7 +4806,7 @@ def cold_verify(run_id: str, row: dict) -> dict:
         )
         return event
 
-_HARNESS_ORIGINS = frozenset({"auto_merge", "assembly", "golf", "harness", "salvage"})
+_HARNESS_ORIGINS = frozenset({"auto_merge", "assembly", "harness", "salvage"})
 
 
 def proof_eligibility(history: list[dict], proof_id: str) -> str:

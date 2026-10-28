@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from arena import context, orchestration, patterns, pi_rpc, text
+from arena import context, orchestration, patterns, pi_rpc, team_reply, text
 from arena.steps import split_steps
 from tests.test_text import ROWS
 
@@ -269,6 +269,59 @@ class RunFlagTests(unittest.TestCase):
                                      limit_usd=1.0, cards=True, dry_run=True, plain=True)
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(run_cli.run(options), 0)
+
+
+
+def _node(node_id, route, score, tokens, heartbeats, versions=(True, True, True)):
+    return SimpleNamespace(id=node_id, proof_id=f"p-{node_id}", status="closed", route=route, score=score,
+                           verified=True, origin="model", tokens=tokens, heartbeats=heartbeats,
+                           versions={f"v{i}": ok for i, ok in enumerate(versions)}, attempts=[{"job_id": "j1"}])
+
+
+def _card(job_id, version, ts, **fields):
+    return {"actor_id": f"w-{job_id}", "job_id": job_id, "version": version, "ts": ts, "fields": fields}
+
+
+class FloorClaimTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.directory = Path(self.tmp.name)
+        (self.directory / "run-config.json").write_text(json.dumps({"cards": True}))
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_floor_claim_reply_and_receipt_tools(self):
+        self.assertTrue(orchestration.card_claims_floor({"focus": "63 is the floor"}))
+        self.assertFalse(orchestration.card_claims_floor({"focus": "not the floor yet"}))
+        self.assertIn("patterns", orchestration.worker_tools(self.directory))
+        self.assertIn("`patterns`", team_reply.render("card", {"ok": True, "version": 2, "floor": True}, self.directory))
+        self.assertNotIn("patterns", team_reply.render("card", {"ok": True, "version": 2}, self.directory))
+
+    def test_cards_ride_in_context_and_leave_the_await_text(self):
+        protocol = importlib.import_module("arena.cli.protocol")
+
+        with patch.object(protocol, "run_dir", return_value=self.directory), \
+                patch.object(protocol.tool_reply, "card_lines", return_value=["## Cards", "card"]):
+            result = protocol._with_text("await_results", {"ok": True, "wake_reason": "no_pending_work"}, "run-1")
+        self.assertNotIn("card", result["text"])
+        self.assertEqual(result["context"]["sections"], [["## Cards", "card"]])
+        self.assertEqual(result["context"]["kinds"], ["cards"])
+
+    def test_floor_claim_naming_an_uncompiled_construct_is_flagged_unmeasured(self):
+        (self.directory / "proofs").mkdir()
+        (self.directory / "proofs" / "p.lean").write_text("theorem t : True := by exact List.length_pos_iff.mpr h")
+        claim = {"focus": "`List.of_mem_zip` costs ≥14 tokens, so 63 is the floor; `length_pos_iff` is fine"}
+        self.assertTrue(orchestration.card_claims_floor({"focus": "this direction cannot work"}))
+        self.assertEqual(orchestration.unmeasured_constructs(self.directory, claim), ["List.of_mem_zip"])
+        self.assertIn("`List.of_mem_zip`", team_reply.render(
+            "card", {"ok": True, "version": 2, "floor": True, "unmeasured": ["List.of_mem_zip"]}, self.directory))
+
+    def test_island_best_needs_every_toolchain(self):
+        nodes = {"p1": _node("n1", "a", None, 100, 40, versions=(True, False, True)),
+                 "p2": _node("n2", "a", 80.0, 100, 60)}
+        with patch.object(orchestration, "proof_nodes", lambda d: nodes), \
+                patch.object(orchestration, "_job_original", lambda d, j: {"objective": "heartbeats"}), \
+                patch.object(orchestration, "events", lambda d: [{"versions": ["a", "b", "c"]}]):
+            self.assertEqual(orchestration.island_status(self.directory, "j1")["node"], "n2")
 
 
 if __name__ == "__main__":

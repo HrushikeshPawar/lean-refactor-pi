@@ -145,9 +145,6 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/code-mode.sol` | 19 | Initial theorem packet | once per run |
 | `packet/code-mode.sol_and_workers` | 18 | Initial theorem packet | once per run |
 | `packet/code-mode.worker` | 13 | Initial theorem packet | once per run |
-| `packet/golf-start` | 44 | Initial theorem packet | once per run |
-| `packet/golf-team` | 312 | Initial theorem packet | once per run |
-| `packet/golf-worker` | 75 | Initial theorem packet | once per run |
 | `packet/island` | 110 | Initial theorem packet | once per run |
 | `packet/island_heartbeats` | 114 | Initial theorem packet | once per run |
 | `packet/island_tokens` | 218 | Initial theorem packet | once per run |

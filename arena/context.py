@@ -931,31 +931,23 @@ def _reference_price_table(table: dict, proof: str, profile: dict | None) -> lis
     return render_price_table(table, proof, profile, proof_id="reference").splitlines()
 
 
-def _team_section(model: str | None, golf: dict | None = None, worker: str | None = None) -> list[str]:
+def _team_section(model: str | None, worker: str | None = None) -> list[str]:
     """The orchestrator's team paragraph. Worker count, model and the output-price ratio are computed here.
 
-    `golf` ({"workers", "worker_model"}) swaps in the polishing-session paragraph for a run that starts from a best proof.
     `worker` is the run's worker model (default WORKER_MODEL); the worker count is the default pool either way."""
     if model is None:
         return []
     from arena.models import _SESSION_CONCURRENCY, load
     from arena.pi_rpc import WORKER_MODEL
 
-    worker_model = golf["worker_model"] if golf else (worker or WORKER_MODEL)
-    workers = golf["workers"] if golf else _SESSION_CONCURRENCY[WORKER_MODEL]
+    worker_model = worker or WORKER_MODEL
+    workers = _SESSION_CONCURRENCY[WORKER_MODEL]
     prices = load()["models"]
     # One simple rule: how many times cheaper a worker's output token is than the orchestrator's.
     worker_price = prices[worker_model]["price"]["output"]
     ratio = round(prices[model]["price"]["output"] / worker_price) if worker_price else 0  # self-hosted: price 0
     cost = render_text("packet/team-cost", ratio=ratio) if ratio > 1 else ""
-    return render_text(
-        "packet/golf-team" if golf else "packet/team", workers=workers, worker_model=worker_model, cost=cost
-    ).strip().splitlines()
-
-
-def golf_start_section(node: str, score, proof: str) -> str:
-    """The seeded best proof, appended to a polishing session's first prompt."""
-    return render_text("packet/golf-start", node=node, score=score, proof=proof.strip()).strip()
+    return render_text("packet/team", workers=workers, worker_model=worker_model, cost=cost).strip().splitlines()
 
 
 def _scoring_lines(rates: dict) -> list[str]:
@@ -1005,7 +997,7 @@ def _pinned_part(row: dict, targets: list) -> tuple[str, list[str]]:
 
 
 def packet_sections(
-    name: str, *, cache_only: bool = False, model: str | None = None, golf: dict | None = None, worker: str | None = None
+    name: str, *, cache_only: bool = False, model: str | None = None, worker: str | None = None
 ) -> list[tuple[str, str]]:
     row = problem(name)
     targets = versions(row)
@@ -1050,7 +1042,7 @@ def packet_sections(
         ),
         (template("packet/sections.titles.profile").strip(), _profile_section(prof, row["src"], name)),
         ("", template("packet/search").strip().splitlines()),
-        (template("packet/sections.titles.team").strip(), _team_section(model, golf, worker)),
+        (template("packet/sections.titles.team").strip(), _team_section(model, worker)),
         (titles["goals"], _goal_section(context, row["src"], facts=goal_facts)),
         (LIBRARY_TITLE, _library_section(context)),
         (titles["types"], _types_section(context)),
@@ -1084,9 +1076,9 @@ def packet_sections(
 
 
 def render_packet(
-    name: str, *, cache_only: bool = False, model: str | None = None, golf: dict | None = None, worker: str | None = None
+    name: str, *, cache_only: bool = False, model: str | None = None, worker: str | None = None
 ) -> str:
-    sections = packet_sections(name, cache_only=cache_only, model=model, golf=golf, worker=worker)
+    sections = packet_sections(name, cache_only=cache_only, model=model, worker=worker)
     return "\n\n".join(content for _title, content in sections) + "\n"
 
 
@@ -1124,7 +1116,7 @@ _ISLAND_PACKETS = {None: "packet/island", "tokens": "packet/island_tokens", "hea
 
 
 def worker_packet(name: str, *, task: str, anchor: dict, node, families: list[str] | None = None,
-                  objective: str | None = None, trim: bool = False, golf: bool = False,
+                  objective: str | None = None, trim: bool = False,
                   cards: tuple[str, str] | None = None, merge: list[str] | None = None, best: bool = False,
                   code_mode: bool = False) -> str:
     """First prompt of a delegated worker: the shared startup contract plus its anchor. No Sol-only sections.
@@ -1158,7 +1150,6 @@ def worker_packet(name: str, *, task: str, anchor: dict, node, families: list[st
             .strip().splitlines())]
           if island else []),
         *([("", template("packet/trim").strip().splitlines())] if trim else []),
-        *([("", template("packet/golf-worker").strip().splitlines())] if golf else []),
         *([("", template("packet/merge").strip().splitlines()),
            (template("packet/sections.titles.merge").strip(), merge)] if merge is not None else []),
         *([(render_text("packet/sections.titles.cards", step=cards[0]),

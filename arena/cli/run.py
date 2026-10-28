@@ -47,11 +47,8 @@ SYSTEM_PROMPT = text.render("messages/run.system_prompt")
 # Every per-model fact (prices, windows, output limits, compaction, timeout, thinking levels) lives in models.yaml.
 CONFIG = model_config.load()
 MODELS = model_config.models()
-GOLF_WORKER_MODEL = "deepseek-v4.1-flash"  # the default worker model, as in every run
-GOLF_WORKERS = 2
 # --code-mode: which actors get the `run` tool. "off" adds nothing to any run.
 CODE_MODES = ("off", "sol", "workers", "all")
-GOLF_MAX_WORKERS = 3
 # After Pi exits, pending background full checks get this long before the submission is chosen.
 DRAIN_S = 180  # wall-clock cap on the closing drain; candidates left unchecked are recorded in the summary
 # How long Pi gets to finish an in-flight evaluation and write cost.json after a stop request.
@@ -554,12 +551,9 @@ class RunOptions:
     resume_run: bool = False
     seed_run: Path | None = None  # an ended run whose graph and history this run continues from
     seed_proof: Path | None = None  # a proof file this run starts from instead of the reference proof
-    # A short polishing session that starts from a best proof (--seed-proof) with Sol-class workers.
-    golf: Annotated[bool, Parameter(negative="")] = False
     # Strategy cards: the `patterns` tool for every actor and cards in each worker's first packet. Off by default.
     cards: Annotated[bool, Parameter(negative="")] = False
     worker_model: str | None = None  # the run's worker model, any models.yaml model; default deepseek-v4.1-flash
-    workers: int | None = None  # golf only; default 2, at most 3
     dry_run: bool = False
     plain: bool = False
     # Run in OpenCode Go peak hours (2x pricing) anyway. Without it a run refuses to start in a peak, and stops when one begins.
@@ -580,23 +574,6 @@ def _release_setup() -> None:
     if setup is not None:
         for line in setup.restore():
             print(line, flush=True)
-
-
-def _golf_team(worker_model: str | None, workers: int | None) -> dict | str:
-    """The polishing session's team, or the refusal text."""
-    model = worker_model or GOLF_WORKER_MODEL
-    if model not in MODELS:
-        return f"unknown worker model {model!r}; choose from {', '.join(MODELS)}"
-    count = GOLF_WORKERS if workers is None else workers
-    if not 1 <= count <= GOLF_MAX_WORKERS:
-        return f"--workers must be between 1 and {GOLF_MAX_WORKERS}"
-    return {"worker_model": model, "workers": count}
-
-
-def _golf_start(theorem: str, run_id: str, seeded: dict, path: Path) -> str:
-    from arena.context import golf_start_section
-
-    return golf_start_section(seeded["candidate_id"], seeded["best_proxy"], read_seed_proof(theorem, path))
 
 
 def execute(options: RunOptions) -> int:
@@ -655,24 +632,12 @@ def run(options: RunOptions) -> int:
     if args.worker_model is not None and args.worker_model not in MODELS:
         print(f"error: unknown worker model {args.worker_model!r}; choose from {', '.join(MODELS)}", file=sys.stderr)
         return 2
-    if args.workers is not None and not args.golf:
-        print("error: --workers need --golf", file=sys.stderr)
-        return 2
     if args.code_mode not in CODE_MODES:
         print(f"error: unknown code mode {args.code_mode!r}; choose from {', '.join(CODE_MODES)}", file=sys.stderr)
         return 2
     if args.code_open and args.code_mode == "off":
         print("error: --code-open needs --code-mode", file=sys.stderr)
         return 2
-    golf_team = None
-    if args.golf:
-        if not args.resume_run and args.seed_proof is None:
-            print("error: --golf needs --seed-proof: it starts from a best proof", file=sys.stderr)
-            return 2
-        golf_team = _golf_team(args.worker_model, args.workers)
-        if isinstance(golf_team, str):
-            print(f"error: {golf_team}", file=sys.stderr)
-            return 2
     directory = run_dir(args.run_id)
     if directory.exists() != args.resume_run:
         print("error: --resume-run must be used exactly when the run ID already exists", file=sys.stderr)
@@ -723,10 +688,6 @@ def run(options: RunOptions) -> int:
         if args.worker_model is not None and args.worker_model != (config.get("worker_model") or WORKER_MODEL):
             print("error: resume worker model differs from the original run", file=sys.stderr)
             return 2
-        saved = {key: config.get(key) for key in ("golf", "worker_model", "workers")}
-        if golf_team is not None and (not saved["golf"] or golf_team != {k: saved[k] for k in golf_team}):
-            print("error: resume golf settings differ from the original run", file=sys.stderr)
-            return 2
         if args.cards and not config.get("cards"):
             print("error: resume cards setting differs from the original run", file=sys.stderr)
             return 2
@@ -739,7 +700,7 @@ def run(options: RunOptions) -> int:
         prompt = (
             text.render("messages/run.preflight")
             if args.preflight
-            else packet(args.theorem, args.model, golf=golf_team, worker=args.worker_model)
+            else packet(args.theorem, args.model, worker=args.worker_model)
             + ("\n" + text.render("packet/cards-team") + "\n" if args.cards else "")
             + (code_mode_packet(args.code_mode) if args.code_mode in ("sol", "all") and not args.code_open else "")
         )
@@ -818,7 +779,6 @@ def run(options: RunOptions) -> int:
                     "seed_run": None if args.seed_run is None else str(args.seed_run),
                     "seed_proof": None if args.seed_proof is None else str(args.seed_proof),
                     **({"worker_model": args.worker_model} if args.worker_model is not None else {}),
-                    **({"golf": True, **golf_team} if golf_team else {}),
                     **({"cards": True} if args.cards else {}),
                     **({"open_track": True} if args.open_track else {}),
                     **({"code_mode": args.code_mode} if args.code_mode != "off" else {}),
@@ -846,8 +806,6 @@ def run(options: RunOptions) -> int:
             print(f"Seeded from {args.seed_proof}: proxy {seeded['best_proxy']}", flush=True)
             # The recorded packet hash stays that of the plain packet; the prior work follows it.
             section = prior_work(args.run_id)
-            if golf_team:
-                section = _golf_start(args.theorem, args.run_id, seeded, args.seed_proof) + "\n\n" + section
             with (directory / "packet.txt").open("a") as packet_file:
                 packet_file.write("\n" + section)
             command[-1] = prompt + "\n" + section

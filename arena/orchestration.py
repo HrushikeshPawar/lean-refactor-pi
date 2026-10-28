@@ -1,6 +1,6 @@
 """Worker assignments. A receipt is durable before the child is opened.
 
-At most `slot_limit` (the worker model's session concurrency, or a polishing session's `workers`) model activations own a slot. A queued job waits for a real exit. A merge job may also own one extra slot beyond that limit, and only one merge job does at a time.
+At most `_MODEL_SLOTS` (the worker model's session concurrency) model activations own a slot. A queued job waits for a real exit. A merge job may also own one extra slot beyond that limit, and only one merge job does at a time.
 Cancellation clears queued prompts, then aborts, and keeps the slot until the child is gone.
 A passing tool result is published while the activation is still active.
 A follow-up reuses the hypothesis session; a follow-up to an active job is steered into its running turn.
@@ -47,15 +47,6 @@ def _run_config(directory: Path) -> dict:
 def worker_model(directory: Path) -> str:
     """The run's worker model: its run config, else the default every normal run uses."""
     return _run_config(directory).get("worker_model") or WORKER_MODEL
-
-
-def slot_limit(directory: Path) -> int:
-    """Worker slots of the run: a polishing session's `workers`, else the default pool."""
-    return _run_config(directory).get("workers") or _MODEL_SLOTS
-
-
-def is_golf(directory: Path) -> bool:
-    return bool(_run_config(directory).get("golf"))
 
 
 def is_open_track(directory: Path) -> bool:
@@ -307,9 +298,9 @@ def _slot_open(directory: Path, scope: str | None) -> bool:
     """A worker slot is free for a job of `scope`: one of the run's pool, or for a merge job the one extra slot.
     A merge job takes the extra slot only when no other merge job runs, so at most one merge job uses it."""
     occupying = [row for row in _delegations(directory) if _activation_view(directory, row)["occupies_slot"]]
-    if len(occupying) < slot_limit(directory):
+    if len(occupying) < _MODEL_SLOTS:
         return True
-    return scope == "merge" and len(occupying) == slot_limit(directory) and not any(
+    return scope == "merge" and len(occupying) == _MODEL_SLOTS and not any(
         row.get("scope") == "merge" for row in occupying)
 
 
@@ -991,7 +982,7 @@ def _worker_packet(directory: Path, stored: dict) -> str:
     best = top is not None and top.id == stored["anchor"]["node"]
     return context.worker_packet(theorem, task=stored["task"], anchor=stored["anchor"], node=node, families=families,
                                  objective=stored.get("objective"), trim=stored["scope"] == "trim",
-                                 golf=is_golf(directory), cards=cards, merge=merge, best=best,
+                                 cards=cards, merge=merge, best=best,
                                  code_mode=workers_code_mode(directory))
 
 
@@ -2470,14 +2461,14 @@ def idle_slots(directory: Path) -> int:
     started = (first or {}).get("ts")
     if not isinstance(started, (int, float)) or time.time() - started < text.numbers()["idle_note_after_minutes"] * 60:
         return 0
-    return max(0, slot_limit(directory) - _slot_count(directory))
+    return max(0, _MODEL_SLOTS - _slot_count(directory))
 
 
 def open_track_idle(directory: Path) -> int:
     """Free worker slots while no delegate job has ever been started in this run, else 0 (see team_reply.notices)."""
     if _delegations(directory):
         return 0
-    return max(0, slot_limit(directory) - _slot_count(directory))
+    return max(0, _MODEL_SLOTS - _slot_count(directory))
 
 
 def ended_islands(directory: Path) -> list[str]:
