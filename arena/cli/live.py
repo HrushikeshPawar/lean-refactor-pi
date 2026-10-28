@@ -208,16 +208,17 @@ class RunDirPoller:
         state = state if isinstance(state, dict) else {}
         spent_ledger = self.spend.get()
         nodes = self.ledger.get()
-        if isinstance(result.get("spent_usd"), (int, float)):
-            spent = float(result["spent_usd"])
-        elif isinstance(state.get("total"), (int, float)):
+        # A resumed run still has the previous result.json. The control ledger is the live total.
+        if isinstance(state.get("total"), (int, float)):
             spent = float(state["total"])
+        elif isinstance(result.get("spent_usd"), (int, float)):
+            spent = float(result["spent_usd"])
         else:
             spent = float(spent_ledger) if isinstance(spent_ledger, (int, float)) else 0.0
-        if isinstance(result.get("limit_usd"), (int, float)):
-            limit = float(result["limit_usd"])
-        elif isinstance(state.get("limit_usd"), (int, float)):
+        if isinstance(state.get("limit_usd"), (int, float)):
             limit = float(state["limit_usd"])
+        elif isinstance(result.get("limit_usd"), (int, float)):
+            limit = float(result["limit_usd"])
         else:
             raw = config.get("limit_usd")
             limit = float(raw) if isinstance(raw, (int, float)) else None

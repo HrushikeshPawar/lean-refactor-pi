@@ -1154,7 +1154,9 @@ def _campaign_body(
             # Holding queued rows keeps their toolchains in memory between runs; only pre-warming needs that.
             hold.start(row_info if prewarm else [])
         except Exception as error:
-            raise SystemExit(f"error: Lean service hold unavailable ({error}); campaign not started") from error
+            message = f"error: Lean service hold unavailable ({error}); campaign not started"
+            progress.record(message)
+            raise SystemExit(message) from error
         if prewarm:
 
             def poll_prewarm():

@@ -110,6 +110,19 @@ class RunDirectoryTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_a_live_control_total_wins_over_an_older_result(self):
+        (self.directory / "result.json").write_text(json.dumps({"spent_usd": 0.01, "limit_usd": 9}) + "\n")
+        (self.directory / "control.jsonl").write_text("{}\n")
+        with mock.patch("arena.run_control.observed_spend", return_value={"total": 0.4, "limit_usd": 0.5}):
+            figures = live.RunDirPoller(self.directory).poll()
+        self.assertAlmostEqual(figures.spent_usd, 0.4)
+        self.assertAlmostEqual(figures.limit_usd, 0.5)
+
+    def test_result_json_spend_is_used_when_the_run_has_no_control_ledger(self):
+        (self.directory / "result.json").write_text(json.dumps({"spent_usd": 0.01, "limit_usd": 0.5}) + "\n")
+        figures = live.RunDirPoller(self.directory).poll()
+        self.assertAlmostEqual(figures.spent_usd, 0.01)
+
     def test_spend_limit_and_nodes_come_from_the_run_files(self):
         figures = live.RunDirPoller(self.directory).poll()
         self.assertEqual((figures.theorem, figures.model, figures.limit_usd), ("Fixture.thm", "fixture-model", 0.5))
