@@ -42,6 +42,7 @@ class Coordinator:
         self._socket = None
         self._temporary = None
         self._thread = None
+        self._merger = None
 
     @property
     def generation(self) -> str:
@@ -71,6 +72,8 @@ class Coordinator:
             temporary.replace(endpoint)
             self._thread = threading.Thread(target=self._accept, daemon=True)
             self._thread.start()
+            self._merger = threading.Thread(target=self._start_merges, daemon=True)
+            self._merger.start()
             return self
         except BaseException:
             self.close()
@@ -90,6 +93,15 @@ class Coordinator:
                     return
                 self._clients[connection] = (cancelled, thread)
                 thread.start()
+
+    def _start_merges(self) -> None:
+        """The harness starts the merge job itself when its nodes are ready (orchestration.start_merge)."""
+        while not self._closed.wait(text.numbers()["merge_auto_poll_seconds"]):
+            try:
+                orchestration.start_merge(self.directory, self._open_child)
+                orchestration.start_open_track(self.directory, self._open_child)
+            except Exception:  # noqa: BLE001 - a failed check must not end the loop; the next poll tries again
+                pass
 
     def _serve(self, connection: socket.socket, cancelled: threading.Event) -> None:
         monitor = None
@@ -163,6 +175,8 @@ class Coordinator:
             thread.join(timeout=1)
         if self._thread is not None:
             self._thread.join(timeout=1)
+        if self._merger is not None:
+            self._merger.join(timeout=1)
         endpoint = self.directory / "coordinator.json"
         try:
             if json.loads(endpoint.read_text()).get("generation") == self._generation:
@@ -192,6 +206,7 @@ class Coordinator:
             anchor=request.get("at"),
             job_id=request.get("job_id"),
             objective=request.get("objective"),
+            expect=request.get("expect"),
         )
 
     def _cancel(self, request: dict) -> dict:
@@ -234,6 +249,8 @@ def _rejected_delegate(request: dict) -> dict | None:
     task = request.get("task")
     if not isinstance(task, str) or not task:
         return _delegate_invalid("task", operation_id)
+    if request.get("expect") is not None and not isinstance(request["expect"], str):
+        return _delegate_invalid("expect", operation_id)
     job_id = request.get("job_id")
     scope = request.get("scope")
     anchor = request.get("at")
@@ -245,6 +262,11 @@ def _rejected_delegate(request: dict) -> dict | None:
         return None
     if scope == "trim":
         return None  # orchestration.delegate rejects an anchor on trim
+    if scope == "merge":
+        # Nodes only; orchestration.delegate resolves them, or the harness picks them when there is no anchor.
+        if anchor is None or (isinstance(anchor, dict) and set(anchor) == {"nodes"}):
+            return None
+        return _delegate_invalid("anchor", operation_id, "merge")
     if scope not in ("proof", "step", "island") or not isinstance(anchor, dict) or not isinstance(anchor.get("node"), str) or not anchor.get("node"):
         return _delegate_invalid("scope", operation_id)
     steps = anchor.get("steps")

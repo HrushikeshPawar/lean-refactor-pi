@@ -14,7 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from arena import orchestration, pi_rpc, run_control, team_reply, text
+from arena import coordinator, orchestration, pi_rpc, run_control, team_reply, text
 from arena import reply as proof_reply
 from arena.steps import split_steps
 from tests.graph_support import FakeRunCase
@@ -592,7 +592,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
             launch = opened["launch"]
             self.assertEqual(launch["model"], "deepseek-v4.1-flash")
             self.assertEqual(launch["provider"], "opencode-go")
-            self.assertEqual(launch["tools"], ["compile", "goal", "search", "read", "scratch", "card"])
+            self.assertEqual(launch["tools"], ["compile", "goal", "search", "read", "scratch", "card", "ideas"])
             self.assertEqual(launch["argv"][launch["argv"].index("--mode") + 1], "rpc")
             self.assertIn("--no-builtin-tools", launch["argv"])
             extension = Path(launch["argv"][launch["argv"].index("--extension") + 1])
@@ -601,7 +601,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
             self.assertIn("--no-extensions", launch["argv"])
             self.assertEqual(
                 launch["argv"][launch["argv"].index("--tools") + 1],
-                "compile,goal,search,read,scratch,card",
+                "compile,goal,search,read,scratch,card,ideas",
             )
             self.assertTrue(launch["session_dir"].endswith(receipt["session_id"]))
             self.assertEqual(launch["env"]["ARENA_RUN_ID"], "run-1")
@@ -618,7 +618,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
             prompt = json.loads(child.written)
             self.assertNotIn("tools", prompt)
             self.assertIn(receipt["anchor"]["proof_sha256"], prompt["message"])
-            self.assertEqual(receipt["tools"], ["compile", "goal", "search", "read", "scratch", "card"])
+            self.assertEqual(receipt["tools"], ["compile", "goal", "search", "read", "scratch", "card", "ideas"])
             self.assertNotEqual(receipt["job_id"], receipt["activation_id"])
             self.assertTrue(orchestration.awaits_settlement(directory, receipt["activation_id"]))
             again = orchestration.delegate(directory, **call)
@@ -2003,7 +2003,7 @@ class TeamReplyAwaitTests(unittest.TestCase):
     def render(self, events, jobs=(), nodes=None):
         from types import SimpleNamespace
 
-        found = {key: SimpleNamespace(id=key, score=score) for key, score in (nodes or {}).items()}
+        found = {key: SimpleNamespace(id=key, score=score, attempts=[]) for key, score in (nodes or {}).items()}
         with patch.object(orchestration, "job_labels", return_value={"j2": "job2"}), \
                 patch.object(orchestration, "proof_nodes", return_value={f"p-{k}": v for k, v in found.items()}):
             return team_reply.render("await_results", {"events": events, "jobs": list(jobs)}, Path("."))
@@ -2298,6 +2298,21 @@ class SteerAndNoteTests(unittest.TestCase):
             self.assertEqual([(row["job_id"], row["text"]) for row in rows], [(started["job_id"], "new best is n9")])
             self.assertIn("will read this after its current step", team_reply.render("delegate", reply, directory))
 
+    def test_expect_is_kept_with_the_message_and_the_reply_names_the_hypothesis(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            _seed_parent(directory)
+            started, _child = self._active_job(directory, "op-expect-start")
+            reply = orchestration.delegate(
+                directory, operation_id="op-expect", run_id="run-1", actor_id="sol", session_id="sol-session",
+                task="try s2 again", job_id=started["job_id"], open_child=lambda _launch: None,
+                expect="s2  -1000 HB " + "x" * 100)
+            rows = [row for row in orchestration._history(directory) if row.get("type") == "job_message"]
+            self.assertEqual(rows[0]["expect"], ("s2 -1000 HB " + "x" * 100)[: text.numbers()["hyp_expect_chars"]])
+            self.assertIn("Recorded as H2.", team_reply.render("delegate", reply, directory))
+            self.assertIn("Recorded as H1.", team_reply.render("delegate", started, directory))
+            self.assertEqual(coordinator._rejected_delegate({"task": "t", "job_id": "j", "expect": 5})["reason"], "expect")
+
     def _save(self, directory, actor, job_id, op, **fields):
         return orchestration.save_card(directory, operation_id=op, job_id=job_id, run_id="run-1", actor_id=actor,
                                        session_id="session", fields=fields)
@@ -2308,13 +2323,13 @@ class SteerAndNoteTests(unittest.TestCase):
             _seed_parent(directory)
             started, _child = self._active_job(directory, "op-card-start")
             job = started["job_id"]
-            first = self._save(directory, "worker-actor", job, "c1", focus="s4 route", failed="grind loops " + "x" * 900)
-            second = self._save(directory, "worker-actor", job, "c2", focus="", held="n7 closes s1")
+            first = self._save(directory, "worker-actor", job, "c1", focus="s4 route", asks="grind loops " + "x" * 200)
+            second = self._save(directory, "worker-actor", job, "c2", focus="", asks="n7 closes s1")
             self.assertEqual((first["version"], second["version"]), (1, 2))
             row = orchestration.current_cards(directory)["worker-actor"]
-            self.assertEqual(row["fields"].keys(), {"failed", "held"})
+            self.assertEqual(row["fields"].keys(), {"asks"})
             self.assertEqual((row["job_id"], row["label"], row["version"], row["changed"]),
-                             (job, "job1", 2, ["focus", "held"]))
+                             (job, "job1", 2, ["focus", "asks"]))
             sol = self._save(directory, "sol", None, "c3", focus="trunk")
             self.assertEqual(orchestration.current_cards(directory)["sol"]["label"], "orchestrator")
             self.assertIsNone(orchestration.current_cards(directory)["sol"]["job_id"])
@@ -2322,8 +2337,8 @@ class SteerAndNoteTests(unittest.TestCase):
             reply = orchestration.await_results(directory, actor_id="sol")
             self.assertEqual(reply["wake_reason"], "card")
             self.assertIn("job1 updated its card (v", team_reply.render("await_results", reply, directory))
-            self._save(directory, "worker-actor", job, "c4", focus="s4 route", best="n7 at 70")
-            self.assertIn("  card: focus: s4 route | best: n7 at 70",
+            self._save(directory, "worker-actor", job, "c4", focus="s4 route", asks="n7 at 70")
+            self.assertIn("  card: focus: s4 route | asks: n7 at 70",
                           team_reply.render("jobs", orchestration.jobs(directory), directory))
 
     def test_card_from_another_job_wakes_an_await_filtered_to_other_jobs(self):
@@ -2350,23 +2365,23 @@ class SteerAndNoteTests(unittest.TestCase):
             directory = Path(tmp)
             _seed_parent(directory)
             started, _child = self._active_job(directory, "op-card-push")
-            self._save(directory, "worker-actor", started["job_id"], "c1", focus="s4 route", best="n7")
-            self._save(directory, "sol", None, "c2", ideas="try the n7 shape elsewhere")
+            self._save(directory, "worker-actor", started["job_id"], "c1", focus="s4 route", asks="n7")
+            self._save(directory, "sol", None, "c2", asks="try the n7 shape elsewhere")
             sol_bucket, worker_bucket = {}, {}
             with patch.object(campaign, "run_dir", return_value=directory):
                 shown = proof_reply._card_lines("run-1", "sol", sol_bucket)
                 self.assertEqual(shown[0], "## Cards")
-                self.assertIn("job1 card v1 (changed: focus, best)", shown)
+                self.assertIn("job1 card v1 (changed: focus, asks)", shown)
                 self.assertIn("  focus: s4 route", shown)
                 self.assertFalse(any("orchestrator card" in line for line in shown))
                 self.assertEqual(proof_reply._card_lines("run-1", "sol", sol_bucket), [])
                 seen = proof_reply._card_lines("run-1", "worker-actor", worker_bucket)
-                self.assertIn("orchestrator card v1 (changed: ideas)", seen)
+                self.assertIn("orchestrator card v1 (changed: asks)", seen)
                 self.assertFalse(any("job1 card" in line for line in seen))
                 self.assertEqual(proof_reply._card_lines("run-1", "worker-actor", worker_bucket), [])
-                self._save(directory, "worker-actor", started["job_id"], "c3", best="n9")
+                self._save(directory, "worker-actor", started["job_id"], "c3", asks="n9")
                 again = proof_reply._card_lines("run-1", "sol", sol_bucket)
-                self.assertIn("job1 card v2 (changed: best)", again)
+                self.assertIn("job1 card v2 (changed: asks)", again)
 
     def test_run_best_fact_is_said_once_per_actor_and_never_to_its_author(self):
         from arena import campaign
@@ -2376,7 +2391,7 @@ class SteerAndNoteTests(unittest.TestCase):
             best = {"score": 75.5}
 
             def run_best(_directory):
-                return SimpleNamespace(id="n154", score=best["score"], origin="model")
+                return SimpleNamespace(id="n154", score=best["score"], origin="model", route="r1")
 
             bucket = {}
             with patch.object(campaign, "run_dir", return_value=directory), \
@@ -2395,7 +2410,7 @@ class SteerAndNoteTests(unittest.TestCase):
 
 def _closed_node(node_id, route, score, job_id=None, proof="theorem t : True := by\n  intro h\n  simp\n  exact h"):
     return SimpleNamespace(id=node_id, proof_id=f"p-{node_id}", status="closed", route=route, score=score,
-                           verified=True, origin="model", proof_text=proof,
+                           verified=True, origin="model", proof_text=proof, versions={"v1": True},
                            attempts=[{"job_id": job_id}] if job_id else [])
 
 
@@ -2496,6 +2511,36 @@ class IslandTests(unittest.TestCase):
                 self.assertEqual(orchestration.island_status(directory, job_id),
                                  {"route": "r1", "node": "n58", "score": 71.0, "closed": 2})
 
+    def test_a_token_islands_best_counts_only_proofs_within_the_heartbeat_ceiling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            _seed_parent(directory)
+            started, child = self._island(directory, objective="tokens")
+            job_id = started["job_id"]
+            top = _closed_node("n3", "r1", 90.0)
+            slow = _closed_node("n57", "r4", 70.0, job_id)
+            fast = _closed_node("n58", "r1", 60.0, job_id)
+            top.tokens, top.heartbeats = 800, 100
+            slow.tokens, slow.heartbeats = 300, 250
+            fast.tokens, fast.heartbeats = 500, 200
+            with patch.object(orchestration, "proof_nodes", lambda _d: {"p0": top, "p1": slow, "p2": fast}):
+                self.assertEqual(orchestration.island_status(directory, job_id)["node"], "n58")
+
+    def test_an_island_hears_of_a_new_run_best_only_on_a_new_route(self):
+        from arena import campaign
+
+        best = SimpleNamespace(id="n9", score=80.0, origin="model", route="r1")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(campaign, "run_dir", return_value=Path(tmp)), \
+                patch.object(orchestration, "run_best", lambda _d: best), \
+                patch.object(proof_reply, "_island_job", lambda _r, _a: "j1"), \
+                patch.object(proof_reply, "node_authors", lambda _run: {"n9": "job2", "n10": "job2", "n11": "job2"}):
+            bucket = {}
+            self.assertEqual(len(proof_reply._best_note("run-1", "w", bucket, True)), 1)
+            best.id, best.score = "n10", 81.0
+            self.assertEqual(proof_reply._best_note("run-1", "w", bucket, True), [])
+            best.id, best.score, best.route = "n11", 82.0, "r2"
+            self.assertEqual(len(proof_reply._best_note("run-1", "w", bucket, True)), 1)
+
     def test_island_status_is_rendered_in_jobs_and_await(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
@@ -2526,11 +2571,11 @@ class IslandTests(unittest.TestCase):
             self.assertEqual(child.launch["env"].get("ARENA_ISLAND"), "1")
             heavy = _closed_node("n57", "r4", 68.0, job_id)
             light = _closed_node("n58", "r1", 40.0, job_id)
-            heavy.tokens, light.tokens, heavy.heartbeats, light.heartbeats = 900, 600, 100, 300
+            heavy.tokens, light.tokens, heavy.heartbeats, light.heartbeats = 900, 600, 100, 200
             with patch.object(orchestration, "proof_nodes", lambda _d: {"p1": heavy, "p2": light}):
                 self.assertEqual(orchestration.island_status(directory, job_id),
                                  {"route": "r1", "node": "n58", "score": 40.0, "closed": 2,
-                                  "tokens": 600, "heartbeats": 300})
+                                  "tokens": 600, "heartbeats": 200})
 
             def turn(tokens, score, activation=started["activation_id"]):
                 node = _closed_node("n57", "r4", score, job_id)
@@ -2578,7 +2623,7 @@ class IslandTests(unittest.TestCase):
 
             r4_best = best_node("n9", "r4", 80.0, 500)
             with patch.object(orchestration, "proof_nodes", lambda _d: {"p0": r4_best}):
-                started, _child = self._island(directory, objective="tokens")
+                started, _child = self._island(directory, objective="tokens", anchor={"node": "n1"})
             job_id = started["job_id"]
 
             def turn(tokens, run_best_node, activation=started["activation_id"]):
@@ -2686,3 +2731,92 @@ class IslandTests(unittest.TestCase):
             )["state"] for index in range(5)]
             self.assertEqual(states, ["launching"] * 4 + ["queued"])
             self.assertEqual(len(children), 4)
+
+
+class MergeSlotTests(unittest.TestCase):
+    def test_merge_job_takes_the_extra_slot_and_a_second_merge_queues(self):
+        def merge_anchor(_directory, _anchor):
+            return {"node": "n1", "nodes": ["n1"], "resolved": []}
+
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:  # held children stay open
+            directory = Path(tmp)
+            _seed_parent(directory)
+            children = []
+
+            def open_child(_launch):
+                children.append(_HeldChild())
+                return children[-1]
+
+            def delegate(index, scope):
+                return orchestration.delegate(
+                    directory, operation_id=f"op-{index}", run_id="run-1", actor_id="sol", session_id="sol-session",
+                    task=f"hypothesis {index}", scope=scope, anchor={"node": "n1"} if scope == "proof" else {"nodes": ["n1"]},
+                    open_child=open_child,
+                )
+
+            with (
+                patch.object(orchestration, "_merge_anchor", merge_anchor),
+                patch.object(orchestration, "_merge_lines", lambda _directory, _anchor: ["merge line"]),
+            ):
+                states = [delegate(index, "proof")["state"] for index in range(4)]
+                self.assertEqual(states, ["launching"] * 4)
+                # All normal slots are busy: a non-merge job queues, a merge job takes the extra slot.
+                self.assertEqual(delegate(4, "proof")["state"], "queued")
+                merge = delegate(5, "merge")
+                self.assertEqual(merge["state"], "launching")
+                second = delegate(6, "merge")
+                self.assertEqual(second["state"], "queued")
+                self.assertEqual(delegate(7, "proof")["state"], "queued")
+                self.assertEqual(len(children), 5)
+                # A queued merge job cancelled before it starts ends as cancelled.
+                orchestration.cancel(directory, operation_id="op-cancel", run_id="run-1", actor_id="sol",
+                                     session_id="sol-session", job_id=second["job_id"])
+                ends = {row["job_id"]: row["end"] for row in orchestration.merge_jobs(directory)}
+                self.assertEqual(ends, {merge["job_id"]: None, second["job_id"]: "cancelled"})
+                # A queued merge job the run stops before it starts ends as run_stopped.
+                third = delegate(8, "merge")
+                self.assertEqual(third["state"], "queued")
+                run_control._append_control(directory, {"schema_version": run_control.SCHEMA_VERSION,
+                                                        "kind": "run_stop", "event_id": "stop", "reason": "test"})
+                ends = {row["job_id"]: row["end"] for row in orchestration.merge_jobs(directory)}
+                self.assertEqual(ends[third["job_id"]], "run_stopped")
+                # A running job the stop aborts (its provider request ends in an error) ends as run_stopped too.
+                running = next(row for row in orchestration._delegations(directory) if row["job_id"] == merge["job_id"])
+                orchestration._record_state(directory, running, "failed", reason="This operation was aborted")
+                ends = {row["job_id"]: row["end"] for row in orchestration.merge_jobs(directory)}
+                self.assertEqual(ends[merge["job_id"]], "run_stopped")
+
+
+    def test_a_run_stop_ends_every_open_job_as_cancelled_run_stopped(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:  # held children stay open
+            directory = Path(tmp)
+            _seed_parent(directory)
+            for index in range(5):
+                orchestration.delegate(
+                    directory, operation_id=f"op-{index}", run_id="run-1", actor_id="sol", session_id="sol-session",
+                    task=f"hypothesis {index}", scope="proof", anchor={"node": "n1"},
+                    open_child=lambda _launch: _HeldChild(),
+                )
+            run_control.stop_run(directory, "operator_stop")
+            orchestration.end_open_jobs(directory)
+            ended = orchestration.jobs(directory)["jobs"]
+            self.assertEqual(len(ended), 5)
+            self.assertEqual({job["state"] for job in ended}, {"cancelled"})
+            self.assertTrue(all(row["reason"] == "run_stopped" for row in orchestration._history(directory)
+                                if row.get("type") == "assignment_state" and row["state"] == "cancelled"))
+
+
+class TokenIslandAnchorTests(unittest.TestCase):
+    def test_token_island_starts_from_the_run_best_and_other_islands_from_the_original(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            _seed_parent(directory)
+            (directory / "proofs" / "child.lean").write_text(_PROOF)
+            with (directory / "ledger.jsonl").open("a") as ledger:
+                ledger.write(json.dumps({"kind": "candidate", "candidate_id": "child", "origin": "model"}) + "\n")
+            best = SimpleNamespace(id="n2", route="r2", score=80.0)
+            with patch.object(orchestration, "run_best", return_value=best):
+                tokens = orchestration._resolve_anchor(directory, "island", None, "tokens")
+                heartbeats = orchestration._resolve_anchor(directory, "island", None, "heartbeats")
+            self.assertEqual((tokens["node"], heartbeats["node"]), ("n2", "n1"))
+            self.assertEqual(orchestration._resolve_anchor(directory, "island", None)["node"], "n1")

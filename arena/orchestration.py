@@ -1,6 +1,6 @@
 """Worker assignments. A receipt is durable before the child is opened.
 
-At most `_MODEL_SLOTS` (the worker model's session concurrency) model activations own a slot. A queued job waits for a real exit.
+At most `slot_limit` (the worker model's session concurrency, or a polishing session's `workers`) model activations own a slot. A queued job waits for a real exit. A merge job may also own one extra slot beyond that limit, and only one merge job does at a time.
 Cancellation clears queued prompts, then aborts, and keeps the slot until the child is gone.
 A passing tool result is published while the activation is still active.
 A follow-up reuses the hypothesis session; a follow-up to an active job is steered into its running turn.
@@ -22,10 +22,59 @@ from pathlib import Path
 from arena import run_control, text
 from arena.campaign import _append, events
 from arena.models import _SESSION_CONCURRENCY
-from arena.pi_rpc import WORKER_MODEL, WORKER_TOOLS, FrameReader, cancel_lines, prompt_line, steer_line, worker_launch
+from arena.pi_rpc import (
+    CARDS_TOOL,
+    WORKER_MODEL,
+    WORKER_TOOLS,
+    FrameReader,
+    cancel_lines,
+    prompt_line,
+    steer_line,
+    worker_launch,
+)
 from arena.run_control import OperationRejected
 
 _MODEL_SLOTS = _SESSION_CONCURRENCY[WORKER_MODEL]
+
+
+def _run_config(directory: Path) -> dict:
+    try:
+        return json.loads((Path(directory) / "run-config.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def worker_model(directory: Path) -> str:
+    """The run's worker model: its run config, else the default every normal run uses."""
+    return _run_config(directory).get("worker_model") or WORKER_MODEL
+
+
+def slot_limit(directory: Path) -> int:
+    """Worker slots of the run: a polishing session's `workers`, else the default pool."""
+    return _run_config(directory).get("workers") or _MODEL_SLOTS
+
+
+def is_golf(directory: Path) -> bool:
+    return bool(_run_config(directory).get("golf"))
+
+
+def is_open_track(directory: Path) -> bool:
+    return bool(_run_config(directory).get("open_track"))
+
+
+def is_cards(directory: Path) -> bool:
+    return bool(_run_config(directory).get("cards"))
+
+
+def workers_code_mode(directory: Path) -> bool:
+    """Workers get the `run` guidance: code mode for workers, and not the open machine (that one comes unguided)."""
+    config = _run_config(directory)
+    return config.get("code_mode") in ("workers", "all") and not config.get("code_open")
+
+
+def worker_tools(directory: Path) -> list[str]:
+    """The tools a worker of this run has: the base set, plus `patterns` in a run started with --cards."""
+    return [*WORKER_TOOLS, *([CARDS_TOOL] if is_cards(directory) else [])]
 _readers: dict[str, threading.Thread] = {}
 _owned: dict[str, object] = {}
 _live: dict[str, dict] = {}
@@ -59,16 +108,21 @@ def _reject(operation_id: str, reason: str, category: str = "invalid_input", hin
     return rejected
 
 
-_ANCHOR_HINTS = {"node": "node", "hole": "hole", "steps": "steps", "scope": "scope"}
+_ANCHOR_HINTS = {"node": "node", "hole": "hole", "steps": "steps", "scope": "scope", "merge": "merge"}
 _OBJECTIVES = ("tokens", "heartbeats")
 # Jobs that keep a worker turning over for the rest of the run: an island (a family, or an axis with an objective) or a trim job.
 _PERSISTENT = ("island", "trim")
+# Jobs that take more turns than one: the persistent ones, and a merge job, which the harness ends by count (see _merge_end).
+_TURN_LOOP = (*_PERSISTENT, "merge")
 
 
-def _resolve_anchor(directory: Path, scope: str, anchor: object) -> dict | str:
-    """Resolve a caller reference against the saved proof. Caller hashes are not copied."""
+def _resolve_anchor(directory: Path, scope: str, anchor: object, objective: str | None = None) -> dict | str:
+    """Resolve a caller reference against the saved proof. Caller hashes are not copied.
+    An island without an anchor starts from the run best when it has a token objective and one exists."""
     if scope == "island" and anchor is None:
-        anchor = {"node": next((n.id for n in proof_nodes(directory).values() if n.origin == "reference"), "n1")}
+        top = run_best(directory) if objective == "tokens" else None
+        anchor = {"node": top.id} if top is not None else {
+            "node": next((n.id for n in proof_nodes(directory).values() if n.origin == "reference"), "n1")}
     if scope not in ("proof", "step", "island") or not isinstance(anchor, dict):
         return "scope"
     ref = anchor.get("node")
@@ -249,13 +303,27 @@ def _slot_count(directory: Path) -> int:
     return sum(1 for row in _delegations(directory) if _activation_view(directory, row)["occupies_slot"])
 
 
-def _can_admit_directly(directory: Path) -> bool:
-    return _slot_count(directory) < _MODEL_SLOTS and not any(
-        _activation_view(directory, row)["state"] == "queued" for row in _delegations(directory)
+def _slot_open(directory: Path, scope: str | None) -> bool:
+    """A worker slot is free for a job of `scope`: one of the run's pool, or for a merge job the one extra slot.
+    A merge job takes the extra slot only when no other merge job runs, so at most one merge job uses it."""
+    occupying = [row for row in _delegations(directory) if _activation_view(directory, row)["occupies_slot"]]
+    if len(occupying) < slot_limit(directory):
+        return True
+    return scope == "merge" and len(occupying) == slot_limit(directory) and not any(
+        row.get("scope") == "merge" for row in occupying)
+
+
+def _can_admit_directly(directory: Path, scope: str | None) -> bool:
+    return _slot_open(directory, scope) and not any(
+        _activation_view(directory, row)["state"] == "queued" and _slot_open(directory, row.get("scope"))
+        for row in _delegations(directory)
     )
 
 
 def _append_state(directory: Path, delegation: dict, state: str, **extra) -> None:
+    # After the run stops, the stop aborts every live worker: that ends the job, it is not a failure.
+    if state == "failed" and any(row.get("kind") == "run_stop" for row in run_control._control_rows(directory)):
+        state, extra = "cancelled", {**extra, "reason": "run_stopped"}
     live = _live.get(delegation["activation_id"])
     if state in _terminal_states and live and live.get("report"):
         extra["report"] = live.pop("report")
@@ -407,12 +475,13 @@ def _fill_slots(directory: Path) -> None:
     """Open the oldest queued assignment only while a model slot is free."""
     while True:
         with run_control.control_lock(directory):
-            if _recovering(directory) or _slot_count(directory) >= _MODEL_SLOTS:
+            if _recovering(directory):
                 return
             rows = _delegations(directory)
             # A follow-up waits for its own job's previous process to exit: one process per worker session.
             queued = next(
-                (row for row in rows if _activation_view(directory, row)["state"] == "queued" and not any(
+                (row for row in rows if _activation_view(directory, row)["state"] == "queued"
+                 and _slot_open(directory, row.get("scope")) and not any(
                     other["job_id"] == row["job_id"] and _activation_view(directory, other)["occupies_slot"]
                     for other in rows)),
                 None,
@@ -663,7 +732,7 @@ def _receipt_body(directory: Path, delegation: dict, applied: dict, spend: dict)
         "state": snapshot["state"],
         "scope": delegation["scope"],
         "anchor": delegation["anchor"],
-        "tools": list(WORKER_TOOLS),
+        "tools": worker_tools(directory),
         "hypothesis": delegation.get("hypothesis", delegation["task"]),
         "evidence_refs": applied.get("evidence_refs") or [],
         "next_cursor": applied.get("event_seq") or [],
@@ -924,6 +993,17 @@ def observe_exit(directory: Path, activation_id: str, *, expected_transport=None
     return True
 
 
+def end_open_jobs(directory: Path) -> None:
+    """After a run stop, end every job still open as cancelled (run_stopped) and shut its child down."""
+    with run_control.control_lock(directory):
+        open_jobs = [row for row in _delegations(directory)
+                     if _activation_view(directory, row)["state"] not in _terminal_states]
+        for delegation in open_jobs:
+            _append_state(directory, delegation, "cancelled", occupies_slot=False, reason="run_stopped")
+    for delegation in open_jobs:
+        _stop_activation(directory, delegation)
+
+
 def _stop_activation(directory: Path, delegation: dict, *, expected_transport=None, expected_generation=None) -> None:
     activation_id = delegation["activation_id"]
     with _io_lock(activation_id):
@@ -972,8 +1052,19 @@ def _worker_packet(directory: Path, stored: dict) -> str:
     node = next(item for item in graph.nodes if item.id == stored["anchor"]["node"])
     theorem = json.loads((directory / "run-config.json").read_text())["theorem"]
     families = _island_families(directory) if stored["scope"] == "island" else None
+    cards = None
+    if is_cards(directory):
+        from arena import patterns
+
+        costly = patterns.costliest_step(theorem, directory.name, node, objective=stored.get("objective"))
+        cards = costly and (costly[0], patterns.render_cards(costly[1], costly[2], objective=stored.get("objective")))
+    merge = _merge_lines(directory, stored["anchor"]) if stored["scope"] == "merge" else None
+    top = run_best(directory) if stored.get("objective") == "tokens" else None
+    best = top is not None and top.id == stored["anchor"]["node"]
     return context.worker_packet(theorem, task=stored["task"], anchor=stored["anchor"], node=node, families=families,
-                                 objective=stored.get("objective"), trim=stored["scope"] == "trim")
+                                 objective=stored.get("objective"), trim=stored["scope"] == "trim",
+                                 golf=is_golf(directory), cards=cards, merge=merge, best=best,
+                                 code_mode=workers_code_mode(directory))
 
 
 def _open_activation(directory: Path, stored: dict, open_child, command_id: str,
@@ -1012,7 +1103,7 @@ def _open_activation(directory: Path, stored: dict, open_child, command_id: str,
                 directory, run_id=stored["run_id"], worker_actor_id=stored["worker_actor_id"],
                 worker_session_id=stored["worker_session_id"], job_id=stored["job_id"],
                 activation_id=activation_id, anchor=stored["anchor"], generation=generation,
-                island=stored["scope"] in _PERSISTENT,
+                model=worker_model(directory), island=stored["scope"] in _TURN_LOOP,
             )
             with run_control.control_lock(directory):
                 _append_ownership(directory, stored, phase="intent", generation=generation,
@@ -1080,7 +1171,7 @@ def _same_anchor(directory: Path, stored: dict, scope: str | None, anchor: objec
         return True
     if scope != stored["scope"]:
         return False
-    resolved = _resolve_anchor(directory, scope or "", anchor)
+    resolved = _resolve_anchor(directory, scope or "", anchor, stored.get("objective"))
     return False if isinstance(resolved, str) else resolved == stored["anchor"]
 
 
@@ -1093,7 +1184,7 @@ def _steer(directory: Path, activation_id: str, command_id: str, message: str) -
         _write_prompt(transport, steer_line(command_id, message))
 
 
-def _steer_job(directory: Path, current: dict, arguments: dict, operation_id: str, task: str) -> dict:
+def _steer_job(directory: Path, current: dict, arguments: dict, operation_id: str, task: str, expect: str = "") -> dict:
     """The orchestrator's message to a running job. Caller holds the control lock."""
     activation_id = current["activation_id"]
 
@@ -1101,7 +1192,7 @@ def _steer_job(directory: Path, current: dict, arguments: dict, operation_id: st
         message = text.render("replies/team.steer_task", task=task)
         _steer(directory, activation_id, f"{operation_id}:steer", message)
         writer.append_ledger({"type": "job_message", "job_id": current["job_id"], "text": task,
-                              "disposition": "sent"})
+                              "disposition": "sent", **({"expect": expect} if expect else {})})
         return []
 
     try:
@@ -1133,6 +1224,7 @@ def _follow_up(
     anchor: object,
     job_id: str,
     open_child,
+    expect: str = "",
 ) -> dict:
     activation_id = uuid.uuid4().hex
 
@@ -1169,7 +1261,7 @@ def _follow_up(
                 return {"ok": True, "operation_id": operation_id, "job_id": job_id, "state": current["state"],
                         "messaged": True, "reused": True}
             if existing is None and current["state"] == "active":
-                return _steer_job(directory, current, arguments, operation_id, task)
+                return _steer_job(directory, current, arguments, operation_id, task, expect)
             if existing is None and (current["state"] in _active_states | {"cancelling"}):
                 return _reject(operation_id, "active", "busy", "replies/delegate.active")
             delegation = {
@@ -1183,12 +1275,13 @@ def _follow_up(
                 "worker_actor_id": source["worker_actor_id"],
                 "task": task,
                 "hypothesis": source.get("hypothesis", source["task"]),
+                **({"expect": expect} if expect else {}),
                 "scope": source["scope"],
                 "anchor": source["anchor"],
                 "objective": source.get("objective"),
                 "tools": list(source["tools"]),
                 # A settled job whose process has not exited yet keeps its slot: queue behind it.
-                "state": "launching" if not current["occupies_slot"] and _can_admit_directly(directory) else "queued",
+                "state": "launching" if not current["occupies_slot"] and _can_admit_directly(directory, source["scope"]) else "queued",
                 "resumed": True,
             }
             applied = run_control._apply_locked(
@@ -1241,12 +1334,17 @@ def delegate(
     anchor: object = None,
     job_id: str | None = None,
     objective: str | None = None,
+    creator: str | None = None,
+    expect: str | None = None,
 ) -> dict:
-    """Accept one hypothesis, or resume its saved session, and return before the worker settles."""
+    """Accept one hypothesis, or resume its saved session, and return before the worker settles. `creator` names the
+    harness when it started the job itself; the orchestrator still owns the job (messages, cancel). `expect` is the
+    effect the orchestrator expects, kept with the hypothesis the idea log records (see ideas.job_table)."""
     if not operation_id or not run_id or not actor_id or not session_id or not isinstance(task, str) or not task:
         return _reject(operation_id, "identity", hint="replies/delegate.identity")
     if objective is not None and (job_id or scope != "island" or objective not in _OBJECTIVES):
         return _reject(operation_id, "objective", hint="replies/delegate.objective")
+    expect = " ".join(expect.split())[: text.numbers()["hyp_expect_chars"]] if isinstance(expect, str) else ""
     if job_id:
         return _follow_up(
             directory,
@@ -1259,15 +1357,19 @@ def delegate(
             anchor=anchor,
             job_id=job_id,
             open_child=open_child,
+            expect=expect,
         )
     if scope == "trim" and anchor is not None:
         return _reject(operation_id, "anchor", hint="replies/delegate.anchor_trim")
-    if scope is None or (anchor is None and scope not in _PERSISTENT):
+    if scope is None or (anchor is None and scope not in (*_PERSISTENT, "merge")):
         return _reject(operation_id, "scope", hint="replies/delegate.scope")
     if scope == "trim":
         best = run_best(directory)
         anchor = None if best is None else {"node": best.id}
-    resolved = _resolve_anchor(directory, "island" if scope == "trim" else scope, anchor)
+    if scope == "merge":
+        resolved = _merge_anchor(directory, anchor)
+    else:
+        resolved = _resolve_anchor(directory, "island" if scope == "trim" else scope, anchor, objective)
     if isinstance(resolved, str):
         key = _ANCHOR_HINTS.get(resolved) or ("anchor_step" if scope == "step" else "anchor_proof")
         return _reject(operation_id, resolved, hint=f"replies/delegate.{key}")
@@ -1294,13 +1396,16 @@ def delegate(
         "worker_actor_id": worker_actor_id,
         "task": task,
         "hypothesis": task,
+        **({"expect": expect} if expect else {}),
         "scope": scope,
         "anchor": resolved,
         "objective": objective,
-        "tools": list(WORKER_TOOLS),
+        "tools": worker_tools(directory),
         "state": "queued",
         "resumed": False,
     }
+    if creator:
+        delegation["creator"] = creator
     if objective is not None:
         best_now = run_best(directory)
         delegation["best_route"] = None if best_now is None else best_now.route
@@ -1313,7 +1418,7 @@ def delegate(
         with run_control.control_lock(directory):
             if run_control._receipt(run_control._control_rows(directory), operation_id) is None and _recovering(directory):
                 return _reject(operation_id, "recovering", "recovery_required", "replies/delegate.recovering")
-            if _can_admit_directly(directory):
+            if _can_admit_directly(directory, scope):
                 delegation["state"] = "launching"
             applied = run_control._apply_locked(
                 directory,
@@ -1395,7 +1500,7 @@ def cancel(
                 writer.append_ledger({
                     "type": "assignment_state", "state": state,
                     "command_id": snapshot["command_id"], "cancel_operation_id": canonical_id,
-                    "occupies_slot": snapshot["occupies_slot"],
+                    "occupies_slot": snapshot["occupies_slot"], "reason": "cancelled",
                 })
                 return []
 
@@ -1697,7 +1802,7 @@ def note_verification(
     return applied
 
 
-CARD_FIELDS = ("focus", "best", "held", "failed", "ideas", "asks")
+CARD_FIELDS = ("focus", "asks")
 
 
 def card_rows(directory: Path) -> list[dict]:
@@ -1717,13 +1822,20 @@ def save_card(
     """Merge sent fields into the actor's card (empty clears one) and append the new version as a ledger row."""
     if not operation_id or not run_id or not actor_id or not session_id or not fields:
         return _reject(operation_id, "identity")
+    limit = text.numbers()["card_field_chars"]
+    for name, value in fields.items():
+        if len(value) > limit:
+            return {**_reject(operation_id, "field_chars"),
+                    "hint": text.render("replies/team.card_field_long", field=name, chars=len(value), limit=limit)}
     previous = current_cards(directory).get(actor_id)
     merged = {**(previous or {}).get("fields", {}), **fields}
-    merged = {name: value for name, value in merged.items() if value}
+    merged = {name: value for name, value in merged.items() if value and name in CARD_FIELDS}
     before = (previous or {}).get("fields", {})
     changed = [name for name in fields if merged.get(name, "") != before.get(name, "")]
+    floor = bool(job_id) and is_cards(directory) and card_claims_floor(merged)
+    unmeasured = unmeasured_constructs(directory, merged) if floor else []
     if not changed:
-        return {"ok": True, "version": (previous or {}).get("version", 0)}
+        return {"ok": True, "version": (previous or {}).get("version", 0), "floor": floor, "unmeasured": unmeasured}
     version = (previous or {}).get("version", 0) + 1
     label = (text.render("replies/team.author_sol") if actor_id == "sol" and not job_id
              else job_labels(directory).get(job_id) or worker_job_labels(directory).get(actor_id) or actor_id)
@@ -1736,7 +1848,114 @@ def save_card(
         lambda ctx: [ctx.append_ledger(row)],
     )
     _wake()
-    return {**applied, "version": version}
+    return {**applied, "version": version, "floor": floor, "unmeasured": unmeasured}
+
+
+# A card "claims a floor" when its focus says the current shape cannot go lower. Detection is a
+# plain phrase match, not a judgment; a negation within 15 characters before the phrase ("not the floor") cancels it.
+_FLOOR_FIELDS = ("focus",)
+_FLOOR_CLAIM = re.compile(
+    r"\b(?:floor|final|converged|plateau(?:ed)?|no further (?:gain|gains|improvement|reduction)"
+    r"|nothing (?:left|more) to (?:gain|cut|lower)|cannot be (?:lowered|improved|reduced)|at (?:its|the) minimum"
+    r"|cannot|can't|impossible)\b"
+    r"|\bcosts?\s*(?:at least|more than|[≥>]=?)\s*\d+",
+    re.I,
+)
+
+
+_NEGATION = re.compile(r"\b(?:not|no|never)\b|n't", re.I)
+
+
+def card_claims_floor(fields: dict) -> bool:
+    for name in _FLOOR_FIELDS:
+        value = str(fields.get(name) or "")
+        for match in _FLOOR_CLAIM.finditer(value):
+            if not _NEGATION.search(value[max(0, match.start() - 15):match.start()]):
+                return True
+    return False
+
+
+_CLAIM_SENTENCES = re.compile(r"(?<=[.!?;])\s+|\n")
+_BACKTICKED = re.compile(r"`([^`]+)`")
+_NAME = re.compile(r"[A-Za-z_][\w'.]*")
+# Without backticks: a dotted name or a snake_case name.
+_BARE_NAME = re.compile(r"\b(?:[A-Za-z]\w*(?:\.[\w']+)+|[a-z]+(?:_[a-z0-9']+)+)\b")
+
+
+def claimed_constructs(fields: dict) -> list[str]:
+    """Names in the sentences of a card that make a floor, cost or `cannot` claim: backticked identifiers, else
+    dotted or snake_case names. Order of appearance, no repeats."""
+    found: list[str] = []
+    for name in _FLOOR_FIELDS:
+        for sentence in _CLAIM_SENTENCES.split(str(fields.get(name) or "")):
+            if not card_claims_floor({"focus": sentence}):
+                continue
+            ticks = [m.group(1) for m in _BACKTICKED.finditer(sentence)]
+            names = [token for tick in ticks for token in _NAME.findall(tick)] or _BARE_NAME.findall(sentence)
+            found += [n for n in names if len(n) >= 3 and n not in found]
+    return found
+
+
+def unmeasured_constructs(directory: Path, fields: dict) -> list[str]:
+    """Claimed constructs (see claimed_constructs) that no saved proof of the run contains: nobody compiled them.
+
+    A name counts as present when its last dotted component occurs as a whole word in any file under proofs/."""
+    names = claimed_constructs(fields)
+    if not names:
+        return []
+    corpus = "\n".join(path.read_text(errors="replace") for path in sorted((directory / "proofs").glob("*.lean")))
+    return [name for name in names
+            if not re.search(rf"(?<![\w'.]){re.escape(name.rsplit('.', 1)[-1])}(?![\w'])", corpus)]
+
+
+def card_floor_text(unmeasured: list[str]) -> str:
+    """The worker's push after a floor claim; names the claimed constructs no compiled proof contains."""
+    body = text.render("replies/team.card_floor")
+    if not unmeasured:
+        return body
+    return f"{body} " + text.render("replies/team.card_unmeasured", names=", ".join(f"`{n}`" for n in unmeasured))
+
+
+def open_requests(directory: Path) -> list[dict]:
+    """Worker cards of a golf run the orchestrator has not yet acted on: an `asks` field, or a floor claim.
+
+    Each is `{job, version, ask, floor}`. A request is handled once a new job was delegated after the card was
+    saved, or the orchestrator's own latest card (saved after it) names the job in `focus` (a decline)."""
+    if not is_golf(directory):
+        return []
+    labels = job_labels(directory)
+    started = [row["ts"] for row in _delegations(directory)
+               if row.get("job_id") and _job_rows(directory, row["job_id"])[0] is row]
+    mine = current_cards(directory).get("sol")
+    found = []
+    for row in current_cards(directory).values():
+        label = labels.get(row.get("job_id"))
+        fields = row["fields"]
+        ask, floor = fields.get("asks"), is_cards(directory) and card_claims_floor(fields)
+        if not label or not (ask or floor):
+            continue
+        saved = float(row.get("ts", 0.0))
+        declined = mine is not None and float(mine.get("ts", 0.0)) > saved and any(
+            label in str(mine["fields"].get("focus") or ""))
+        if declined or any(ts > saved for ts in started):
+            continue
+        found.append({"job": label, "version": row["version"], "ask": ask, "floor": floor,
+                      "job_id": row["job_id"], "unmeasured": unmeasured_constructs(directory, fields) if floor else []})
+    return found
+
+
+def open_ask(directory: Path, job_id: str) -> str | None:
+    """The orchestrator's newest message to a running job that its card has not answered, as one line of text.
+    A card version saved after the message, with a field changed, answers it; a newer message replaces it."""
+    ask = None
+    for row in _history(directory):
+        if row.get("job_id") != job_id:
+            continue
+        if row.get("type") == "job_message" and row.get("disposition") == "sent":
+            ask = " ".join(str(row.get("text", "")).split()) or None
+        elif row.get("type") == "card" and ask is not None and row.get("changed"):
+            ask = None
+    return ask
 
 
 def node_author_job(node) -> str | None:
@@ -1744,10 +1963,26 @@ def node_author_job(node) -> str | None:
     return node.attempts[0].get("job_id") if node.attempts else None
 
 
+def _best_of(nodes) -> object:
+    scored = [node for node in nodes if node.verified and node.score is not None]
+    return max(scored, key=lambda node: node.score) if scored else None
+
+
 def run_best(directory: Path):
     """The run's best verified scored node, or None."""
-    scored = [node for node in proof_nodes(directory).values() if node.verified and node.score is not None]
-    return max(scored, key=lambda node: node.score) if scored else None
+    return _best_of(proof_nodes(directory).values())
+
+
+def heartbeat_limit(top) -> float | None:
+    """The most heartbeats a token island's proof may spend and still count: `token_island_heartbeat_ceiling` times
+    the run best's. None when the run has no best or the best has no measured heartbeats."""
+    if top is None or top.heartbeats is None:
+        return None
+    return text.numbers()["token_island_heartbeat_ceiling"] * top.heartbeats
+
+
+def within_limit(node, limit: float | None) -> bool:
+    return limit is None or (node.heartbeats is not None and node.heartbeats <= limit)
 
 
 def best_author(directory: Path, node) -> str:
@@ -1763,9 +1998,10 @@ def card_comparison(directory: Path, row: dict) -> str | None:
         return None
     top = run_best(directory)
     objective = _job_original(directory, row["job_id"]).get("objective")
+    limit = heartbeat_limit(top) if objective == "tokens" else None
     own = [node for node in proof_nodes(directory).values()
            if node.score is not None and node_author_job(node) == row["job_id"]
-           and (objective is None or getattr(node, objective) is not None)]
+           and (objective is None or getattr(node, objective) is not None) and within_limit(node, limit)]
     if top is None or not own:
         return None
     mine = min(own, key=lambda node: getattr(node, objective)) if objective else max(own, key=lambda node: node.score)
@@ -1809,13 +2045,20 @@ def island_status(directory: Path, job_id: str) -> dict | None:
     `score` and `node` are the best of those nodes, `closed` their count. `route` is the route of that best node,
     or of its first closed node when none scored. None when the job has no closed node of its own yet.
     An axis island (objective tokens or heartbeats) takes its best as the node with the fewest of that measure,
-    ignoring score, and also returns `tokens` and `heartbeats` of that node."""
-    own = [node for node in proof_nodes(directory).values() if _closed(node) and node_author_job(node) == job_id]
+    ignoring score, but only among nodes that compile on every toolchain version (the main best's rule), and also returns `tokens` and `heartbeats` of that node.
+    A token island's nodes count only within the heartbeat ceiling (see heartbeat_limit)."""
+    everything = proof_nodes(directory)
+    own = [node for node in everything.values() if _closed(node) and node_author_job(node) == job_id]
     if not own:
         return None
     objective = _job_original(directory, job_id).get("objective")
     if objective is not None:
-        measured = [node for node in own if getattr(node, objective) is not None]
+        total = len((events(directory) or [{}])[0].get("versions") or [1])
+        measured = [node for node in own if getattr(node, objective) is not None
+                    and len(node.versions) >= total and all(node.versions.values())]
+        if objective == "tokens":
+            limit = heartbeat_limit(_best_of(everything.values()))
+            measured = [node for node in measured if within_limit(node, limit)]
         top = min(measured, key=lambda node: getattr(node, objective)) if measured else None
         return {"route": (top or own[0]).route, "node": top.id if top else None,
                 "score": top.score if top else None, "closed": len(own),
@@ -1890,9 +2133,10 @@ def island_turn(directory: Path, job_id: str, activation_id: str) -> dict:
     top = run_best(directory)
     status = island_status(directory, job_id)
     best = (None if top is None else top.score) if trim else _merit(status, objective)
+    merge = original.get("scope") == "merge"
     rows = [row for row in events(directory) if row.get("type") == "island_turn" and row.get("job_id") == job_id]
     previous_route = rows[-1].get("best_route") if rows else original.get("best_route")
-    new = {"event_id": uuid.uuid4().hex, "type": "island_turn", "job_id": job_id,
+    new = {"event_id": uuid.uuid4().hex, "type": "island_turn", "job_id": job_id, "scope": original.get("scope"),
            "activation_id": activation_id, "best": best, "best_route": None if top is None else top.route}
     streak = _stale_streak([*rows, new])
     spend = run_control.read_state(directory)
@@ -1901,21 +2145,428 @@ def island_turn(directory: Path, job_id: str, activation_id: str) -> dict:
         "run_stopped" if spend["stopped"]
         else "cancelled" if snapshot is None or snapshot["state"] not in ("active", "launching")
         else "stale" if not trim and streak >= limits["island_stale_turns"]
+        else _merge_end(directory, job_id) if merge
         else None
     )
     _append(directory, {**new, "stale": streak, "stop": reason})
     if reason is not None:
         return {"ok": True, "continue": False, "reason": reason}
-    if trim:
+    if trim or merge:
         shown = (text.render("replies/team.island_best", node=top.id, score=round(top.score, 2))
                  if top is not None else text.render("replies/team.island_none"))
-        return {"ok": True, "continue": True, "text": text.render("replies/team.trim_continue", best=shown)}
+        key = "replies/team.trim_continue" if trim else "replies/team.merge_continue"
+        return {"ok": True, "continue": True, "text": text.render(key, best=shown)}
     key = {"tokens": "island_continue_tokens", "heartbeats": "island_continue_heartbeats"}.get(objective, "island_continue")
     message = text.render(f"replies/team.{key}", best=_shown_best(status, objective))
     if objective is not None and top is not None and top.route != previous_route:
         message += "\n" + text.render("replies/team.island_new_structure", node=top.id,
                                        tokens=top.tokens, heartbeats=top.heartbeats)
+    card = next((row for row in current_cards(directory).values() if row.get("job_id") == job_id), None)
+    if card is not None and is_cards(directory) and card_claims_floor(card["fields"]):
+        message += "\n" + card_floor_text(unmeasured_constructs(directory, card["fields"]))
     return {"ok": True, "continue": True, "text": message}
+
+
+def _saved_times(directory: Path) -> dict[str, float]:
+    """Proof id to the time its first candidate or probe was saved (see reply._first_saved_times)."""
+    from arena import reply
+
+    return reply._first_saved_times(directory)
+
+
+def _first_delegations(directory: Path) -> dict[str, dict]:
+    """Job id to its first delegation row: scope, anchor and start time."""
+    first: dict[str, dict] = {}
+    for row in _delegations(directory):
+        if row.get("job_id"):
+            first.setdefault(row["job_id"], row)
+    return first
+
+
+def merge_defaults(directory: Path) -> list[str]:
+    """The run best, then each other job's newest closed node that is not the best, in job order. The harness's pick."""
+    best = run_best(directory)
+    saved = _saved_times(directory)
+    order = list(job_labels(directory))
+    newest: dict[str, object] = {}
+    for node in proof_nodes(directory).values():
+        job = node_author_job(node)
+        if job is None or not _closed(node) or (best is not None and node.id == best.id):
+            continue
+        held = newest.get(job)
+        if held is None or saved.get(node.proof_id, 0.0) > saved.get(held.proof_id, 0.0):
+            newest[job] = node
+    picks = [] if best is None else [best.id]
+    picks += [node.id for job, node in sorted(newest.items(), key=lambda pair: order.index(pair[0]))]
+    return picks
+
+
+def _merge_anchor(directory: Path, anchor: object) -> dict | str:
+    """A merge job's chosen nodes, each resolved and frozen like a proof anchor. The first is the base.
+
+    Without an anchor the harness picks them (merge_defaults). Returns a reason key when the choice is not usable."""
+    if anchor is None:
+        ids = merge_defaults(directory)
+    elif isinstance(anchor, dict) and set(anchor) == {"nodes"} and isinstance(anchor["nodes"], list):
+        ids = anchor["nodes"]
+    else:
+        return "merge"
+    if len(ids) < 2:
+        return "merge"
+    if not all(isinstance(item, str) and item for item in ids):
+        return "node"
+    resolved = [_resolve_anchor(directory, "proof", {"node": item}) for item in ids]
+    if any(isinstance(item, str) for item in resolved):
+        return "node"
+    nodes = [item["node"] for item in resolved]
+    if len(set(nodes)) != len(nodes):
+        return "merge"
+    return {"node": nodes[0], "nodes": nodes, "resolved": resolved}
+
+
+def _merge_lines(directory: Path, anchor: dict) -> list[str]:
+    """The merge packet's node list: the base (run best) first, then each chosen node with its measures, its owner's
+    focus and asks card fields, and its diff against the base (the read view diff)."""
+    from arena import reply
+    from arena.tools import diff_lines
+
+    nodes = {node.id: node for node in proof_nodes(directory).values()}
+    labels = job_labels(directory)
+    cards = {row["job_id"]: row["fields"] for row in current_cards(directory).values() if row.get("job_id")}
+    base = nodes[anchor["node"]]
+    limit = text.numbers()["merge_diff_lines"]
+    lines: list[str] = []
+    for node_id in anchor["nodes"]:
+        node = nodes[node_id]
+        owner = node_author_job(node)
+        owner_label = labels.get(owner) or text.render("replies/team.author_sol")
+        lines.append(text.render(
+            "packet/sections.fixed.merge_node", node=node.id,
+            score=reply.shown(None if node.score is None else round(node.score, 2)),
+            tokens=reply.shown(node.tokens), heartbeats=reply.shown(node.heartbeats), owner=owner_label,
+        ))
+        fields = cards.get(owner) or {}
+        shown = [f"{name}: {' '.join(fields[name].split())}" for name in CARD_FIELDS if fields.get(name)]
+        if shown:
+            lines.append(text.render("packet/sections.fixed.merge_card", owner=owner_label, fields=" | ".join(shown)))
+        if node.id != base.id:
+            lines.append(text.render("packet/sections.fixed.merge_diff", base=base.id))
+            lines += diff_lines(base, node)[:limit]
+    return lines
+
+
+def _merge_end(directory: Path, job_id: str) -> str | None:
+    """Why a merge job ends: its closed nodes reached merge_max_compiles, or its last merge_stale_compiles closed nodes
+    each failed to beat the run best as it stood when that node was saved. None while it continues."""
+    limits = text.numbers()
+    saved = _saved_times(directory)
+    nodes = list(proof_nodes(directory).values())
+    own = sorted((node for node in nodes if _closed(node) and node_author_job(node) == job_id),
+                 key=lambda node: saved.get(node.proof_id, 0.0))
+    if len(own) >= limits["merge_max_compiles"]:
+        return "compile_cap"
+    scored = [node for node in nodes if node.verified and node.score is not None]
+
+    def beat(node) -> bool:
+        if node.score is None:
+            return False
+        earlier = [item.score for item in scored
+                   if item.id != node.id and saved.get(item.proof_id, 0.0) < saved.get(node.proof_id, 0.0)]
+        return not earlier or node.score > max(earlier) + 1e-9
+
+    last = own[-limits["merge_stale_compiles"]:]
+    if len(last) == limits["merge_stale_compiles"] and not any(beat(node) for node in last):
+        return "not_beating"
+    return None
+
+
+def merge_ready(directory: Path) -> list[str]:
+    """Node ids, newest closed node of each job, when two or more jobs saved one since the last merge job began (or
+    since the run began) and no merge job runs. Empty otherwise."""
+    first = _first_delegations(directory)
+    merges = {job: row for job, row in first.items() if row.get("scope") == "merge"}
+    if any((_job_snapshot(directory, job) or {}).get("state") in _live_states for job in merges):
+        return []
+    events_ = events(directory)
+    run_started = float((events_[0] if events_ else {}).get("ts", 0.0))
+    since = max((float(row.get("ts", 0.0)) for row in merges.values()), default=run_started)
+    saved = _saved_times(directory)
+    newest: dict[str, object] = {}
+    for node in proof_nodes(directory).values():
+        job = node_author_job(node)
+        if job is None or not _closed(node) or saved.get(node.proof_id, 0.0) <= since:
+            continue
+        held = newest.get(job)
+        if held is None or saved[node.proof_id] > saved.get(held.proof_id, 0.0):
+            newest[job] = node
+    if len(newest) < 2:
+        return []
+    return [node.id for node in sorted(newest.values(), key=lambda node: saved[node.proof_id])]
+
+
+def _lineage(nodes: dict, node) -> set[str]:
+    """Proof ids of `node` and every ancestor named by the edges that built it."""
+    found: set[str] = set()
+    pending = [node.proof_id]
+    while pending:
+        proof_id = pending.pop()
+        if proof_id not in found:
+            found.add(proof_id)
+            held = nodes.get(proof_id)
+            pending += (getattr(held, "edge", None) or {}).get("from") or []
+    return found
+
+
+def _merged_nodes(first: dict[str, dict], merges: set[str]) -> set[str]:
+    """Node ids named by any earlier merge job."""
+    return {node for job in merges for node in ((first[job].get("anchor") or {}).get("nodes") or [])}
+
+
+def _record_gap(node, other, objective: str | None) -> float:
+    """How far `node` is ahead of `other` on the objective's measure, in the unit its margin is set in: tokens,
+    percent of `other`'s heartbeats, or score points. Negative or 0 when it is not ahead; 0 when unmeasured."""
+    if objective == "tokens":
+        return other.tokens - node.tokens if node.tokens is not None and other.tokens is not None else 0
+    if objective == "heartbeats":
+        if node.heartbeats is None or not other.heartbeats:
+            return 0
+        return 100.0 * (other.heartbeats - node.heartbeats) / other.heartbeats
+    return node.score - other.score if node.score is not None and other.score is not None else 0
+
+
+def _margin(objective: str | None) -> float | None:
+    """The lead on its own measure that makes an axis island's record clear (numbers file); None for other jobs."""
+    return {"tokens": text.numbers()["merge_record_tokens"],
+            "heartbeats": text.numbers()["merge_record_hb_pct"]}.get(objective)
+
+
+def merge_records(directory: Path) -> list[dict]:
+    """Each non-merge job's record node, outside the run best's lineage and not a copy of its text: a token island's fewest-token node within the
+    heartbeat ceiling, a heartbeat island's fewest-heartbeat node, any other job's top-score node other than the run
+    best. An axis island's record counts only when it beats the run best on its measure. Closed and compiled on every
+    version preferred (a job's unverified closed nodes are used only when it has no verified one). Each is
+    `{node, job, objective, gap, margin}`: `gap` is the lead over the run best in the margin's unit (see _margin) and
+    `margin` whether that lead is clear. Oldest saved first."""
+    best = run_best(directory)
+    if best is None:
+        return []
+    merges = {job for job, row in _first_delegations(directory).items() if row.get("scope") == "merge"}
+    saved = _saved_times(directory)
+    nodes = proof_nodes(directory)
+    lineage = _lineage(nodes, best)
+    ceiling = heartbeat_limit(best)
+    jobs: dict[str, list] = {}
+    for node in nodes.values():
+        job = node_author_job(node)
+        if job is not None and job not in merges and _closed(node) and node.proof_id not in lineage \
+                and node.proof_id != best.proof_id and node.proof_text.split() != best.proof_text.split():
+            jobs.setdefault(job, []).append(node)
+    found = []
+    for job, own in jobs.items():
+        objective = _job_original(directory, job).get("objective")
+        pool = [node for node in own if node.verified] or own
+        if objective == "tokens":
+            pool = [node for node in pool if node.tokens is not None and within_limit(node, ceiling)]
+        elif objective == "heartbeats":
+            pool = [node for node in pool if node.heartbeats is not None]
+        else:
+            pool = [node for node in pool if node.score is not None]
+        if not pool:
+            continue
+        pick = (min(pool, key=lambda node: (getattr(node, objective), -(node.score or 0.0)))
+                if objective in _OBJECTIVES else max(pool, key=lambda node: node.score))
+        gap = _record_gap(pick, best, objective)
+        if objective in _OBJECTIVES and gap <= 0:
+            continue
+        need = _margin(objective)
+        found.append({"node": pick, "job": job, "objective": objective, "gap": gap,
+                      "margin": need is not None and gap >= need})
+    return sorted(found, key=lambda item: saved.get(item["node"].proof_id, 0.0))
+
+
+def _merge_auto_nodes(directory: Path) -> list[str]:
+    """The nodes the harness starts a merge job on, run best first, or []. No merge job is queued or running. The nodes
+    are the run best and the jobs' record nodes (see merge_records). A record is new when no earlier merge job used its
+    node and, when one used an earlier node of the same job, it leads that node by the margin as well. The first merge
+    job needs a record from a job other than the best's author; a new record that leads the run best by a clear
+    margin starts a merge job at once; otherwise `merge_auto_new_nodes` new records are needed after an earlier merge
+    job, so a merge job that ended without a gain is not restarted."""
+    first = _first_delegations(directory)
+    merges = {job for job, row in first.items() if row.get("scope") == "merge"}
+    if any((_job_snapshot(directory, job) or {}).get("state") in _live_states for job in merges):
+        return []
+    best = run_best(directory)
+    records = merge_records(directory)
+    if best is None or not records:
+        return []
+    used = _merged_nodes(first, merges)
+    by_id = {node.id: node for node in proof_nodes(directory).values()}
+
+    def new(item) -> bool:
+        if item["node"].id in used:
+            return False
+        for node_id in used:
+            earlier = by_id.get(node_id)
+            if earlier is None or node_author_job(earlier) != item["job"]:
+                continue
+            need = _margin(item["objective"])
+            lead = _record_gap(item["node"], earlier, item["objective"])
+            if (lead < need) if need is not None else (lead <= 1e-9):
+                return False
+        return True
+
+    fresh = [item for item in records if new(item)]
+    if not fresh:
+        return []
+    clear = any(item["margin"] for item in fresh)
+    others = any(item["job"] != node_author_job(best) for item in fresh)
+    if not (clear or (len(fresh) >= text.numbers()["merge_auto_new_nodes"] if merges else others)):
+        return []
+    return [best.id, *(item["node"].id for item in records)]
+
+
+def _merge_auto_task(directory: Path, ids: list[str]) -> str:
+    """The merge worker's task: the fixed text, the nodes with their prices, and the per-step price comparison."""
+    from arena import merge_recipe
+
+    task = text.render("replies/team.merge_auto_task", nodes=", ".join(ids))
+    try:
+        extra = merge_recipe.lines(directory, ids)
+    except (OSError, ValueError, KeyError):
+        extra = []
+    return "\n".join([task, *extra])
+
+
+def start_merge(directory: Path, open_child) -> dict | None:
+    """Start the merge job itself when its nodes are ready and the merge slot is free (see _merge_auto_nodes); the
+    orchestrator owns the job like one it delegated. The receipt, or None when nothing starts."""
+    if _run_status(directory) != "running":
+        return None
+    ids = _merge_auto_nodes(directory)
+    if len(ids) < 2 or not _slot_open(directory, "merge"):
+        return None
+    count = sum(1 for row in _first_delegations(directory).values() if row.get("scope") == "merge")
+    return delegate(
+        directory, operation_id=f"harness-merge-{count + 1}", run_id=directory.name, actor_id="sol",
+        session_id=directory.name, task=_merge_auto_task(directory, ids),
+        open_child=open_child, scope="merge", anchor={"nodes": ids}, creator="harness",
+    )
+
+
+def _open_track_jobs(directory: Path) -> tuple[set[str], bool]:
+    """Operation ids of the harness's open-track jobs, and whether the orchestrator has delegated on its own."""
+    ours = {row.get("operation_id") for row in _first_delegations(directory).values() if row.get("creator") == "harness"}
+    own = any(row.get("creator") != "harness" for row in _delegations(directory))
+    return ours, own
+
+
+def start_open_track(directory: Path, open_child) -> list[dict]:
+    """Under --open-track, fill the free worker slots itself once the orchestrator has delegated nothing for
+    `open_track_auto_after_seconds`: a tokens island, a heartbeats island, then one step job on each of the run
+    best's costliest steps. Each job starts at most once per run (`harness-open-<kind>` operation ids). Receipts."""
+    if not is_open_track(directory) or _run_status(directory) != "running":
+        return []
+    first = next(iter(events(directory)), None)
+    started = (first or {}).get("ts")
+    if not isinstance(started, (int, float)) or time.time() - started < text.numbers()["open_track_auto_after_seconds"]:
+        return []
+    ours, own = _open_track_jobs(directory)
+    if own:
+        return []
+    receipts: list[dict] = []
+
+    def start(kind: str, task: str, **extra) -> bool:
+        if f"harness-open-{kind}" in ours:
+            return True
+        if not _slot_open(directory, extra.get("scope")):
+            return False
+        receipts.append(delegate(
+            directory, operation_id=f"harness-open-{kind}", run_id=directory.name, actor_id="sol",
+            session_id=directory.name, task=task, open_child=open_child, creator="harness", **extra))
+        ours.add(f"harness-open-{kind}")
+        return True
+
+    island = text.render("replies/team.open_track_island_task")
+    for objective in ("tokens", "heartbeats"):
+        if not start(objective, island, scope="island", objective=objective):
+            return receipts
+    best = run_best(directory)
+    if best is None:
+        return receipts
+    from arena import campaign
+
+    try:
+        rows = campaign.step_costs(directory, best.proof_id)
+    except (OSError, ValueError, KeyError):
+        return receipts
+    index = {step.id: number for number, step in enumerate(best.steps, 1)}
+    for row in rows:
+        number = index.get(row["step"])
+        if number is None:
+            continue
+        task = text.render("replies/team.open_track_step_task", step=row["step"], node=best.id)
+        if not start(f"step-{best.id}-{number}", task, scope="step", anchor={"node": best.id, "steps": [number, number]}):
+            break
+    return receipts
+
+
+def token_short(directory: Path) -> list[dict]:
+    """Token island nodes that compile (the primary version is enough), have at least `token_short_min_saved` fewer tokens
+    than the run best and heartbeats
+    within the token island's ceiling, with no running heartbeat island anchored on them. Each is
+    `{node, proof_id, saved, best, tokens, heartbeats}`, shortest first."""
+    nodes = proof_nodes(directory)
+    top = _best_of(nodes.values())
+    if top is None or top.tokens is None:
+        return []
+    limit = heartbeat_limit(top)
+    anchored = set()
+    token_jobs = set()
+    for job in {row["job_id"] for row in _delegations(directory) if row.get("job_id")}:
+        rows = _job_rows(directory, job)
+        if rows[0].get("objective") == "tokens":
+            token_jobs.add(job)
+        if rows[0].get("objective") == "heartbeats" and (_job_snapshot(directory, job) or {}).get("state") in _live_states:
+            anchored.add((rows[-1].get("anchor") or {}).get("node"))
+    found = [node for node in nodes.values()
+             if _closed(node) and node_author_job(node) in token_jobs and node.tokens is not None
+             and top.tokens - node.tokens >= text.numbers()["token_short_min_saved"]
+             and within_limit(node, limit) and node.id not in anchored]
+    return [{"node": node.id, "proof_id": node.proof_id, "saved": top.tokens - node.tokens, "best": top.tokens,
+             "tokens": node.tokens, "heartbeats": node.heartbeats}
+            for node in sorted(found, key=lambda node: node.tokens)]
+
+
+def _job_end_reason(directory: Path, job_id: str) -> str | None:
+    """Why a job ended without an island_turn stop: `run_stopped` or `cancelled`; None while it is still open.
+    A queued job the run stopped never starts, so it ends as run_stopped too."""
+    snapshot = _job_snapshot(directory, job_id)
+    if snapshot is None:
+        return None
+    stopped = any(row.get("kind") == "run_stop" for row in run_control._control_rows(directory))
+    if snapshot["state"] == "queued" and stopped:
+        return "run_stopped"
+    if snapshot["state"] != "cancelled":
+        return None
+    activations = {row["activation_id"] for row in _job_rows(directory, job_id)}
+    reasons = {row.get("reason") for row in _states(directory)
+               if row.get("activation_id") in activations and row.get("state") == "cancelled"}
+    return "run_stopped" if "run_stopped" in reasons else "cancelled"
+
+
+def merge_jobs(directory: Path) -> list[dict]:
+    """Merge jobs for a dashboard: `job_id`, `label`, the chosen `nodes` (base first), the job `state` and its `end`
+    reason: the last island_turn stop, else run_stopped or cancelled, None while open."""
+    labels = job_labels(directory)
+    ends: dict[str, str] = {}
+    for row in events(directory):
+        if row.get("type") == "island_turn" and row.get("stop"):
+            ends[row["job_id"]] = row["stop"]
+    return [{"job_id": job, "label": labels.get(job), "nodes": (row.get("anchor") or {}).get("nodes", []),
+             "creator": row.get("creator"),
+             "state": (_job_snapshot(directory, job) or {}).get("state"),
+             "end": ends.get(job) or _job_end_reason(directory, job)}
+            for job, row in _first_delegations(directory).items() if row.get("scope") == "merge"]
 
 
 def idle_slots(directory: Path) -> int:
@@ -1924,7 +2575,14 @@ def idle_slots(directory: Path) -> int:
     started = (first or {}).get("ts")
     if not isinstance(started, (int, float)) or time.time() - started < text.numbers()["idle_note_after_minutes"] * 60:
         return 0
-    return max(0, _MODEL_SLOTS - _slot_count(directory))
+    return max(0, slot_limit(directory) - _slot_count(directory))
+
+
+def open_track_idle(directory: Path) -> int:
+    """Free worker slots while no delegate job has ever been started in this run, else 0 (see team_reply.notices)."""
+    if _delegations(directory):
+        return 0
+    return max(0, slot_limit(directory) - _slot_count(directory))
 
 
 def ended_islands(directory: Path) -> list[str]:

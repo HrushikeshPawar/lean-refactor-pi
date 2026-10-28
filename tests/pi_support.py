@@ -36,7 +36,7 @@ class FakeRun:
         env: dict | None = None,
         run_id: str | None = None,
         timeout: int = 240,
-        model: str = "deepseek-v4.1-flash",
+        model: str = "deepseek-v4.1-flash-or",  # same prices, no peak window: the provider is fake, so the clock must not matter
         langfuse: bool = False,
         session: bool = False,
         theorem: str = NAME,
@@ -58,6 +58,8 @@ class FakeRun:
             "run",
             "--model",
             model,
+            "--worker-model",
+            model,
             "--theorem",
             theorem,
             "--run-id",
@@ -71,7 +73,14 @@ class FakeRun:
             *([] if session else ["--no-lean-session"]),
             *extra,
         ]
-        self.env = {**os.environ, "ARENA_FAKE_SCRIPT": str(self.script), "ARENA_FAKE_LOG": str(self.log), **(env or {})}
+        # Pi wants a key for the registered openrouter-pin provider at startup; the fake never sends it anywhere.
+        self.env = {
+            **os.environ,
+            "OPENROUTER_API_KEY": "offline-test",
+            "ARENA_FAKE_SCRIPT": str(self.script),
+            "ARENA_FAKE_LOG": str(self.log),
+            **(env or {}),
+        }
         # A session run gets a Lean service of its own, stopped by cleanup(): the shared one would linger after
         # the test, and stopping that one could kill a live run's Lean.
         self.service: Path | None = None

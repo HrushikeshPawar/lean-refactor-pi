@@ -45,13 +45,25 @@ memory_library_lines: 15
 memory_read_entries: 30
 memory_recovery_entries: 8
 budget:
-  static_words: 860
+  # 920: the compile tool takes move and when (each says it is written for an actor who cannot see the proof).
+  static_words: 920
   # 870: the team paragraph adds Sol's default stance (keep hill climbing) and a per-role guide (r12b analysis).
   # 920: keep every slot busy, refill ended islands, no best is final, combine axis extremes (r14 stall analysis).
-  packet_words: 920
+  # 1040: the plan paragraph (ordered steps, one reshape and one merge step, re-plan after each best) and merge jobs.
+  # 1080: a merge job's extra slot and the measured-or-estimated wording of the plan paragraph.
+  # 1110: the token island is judged within a heartbeat ceiling and harvested through a heartbeat island.
+  # 1150: short card fields (only what is new or still true) and independent tool calls in one turn.
+  # 1160: the plan paragraph gives way to the idea log paragraph (what the harness shares, citing log ids, compact writing).
+  # 1170: compact writing joins items with hyphens and writes changes as saved or added.
+  # 1220: guide a job the digest reports as stalled before the orchestrator's own next compile; the harness starts the merge job.
+  # 1330: missions are stated as hypotheses with an expected effect; the digest reports hypothesis outcomes and the board of costly steps.
+  packet_words: 1330
   # 215: the worker packet explains the card (what to write, what arrives in replies).
-  worker_words: 215
-  reply_words: 40
+  # 240: read a definition's source before using it instead of reconstructing it (GLM trace analysis 2026-10-23).
+  # 260: short card fields, only what is new or still true.
+  # 290: the worker packet names the ideas tool and the attempt log the harness shares (idea log).
+  worker_words: 290
+  reply_words: 60
   # Continuation nudges are sent only after a turn with no tool call, a few times a run.
   nudge_words: 60
   # The island packet section and its family lines exist only for island workers; they are not in the shared worker packet.
@@ -73,5 +85,93 @@ untried_step_min_pts: 0.5
 # 0.5 never fired in run r11 until its last 2 minutes: the best gained about 0.5 per 10 minutes from 1-3 token trims alone.
 plateau_points: 1.0
 plateau_minutes: 10
-# A worker is reminded to update its card about its new best nodes at most once per this many minutes.
-card_stale_minutes: 5
+# A card field is at most this many characters; longer is rejected (earlier versions keep the history).
+card_field_chars: 500
+# A search map is sent again only when its step table changed: a step added or dropped, or a step's points at stake moved by this much.
+map_resend_points: 1
+# A merge job ends after this many closed nodes of its own, or when its last merge_stale_compiles closed nodes all
+# failed to beat the run best as it stood when each was saved.
+merge_max_compiles: 8
+merge_stale_compiles: 4
+# A merge packet shows at most this many diff lines per node.
+merge_diff_lines: 120
+# A worker is told to test its drafts with compile after this many tool calls without a compile.
+compile_nudge_calls: 4
+# A token island's best counts only proofs whose heartbeats are at most this multiple of the run best's.
+token_island_heartbeat_ceiling: 2
+# A worker's per-turn reminder of an open orchestrator message shows at most this many characters of it.
+open_ask_line_chars: 200
+# An open orchestrator ask shows at most this many characters of its text in the jobs view.
+open_ask_chars: 80
+# A worker node is announced as shorter (token_short) only when it saves at least this many tokens on the run best:
+# smaller savings are the trim job's own variants.
+token_short_min_saved: 10
+# The token_short notice names this many of the shorter node's costliest steps.
+token_short_steps: 3
+# The attempt log (arena/ideas.py): a move or when field is cut to this many characters.
+idea_field_chars: 80
+# A changed step's before and after snippet is shown only when both sides are at most this many characters.
+idea_snippet_chars: 48
+# An island is sent another actor's win when it saves at least this many tokens or this many heartbeats.
+idea_win_tokens: 5
+idea_win_heartbeats: 100
+# A change that failed this many times with no win is a dead end.
+idea_dead_failures: 3
+# At most this many attempt log lines reach an actor in one turn, the "+N more" line included.
+idea_push_lines: 3
+# The orchestrator's digest shows at most this many dead end lines per turn.
+idea_digest_lines: 4
+# It also shows at most this many hypothesis lines per turn (one per hypothesis whose measurements changed).
+hyp_digest_lines: 3
+# A hypothesis (a delegation or a message to a running job) shows its task cut to this many characters; the
+# orchestrator's expected effect is cut to hyp_expect_chars.
+hyp_text_chars: 32
+hyp_expect_chars: 60
+# A hypothesis with this many settled attempts and no gain is refuted.
+hyp_refuted_tries: 3
+# The board (ideas with nothing sent) lists this many of the run best's costliest steps.
+board_steps: 8
+# The digest names up to board_digest_steps untried steps among the board_digest_rank costliest, when the first changes.
+board_digest_rank: 3
+board_digest_steps: 2
+# The ideas tool lists at most this many changes, each with at most this many attempt ids.
+idea_query_rows: 8
+idea_query_ids: 4
+# A worker job whose last this many settled attempts all changed the same step with no gain is sent one line naming
+# the step and the costliest other steps of its base node; the orchestrator's digest says it once too.
+stall_same_step: 5
+# That line names this many of the base node's costliest other steps.
+stall_next_steps: 2
+# The harness starts the merge job itself (arena/orchestration.py start_merge) when two jobs have new closed nodes and the
+# merge slot is free. It checks this often (seconds).
+merge_auto_poll_seconds: 15
+# After a merge job has ended, another starts only when at least this many new record nodes exist (see merge_record_tokens
+# below for the exception: one clear record).
+merge_auto_new_nodes: 3
+# A job's record node (a token island's fewest tokens, a heartbeat island's fewest heartbeats) that leads the run best on
+# that measure by at least this much is enough to start a merge job when the merge slot is free (arena/orchestration.py
+# _merge_auto_nodes). A later record of the same job must lead the node already merged by the same margin to count as new.
+merge_record_tokens: 5
+# The heartbeat lead is a percent of the run best's heartbeats.
+merge_record_hb_pct: 3
+# The merge task lists, for each record node set against the run best, at most this many steps with a real price difference.
+merge_recipe_steps: 6
+# A step counts as a real difference when its tokens differ by at least this many, or its heartbeats by at least this
+# percent of the run best's heartbeats.
+merge_recipe_min_tokens: 2
+merge_recipe_min_hb_pct: 0.5
+# --open-track: the orchestrator is told of idle worker slots after this many of its tool calls, then every open_track_idle_every calls, until a job has been delegated.
+open_track_idle_first_call: 2
+open_track_idle_every: 3
+# --open-track: when the orchestrator has delegated nothing this many seconds into the run, the harness starts worker jobs itself (arena/orchestration.py start_open_track).
+open_track_auto_after_seconds: 90
+# --code-mode: the run tool. At most this many inner tool calls per snippet; the next call fails with the call_cap text.
+code_mode_max_calls: 24
+# Inner calls in flight at once; extra calls wait in order.
+code_mode_parallel: 3
+# Wall time for one snippet; on expiry in-flight calls are aborted.
+code_mode_seconds: 900
+# The vm timeout for a snippet's synchronous code.
+code_mode_sync_ms: 2000
+# The most output characters the model sees from one snippet; longer output is cut.
+code_mode_output_chars: 8000

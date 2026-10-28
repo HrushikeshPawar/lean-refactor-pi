@@ -7,7 +7,9 @@ from codecs import getincrementaldecoder
 from pathlib import Path
 
 WORKER_MODEL = "deepseek-v4.1-flash"
-WORKER_TOOLS = ("compile", "goal", "search", "read", "scratch", "card")
+WORKER_TOOLS = ("compile", "goal", "search", "read", "scratch", "card", "ideas")
+CARDS_TOOL = "patterns"  # added to the worker tools only in a run started with --cards
+CODE_TOOL = "run"  # added to the worker tools only in a run started with --code-mode workers or all
 
 
 class FrameReader:
@@ -85,7 +87,9 @@ def worker_launch(
         raise ValueError("worker launch requires a saved theorem")
     root = Path(__file__).resolve().parents[1]
     session_dir = directory / "sessions" / worker_session_id
-    tools = ",".join(WORKER_TOOLS)
+    cards = bool(run_config.get("cards"))
+    code_mode = run_config.get("code_mode") in ("workers", "all")
+    tools = ",".join((*WORKER_TOOLS, *([CARDS_TOOL] if cards else []), *([CODE_TOOL] if code_mode else [])))
     return {
         "argv": [
             "pi",
@@ -112,6 +116,10 @@ def worker_launch(
         "env": {
             **({"ARENA_GENERATION": generation} if generation is not None else {}),
             **({"ARENA_ISLAND": "1"} if island else {}),
+            **({"ARENA_CARDS": "1"} if cards else {}),
+            **({"ARENA_OPEN_TRACK": "1"} if run_config.get("open_track") else {}),
+            **({"ARENA_CODE_MODE": "1"} if code_mode else {}),
+            **({"ARENA_CODE_OPEN": "1"} if code_mode and run_config.get("code_open") else {}),
             "ARENA_RUN_ID": run_id,
             "ARENA_ACTOR_ID": worker_actor_id,
             "ARENA_SESSION_ID": worker_session_id,
@@ -120,6 +128,8 @@ def worker_launch(
             "ARENA_RUN_DIR": str(directory),
             "ARENA_WORKER_THEOREM": theorem,
             "ARENA_MODEL": model,
+            # The run's limit, as the orchestrator gets it (arena/cli/run.py): workers spend from the same run total.
+            **({"ARENA_LIMIT_USD": str(run_config["limit_usd"])} if run_config.get("limit_usd") is not None else {}),
             "ARENA_PI_MODEL_ID": model_config.get("id", model),
             "ARENA_MODELS_JSON": pi_json(config),
             "ARENA_REQUEST_OUTPUT_TOKENS": str(model_config["request_output_tokens"]),
@@ -133,5 +143,5 @@ def worker_launch(
         "provider": provider(model, config),
         "session_dir": str(session_dir),
         "actor_id": worker_actor_id,
-        "tools": list(WORKER_TOOLS),
+        "tools": tools.split(","),
     }

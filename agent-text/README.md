@@ -20,6 +20,11 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | --- | ---: | --- | --- |
 | `messages/assembly.assembled` | 13 | Agent messages and notices | when the matching event occurs |
 | `messages/assembly.assembly_failed` | 8 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.call_cap` | 10 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.calls` | 4 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.output_cut` | 5 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.script_error` | 4 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.timeout` | 16 | Agent messages and notices | when the matching event occurs |
 | `messages/compaction-memory.best` | 7 | Agent messages and notices | when the matching event occurs |
 | `messages/compaction-memory.compaction_header` | 8 | Agent messages and notices | when the matching event occurs |
 | `messages/compaction-memory.evidence` | 2 | Agent messages and notices | when the matching event occurs |
@@ -114,6 +119,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `messages/notices.block_shell` | 7 | Agent messages and notices | when the matching event occurs |
 | `messages/notices.block_workspace` | 4 | Agent messages and notices | when the matching event occurs |
 | `messages/notices.closest_tool` | 4 | Agent messages and notices | when the matching event occurs |
+| `messages/open-track.read_description` | 51 | Agent messages and notices | when the matching event occurs |
 | `messages/phase.stall_focus` | 14 | Agent messages and notices | when the matching event occurs |
 | `messages/prior-work.call` | 3 | Initial theorem packet | once per seeded run |
 | `messages/prior-work.digest_heading` | 8 | Initial theorem packet | once per seeded run |
@@ -133,17 +139,27 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `messages/salvage.salvaged` | 6 | Agent messages and notices | when the matching event occurs |
 | `messages/salvage.salvaged_unseen` | 11 | Agent messages and notices | when the matching event occurs |
 | `messages/trim.result_stub` | 9 | Agent messages and notices | when a repeat is shortened |
-| `packet/island` | 109 | Initial theorem packet | once per run |
-| `packet/island_heartbeats` | 97 | Initial theorem packet | once per run |
-| `packet/island_tokens` | 127 | Initial theorem packet | once per run |
+| `packet/cards-team` | 33 | Initial theorem packet | once per run |
+| `packet/cards-worker` | 40 | Initial theorem packet | once per run |
+| `packet/code-mode.ideas` | 241 | Initial theorem packet | once per run |
+| `packet/code-mode.sol` | 19 | Initial theorem packet | once per run |
+| `packet/code-mode.sol_and_workers` | 18 | Initial theorem packet | once per run |
+| `packet/code-mode.worker` | 13 | Initial theorem packet | once per run |
+| `packet/golf-start` | 44 | Initial theorem packet | once per run |
+| `packet/golf-team` | 312 | Initial theorem packet | once per run |
+| `packet/golf-worker` | 75 | Initial theorem packet | once per run |
+| `packet/island` | 110 | Initial theorem packet | once per run |
+| `packet/island_heartbeats` | 114 | Initial theorem packet | once per run |
+| `packet/island_tokens` | 218 | Initial theorem packet | once per run |
+| `packet/merge` | 72 | Initial theorem packet | once per run |
 | `packet/price-table` | 12 | Prices action replies | when the table is requested |
 | `packet/price-table.clipped` | 2 | Prices action replies | when the table is requested |
 | `packet/price-table.coordinates` | 19 | Prices action replies | when the table is requested |
 | `packet/price-table.detail` | 9 | Prices action replies | when the table is requested |
 | `packet/price-table.detail_assumption` | 20 | Prices action replies | when the table is requested |
-| `packet/price-table.detail_head` | 17 | Prices action replies | when the table is requested |
+| `packet/price-table.detail_head` | 14 | Prices action replies | when the table is requested |
 | `packet/price-table.detail_row` | 11 | Prices action replies | when the table is requested |
-| `packet/price-table.hotspot` | 21 | Prices action replies | when the table is requested |
+| `packet/price-table.hotspot` | 19 | Prices action replies | when the table is requested |
 | `packet/price-table.hotspot_omitted` | 8 | Prices action replies | when the table is requested |
 | `packet/price-table.legend` | 14 | Prices action replies | when the table is requested |
 | `packet/price-table.missing_hb` | 18 | Prices action replies | when the table is requested |
@@ -154,6 +170,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/price-table.summary` | 28 | Prices action replies | when the table is requested |
 | `packet/scoring` | 144 | Initial theorem packet | once per run |
 | `packet/search` | 190 | Initial theorem packet | once per run |
+| `packet/sections.fixed.anchor_best` | 13 | Initial theorem packet | once per run |
 | `packet/sections.fixed.anchor_hole` | 9 | Initial theorem packet | once per run |
 | `packet/sections.fixed.anchor_island` | 14 | Initial theorem packet | once per run |
 | `packet/sections.fixed.anchor_proof` | 8 | Initial theorem packet | once per run |
@@ -185,6 +202,9 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/sections.fixed.imports` | 3 | Initial theorem packet | once per run |
 | `packet/sections.fixed.island_family` | 6 | Initial theorem packet | once per run |
 | `packet/sections.fixed.library_line` | 6 | Initial theorem packet | once per run |
+| `packet/sections.fixed.merge_card` | 4 | Initial theorem packet | once per run |
+| `packet/sections.fixed.merge_diff` | 3 | Initial theorem packet | once per run |
+| `packet/sections.fixed.merge_node` | 10 | Initial theorem packet | once per run |
 | `packet/sections.fixed.namespace` | 2 | Initial theorem packet | once per run |
 | `packet/sections.fixed.none` | 1 | Initial theorem packet | once per run |
 | `packet/sections.fixed.numbered_source` | 8 | Initial theorem packet | once per run |
@@ -211,12 +231,14 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/sections.required.reference` | 5 | Initial theorem packet | once per run |
 | `packet/sections.required.source` | 2 | Initial theorem packet | once per run |
 | `packet/sections.titles.anchored` | 11 | Initial theorem packet | once per run |
+| `packet/sections.titles.cards` | 8 | Initial theorem packet | once per run |
 | `packet/sections.titles.dependencies` | 3 | Initial theorem packet | once per run |
 | `packet/sections.titles.earlier` | 6 | Initial theorem packet | once per run |
 | `packet/sections.titles.goals` | 4 | Initial theorem packet | once per run |
 | `packet/sections.titles.hypothesis` | 2 | Initial theorem packet | once per run |
 | `packet/sections.titles.island` | 2 | Initial theorem packet | once per run |
 | `packet/sections.titles.library` | 3 | Initial theorem packet | once per run |
+| `packet/sections.titles.merge` | 6 | Initial theorem packet | once per run |
 | `packet/sections.titles.pinned` | 2 | Initial theorem packet | once per run |
 | `packet/sections.titles.profile` | 5 | Initial theorem packet | once per run |
 | `packet/sections.titles.reference` | 7 | Initial theorem packet | once per run |
@@ -227,10 +249,10 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/sections.titles.worker` | 1 | Initial theorem packet | once per run |
 | `packet/sections.titles.worker_goals` | 6 | Initial theorem packet | once per run |
 | `packet/task` | 10 | Initial theorem packet | once per run |
-| `packet/team` | 525 | Initial theorem packet | once per run |
+| `packet/team` | 937 | Initial theorem packet | once per run |
 | `packet/team-cost` | 10 | Initial theorem packet | once per run |
-| `packet/trim` | 86 | Initial theorem packet | once per run |
-| `packet/worker` | 149 | Initial theorem packet | once per run |
+| `packet/trim` | 82 | Initial theorem packet | once per run |
+| `packet/worker` | 221 | Initial theorem packet | once per run |
 | `replies/await_results.cursor` | 13 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.identity` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.job_ids` | 17 | Tool replies | when the matching tool result occurs |
@@ -251,10 +273,12 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/delegate.anchor_proof` | 29 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.anchor_step` | 15 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.anchor_trim` | 12 | Tool replies | when the matching tool result occurs |
+| `replies/delegate.expect` | 11 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.follow_up` | 11 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.hole` | 12 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.identity` | 14 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.job` | 5 | Tool replies | when the matching tool result occurs |
+| `replies/delegate.merge` | 21 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.node` | 10 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.objective` | 12 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.ownership` | 9 | Tool replies | when the matching tool result occurs |
@@ -262,6 +286,75 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/delegate.scope` | 19 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.steps` | 14 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.task` | 7 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.best_head` | 6 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.board_dead` | 4 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.board_head` | 8 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.board_none` | 7 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.board_open` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.board_row` | 7 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.board_tried` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.board_untried` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.board_untried_line` | 4 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.board_untried_step` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.change` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.change_tactics` | 4 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.dead_head` | 4 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.effect_hb` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.effect_hb_proof` | 6 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.effect_tok` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.error` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.fails` | 6 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.harness_assembly` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.harness_other` | 6 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.harness_salvage` | 9 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.hyp_best` | 4 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.hyp_best_proof` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.hyp_expect` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.hyp_kept_no` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.hyp_kept_yes` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.hyp_line` | 10 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.hyp_no_gain` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.hyp_noted` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.hyp_task` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.hyp_tries` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.hyp_try` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.island` | 4 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.island_best_heartbeats` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.island_best_score` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.island_best_tokens` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.island_none` | 4 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.island_stale` | 6 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.more` | 13 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.query_bad` | 18 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.query_head` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.query_none` | 6 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.query_row` | 12 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.query_unknown` | 5 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.role_family` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.role_heartbeats` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.role_merge` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.role_proof` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.role_sol` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.role_step` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.role_tokens` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.role_trim` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.stall` | 16 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.stall_next` | 13 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.stall_sol` | 10 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.stall_sol_next` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.stall_step` | 5 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.status_dead` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.status_failed` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.status_kept` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.status_pending` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.status_win` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.technique_head` | 4 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.verdict_confirmed` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.verdict_open` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.verdict_partly` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.verdict_refuted` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.when` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.where` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/jobs.job_ids` | 15 | Tool replies | when the matching tool result occurs |
 | `replies/jobs.unknown_input` | 10 | Tool replies | when the matching tool result occurs |
 | `replies/merge.entry` | 5 | Tool replies | when the matching tool result occurs |
@@ -270,6 +363,17 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/merge.not_submitted` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/merge.submitted` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/merge.summary` | 9 | Tool replies | when the matching tool result occurs |
+| `replies/patterns.bad_input` | 15 | Tool replies | when the matching tool result occurs |
+| `replies/patterns.card` | 19 | Tool replies | when the matching tool result occurs |
+| `replies/patterns.card_at` | 7 | Tool replies | when the matching tool result occurs |
+| `replies/patterns.down` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/patterns.mixed` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/patterns.none` | 6 | Tool replies | when the matching tool result occurs |
+| `replies/patterns.seen_all` | 30 | Tool replies | when the matching tool result occurs |
+| `replies/patterns.seen_note` | 8 | Tool replies | when the matching tool result occurs |
+| `replies/patterns.unknown` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/patterns.unknown_node` | 5 | Tool replies | when the matching tool result occurs |
+| `replies/patterns.up` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/price-row` | 18 | Compile replies | when a scored proof is compiled |
 | `replies/price-row.changed` | 3 | Compile replies | when a scored proof is compiled |
 | `replies/price-row.parenthesis` | 1 | Compile replies | when a scored proof is compiled |
@@ -279,6 +383,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/price-row.vs_best` | 3 | Compile replies | when a scored proof is compiled |
 | `replies/price-row.vs_node` | 3 | Compile replies | when a scored proof is compiled |
 | `replies/team.anchor_hole` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/team.anchor_merge` | 1 | Tool replies | when the matching tool result occurs |
 | `replies/team.anchor_node` | 1 | Tool replies | when the matching tool result occurs |
 | `replies/team.anchor_steps` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/team.author_sol` | 1 | Tool replies | when the matching tool result occurs |
@@ -298,14 +403,20 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/team.cancel_done` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/team.card_compare` | 14 | Tool replies | when the matching tool result occurs |
 | `replies/team.card_compare_node` | 7 | Tool replies | when the matching tool result occurs |
-| `replies/team.card_empty` | 11 | Tool replies | when the matching tool result occurs |
+| `replies/team.card_empty` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/team.card_field` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/team.card_field_long` | 25 | Tool replies | when the matching tool result occurs |
+| `replies/team.card_floor` | 59 | Tool replies | when the matching tool result occurs |
 | `replies/team.card_head` | 5 | Tool replies | when the matching tool result occurs |
 | `replies/team.card_saved` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/team.card_unmeasured` | 28 | Tool replies | when the matching tool result occurs |
 | `replies/team.delegate_messaged` | 8 | Tool replies | when the matching tool result occurs |
 | `replies/team.delegate_resumed` | 11 | Tool replies | when the matching tool result occurs |
 | `replies/team.delegate_reused` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/team.delegate_started` | 13 | Tool replies | when the matching tool result occurs |
+| `replies/team.floor_none` | 19 | Tool replies | when the matching tool result occurs |
+| `replies/team.floor_options` | 4 | Tool replies | when the matching tool result occurs |
+| `replies/team.floor_push` | 33 | Tool replies | when the matching tool result occurs |
 | `replies/team.idle_ended` | 5 | Tool replies | when the matching tool result occurs |
 | `replies/team.idle_ended_job` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/team.idle_fill` | 39 | Tool replies | when the matching tool result occurs |
@@ -313,9 +424,9 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/team.island_best` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/team.island_best_heartbeats` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/team.island_best_tokens` | 3 | Tool replies | when the matching tool result occurs |
-| `replies/team.island_continue` | 28 | Tool replies | when the matching tool result occurs |
-| `replies/team.island_continue_heartbeats` | 24 | Tool replies | when the matching tool result occurs |
-| `replies/team.island_continue_tokens` | 24 | Tool replies | when the matching tool result occurs |
+| `replies/team.island_continue` | 20 | Tool replies | when the matching tool result occurs |
+| `replies/team.island_continue_heartbeats` | 14 | Tool replies | when the matching tool result occurs |
+| `replies/team.island_continue_tokens` | 21 | Tool replies | when the matching tool result occurs |
 | `replies/team.island_line` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/team.island_line_axis` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/team.island_new_structure` | 19 | Tool replies | when the matching tool result occurs |
@@ -323,13 +434,36 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/team.island_open` | 8 | Tool replies | when the matching tool result occurs |
 | `replies/team.job_card` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/team.job_line` | 9 | Tool replies | when the matching tool result occurs |
+| `replies/team.job_open_ask` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/team.job_task` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/team.jobs_head` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/team.jobs_none` | 6 | Tool replies | when the matching tool result occurs |
+| `replies/team.merge_auto_task` | 26 | Tool replies | when the matching tool result occurs |
+| `replies/team.merge_continue` | 24 | Tool replies | when the matching tool result occurs |
+| `replies/team.merge_started` | 15 | Tool replies | when the matching tool result occurs |
 | `replies/team.node_scored` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/team.node_unscored` | 5 | Tool replies | when the matching tool result occurs |
 | `replies/team.nodes_none` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/team.nodes_summary` | 4 | Tool replies | when the matching tool result occurs |
+| `replies/team.open_ask` | 5 | Tool replies | when the matching tool result occurs |
+| `replies/team.open_ask_line` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/team.open_floor` | 10 | Tool replies | when the matching tool result occurs |
+| `replies/team.open_requests_head` | 23 | Tool replies | when the matching tool result occurs |
+| `replies/team.open_track_idle` | 16 | Tool replies | when the matching tool result occurs |
+| `replies/team.open_track_island_task` | 7 | Tool replies | when the matching tool result occurs |
+| `replies/team.open_track_step_task` | 8 | Tool replies | when the matching tool result occurs |
+| `replies/team.open_unmeasured` | 33 | Tool replies | when the matching tool result occurs |
+| `replies/team.recipe_axis` | 5 | Tool replies | when the matching tool result occurs |
+| `replies/team.recipe_head` | 17 | Tool replies | when the matching tool result occurs |
+| `replies/team.recipe_node` | 9 | Tool replies | when the matching tool result occurs |
+| `replies/team.recipe_node_base` | 12 | Tool replies | when the matching tool result occurs |
+| `replies/team.recipe_nodes_head` | 5 | Tool replies | when the matching tool result occurs |
+| `replies/team.recipe_none` | 18 | Tool replies | when the matching tool result occurs |
+| `replies/team.recipe_own_step` | 5 | Tool replies | when the matching tool result occurs |
+| `replies/team.recipe_row` | 16 | Tool replies | when the matching tool result occurs |
+| `replies/team.recipe_same` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/team.recipe_unmatched` | 29 | Tool replies | when the matching tool result occurs |
+| `replies/team.recipe_unpriced` | 19 | Tool replies | when the matching tool result occurs |
 | `replies/team.reject` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/team.reject_bare` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/team.role_family` | 2 | Tool replies | when the matching tool result occurs |
@@ -337,13 +471,14 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/team.role_tokens` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/team.steer_best` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/team.steer_task` | 4 | Tool replies | when the matching tool result occurs |
-| `replies/team.trim_continue` | 20 | Tool replies | when the matching tool result occurs |
+| `replies/team.token_short` | 36 | Tool replies | when the matching tool result occurs |
+| `replies/team.token_short_step` | 5 | Tool replies | when the matching tool result occurs |
+| `replies/team.trim_continue` | 12 | Tool replies | when the matching tool result occurs |
 | `replies/team.trim_line` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/tools.base_defaulted` | 13 | Tool replies | when the matching tool result occurs |
 | `replies/tools.best_all_pin` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/tools.best_provisional` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/tools.by_author` | 3 | Tool replies | when the matching tool result occurs |
-| `replies/tools.card_stale` | 12 | Tool replies | when the matching tool result occurs |
 | `replies/tools.compile_best` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/tools.compile_delta` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/tools.compile_filed` | 4 | Tool replies | when the matching tool result occurs |
@@ -351,6 +486,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.compile_input` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/tools.compile_item` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/tools.compile_not_comparable` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/tools.compile_nudge` | 20 | Tool replies | when the matching tool result occurs |
 | `replies/tools.compile_verification` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/tools.duplicate` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/tools.error_branches` | 8 | Tool replies | when the matching tool result occurs |
@@ -446,7 +582,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.read_step_after` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/tools.read_step_before` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/tools.read_tree_cols` | 15 | Tool replies | when the matching tool result occurs |
-| `replies/tools.read_tree_head` | 28 | Tool replies | when the matching tool result occurs |
+| `replies/tools.read_tree_head` | 26 | Tool replies | when the matching tool result occurs |
 | `replies/tools.read_tree_more` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/tools.read_tree_pending` | 10 | Tool replies | when the matching tool result occurs |
 | `replies/tools.read_tree_row` | 13 | Tool replies | when the matching tool result occurs |
@@ -519,14 +655,10 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/await_results.params.job_ids` | 15 | Model tool definitions | every request |
 | `tools/cancel.description` | 13 | Model tool definitions | every request |
 | `tools/cancel.params.job_id` | 6 | Model tool definitions | every request |
-| `tools/card.description` | 33 | Model tool definitions | every request |
-| `tools/card.params.asks` | 6 | Model tool definitions | every request |
-| `tools/card.params.best` | 8 | Model tool definitions | every request |
-| `tools/card.params.failed` | 8 | Model tool definitions | every request |
-| `tools/card.params.focus` | 12 | Model tool definitions | every request |
-| `tools/card.params.held` | 5 | Model tool definitions | every request |
-| `tools/card.params.ideas` | 14 | Model tool definitions | every request |
-| `tools/compile.description` | 29 | Model tool definitions | every request |
+| `tools/card.description` | 76 | Model tool definitions | every request |
+| `tools/card.params.asks` | 9 | Model tool definitions | every request |
+| `tools/card.params.focus` | 15 | Model tool definitions | every request |
+| `tools/compile.description` | 45 | Model tool definitions | every request |
 | `tools/compile.params.base` | 13 | Model tool definitions | every request |
 | `tools/compile.params.check` | 11 | Model tool definitions | every request |
 | `tools/compile.params.drafts` | 16 | Model tool definitions | every request |
@@ -539,28 +671,40 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/compile.params.merge_from` | 5 | Model tool definitions | every request |
 | `tools/compile.params.merge_step` | 5 | Model tool definitions | every request |
 | `tools/compile.params.merge_take` | 6 | Model tool definitions | every request |
+| `tools/compile.params.move` | 23 | Model tool definitions | every request |
 | `tools/compile.params.node` | 3 | Model tool definitions | every request |
-| `tools/compile.params.note` | 5 | Model tool definitions | every request |
 | `tools/compile.params.splice` | 8 | Model tool definitions | every request |
 | `tools/compile.params.splice_base` | 8 | Model tool definitions | every request |
 | `tools/compile.params.splice_steps` | 6 | Model tool definitions | every request |
 | `tools/compile.params.splice_text` | 6 | Model tool definitions | every request |
-| `tools/delegate.description` | 46 | Model tool definitions | every request |
-| `tools/delegate.params.at` | 19 | Model tool definitions | every request |
+| `tools/compile.params.when` | 23 | Model tool definitions | every request |
+| `tools/delegate.description` | 74 | Model tool definitions | every request |
+| `tools/delegate.params.at` | 24 | Model tool definitions | every request |
 | `tools/delegate.params.at_hole` | 12 | Model tool definitions | every request |
 | `tools/delegate.params.at_node` | 4 | Model tool definitions | every request |
+| `tools/delegate.params.at_nodes` | 17 | Model tool definitions | every request |
 | `tools/delegate.params.at_steps` | 13 | Model tool definitions | every request |
+| `tools/delegate.params.expect` | 31 | Model tool definitions | every request |
 | `tools/delegate.params.job_id` | 15 | Model tool definitions | every request |
-| `tools/delegate.params.objective` | 23 | Model tool definitions | every request |
-| `tools/delegate.params.scope` | 83 | Model tool definitions | every request |
-| `tools/delegate.params.task` | 5 | Model tool definitions | every request |
+| `tools/delegate.params.objective` | 29 | Model tool definitions | every request |
+| `tools/delegate.params.scope` | 142 | Model tool definitions | every request |
+| `tools/delegate.params.task` | 52 | Model tool definitions | every request |
 | `tools/goal.description` | 41 | Model tool definitions | every request |
 | `tools/goal.params.hole` | 6 | Model tool definitions | every request |
 | `tools/goal.params.line` | 9 | Model tool definitions | every request |
 | `tools/goal.params.node` | 11 | Model tool definitions | every request |
 | `tools/goal.params.try` | 10 | Model tool definitions | every request |
+| `tools/ideas.description` | 128 | Model tool definitions | every request |
+| `tools/ideas.params.node` | 8 | Model tool definitions | every request |
+| `tools/ideas.params.step` | 9 | Model tool definitions | every request |
+| `tools/ideas.params.tactic` | 15 | Model tool definitions | every request |
 | `tools/jobs.description` | 15 | Model tool definitions | every request |
 | `tools/jobs.params.job_ids` | 9 | Model tool definitions | every request |
+| `tools/patterns.description` | 111 | Model tool definitions | every request |
+| `tools/patterns.params.node` | 5 | Model tool definitions | every request |
+| `tools/patterns.params.position` | 17 | Model tool definitions | every request |
+| `tools/patterns.params.step` | 9 | Model tool definitions | every request |
+| `tools/patterns.params.text` | 10 | Model tool definitions | every request |
 | `tools/read.description` | 17 | Model tool definitions | every request |
 | `tools/read.params.against` | 6 | Model tool definitions | every request |
 | `tools/read.params.experiment` | 23 | Model tool definitions | every request |
@@ -570,6 +714,9 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/read.params.ref` | 3 | Model tool definitions | every request |
 | `tools/read.params.step` | 9 | Model tool definitions | every request |
 | `tools/read.params.view` | 17 | Model tool definitions | every request |
+| `tools/run.description` | 92 | Model tool definitions | every request |
+| `tools/run.open_description` | 125 | Model tool definitions | every request |
+| `tools/run.params.code` | 6 | Model tool definitions | every request |
 | `tools/scratch.description` | 67 | Model tool definitions | every request |
 | `tools/scratch.params.at` | 40 | Model tool definitions | every request |
 | `tools/scratch.params.at_hole` | 12 | Model tool definitions | every request |

@@ -14,13 +14,15 @@ import { BlobStore, DeltaChain, settleWithUsageEvidence, splitRequest, stampReco
 import { nothingToSummarize, objectToolArguments, ResultTrimmer } from "./trim.ts";
 import { stopDecision } from "./control.ts";
 import { continuationPush } from "./rules.ts";
-import { cacheAlarm, cacheHitPct, callCost, limitReached, limitUsd, spendFooter } from "./spend.ts";
+import { cacheAlarm, cacheHitPct, callCost, limitReached, limitUsd, peakPriced, spendFooter, type PeakPricing } from "./spend.ts";
 import { numbers as textNumbers, render as renderText } from "./text.ts";
 import { classifyFailure, nextWait } from "./outage.ts";
 import { applyToolTurnEffort, requestDetailedSummary } from "./thinking.ts";
 import { abortActiveStream, installDispatchGate, pythonDispatch, readSharedSpend, settleProviderUsage, type SharedSpend } from "./provider_gate.ts";
 import { renderReply } from "./reply.ts";
+import { turnContext, type ToolContext } from "./context.ts";
 import { executableTools, loadToolSchemas, parametersFor } from "./tool_schema.ts";
+import { runSnippet } from "./codemode.ts";
 
 const root = resolve(import.meta.dirname, "../../..");
 const workspaces = resolve(root, "workspaces");
@@ -70,6 +72,8 @@ export default async function arenaExtension(pi: ExtensionAPI) {
   // Providers Pi does not ship (models.yaml `providers`) are registered here; Pi prices their calls from these models.
   const configuredModels = JSON.parse(process.env.ARENA_MODELS_JSON ?? "{}");
   for (const [name, config] of Object.entries(configuredModels.providers ?? {})) pi.registerProvider(name, config as any);
+  // This process's model (a worker's own model in a worker process): its peak pricing, if any.
+  const peakPricing: PeakPricing | undefined = configuredModels.models?.[process.env.ARENA_MODEL ?? ""]?.peak;
   // A factory invocation owns one Pi session. No active theorem is module-global.
   let active: string | undefined;
   const runId = process.env.ARENA_RUN_ID;
@@ -93,6 +97,8 @@ export default async function arenaExtension(pi: ExtensionAPI) {
   let limitToolsLeft = 0;
   // The provider request currently open: opened in before_provider_request, closed by the call's settle row.
   let pendingRequest: string | undefined;
+  // When each open request was sent: a call is charged at the peak price in force then (models.yaml `peak`).
+  const requestSent = new Map<string, number>();
   // Aborts a request whose stream has no assistant message growth for ARENA_STREAM_IDLE_S (0 disables). Armed per
   // request, not for compaction summaries (they emit no message events). Aborting the HTTP stream ends the turn
   // with a retryable provider error, which message_end settles as unknown usage.
@@ -119,6 +125,9 @@ export default async function arenaExtension(pi: ExtensionAPI) {
   let turnHadProofAttempt = false;
   let turnHadNovelContext = false;
   let turnHadVerifiedImprovement = false;
+  // Each tool reply's ambient `context`, and how many tool results the turn has had: flushed at turn_end.
+  let turnContexts: ToolContext[] = [];
+  let turnToolResults = 0;
   let previousVerified: Record<string, any> | null | undefined;
   const discoveries = new Set<string>();
   // Model-facing trimming of tool results; its record of what the model has seen resets on compaction.
@@ -343,6 +352,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
     // makes two sequential summary requests and the first never gets a message_end. The compaction settle row
     // (session_compact) carries the cost of both, under the id of the last.
     const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    requestSent.set(id, Date.now());
     pendingRequest = id;
     compactionRequests?.push(id);
     if (!compactionRequests) { lastSize = 0; watchdog.arm(); }
@@ -378,7 +388,13 @@ export default async function arenaExtension(pi: ExtensionAPI) {
 
   // Await the charging authority before Pi can start another request. The old journal is supporting evidence.
   // `toolCalls` is the number of tool calls in the message being settled; they still run when the limit is crossed.
-  async function settle(id: string, usage: AssistantMessage["usage"] | undefined, extra: Record<string, unknown>, ctx: ExtensionContext, toolCalls = 0, covered = [id]) {
+  // Returns the call's settled cost in dollars (after peak pricing), 0 when its usage is unknown.
+  async function settle(id: string, reportedUsage: AssistantMessage["usage"] | undefined, extra: Record<string, unknown>, ctx: ExtensionContext, toolCalls = 0, covered = [id]) {
+    // Peak pricing scales the reported cost before anything is charged, so the shared authority (control.jsonl, fed
+    // this same usage), the local total and the cost ledger all carry the same amount.
+    const sent = covered.map(key => requestSent.get(key)).find(time => time !== undefined) ?? Date.now();
+    for (const key of covered) requestSent.delete(key);
+    const { usage, multiplier } = peakPriced(reportedUsage, peakPricing, new Date(sent));
     const known = knownUsage(usage);
     const usd = known ? callCost(usage) : 0;
     let shared: SharedSpend | undefined;
@@ -399,6 +415,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
     else spentUsd += usd;
     const cost = usage?.cost;
     appendCost({ kind: "settle", id, usd, usage_known: known, spent_usd: spentUsd, limit_usd: limit,
+      ...(peakPricing ? { peak_multiplier: multiplier } : {}),
       covered_request_ids: covered, actor_id: sharedIdentity().actorId, session_id: sharedIdentity().sessionId,
       ...(process.env.ARENA_JOB_ID ? { job_id: process.env.ARENA_JOB_ID } : {}), shared_authority: "control.jsonl",
       tokens: { input: usage?.input ?? 0, output: usage?.output ?? 0,
@@ -429,6 +446,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
       if (toolCalls > 0) limitToolsLeft = toolCalls;
       else ctx.abort();
     }
+    return usd;
   }
 
   // Close the open request when its message_end will never arrive. The usage is unknown, never $0.
@@ -473,8 +491,8 @@ export default async function arenaExtension(pi: ExtensionAPI) {
     // Failed calls have their own retry budget; only a completed response with unknown usage counts here.
     if (known) unknownUsageStreak = 0;
     else if (!failedWithoutUsage) unknownUsageStreak += 1;
-    await settle(id, usage, { response_id: message.responseId ?? null }, ctx, blocks.filter(block => block.type === "toolCall").length);
-    appendTrace({ ...delivered, settled_usd: known ? callCost(message.usage) : null,
+    const settledUsd = await settle(id, usage, { response_id: message.responseId ?? null }, ctx, blocks.filter(block => block.type === "toolCall").length);
+    appendTrace({ ...delivered, settled_usd: known ? settledUsd : null,
       usage: { input: message.usage?.input ?? 0, output: message.usage?.output ?? 0,
         cache_read: message.usage?.cacheRead ?? 0, cache_write: message.usage?.cacheWrite ?? 0 } });
     // The next request of a failed one is its retry.
@@ -620,17 +638,10 @@ export default async function arenaExtension(pi: ExtensionAPI) {
   });
 
   const untrimmed = new Map<string, string>();
-  const footers = new Map<string, string>();
   function textOf(content: unknown): string {
     if (!Array.isArray(content)) return "";
     return content.filter(part => part && typeof part === "object" && part.type === "text" && part.text)
       .map(part => String(part.text)).join("\n");
-  }
-  function stripFooter(delivered: string, footer: string | undefined): string {
-    if (!footer) return delivered;
-    if (delivered === footer) return "";
-    const suffix = `\n\n${footer}`;
-    return delivered.endsWith(suffix) ? delivered.slice(0, -suffix.length) : delivered;
   }
   pi.on("tool_execution_end", (event, ctx) => {
     // The batch of the message that crossed the limit ends here; after its last result no provider request follows.
@@ -659,20 +670,36 @@ export default async function arenaExtension(pi: ExtensionAPI) {
       discoveries.add(signature);
       appendCost({ kind: "discovery", signature, tool: event.toolName });
     }
-    // Taken before the early return so a result outside an open attempt does not leave its footer behind.
-    const footer = footers.get(event.toolCallId);
-    footers.delete(event.toolCallId);
+    // The reply's ambient context (updates, cards, notices) waits for turn_end, where it is sent once for the turn.
+    turnToolResults += 1;
+    if (payload?.context) turnContexts.push(payload.context as ToolContext);
     if (!openAttempt) return;
     const deliveredText = textOf(result?.content);
-    // `tool_result` runs before this event, so the trace takes the untrimmed text and footer it stashed.
+    // `tool_result` runs before this event, so the trace takes the untrimmed text it stashed.
     const full = untrimmed.get(event.toolCallId);
     untrimmed.delete(event.toolCallId);
-    const withoutFooter = stripFooter(deliveredText, footer);
-    // `text` keeps its v6 meaning: the untrimmed text when trimmed, else the delivered text with its footer.
     appendTrace({ kind: "tool_result", id: openAttempt, tool_call_id: event.toolCallId,
-      name: event.toolName, result: event.result, text: full ?? deliveredText, delivered_text: withoutFooter,
-      ...(footer ? { footer } : {}), ...(full !== undefined ? { trimmed: true } : {}),
-      is_error: event.isError });
+      name: event.toolName, result: event.result, text: full ?? deliveredText, delivered_text: deliveredText,
+      ...(full !== undefined ? { trimmed: true } : {}), is_error: event.isError });
+  });
+
+  // Pi holds a message sent with triggerTurn false while streaming and appends it right after turn_end's handlers,
+  // so this turn's hidden context lands after its last tool result and before the next provider request.
+  pi.on("turn_end", async () => {
+    const contexts = turnContexts;
+    const toolResults = turnToolResults;
+    turnContexts = [];
+    turnToolResults = 0;
+    if (!active || !toolResults) return;
+    let spend: string | undefined;
+    try { spend = await spendFooter(spentUsd, limit); } catch { /* the spend line is best effort */ }
+    const message = turnContext(contexts, spend);
+    if (!message) return;
+    try {
+      appendCost({ kind: "context", kinds: message.kinds, chars: message.content.length });
+      appendTrace({ kind: "context_message", id: openAttempt ?? null, kinds: message.kinds, content: message.content });
+      pi.sendMessage({ customType: "arena-context", content: message.content, display: false }, { triggerTurn: false });
+    } catch (error) { console.error(`[arena-context] not sent: ${error}`); }
   });
 
   pi.on("tool_result", async event => {
@@ -684,17 +711,10 @@ export default async function arenaExtension(pi: ExtensionAPI) {
       return text === part.text ? part : { ...part, text };
     }));
     const changed = content.some((part, index) => part !== event.content[index]);
-    if (changed) untrimmed.set(event.toolCallId, event.content.filter(part => part.type === "text" && part.text)
+    if (!changed) return;
+    untrimmed.set(event.toolCallId, event.content.filter(part => part.type === "text" && part.text)
       .map(part => (part as { text: string }).text).join("\n"));
-    let spend = "";
-    try { spend = await spendFooter(spentUsd, limit); } catch { /* the footer is best effort */ }
-    if (spend) footers.set(event.toolCallId, spend);
-    if (!spend && !changed) return;
-    // The footer joins the last text part after a blank line: Pi concatenates parts without a separator.
-    const lastText = spend ? content.map(part => part.type === "text" && Boolean(part.text)).lastIndexOf(true) : -1;
-    const withSpend = !spend ? content : lastText < 0 ? [...content, { type: "text" as const, text: spend }]
-      : content.map((part, index) => index === lastText ? { ...part, text: `${(part as { text: string }).text}\n\n${spend}` } : part);
-    return { content: withSpend, details: event.details, isError: event.isError };
+    return { content, details: event.details, isError: event.isError };
   });
 
   pi.on("context", async event => {
@@ -727,7 +747,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
     try {
       const file = resolve(directory, "request.json");
       await writeFile(file, JSON.stringify(params), "utf8");
-      return await renderReply(await campaign(name, ["--request-file", file]), "", validKeys);
+      return await renderReply(await campaign(name, ["--request-file", file]), validKeys);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -765,7 +785,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
 
   const readParams = await parametersFor("read", toolSchemas.tools.read, sharedNumbers);
   await registerTool({ name: "read", label: "Read pinned context",
-    description: await renderText("tools/read.description"), parameters: readParams,
+    description: await renderText(process.env.ARENA_OPEN_TRACK === "1" ? "messages/open-track.read_description" : "tools/read.description"), parameters: readParams,
     async execute(_id: string, params: Record<string, unknown>) {
       return invokeTool("read", params, Object.keys(readParams.properties));
     },
@@ -779,7 +799,64 @@ export default async function arenaExtension(pi: ExtensionAPI) {
     },
   });
 
-  for (const name of ["delegate", "jobs", "cancel", "card"]) {
+  // Code mode (--code-mode): one tool runs a snippet whose tool calls take the same path as the direct tools above.
+  if (process.env.ARENA_CODE_MODE === "1") {
+    const runParams = await parametersFor("run", toolSchemas.tools.run, sharedNumbers);
+    const innerParams: Record<string, any> = { compile: compileParams, goal: goalParams, search: searchParams, read: readParams, scratch: scratchParams };
+    // Placeholders are filled per call, since the snippet's messages are sync; the markers stand in until then.
+    const [countMark, toolsMark, messageMark] = ["\u0001", "\u0002", "\u0003"];
+    const fill = (template: string, mark: string) => (value: string) => template.replace(mark, () => value);
+    // --code-open: this actor's programs run on its own sandboxed machine (arena/code_open.py wrote the description).
+    const open = process.env.ARENA_CODE_OPEN === "1" && runDirectory
+      ? JSON.parse(readFileSync(resolve(runDirectory, "code-sandbox.json"), "utf8")) as { argv: string[]; root: string; actor: string; project: string; file: string }
+      : undefined;
+    const actorId = process.env.ARENA_ACTOR_ID || "sol";
+    const sandbox = open?.argv.map(item => item.replaceAll(open.actor, actorId));
+    const project = open?.project.replaceAll(open.actor, actorId);
+    if (open) for (const part of ["upper", "work", "project"]) mkdirSync(resolve(open.root, actorId, part), { recursive: true });
+    await registerTool({ name: "run", label: "run",
+      description: open ? await renderText("tools/run.open_description", { file: open.file, project: project! }) : await renderText("tools/run.description"),
+      parameters: runParams,
+      async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal) {
+        const store = toolContext.getStore()!;
+        const scriptError = fill(await renderText("messages/code-mode.script_error", { message: messageMark }), messageMark);
+        const callsTemplate = await renderText("messages/code-mode.calls", { count: countMark, tools: toolsMark });
+        const texts = {
+          callCap: await renderText("messages/code-mode.call_cap"),
+          timeout: await renderText("messages/code-mode.timeout"),
+          outputCut: await renderText("messages/code-mode.output_cut"),
+          scriptError,
+          calls: (count: number, tools: string) => callsTemplate.replace(countMark, () => String(count)).replace(toolsMark, () => tools),
+        };
+        const limits = {
+          maxCalls: open ? Infinity : sharedNumbers.code_mode_max_calls, parallel: open ? Infinity : sharedNumbers.code_mode_parallel,
+          seconds: sharedNumbers.code_mode_seconds, syncMs: sharedNumbers.code_mode_sync_ms,
+          outputChars: sharedNumbers.code_mode_output_chars,
+        };
+        // A snippet edits the source it read: drafts compiled without a base are filed under the last node it read.
+        let readNode: string | undefined;
+        const call = async (tool: string, args: unknown, index: number) => {
+          const id = `${store.toolCallId}-c${index}`;
+          const schema = innerParams[tool];
+          const input = normalizeToolArguments(args ?? {}, schema) as Record<string, unknown>;
+          if (tool === "read" && typeof input.node === "string") readNode = input.node;
+          if (tool === "compile" && readNode && input.drafts !== undefined && input.base === undefined && input.node === undefined)
+            input.base = readNode;
+          const reply = await toolContext.run({ ...store, toolCallId: id },
+            () => invokeTool(tool, input, Object.keys(schema.properties)));
+          if (tool === "compile") kickAutocheck();
+          const ok = !reply.isError;
+          const text = reply.content.map(part => part.text).join("\n");
+          appendTrace({ kind: "code_mode_call", parent: store.toolCallId, id, tool, arguments: input, ok, text });
+          return { ok, text, details: reply.details };
+        };
+        const result = await runSnippet(String(params.code ?? ""), call, limits, texts, signal, sandbox);
+        return { isError: result.isError, content: [{ type: "text" as const, text: result.text }], details: { calls: result.calls } };
+      },
+    });
+  }
+
+  for (const name of ["delegate", "jobs", "cancel", "card", "ideas"]) {
     if (!executableTools(toolSchemas, actorRole).includes(name)) continue;
     const params = await parametersFor(name, toolSchemas.tools[name], sharedNumbers);
     await registerTool({
@@ -791,6 +868,25 @@ export default async function arenaExtension(pi: ExtensionAPI) {
           const file = resolve(directory, "request.json");
           await writeFile(file, JSON.stringify(toolParams), "utf8");
           const result = await campaign(name, ["--request-file", file], signal);
+          return { isError: result.ok === false, content: [{ type: "text", text: typeof result.text === "string" ? result.text : JSON.stringify(result) }], details: result };
+        } finally {
+          await rm(directory, { recursive: true, force: true });
+        }
+      },
+    });
+  }
+
+  // Reference cards: registered only in a run started with --cards (ARENA_CARDS=1 for the orchestrator and workers).
+  if (process.env.ARENA_CARDS === "1") {
+    const patternParams = await parametersFor("patterns", toolSchemas.tools.patterns, sharedNumbers);
+    await registerTool({ name: "patterns", label: "patterns",
+      description: await renderText("tools/patterns.description"), parameters: patternParams,
+      async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal) {
+        const directory = await mkdtemp(resolve(tmpdir(), "arena-patterns-"));
+        try {
+          const file = resolve(directory, "request.json");
+          await writeFile(file, JSON.stringify(params), "utf8");
+          const result = await campaign("patterns", ["--request-file", file], signal);
           return { isError: result.ok === false, content: [{ type: "text", text: typeof result.text === "string" ? result.text : JSON.stringify(result) }], details: result };
         } finally {
           await rm(directory, { recursive: true, force: true });

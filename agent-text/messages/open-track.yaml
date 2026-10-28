@@ -1,0 +1,1 @@
+read_description: "Return pinned source, a node's prices, diff, outline, tree, or graph map, or a stored scratch experiment. Send exactly one of handle, node or hole, with a single value and no comma: node:n3 reads node n3. Add view:source (or another view) to choose what is returned, for example node:n3 with view:source."

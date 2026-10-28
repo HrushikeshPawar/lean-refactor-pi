@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from types import SimpleNamespace
 
-from arena import coordinator, orchestration, team_reply, text
+from arena import coordinator, ideas, orchestration, patterns, team_reply, text
 from arena import reply as tool_reply
 from arena import tools as v7_tools
 from arena.campaign import (
@@ -46,11 +46,25 @@ ACTIONS = (
     "jobs",
     "cancel",
     "card",
+    "patterns",
     "island_turn",
+    "ideas",
 )
 
 
+# Tool calls the model makes. Each may carry sol's new notices in its `context` (team_reply.sol_notices), not its text.
+NOTICE_ACTIONS = ("compile", "goal", "search", "read", "scratch", "patterns", "ideas", "await_results", "delegate",
+                  "jobs", "cancel", "card")
+
+
 def run(args: SimpleNamespace) -> dict:
+    result = _run(args)
+    if args.action in NOTICE_ACTIONS:
+        return team_reply.sol_notices(args.run_id, args.action, result)
+    return result
+
+
+def _run(args: SimpleNamespace) -> dict:
     if args.action == "reset_delivered":
         # Compaction calls this with no request: it only forgets what was delivered.
         tool_reply.reset_delivered(args.run_id)
@@ -68,7 +82,8 @@ def run(args: SimpleNamespace) -> dict:
             "read": v7_tools.read_tool,
             "scratch": v7_tools.scratch_tool,
         }[args.action]
-        return tool_reply.attach_context(args.run_id, handler(args.theorem, args.run_id, request))
+        # The outer call counts this tool call for a worker's compile nudge; the handler's own attach does not.
+        return tool_reply.attach_context(args.run_id, handler(args.theorem, args.run_id, request), action=args.action)
     if args.action == "init":
         return init(args.theorem, args.run_id)
     if args.action == "frontier":
@@ -97,8 +112,22 @@ def run(args: SimpleNamespace) -> dict:
         return _with_text("await_results", result, args.run_id)
     if args.action in ("delegate", "jobs", "cancel"):
         return _with_text(args.action, _management(args), args.run_id)
+    if args.action == "patterns":
+        if args.request_file is None:
+            raise ValueError("request-file is required")
+        request = json.loads(args.request_file.read_text())
+        if not isinstance(request, dict):
+            raise ValueError("request-file must contain an object")
+        return patterns.patterns_tool(args.theorem, args.run_id, request)
     if args.action == "card":
         return _with_text("card", _card(args), args.run_id)
+    if args.action == "ideas":
+        if args.request_file is None:
+            raise ValueError("request-file is required")
+        request = json.loads(args.request_file.read_text())
+        if not isinstance(request, dict):
+            raise ValueError("request-file must contain an object")
+        return ideas.ideas_tool(args.run_id, request)
     if args.action == "island_turn":
         # A worker's turn ended: the island extension asks whether to continue. The job comes from the environment.
         job_id, activation_id = os.environ.get("ARENA_JOB_ID"), os.environ.get("ARENA_ACTIVATION_ID")
@@ -115,10 +144,16 @@ def _resolve_jobs(run_id: str, job_ids):
 
 
 def _with_text(action: str, result: dict, run_id: str) -> dict:
-    """The model reads `text`; the rest stays in the tool details. Cards the caller has not seen follow it."""
-    shown = team_reply.render(action, result, run_dir(run_id))
-    cards = tool_reply.card_lines(run_id) if result.get("ok") is not False else []
-    return {**result, "text": "\n".join([shown, *cards])}
+    """The model reads `text`: the call's own result. Open requests and the cards the caller has not seen go to
+    `context`, which the extension sends with the turn's other ambient lines."""
+    directory = run_dir(run_id)
+    shown = {**result, "text": team_reply.render(action, result, directory)}
+    if result.get("ok") is False:
+        return shown
+    requests = team_reply.open_requests(directory) if action in ("await_results", "jobs") else []
+    cards = tool_reply.card_lines(run_id)
+    kinds = [name for name, lines in (("open_requests", requests), ("cards", cards)) if lines]
+    return tool_reply.add_context(shown, [requests, cards], kinds)
 
 
 def _harness_actor() -> str:
@@ -157,6 +192,7 @@ def _management(args: SimpleNamespace) -> dict:
         "job_id": orchestration.resolve_job(run_dir(args.run_id), request.get("job_id")),
         "at": request.get("at"),
         "objective": request.get("objective"),
+        "expect": request.get("expect"),
         **identity,
     })
 

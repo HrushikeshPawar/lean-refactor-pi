@@ -25,6 +25,25 @@ providers:
     base_url: https://api.primalabs.ai/v1
     api: openai-completions
     api_key_env: PL_API_KEY
+  # OpenRouter with each model pinned to one endpoint via compat.open_router_routing (Pi sends it as the request's
+  # `provider` field; Pi detects OpenRouter from the base URL).
+  openrouter-pin:
+    base_url: https://openrouter.ai/api/v1
+    api: openai-completions
+    api_key_env: OPENROUTER_API_KEY
+  # Self-hosted vLLM on Modal (tools/modal/serve.py); the bearer key is the lean-llm-key secret's LLM_API_KEY.
+  modal-leanstral:
+    base_url: https://hrushikeshpawar96--lean-llm-serve-leanstral.us-east.modal.run/v1
+    api: openai-completions
+    api_key_env: MODAL_LLM_KEY
+  modal-leanstral-nothink:     # the same endpoint under its own provider, so Pi never confuses the two `llm` models
+    base_url: https://hrushikeshpawar96--lean-llm-serve-leanstral.us-east.modal.run/v1
+    api: openai-completions
+    api_key_env: MODAL_LLM_KEY
+  modal-qwen38:
+    base_url: https://hrushikeshpawar96--lean-llm-serve-qwen38.us-east.modal.run/v1
+    api: openai-completions
+    api_key_env: MODAL_LLM_KEY
 
 # Campaign presets: run_campaign.py --preset <name>. Explicit flags override them.
 presets:
@@ -43,6 +62,10 @@ models:
     context_window: 1000000
     max_tokens: 384000
     request_output_tokens: 64000   # 16K, then 32K, were hit by high thinking (v6cov time_deriv: 4 turns); a 64K turn costs ~$0.038
+    # OpenCode Go bills this model at 2x the price above during these UTC windows (weekdays only; weekends are off-peak).
+    # Source: OpenCode Go docs (opencode.ai/docs/go), checked 2026-10-23. Each call's cost is scaled at settlement, and
+    # `arena run` refuses to start or stops a run in a window unless --allow-peak is given.
+    peak: {multiplier: 2, weekdays: [mon, tue, wed, thu, fri], utc: ["01:00-04:00", "06:00-10:00"]}
     compaction:
       # Measured over 4 runs: a compaction costs $0.055-0.075 (the summary request goes out uncached at
       # 350-400K tokens, plus a cold turn after it) and saves only ~$0.015 of cache reads afterwards
@@ -69,6 +92,50 @@ models:
       at_tokens: 200000
       keep_recent_tokens: 40000
 
+  gpt-6-luna:                  # OpenAI Responses API via Pi's built-in openai provider (ChatGPT/Codex OAuth login)
+    provider: openai
+    # Pi catalog list prices (openai provider); counted at list price like Sol. Prompts above 272K cost 2x.
+    price: {input: 0.1, output: 0.5, cache_read: 0.01, cache_write: 0.125}
+    context_window: 272000
+    max_tokens: 128000
+    request_output_tokens: 32000
+    compaction:
+      at_tokens: 200000
+      keep_recent_tokens: 40000
+
+  deepseek-v4.1-flash-or:      # DeepSeek V4.1 Flash (1017 snapshot) on OpenRouter, pinned to DeepSeek's own endpoint
+    provider: openrouter-pin
+    id: deepseek/deepseek-v4.1-flash-1017
+    name: DeepSeek V4.1 Flash 1017 (DeepSeek via OpenRouter)
+    reasoning: true
+    # DeepSeek endpoint prices (OpenRouter list 2026-10-23), the same as opencode-go; no cache-write charge.
+    # The endpoint may train on inputs: it needs the account's paid-training privacy setting on.
+    price: {input: 0.15, output: 0.60, cache_read: 0.003, cache_write: 0}
+    context_window: 1048576
+    max_tokens: 393216         # the DeepSeek endpoint's max completion
+    request_output_tokens: 64000
+    compat: {open_router_routing: {only: [deepseek]}}
+    compaction:
+      # As deepseek-v4.1-flash: cache read is $0.003/M, so compact as late as the window allows.
+      at_tokens: 850000
+      keep_recent_tokens: 40000
+
+  glm-5.3-flash:               # GLM-5.3-Flash on OpenRouter, pinned to the Z.AI endpoint (fp8)
+    provider: openrouter-pin
+    id: z-ai/glm-5.3-flash
+    name: GLM-5.3-Flash (Z.AI via OpenRouter)
+    reasoning: true
+    # Z.AI endpoint prices (OpenRouter list 2026-10-23); no cache-write charge.
+    price: {input: 0.15, output: 0.50, cache_read: 0.03, cache_write: 0}
+    context_window: 1048576
+    max_tokens: 131072         # the Z.AI endpoint's max completion
+    request_output_tokens: 64000
+    compat: {open_router_routing: {only: [z-ai]}}
+    compaction:
+      # Cache read is $0.03/M, 5x cheaper than uncached input, so compact late, as for DeepSeek.
+      at_tokens: 850000
+      keep_recent_tokens: 40000
+
   mimo-v2.6-pro:               # OpenAI chat completions on primalabs; probed 2026-10-10 (plan §9a)
     provider: primalabs
     id: primalabs-ai/MiMo-V2.6-Pro
@@ -86,3 +153,52 @@ models:
       # $0.50 run, while a cached 850K turn costs ~$0.003: compact only when the window forces it.
       at_tokens: 900000
       keep_recent_tokens: 40000
+
+  # Self-hosted vLLM on Modal (tools/modal/serve.py): no per-token price, the GPU time is billed by Modal.
+  # thinking_level_map sends the one effort the model's template accepts for every --thinking level, off included
+  # (Leanstral takes only none/high; Qwen3.8 throws on high). compat: no OpenAI `store`, no `developer` role
+  # (mistral_common rejects it), max_tokens rather than max_completion_tokens, no chat_template_kwargs or routing field.
+  leanstral-modal:
+    provider: modal-leanstral
+    id: llm
+    name: Leanstral 1.5 (Modal vLLM)
+    reasoning: true
+    price: {input: 0, output: 0, cache_read: 0, cache_write: 0}
+    context_window: 131072
+    max_tokens: 32000          # the model card's output ceiling
+    request_output_tokens: 32000
+    thinking_level_map: {off: high, minimal: high, low: high, medium: high, high: high, xhigh: high, max: high}
+    compat: {supports_store: false, supports_developer_role: false, max_tokens_field: max_tokens}
+    compaction:
+      at_tokens: 90000           # 90K history + a 32K reply stays inside the 131K window
+      keep_recent_tokens: 30000
+
+  leanstral-modal-nothink:     # the same endpoint with reasoning off for every level (thinking on/off A/B)
+    provider: modal-leanstral-nothink
+    id: llm
+    name: Leanstral 1.5 (Modal vLLM, no reasoning)
+    reasoning: true
+    price: {input: 0, output: 0, cache_read: 0, cache_write: 0}
+    context_window: 131072
+    max_tokens: 32000
+    request_output_tokens: 16000   # without reasoning the largest turn was ~4K tokens (modal-ls-ski-04-autowork)
+    thinking_level_map: {off: none, minimal: none, low: none, medium: none, high: none, xhigh: none, max: none}
+    compat: {supports_store: false, supports_developer_role: false, max_tokens_field: max_tokens}
+    compaction:
+      at_tokens: 110000          # 110K + a 16K reply stays inside the 131K window; the summary gets 0.8 x 21K
+      keep_recent_tokens: 30000
+
+  qwen38-modal:
+    provider: modal-qwen38
+    id: llm
+    name: Qwen3.8-27B (Modal vLLM)
+    reasoning: true
+    price: {input: 0, output: 0, cache_read: 0, cache_write: 0}
+    context_window: 131072
+    max_tokens: 16384
+    request_output_tokens: 16384
+    thinking_level_map: {off: medium, minimal: medium, low: medium, medium: medium, high: medium, xhigh: medium, max: medium}
+    compat: {supports_store: false, supports_developer_role: false, max_tokens_field: max_tokens}
+    compaction:
+      at_tokens: 100000
+      keep_recent_tokens: 30000

@@ -21,6 +21,7 @@ LINT_PYTHON = (
     "arena/campaign.py",
     "arena/summary.py",
     "arena/team_reply.py",
+    "arena/ideas.py",
 )
 LINT_TYPESCRIPT = ("arena.ts", "rules.ts", "trim.ts", "reply.ts", "spend.ts")
 LOG_CALLS = {"logging", "logger", "log", "LOG"}
@@ -165,7 +166,7 @@ class TextRendererTests(unittest.TestCase):
         }
         self.assertTrue(required <= set(terms))
         denied = re.compile(r"\b(?:" + "|".join(map(re.escape, terms)) + r")\b", re.I)
-        # The team packet uses "idea" in its plain sense: workers' cards carry ideas Sol harvests or seeds.
+        # The team packet names the idea log by that word.
         card_texts = {"packet/team"}
         for key in text.keys():  # noqa: SIM118
             if key in card_texts:
@@ -196,13 +197,14 @@ class TextRendererTests(unittest.TestCase):
         self.assertEqual(result["theorem"], "Core.InitsUpdatesComm")
         self.assertEqual([part["part"] for part in parts[:3]], ["system prompt", "skill", "tools/compile"])
         self.assertEqual(
-            [part["part"] for part in parts[3:12]],
+            [part["part"] for part in parts[3:13]],
             [
                 "tools/goal",
                 "tools/search",
                 "tools/read",
                 "tools/scratch",
                 "tools/card",
+                "tools/ideas",
                 "tools/delegate",
                 "tools/jobs",
                 "tools/await_results",
@@ -342,9 +344,9 @@ class TextRendererTests(unittest.TestCase):
 
         sol = [tool["name"] for tool in registered_tools("sol")]
         worker = [tool["name"] for tool in registered_tools("worker")]
-        self.assertEqual(worker, ["compile", "goal", "search", "read", "scratch", "card"])
+        self.assertEqual(worker, ["compile", "goal", "search", "read", "scratch", "card", "ideas"])
         self.assertEqual(
-            sol, ["compile", "goal", "search", "read", "scratch", "card", "delegate", "jobs", "await_results", "cancel"]
+            sol, ["compile", "goal", "search", "read", "scratch", "card", "ideas", "delegate", "jobs", "await_results", "cancel"]
         )
         live = dict(render_tool_sections(registered_tools("sol")))
         self.assertIn("fill: object, optional", live["compile"])
@@ -386,7 +388,7 @@ class TextRendererTests(unittest.TestCase):
         parts = json.loads(output.getvalue())["parts"]
         self.assertEqual(
             [part["part"] for part in parts if part["part"].startswith("tools/")],
-            ["tools/compile", "tools/goal", "tools/search", "tools/read", "tools/scratch", "tools/card"],
+            ["tools/compile", "tools/goal", "tools/search", "tools/read", "tools/scratch", "tools/card", "tools/ideas"],
         )
         compile = next(part["text"] for part in parts if part["part"] == "tools/compile")
         self.assertIn("  hole: string, required", compile)
@@ -730,6 +732,18 @@ class PacketBehaviourTests(unittest.TestCase):
         self.assertIn(f"costs about {ratio}\u00d7 less than yours", body)
         self.assertNotIn("less than yours", dict(team(WORKER_MODEL))["Team"])
         self.assertNotIn("Team", dict(team(None)))
+
+    def test_team_section_with_a_free_self_hosted_worker_has_no_cost_ratio(self):
+        from arena import context
+
+        cached, measured = _fixture("ski")
+        with (
+            patch.object(context, "cached_context", return_value=cached),
+            patch.object(context, "reference_profile", return_value=measured),
+        ):
+            body = dict(context.packet_sections(ROWS["ski"], cache_only=True, model="qwen38-modal", worker="leanstral-modal"))["Team"]
+        self.assertIn("leanstral-modal", body)
+        self.assertNotIn("less than yours", body)
 
     def test_worker_packet_carries_contract_anchor_and_task_without_team(self):
         from types import SimpleNamespace

@@ -1,0 +1,5 @@
+call_cap: "Call limit reached: at most {code_mode_max_calls} tool calls per run."
+timeout: "Stopped after {code_mode_seconds} s; calls already running complete on their own and their results are filed."
+script_error: "The code failed: {message}"
+output_cut: "Output cut at {code_mode_output_chars} characters."
+calls: "{count} tool calls: {tools}."

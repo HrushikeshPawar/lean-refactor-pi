@@ -1,0 +1,2797 @@
+{
+ "cards": [
+  {
+   "id": "S01-obtain-to-projection",
+   "title": "Replace destructuring with projections",
+   "tags": [
+    "obtain",
+    "rcases",
+    "cases",
+    "anonymous-constructor"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?m)\\b(?:obtain|rcases)\\b[^\\n:]*:=\\s*[\\w']+\\s*$",
+    "(?m)\\brcases\\s+[\\w']+\\s+with\\b",
+    "\\bcases\\s+[\\w']+\\s+with\\b"
+   ],
+   "at": {},
+   "when": "A hypothesis of type A ∧ B, A ↔ B or ∃ is destructured, and each component is used once.",
+   "how": "Use h.1 / h.2 / h.mp / h.mpr / h.left directly where the component is needed. For ∃, keep one obtain only if the witness is used several times.",
+   "before": "example (p q : Prop) (h : p ∧ q) : q ∧ p := by\n  obtain ⟨hp, hq⟩ := h\n  exact ⟨hq, hp⟩",
+   "after": "example (p q : Prop) (h : p ∧ q) : q ∧ p := ⟨h.2, h.1⟩",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "up",
+     "closing": "unknown"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "obtain_to_projection",
+   "source": "both"
+  },
+  {
+   "id": "S02-rintro-merge",
+   "title": "Merge intro with pattern matching",
+   "tags": [
+    "intro",
+    "rintro",
+    "rcases"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?m)^\\s*intro\\b[^\\n]*\\n\\s*(?:obtain|rcases)\\b"
+   ],
+   "at": {},
+   "when": "Goal starts with intro followed by rcases/obtain on the introduced hypothesis.",
+   "how": "Use rintro with the pattern. rintro ⟨a, rfl⟩ also substitutes equalities on the spot.",
+   "before": "example (p q r : Prop) : p ∧ q → r ∨ p := by\n  intro h\n  obtain ⟨hp, _⟩ := h\n  exact Or.inr hp",
+   "after": "example (p q r : Prop) : p ∧ q → r ∨ p := by\n  rintro ⟨hp, -⟩\n  exact .inr hp",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "rcases_to_rintro",
+   "source": "both"
+  },
+  {
+   "id": "S03-inline-single-use-have",
+   "title": "Inline a single-use have into the term that uses it",
+   "tags": [
+    "have",
+    "exact",
+    "by"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?m)^\\s*have\\s+[\\w']+\\s*:"
+   ],
+   "at": {},
+   "when": "have h : T := by tac, then exactly one later use as an argument.",
+   "how": "Pass (by tac) in the argument position; the expected type is then known, so T is not written.",
+   "before": "example (a b : ℕ) (f : a < b → a ≤ b) (h0 : a + 1 ≤ b) : a ≤ b := by\n  have h : a < b := by omega\n  exact f h",
+   "after": "example (a b : ℕ) (f : a < b → a ≤ b) (h0 : a + 1 ≤ b) : a ≤ b :=\n  f (by omega)",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "down",
+     "closing": "down"
+    },
+    "confidence": "high",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Do not inline a have used 3 or more times; the term is then copied each time.",
+   "move_class": "inline_have_into_term",
+   "source": "both"
+  },
+  {
+   "id": "S04-inline-have-as-show-rw",
+   "title": "Turn a have used only by rw into an inline show",
+   "tags": [
+    "have",
+    "rw",
+    "show"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?s)\\bhave\\s+[\\w']+\\s*:.*?\\n\\s*rw\\s*\\["
+   ],
+   "at": {},
+   "when": "have h : a = b := by tac; rw [h] with no other use of h.",
+   "how": "rw [show a = b by tac] (or from term). The statement can often be partly elided: show _ = b.",
+   "before": "example (x y : ℕ) (hy : y = 2 * x) : x + y = 3 * x := by\n  have h : x + y = x + 2 * x := by rw [hy]\n  rw [h]; ring",
+   "after": "example (x y : ℕ) (hy : y = 2 * x) : x + y = 3 * x := by\n  rw [hy]; ring",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "down",
+     "closing": "down"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Often the whole have dissolves once the hypothesis is rewritten directly; check whether the closing tactic works without it.",
+   "move_class": "inline_have_show",
+   "source": "both"
+  },
+  {
+   "id": "S05-merge-have-chain",
+   "title": "Collapse a chain of small haves",
+   "tags": [
+    "have",
+    "omega"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?ms)^\\s*have\\b.*?^\\s*have\\b"
+   ],
+   "at": {},
+   "when": "Several consecutive have lines each feed only the next one or the final close.",
+   "how": "Fold them into the final call: pass them as terms, give them to simp/omega/linarith as arguments, or let a closer find them from context.",
+   "before": "example (a b c : ℤ) (h1 : a ≤ b) (h2 : b ≤ c) : a ≤ c + 1 := by\n  have h3 : a ≤ c := le_trans h1 h2\n  have h4 : c ≤ c + 1 := by omega\n  exact le_trans h3 h4",
+   "after": "example (a b c : ℤ) (h1 : a ≤ b) (h2 : b ≤ c) : a ≤ c + 1 := by omega",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "down",
+     "middle": "down",
+     "closing": "down"
+    },
+    "confidence": "high",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "drop_have_chain",
+   "source": "both"
+  },
+  {
+   "id": "S06-drop-set-let",
+   "title": "Delete set / let / generalize abbreviations",
+   "tags": [
+    "set",
+    "let",
+    "generalize"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?m)^\\s*(?:set|let|letI|generalize)\\b"
+   ],
+   "at": {},
+   "when": "A local abbreviation is introduced to shorten text, but is used fewer than about three times.",
+   "how": "Substitute the definition back, or delete the abbreviation if the closing tactic does not need it. Names count as one token, so an abbreviation only pays when it replaces a long expression used often.",
+   "before": "example (a b : ℕ) (h : a < b) : a + 1 ≤ b := by\n  set d := b - a with hd\n  omega",
+   "after": "example (a b : ℕ) (h : a < b) : a + 1 ≤ b := by omega",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "up",
+     "middle": "down",
+     "closing": "mixed"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat effect depends on where in the proof the edit sits; profile before deciding."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "drop_set_let",
+   "source": "both"
+  },
+  {
+   "id": "S07-simp-to-simp-only",
+   "title": "Squeeze a bare simp for heartbeats",
+   "tags": [
+    "simp",
+    "heartbeats"
+   ],
+   "goal_tags": [
+    "List.length",
+    "List.append"
+   ],
+   "replaces": [
+    "\\bsimp(?![\\w?!'])(?!\\s+only)"
+   ],
+   "at": {},
+   "when": "A non-terminal simp or simp [..] is expensive (the profiler shows it) and runs on a big context.",
+   "how": "Run simp? once, paste the simp only list. The list adds tokens but removes simp's search. Use when heartbeat weight dominates.",
+   "before": "example (xs ys : List ℕ) : (xs ++ ys).length = ys.length + xs.length := by\n  simp [Nat.add_comm]",
+   "after": "example (xs ys : List ℕ) : (xs ++ ys).length = ys.length + xs.length := by\n  simp only [List.length_append, Nat.add_comm]",
+   "effect": {
+    "tokens": "mixed",
+    "heartbeats": {
+     "opening": "down",
+     "middle": "down",
+     "closing": "down"
+    },
+    "confidence": "high",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Lemma lists break on renames across Lean 4.25-4.33; keep a bare simp as fallback if versions matter more than heartbeats. 4.33 transparency change can stop listed lemmas from firing.",
+   "move_class": "simp_to_simp_only",
+   "source": "both"
+  },
+  {
+   "id": "S08-simp-only-to-simp",
+   "title": "Drop a simp only list when bare simp is as fast",
+   "tags": [
+    "simp"
+   ],
+   "goal_tags": [
+    "List.length"
+   ],
+   "replaces": [
+    "\\bsimp\\s+only\\s*\\[[^\\]]{40,}\\]"
+   ],
+   "at": {},
+   "when": "simp only [long list] where bare simp closes the goal; the list costs many tokens.",
+   "how": "Try plain simp (or simp with one or two lemmas). Keep it only if heartbeats do not rise by more than the token gain is worth.",
+   "before": "example (xs : List ℕ) : (xs.map (· + 1)).length = xs.length := by\n  simp only [List.length_map]",
+   "after": "example (xs : List ℕ) : (xs.map (· + 1)).length = xs.length := by simp",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "mixed",
+     "middle": "mixed",
+     "closing": "down"
+    },
+    "confidence": "high",
+    "note": "Heartbeat effect depends on where in the proof the edit sits; profile before deciding."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Bare simp is the most version-stable form.",
+   "move_class": "simp_only_to_simp",
+   "source": "both"
+  },
+  {
+   "id": "S09-grind-closer",
+   "title": "Replace a multi-step arithmetic or case chain by grind",
+   "tags": [
+    "grind"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "<;>\\s*(?:omega|simp_all|simp|linarith|aesop)\\b",
+    "(?m)^\\s*(?:constructor|split)\\s*$"
+   ],
+   "at": {},
+   "when": "Goal after intros is first-order with equalities, linear arithmetic, or constructor injectivity; the manual proof is several lines.",
+   "how": "Try grind, then grind only [lemmas] from grind? to bound cost. Tokens fall, but grind can cost much more search than the steps it replaces; check the profile before and after.",
+   "before": "example (a b : ℕ) (h : a = b + 1) (h2 : b > 3) : a > 4 ∧ a ≠ 0 := by\n  constructor <;> omega",
+   "after": "example (a b : ℕ) (h : a = b + 1) (h2 : b > 3) : a > 4 ∧ a ≠ 0 := by grind",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "up",
+     "closing": "mixed"
+    },
+    "confidence": "low",
+    "note": "Heartbeat effect depends on where in the proof the edit sits; profile before deciding."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "grind behaviour changed in 4.26 (cutsat to lia), 4.30 (canonicalizer), 4.32, 4.33; a bare grind can flip between versions. Fallback: first | omega | grind.",
+   "move_class": "grind_replaces",
+   "source": "both"
+  },
+  {
+   "id": "S10-grind-to-explicit",
+   "title": "Replace grind that is too slow or unstable",
+   "tags": [
+    "grind",
+    "heartbeats"
+   ],
+   "goal_tags": [
+    "List.length"
+   ],
+   "replaces": [
+    "\\bgrind\\b"
+   ],
+   "at": {},
+   "when": "grind closes a goal but costs many heartbeats or fails on another toolchain.",
+   "how": "Read grind? output; use grind only [..] or replace with omega/simp_all/exact of the lemma it used.",
+   "before": "example (xs : List ℕ) (h : xs = []) : xs.length = 0 := by grind",
+   "after": "example (xs : List ℕ) (h : xs = []) : xs.length = 0 := by simp [h]",
+   "effect": {
+    "tokens": "mixed",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "down"
+    },
+    "confidence": "low",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Library names can change between versions; keep grind as the fallback if the explicit term breaks.",
+   "move_class": "grind_removed",
+   "source": "both"
+  },
+  {
+   "id": "S11-omega-for-arith",
+   "title": "Close linear Nat/Int goals with omega",
+   "tags": [
+    "omega",
+    "arith"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\b(?:le_trans|lt_of_lt_of_le|lt_of_le_of_lt|Nat\\.succ_le_of_lt|Nat\\.le_of_lt_succ|add_lt_add|add_le_add)\\b",
+    "\\bcalc\\b"
+   ],
+   "at": {},
+   "when": "A chain of le_trans / add_lt_add / Nat.* lemma steps or calc over linear arithmetic with +, -, *const, /const, %const, min, max.",
+   "how": "One omega. If context is large, clear unrelated hypotheses first, since omega reads all of them.",
+   "before": "example (n m : ℕ) (h : n < m) : n + 2 ≤ m + 1 := by\n  have := Nat.succ_le_of_lt h\n  exact Nat.succ_le_succ this",
+   "after": "example (n m : ℕ) (h : n < m) : n + 2 ≤ m + 1 := by omega",
+   "effect": {
+    "tokens": "up",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "From 4.33, lia is a stronger sibling; omega stays stable across 4.25-4.33.",
+   "move_class": "omega_replaces",
+   "source": "both"
+  },
+  {
+   "id": "S12-nonlinear-to-omega-or-positivity",
+   "title": "Swap linarith/nlinarith for a cheaper decision tactic",
+   "tags": [
+    "linarith",
+    "nlinarith",
+    "positivity"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\b(?:nlinarith|linarith)\\b"
+   ],
+   "at": {},
+   "when": "linarith or nlinarith on a goal that is linear over ℕ/ℤ, or a positivity/monotonicity claim.",
+   "how": "Use omega for linear integer goals; positivity for 0 < / 0 ≤ of products, sums, powers; gcongr for monotone shapes.",
+   "before": "example (x y : ℤ) (h : 0 ≤ x) (h' : 0 ≤ y) : 0 ≤ x + 2 * y := by linarith",
+   "after": "example (x y : ℤ) (h : 0 ≤ x) (h' : 0 ≤ y) : 0 ≤ x + 2 * y := by omega",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "linarith_to_omega",
+   "source": "both"
+  },
+  {
+   "id": "S13-aesop-to-script",
+   "title": "Replace aesop by its explicit script",
+   "tags": [
+    "aesop",
+    "heartbeats"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\baesop\\b"
+   ],
+   "at": {},
+   "when": "aesop closes a goal but is slow or its search is opaque.",
+   "how": "Use aesop? and paste the Try this script, then shorten with simp_all or exact.",
+   "before": "example (p q : Prop) (hp : p) (hq : q) : p ∧ q := by aesop",
+   "after": "example (p q : Prop) (hp : p) (hq : q) : p ∧ q := ⟨hp, hq⟩",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "aesop_replaced",
+   "source": "both"
+  },
+  {
+   "id": "S14-rw-merge",
+   "title": "Merge consecutive rewrites",
+   "tags": [
+    "rw"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?s)\\brw\\s*\\[[^\\]]*\\]\\s*(?:\\n\\s*|;\\s*)rw\\s*\\["
+   ],
+   "at": {},
+   "when": "Several rw lines in a row on the same goal or hypothesis.",
+   "how": "One rw [a, b, c]. Add at h ⊢ to hit several locations at once.",
+   "before": "example (a b : ℕ) (h1 : a = b) (h2 : b = 3) : a + 0 = 3 := by\n  rw [Nat.add_zero]\n  rw [h1]\n  rw [h2]",
+   "after": "example (a b : ℕ) (h1 : a = b) (h2 : b = 3) : a + 0 = 3 := by\n  rw [Nat.add_zero, h1, h2]",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "down",
+     "closing": "mixed"
+    },
+    "confidence": "high",
+    "note": "Heartbeat effect depends on where in the proof the edit sits; profile before deciding."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "rw_chain_merge",
+   "source": "both"
+  },
+  {
+   "id": "S15-rw-to-simp-only",
+   "title": "Use simp only when rw hits motive trouble or repeated patterns",
+   "tags": [
+    "rw",
+    "simp only",
+    "binders"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?s)\\brw\\s*\\[\\s*([\\w.']+)[^\\]]*\\].*?\\brw\\s*\\[\\s*\\1\\b",
+    "\\b(?:nth_rewrite|nth_rw|conv)\\b"
+   ],
+   "at": {},
+   "when": "A rw chain repeats one rewrite across many occurrences, or needs conv / nth_rewrite.",
+   "how": "simp only [lemma] rewrites all instances and goes under binders.",
+   "before": "example (f : ℕ → ℕ) (h : ∀ x, f x = x) : f 1 + f 2 = 3 := by\n  rw [h 1, h 2]",
+   "after": "example (f : ℕ → ℕ) (h : ∀ x, f x = x) : f 1 + f 2 = 3 := by\n  simp only [h]",
+   "effect": {
+    "tokens": "mixed",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "down",
+     "closing": "down"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "rw is cheaper than simp when it works; use this only when rw fails or needs several lines.",
+   "move_class": "rw_to_simp_only",
+   "source": "both"
+  },
+  {
+   "id": "S16-rw-to-transport",
+   "title": "Replace rw+exact by a term (▸ or Eq.mp)",
+   "tags": [
+    "rw",
+    "transport"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\brw\\s*\\[[^\\]]*\\](?:\\s*\\n\\s*|\\s*;\\s*)exact\\b"
+   ],
+   "at": {},
+   "when": "rw [h]; exact t where the rewrite only changes the goal's type.",
+   "how": "h ▸ t, or (h ▸ t : T). Test the motive; if it fails, use rwa [h].",
+   "before": "example (a b : ℕ) (h : a = b) (p : ℕ → Prop) (ha : p a) : p b := by\n  rw [← h]\n  exact ha",
+   "after": "example (a b : ℕ) (h : a = b) (p : ℕ → Prop) (ha : p a) : p b := h ▸ ha",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "down",
+     "closing": "mixed"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat effect depends on where in the proof the edit sits; profile before deciding."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "rw_to_term",
+   "source": "both"
+  },
+  {
+   "id": "S17-rwa-simpa",
+   "title": "Fuse rewrite/simp with the closing assumption",
+   "tags": [
+    "rwa",
+    "simpa"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\b(?:rw|simp)\\b[^\\n]*\\bat\\s+([\\w']+)[^\\n]*(?:\\n\\s*|;\\s*)exact\\s+\\1\\b",
+    "\\brw\\s*\\[[^\\]]*\\](?:\\s*\\n\\s*|\\s*;\\s*)assumption\\b"
+   ],
+   "at": {},
+   "when": "rw/simp at h followed by exact h, or rw then assumption.",
+   "how": "rwa [..] at h, or simpa [..] using h.",
+   "before": "example (a b : ℕ) (h : a + 0 = b) : a = b := by\n  rw [Nat.add_zero] at h\n  exact h",
+   "after": "example (a b : ℕ) (h : a + 0 = b) : a = b := by\n  simpa using h",
+   "effect": {
+    "tokens": "mixed",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "down",
+     "closing": "down"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "simpa is brittle if a linter-fired simp set changes; rwa is stable.",
+   "move_class": "rwa_simpa",
+   "source": "both"
+  },
+  {
+   "id": "S18-intro-to-fun",
+   "title": "Turn intro + exact into a lambda",
+   "tags": [
+    "intro",
+    "fun"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?m)^\\s*intro\\b[^\\n]*\\n\\s*exact\\b"
+   ],
+   "at": {},
+   "when": "Goal is ∀ / → and the proof is intro x y followed by one exact.",
+   "how": "Write fun x y => term, or fun ⟨a, b⟩ => .. for patterns.",
+   "before": "example (p q : Prop) : p → q → p := by\n  intro hp _\n  exact hp",
+   "after": "example (p q : Prop) : p → q → p := fun hp _ => hp",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "mixed",
+     "closing": "down"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat effect depends on where in the proof the edit sits; profile before deciding."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "intro_exact_to_fun",
+   "source": "both"
+  },
+  {
+   "id": "S19-constructor-to-anonymous",
+   "title": "constructor/refine ⟨?_, ?_⟩ + exacts -> anonymous constructor",
+   "tags": [
+    "constructor",
+    "anonymous-constructor"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?m)^\\s*constructor\\s*$",
+    "\\brefine\\s*⟨[^\\n]*\\?_"
+   ],
+   "at": {},
+   "when": "Goal is a structure, ∧, ↔ or ∃ and every field has a one-line proof.",
+   "how": "⟨a, b⟩ in term mode; (by tac) per field if needed. For ↔ use ⟨fun h => .., fun h => ..⟩.",
+   "before": "example (p q : Prop) (hp : p) (hq : q) : p ∧ q := by\n  constructor\n  · exact hp\n  · exact hq",
+   "after": "example (p q : Prop) (hp : p) (hq : q) : p ∧ q := ⟨hp, hq⟩",
+   "effect": {
+    "tokens": "mixed",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "down",
+     "closing": "down"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "constructor_to_anon",
+   "source": "both"
+  },
+  {
+   "id": "S20-bullets-to-combinators",
+   "title": "Replace parallel bullets with <;>, all_goals or exacts",
+   "tags": [
+    "bullets",
+    "<;>",
+    "all_goals",
+    "exacts"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?ms)^\\s*[·•].*?^\\s*[·•]"
+   ],
+   "at": {},
+   "when": "Several sibling goals are closed by the same tactic or by one-line exacts.",
+   "how": "t <;> s runs s on every goal from t; exacts [a, b]; all_goals s for leftover goals.",
+   "before": "example (p q : Prop) (hp : p) (hq : q) : (p ∧ q) ∧ (q ∧ p) := by\n  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩\n  · exact hp\n  · exact hq\n  · exact hq\n  · exact hp",
+   "after": "example (p q : Prop) (hp : p) (hq : q) : (p ∧ q) ∧ (q ∧ p) := by\n  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩ <;> assumption",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "<;> reruns elaboration per goal; fine for cheap closers, wasteful for simp_all on big contexts.",
+   "move_class": "bullets_to_comb",
+   "source": "both"
+  },
+  {
+   "id": "S21-drop-bullets",
+   "title": "Remove bullets when goals are closed in order by single tactics",
+   "tags": [
+    "bullets",
+    "exacts"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?ms)^\\s*[·•]\\s*exact\\b.*?^\\s*[·•]\\s*exact\\b"
+   ],
+   "at": {},
+   "when": "Bullet blocks with a single short tactic each.",
+   "how": "exacts [..], or a flat sequence of exact with focusing handled by the tactic (case _ or no focus) when only one goal remains each time.",
+   "before": "example (p q : Prop) (hp : p) (hq : q) : p ∧ q := by\n  refine ⟨?_, ?_⟩\n  · exact hp\n  · exact hq",
+   "after": "example (p q : Prop) (hp : p) (hq : q) : p ∧ q := by\n  refine ⟨?_, ?_⟩\n  exacts [hp, hq]",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "down"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "bullets_removed",
+   "source": "both"
+  },
+  {
+   "id": "S22-explicit-to-underscore",
+   "title": "Replace derivable explicit arguments by _",
+   "tags": [
+    "args",
+    "underscore",
+    "unification"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\(\\s*[\\w']+\\s*:=\\s*[^)]+\\)"
+   ],
+   "at": {},
+   "when": "A lemma application spells arguments the unifier can infer from hypotheses or the goal.",
+   "how": "Use _ for them, or drop (x := ..) named args. Keep the ones the unifier cannot solve (compile to check).",
+   "before": "example (a b c : ℕ) (h : a ≤ b) : a + c ≤ b + c :=\n  Nat.add_le_add_right h c",
+   "after": "example (a b c : ℕ) (h : a ≤ b) : a + c ≤ b + c :=\n  Nat.add_le_add_right h _",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "mixed",
+     "middle": "mixed",
+     "closing": "mixed"
+    },
+    "confidence": "high",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Underscores can make elaboration slower if unification postpones; check heartbeats.",
+   "move_class": "explicit_args_to_underscore",
+   "source": "both"
+  },
+  {
+   "id": "S23-drop-type-ascription",
+   "title": "Drop type ascriptions the elaborator infers",
+   "tags": [
+    "ascription",
+    "binder"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bfun\\s*\\(\\s*[\\w']+\\s*:",
+    "\\(\\s*[\\w']+\\s*:\\s*[^()]+\\)\\s*(?:=>|↦)",
+    "\\(\\s*\\d+\\s*:\\s*\\S+\\)"
+   ],
+   "at": {},
+   "when": "(x : T) casts, (f : A → B) annotations, binder types in fun/∀ that follow from the expected type.",
+   "how": "Delete, recompile. Keep numerals ascribed only when elaboration becomes ambiguous (ℕ vs ℤ vs ℝ).",
+   "before": "example : ∀ n : ℕ, n + 0 = n := fun (n : ℕ) => rfl",
+   "after": "example : ∀ n : ℕ, n + 0 = n := fun _ => rfl",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "down",
+     "middle": "down",
+     "closing": "unknown"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "drop_type_ascription",
+   "source": "both"
+  },
+  {
+   "id": "S24-drop-show-change",
+   "title": "Remove show/change before a tactic that does not need it",
+   "tags": [
+    "show",
+    "change"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?m)^\\s*(?:show|change)\\b"
+   ],
+   "at": {},
+   "when": "show T or change T followed by tactics that work on the original goal form.",
+   "how": "Delete. Keep when the later tactic depends on the unfolded form; then prefer a term ascription (h : T).",
+   "before": "example (n : ℕ) : n * 1 = n := by\n  show n * 1 = n\n  simp",
+   "after": "example (n : ℕ) : n * 1 = n := by simp",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "mixed",
+     "closing": "mixed"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "The change ... with syntax was removed in Lean 4.30; avoid it.",
+   "move_class": "drop_show_change",
+   "source": "both"
+  },
+  {
+   "id": "S25-unwrap-exact-by",
+   "title": "Unwrap redundant by / exact wrappers",
+   "tags": [
+    "exact",
+    "by",
+    "rfl"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bexact\\s*\\(\\s*by\\b",
+    "\\bby\\s+exact\\b",
+    ":=\\s*by\\s+(?:rfl|exact)\\b"
+   ],
+   "at": {},
+   "when": "exact (by tac), by exact t, by rfl, `by simpa using h` where h already has the type.",
+   "how": "Write tac directly, or the bare term t / rfl / h.",
+   "before": "example (n : ℕ) : n + 0 = n := by exact (by simp)",
+   "after": "example (n : ℕ) : n + 0 = n := rfl",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "exact_by_unwrap",
+   "source": "both"
+  },
+  {
+   "id": "S26-refine-holes",
+   "title": "Use refine with ?_ to delay only the unknown sub-proofs",
+   "tags": [
+    "refine",
+    "apply"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bexact\\b[^\\n]*\\(by\\b[^\\n]*\\(by\\b",
+    "(?m)^\\s*apply\\b[^\\n]*\\n\\s*apply\\b"
+   ],
+   "at": {},
+   "when": "exact f a b (by tac1) (by tac2) or apply f followed by a goal-by-goal rewrite.",
+   "how": "refine f a b ?_ ?_ <;> tac, or refine f (?_ : T) when the type of a middle step needs naming once.",
+   "before": "example (p q r : Prop) (h : p → q) (g : q → r) (hp : p) : r := by\n  apply g\n  apply h\n  exact hp",
+   "after": "example (p q r : Prop) (h : p → q) (g : q → r) (hp : p) : r := by\n  refine g (h ?_)\n  exact hp",
+   "effect": {
+    "tokens": "mixed",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "mixed",
+     "closing": "mixed"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "refine_qmark",
+   "source": "both"
+  },
+  {
+   "id": "S27-apply-exact-merge",
+   "title": "Merge apply f; exact h into exact f h",
+   "tags": [
+    "apply",
+    "exact"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?m)^\\s*apply\\b[^\\n]*(?:\\n\\s*[·•]?\\s*|;\\s*)(?:exact|assumption)\\b"
+   ],
+   "at": {},
+   "when": "apply followed by one exact (or assumption).",
+   "how": "exact f h (or exact f ‹_›).",
+   "before": "example (p q : Prop) (f : p → q) (hp : p) : q := by\n  apply f\n  exact hp",
+   "after": "example (p q : Prop) (f : p → q) (hp : p) : q := f hp",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "mixed",
+     "closing": "mixed"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "apply_exact_merge",
+   "source": "both"
+  },
+  {
+   "id": "S28-restructure-induction-as-match",
+   "title": "Restructure case analysis into a flat match or rcases",
+   "tags": [
+    "induction",
+    "cases",
+    "match",
+    "rcases"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?m)^\\s*\\|\\s*[\\w.]+[^\\n]*=>\\s*$",
+    "(?ms)\\bcases\\b.*\\bcases\\b",
+    "\\b(?:cases|induction)\\s+[\\w']+"
+   ],
+   "at": {},
+   "when": "Nested cases / induction / bullets, each case short.",
+   "how": "match n with | 0 => .. | k + 1 => .. ; rcases n with _ | _ | n ; or induction n <;> simp_all for uniform cases.",
+   "before": "example (n : ℕ) : n = 0 ∨ 0 < n := by\n  cases n with\n  | zero => exact Or.inl rfl\n  | succ k => exact Or.inr (Nat.succ_pos k)",
+   "after": "example (n : ℕ) : n = 0 ∨ 0 < n := by omega",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "mixed",
+     "middle": "mixed",
+     "closing": "mixed"
+    },
+    "confidence": "high",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Goal order after cases/induction on match-defined functions changed in 4.26; avoid relying on case tags and rename_i.",
+   "move_class": "induction_to_match_or_rec",
+   "source": "both"
+  },
+  {
+   "id": "S29-drop-induction",
+   "title": "Eliminate an induction that a closer or library lemma already covers",
+   "tags": [
+    "induction"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\binduction\\b"
+   ],
+   "at": {},
+   "when": "induction/cases whose branches are all closed by the same decision procedure.",
+   "how": "Delete induction, call the closer on the whole goal; or use a library recursion principle.",
+   "before": "example (n : ℕ) : n < n + 1 := by\n  induction n with\n  | zero => decide\n  | succ k ih => omega",
+   "after": "example (n : ℕ) : n < n + 1 := by omega",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "down",
+     "closing": "mixed"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat effect depends on where in the proof the edit sits; profile before deciding."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Heartbeats can rise on this move when the closer must do real search; verify.",
+   "move_class": "drop_induction",
+   "source": "both"
+  },
+  {
+   "id": "S30-by-contra-bang",
+   "title": "Merge by_contra with push_neg",
+   "tags": [
+    "by_contra",
+    "push_neg",
+    "contrapose"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bby_contra\\b(?!!)[^\\n]*(?:\\n\\s*|;\\s*)push_neg",
+    "\\bpush_neg\\b"
+   ],
+   "at": {},
+   "when": "by_contra h; push_neg at h, or by_contra then simp at h.",
+   "how": "by_contra! h (and contrapose! for contrapositive).",
+   "before": "example (a b : ℕ) (h : ¬ b < a) : a ≤ b := by\n  by_contra h2\n  push_neg at h2\n  omega",
+   "after": "example (a b : ℕ) (h : ¬ b < a) : a ≤ b := by\n  by_contra! h2\n  omega",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "by_contra_push_neg",
+   "source": "both"
+  },
+  {
+   "id": "S31-calc-to-trans",
+   "title": "Shorten calc chains",
+   "tags": [
+    "calc",
+    "trans"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bcalc\\b"
+   ],
+   "at": {},
+   "when": "calc with two or three steps, or steps that are each closed by a one-line lemma.",
+   "how": "Use .trans / le_trans / lt_of_lt_of_le chains, or one omega/nlinarith/positivity for the whole inequality. Heartbeats can fall because calc rechecks every _ line.",
+   "before": "example (a b c : ℕ) (h1 : a ≤ b) (h2 : b ≤ c) : a ≤ c := by\n  calc a ≤ b := h1\n    _ ≤ c := h2",
+   "after": "example (a b c : ℕ) (h1 : a ≤ b) (h2 : b ≤ c) : a ≤ c := h1.trans h2",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "calc_to_chain",
+   "source": "both"
+  },
+  {
+   "id": "S32-calc-fewer-steps",
+   "title": "Remove an intermediate calc line",
+   "tags": [
+    "calc",
+    "ring"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?s)\\bcalc\\b.*\\n\\s*_\\s*[=≤<≥>].*\\n\\s*_\\s*[=≤<≥>]"
+   ],
+   "at": {},
+   "when": "Two adjacent calc steps use the same relation and the first is by rfl/simp/ring.",
+   "how": "Merge them into one step whose proof is one tactic (ring, omega, simp).",
+   "before": "example (a b : ℕ) : a * 2 + b = b + a + a := by\n  calc a * 2 + b = a + a + b := by ring\n    _ = b + a + a := by ring",
+   "after": "example (a b : ℕ) : a * 2 + b = b + a + a := by\n  calc a * 2 + b = b + a + a := by ring",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "mixed",
+     "middle": "down",
+     "closing": "mixed"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat effect depends on where in the proof the edit sits; profile before deciding."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "calc_shortened",
+   "source": "both"
+  },
+  {
+   "id": "S33-numeric-closers",
+   "title": "Close concrete numeric facts with norm_num / decide / simp arith",
+   "tags": [
+    "norm_num",
+    "decide"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bsimp\\s+arith\\b",
+    "(?ms)^\\s*[·•]\\s*(?:rfl|norm_num|decide)\\b.*?^\\s*[·•]\\s*(?:rfl|norm_num|decide)\\b"
+   ],
+   "at": {},
+   "when": "Goals about literals, small bounded Finset/Fin/Nat facts, divisibility of numerals.",
+   "how": "norm_num [defs] in one call; decide for tiny decidable props; omega for linear.",
+   "before": "example : (12 : ℕ) % 5 = 2 ∧ 2 ^ 5 = 32 := by\n  constructor\n  · rfl\n  · rfl",
+   "after": "example : (12 : ℕ) % 5 = 2 ∧ 2 ^ 5 = 32 := by norm_num",
+   "effect": {
+    "tokens": "mixed",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "decide cost explodes on big Nat/Finset terms; bound the range first.",
+   "move_class": "norm_num_replaces",
+   "source": "both"
+  },
+  {
+   "id": "S34-cast-tactics",
+   "title": "Use norm_cast / push_cast / exact_mod_cast over manual cast lemmas",
+   "tags": [
+    "cast",
+    "norm_cast"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bNat\\.cast_\\w+",
+    "\\bInt\\.(?:ofNat|natCast|cast)_\\w+",
+    "\\bInt\\.coe_nat\\w*"
+   ],
+   "at": {},
+   "when": "Goal mixes ↑n casts and chains of Nat.cast_add / Int.natCast_* rewrites.",
+   "how": "exact_mod_cast h; push_cast; norm_cast at h ⊢.",
+   "before": "example (a b : ℕ) (h : a ≤ b) : (a : ℤ) ≤ b := by\n  rw [Int.ofNat_le]\n  exact h",
+   "after": "example (a b : ℕ) (h : a ≤ b) : (a : ℤ) ≤ b := by exact_mod_cast h",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Library cast lemma names (Int.ofNat_*, Int.natCast_*) were renamed repeatedly; cast tactics are stable.",
+   "move_class": "cast_tactics",
+   "source": "both"
+  },
+  {
+   "id": "S35-convert-congr",
+   "title": "Use convert / congr / gcongr instead of rewrite scaffolding",
+   "tags": [
+    "convert",
+    "congr",
+    "gcongr"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bcongrArg\\b",
+    "\\bcongrFun\\b",
+    "\\bcongr\\b(?!!)"
+   ],
+   "at": {},
+   "when": "Goal differs from a known fact only in a subterm.",
+   "how": "convert h using 2 leaves just the differing subgoals; congr! and gcongr for function applications and monotone shapes.",
+   "before": "example (f : ℕ → ℕ) (a b : ℕ) (h : a = b) : f (a + 0) = f b := by\n  rw [Nat.add_zero, h]",
+   "after": "example (f : ℕ → ℕ) (a b : ℕ) (h : a = b) : f (a + 0) = f b := by\n  simp [h]",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "convert_congr",
+   "source": "both"
+  },
+  {
+   "id": "S36-use-witness",
+   "title": "Use use for existential goals",
+   "tags": [
+    "exists",
+    "use"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\brefine\\s*⟨[^\\n]*\\?_",
+    "\\bexists\\b"
+   ],
+   "at": {},
+   "when": "refine ⟨w, ?_⟩ then a closing tactic, or exists w.",
+   "how": "use w closes trivial residual goals automatically (rfl, trivial).",
+   "before": "example : ∃ n : ℕ, n + 2 = 5 := by\n  refine ⟨3, ?_⟩\n  rfl",
+   "after": "example : ∃ n : ℕ, n + 2 = 5 := ⟨3, rfl⟩",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "mixed",
+     "closing": "unknown"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "use_witness",
+   "source": "both"
+  },
+  {
+   "id": "S37-drop-ext",
+   "title": "Remove ext / funext that simp or the lemma already handles",
+   "tags": [
+    "ext",
+    "funext"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\b(?:ext|funext)\\b",
+    "\\b(?:Subtype|Fin)\\.ext\\b"
+   ],
+   "at": {},
+   "when": "ext x followed by rfl/simp, or Subtype.ext/Fin.ext before simp.",
+   "how": "Delete the ext and call simp/rfl on the equation, or use funext _ <;> exact.",
+   "before": "example (f : ℕ → ℕ) : (fun x => f x) = f := by\n  funext x\n  rfl",
+   "after": "example (f : ℕ → ℕ) : (fun x => f x) = f := rfl",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "down",
+     "closing": "down"
+    },
+    "confidence": "low",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "ext_funext_removed",
+   "source": "both"
+  },
+  {
+   "id": "S38-trim-simp-args",
+   "title": "Trim simp lemma lists",
+   "tags": [
+    "simp"
+   ],
+   "goal_tags": [
+    "List.length",
+    "List.append"
+   ],
+   "replaces": [
+    "\\bsimp(?:_all)?\\s*(?:only\\s*)?\\[[^\\]]*,[^\\]]*,[^\\]]*\\]"
+   ],
+   "at": {},
+   "when": "simp [a, b, c, d] where some lemmas are already simp lemmas or unused.",
+   "how": "Remove one lemma at a time and recompile (a linter flags unused simp args). Fewer tokens, usually fewer heartbeats.",
+   "before": "example (xs : List ℕ) : (xs ++ []).length = xs.length := by\n  simp [List.length_append, List.append_nil]",
+   "after": "example (xs : List ℕ) : (xs ++ []).length = xs.length := by simp",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "down",
+     "middle": "mixed",
+     "closing": "down"
+    },
+    "confidence": "high",
+    "note": "Heartbeat effect depends on where in the proof the edit sits; profile before deciding."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "simp_arg_trim",
+   "source": "both"
+  },
+  {
+   "id": "S39-simp-star",
+   "title": "Close side goals with one simp [*] / simp_all",
+   "tags": [
+    "simp_all",
+    "simp [*]"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?ms)^\\s*[·•]\\s*(?:simp|rw)\\b.*?^\\s*[·•]\\s*(?:simp|rw)\\b"
+   ],
+   "at": {},
+   "when": "Many residual goals each closed by a short simp or assumption.",
+   "how": "all_goals simp [*] once at the end, or simp_all.",
+   "before": "example (a b : ℕ) (h : a = b) : a + 1 = b + 1 ∧ b = a := by\n  refine ⟨?_, ?_⟩\n  · rw [h]\n  · rw [h]",
+   "after": "example (a b : ℕ) (h : a = b) : a + 1 = b + 1 ∧ b = a := by\n  refine ⟨?_, ?_⟩ <;> simp [*]",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "up",
+     "closing": "unknown"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Quadratic on big contexts; clear unrelated hypotheses first.",
+   "move_class": "simp_star",
+   "source": "both"
+  },
+  {
+   "id": "S40-positivity-gcongr",
+   "title": "Use positivity / gcongr for sign and monotonicity goals",
+   "tags": [
+    "positivity",
+    "gcongr"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\b(?:sq_nonneg|mul_pos|add_pos|pow_pos|mul_nonneg|add_nonneg|pow_le_pow_left|mul_le_mul)\\b"
+   ],
+   "at": {},
+   "when": "0 < e, 0 ≤ e, or f x ≤ f y with the same outer shape.",
+   "how": "positivity; gcongr (then side goals ?_ are usually assumptions).",
+   "before": "example (x : ℝ) (h : 0 < x) : 0 < x ^ 2 + x := by\n  have := sq_nonneg x\n  linarith",
+   "after": "example (x : ℝ) (h : 0 < x) : 0 < x ^ 2 + x := by positivity",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "positivity_gcongr",
+   "source": "both"
+  },
+  {
+   "id": "S41-lambda-sections",
+   "title": "Use (· op x) sections and eta-reduce lambdas",
+   "tags": [
+    "lambda",
+    "eta"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bfun\\s+([\\w']+)\\s*(?:=>|↦)\\s*[\\w.]+\\s+\\1\\b",
+    "\\bfun\\s+[\\w']+\\s*(?:=>|↦)\\s*[\\w']+\\s*[+\\-*]"
+   ],
+   "at": {},
+   "when": "fun x => f x, fun x => x + 1, fun x => g (h x).",
+   "how": "f, (· + 1), g ∘ h.",
+   "before": "example (xs : List ℕ) : (xs.map (fun x => x + 1)).length = xs.length := by simp",
+   "after": "example (xs : List ℕ) : (xs.map (· + 1)).length = xs.length := by simp",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "mixed",
+     "middle": "down",
+     "closing": "down"
+    },
+    "confidence": "high",
+    "note": "Heartbeat effect depends on where in the proof the edit sits; profile before deciding."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "term_mode_lambda",
+   "source": "both"
+  },
+  {
+   "id": "S42-remove-parens",
+   "title": "Remove parentheses with <| and |>",
+   "tags": [
+    "parens",
+    "<|"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\([^()\\n]*\\([^()\\n]*\\([^()\\n]*\\)[^()\\n]*\\)[^()\\n]*\\)"
+   ],
+   "at": {},
+   "when": "Nested applications ending in a long argument; each paren pair costs 2 tokens.",
+   "how": "f <| g <| x, or x |> f. Do not mix with dot-notation chains.",
+   "before": "example (a b : ℕ) (h : a ≤ b) : a ≤ b + 1 :=\n  Nat.le_succ_of_le (Nat.le_trans h (Nat.le_refl b))",
+   "after": "example (a b : ℕ) (h : a ≤ b) : a ≤ b + 1 :=\n  Nat.le_succ_of_le <| Nat.le_trans h <| Nat.le_refl b",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "mixed",
+     "middle": "mixed",
+     "closing": "mixed"
+    },
+    "confidence": "medium",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "pipe_paren_removal",
+   "source": "both"
+  },
+  {
+   "id": "S43-swap-to-library-lemma",
+   "title": "Replace a hand-written multi-step argument by one library lemma",
+   "tags": [
+    "library",
+    "exact?"
+   ],
+   "goal_tags": [
+    "List.append",
+    "∈"
+   ],
+   "replaces": [
+    "\\bsimp\\b[^\\n]*\\[[^\\]]*\\bmem_\\w+",
+    "\\bFinset\\.card_\\w+"
+   ],
+   "at": {},
+   "when": "Several steps recompute a fact (monotonicity, membership, cardinality, sum) that has a named lemma.",
+   "how": "Search with exact? / apply? / rw? on the sub-goal, or grep the lemma namespace; use the lemma directly. Prefer short, stable names.",
+   "before": "example (xs : List ℕ) (a : ℕ) (h : a ∈ xs) : a ∈ xs ++ [0] := by\n  simp [h]",
+   "after": "example (xs : List ℕ) (a : ℕ) (h : a ∈ xs) : a ∈ xs ++ [0] :=\n  List.mem_append_left _ h",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "mixed",
+     "middle": "mixed",
+     "closing": "down"
+    },
+    "confidence": "high",
+    "note": "Heartbeat effect depends on where in the proof the edit sits; profile before deciding."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Check the name on Lean 4.25 and 4.33: standard-library List lemma names churn.",
+   "move_class": "lemma_swap",
+   "source": "both"
+  },
+  {
+   "id": "S44-delete-dead-step",
+   "title": "Delete steps that do nothing",
+   "tags": [
+    "dead",
+    "linter"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bskip\\b",
+    "(?m)^\\s*clear\\b",
+    "\\btry\\s+\\w+",
+    "\\bhave\\s+_\\b"
+   ],
+   "at": {},
+   "when": "A step is unused (have never referenced, tactic after goals are closed, simp that made no progress, redundant clear or intro).",
+   "how": "Delete it and recompile; use unused-variable and unusedTactic linters, or bisect the steps.",
+   "before": "example (a b : ℕ) (h : a < b) : a ≤ b := by\n  have h2 : a + 1 ≤ b := h\n  omega",
+   "after": "example (a b : ℕ) (h : a < b) : a ≤ b := by omega",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "mixed",
+     "closing": "unknown"
+    },
+    "confidence": "high",
+    "note": "Heartbeat direction is the same at every position with data."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "step_deleted",
+   "source": "both"
+  },
+  {
+   "id": "S45-fallback-first",
+   "title": "Add a cheap fallback for version robustness",
+   "tags": [
+    "first",
+    "compat"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bgrind\\b",
+    "\\bnlinarith\\b"
+   ],
+   "at": {},
+   "when": "A proof that is fragile across Lean 4.25-4.33 (grind, simp lists, renamed lemmas).",
+   "how": "first | omega | simp | grind, cheapest first (failed branches still cost heartbeats).",
+   "before": "example (a b : ℕ) (h : a < b) : a + 1 ≤ b := by grind",
+   "after": "example (a b : ℕ) (h : a < b) : a + 1 ≤ b := by first | omega | grind",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Adds a few tokens; only when a cross-version gate fails.",
+   "move_class": "",
+   "source": "public:https://leanprover-community.github.io/contribute/style.html"
+  },
+  {
+   "id": "S46-clear-before-omega",
+   "title": "Clear irrelevant hypotheses before omega / simp_all",
+   "tags": [
+    "omega",
+    "clear",
+    "heartbeats"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bsimp_all\\b[^\\n]*<;>",
+    "<;>\\s*omega\\b"
+   ],
+   "at": {},
+   "when": "omega or simp_all is slow because the context is large.",
+   "how": "clear h1 h2 .. or use simp only [h]; omega only reads relevant facts when the context is small.",
+   "before": "example (a b : ℕ) (big : ∀ x : ℕ, x * 0 = 0) (h : a < b) : a + 1 ≤ b := by\n  simp_all <;> omega",
+   "after": "example (a b : ℕ) (big : ∀ x : ℕ, x * 0 = 0) (h : a < b) : a + 1 ≤ b := by\n  clear big\n  omega",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "public:https://leanprover-community.github.io/contribute/style.html"
+  },
+  {
+   "id": "S47-with-reducible",
+   "title": "Block expensive unfolding with with_reducible",
+   "tags": [
+    "rfl",
+    "heartbeats",
+    "defeq"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bexact\\s+rfl\\b",
+    "(?m)^\\s*rfl\\s*$",
+    "\\bby\\s+rfl\\b",
+    "\\bunfold\\b"
+   ],
+   "at": {},
+   "when": "rfl or exact is slow because defeq checking unfolds definitions.",
+   "how": "with_reducible rfl / with_reducible exact h; if it fails, the unfolding was needed.",
+   "before": "example (a : ℕ) : a + 0 = a := by rfl",
+   "after": "example (a : ℕ) : a + 0 = a := by with_reducible exact Nat.add_zero a",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "4.28 added with_unfolding_none; 4.32 with_implicit.",
+   "move_class": "",
+   "source": "public:https://leanprover-community.github.io/contribute/style.html"
+  },
+  {
+   "id": "S48-decide-bounded",
+   "title": "Bound decide to small instances",
+   "tags": [
+    "decide",
+    "heartbeats"
+   ],
+   "goal_tags": [
+    "Finset.range"
+   ],
+   "replaces": [
+    "\\bdecide\\b"
+   ],
+   "at": {},
+   "when": "decide on Nat/Finset/Fin goals blows up the kernel.",
+   "how": "Use norm_num / simp with simprocs, or reduce to a smaller range before decide.",
+   "before": "example : ∀ x ∈ Finset.range 4, x * x < 16 := by decide",
+   "after": "example : ∀ x ∈ Finset.range 4, x * x < 16 := by\n  intro x hx\n  simp only [Finset.mem_range] at hx\n  interval_cases x <;> omega",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Avoid native_decide and kernel-trust options.",
+   "move_class": "",
+   "source": "public:https://leanprover-community.github.io/contribute/style.html"
+  },
+  {
+   "id": "S49-qualified-names",
+   "title": "Write fully qualified names",
+   "tags": [
+    "names",
+    "compat"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?m)^\\s*open\\b",
+    "\\bopen\\s+\\w+\\s+in\\b"
+   ],
+   "at": {},
+   "when": "A proof opens a namespace or relies on short ambiguous names.",
+   "how": "Use Nat.lt_irrefl rather than lt_irrefl guessed from open; 4.33 made some Nat.* lemmas protected.",
+   "before": "open Nat in\nexample (a : ℕ) : ¬ a < a := lt_irrefl a",
+   "after": "example (a : ℕ) : ¬ a < a := Nat.lt_irrefl a",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Costs a few tokens; wins on version compatibility.",
+   "move_class": "",
+   "source": "public:https://leanprover-community.github.io/contribute/style.html"
+  },
+  {
+   "id": "S50-avoid-auto-names",
+   "title": "Avoid inaccessible hypothesis names",
+   "tags": [
+    "rename_i",
+    "compat"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\brename_i\\b",
+    "✝"
+   ],
+   "at": {},
+   "when": "rename_i, a✝ names, case tags after induction or cases.",
+   "how": "Use rcases/obtain with explicit patterns or ‹T› / assumption.",
+   "before": "example (p q : Prop) (h : p ∧ q) : p := by\n  cases h\n  rename_i hp _\n  exact hp",
+   "after": "example (p q : Prop) (h : p ∧ q) : p := by\n  obtain ⟨hp, -⟩ := h\n  exact hp",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Case order after match compilation changed in 4.26.",
+   "move_class": "",
+   "source": "public:https://leanprover-community.github.io/contribute/style.html"
+  },
+  {
+   "id": "S51-assumption-by-type",
+   "title": "Refer to a hypothesis by its type",
+   "tags": [
+    "assumption"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?m)\\bexact\\s+h[\\w']*\\s*$"
+   ],
+   "at": {},
+   "when": "A named hypothesis is used once and its name was introduced only for that.",
+   "how": "‹T› or assumption; naming in intro becomes _.",
+   "before": "example (p q : Prop) (hp : p) (hq : q) : q := by\n  exact hq",
+   "after": "example (p q : Prop) (hp : p) (hq : q) : q := ‹q›",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "public:https://github.com/cameronfreer/lean4-skills"
+  },
+  {
+   "id": "S52-leading-dot",
+   "title": "Use leading-dot constructors and lemmas",
+   "tags": [
+    "dot-notation"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\b(?:Or\\.inl|Or\\.inr|Exists\\.intro|Eq\\.refl|Eq\\.symm|Eq\\.trans|And\\.intro|Iff\\.intro)\\b"
+   ],
+   "at": {},
+   "when": "Expected type is known and constructor names are namespaced.",
+   "how": ".inl .inr .intro .refl .symm .trans instead of Or.inl, Exists.intro, Eq.refl.",
+   "before": "example (p q : Prop) (hp : p) : p ∨ q := Or.inl hp",
+   "after": "example (p q : Prop) (hp : p) : p ∨ q := .inl hp",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "public:https://github.com/cameronfreer/lean4-skills"
+  },
+  {
+   "id": "S53-combinators-imp",
+   "title": "Use implication combinators instead of intro + cases",
+   "tags": [
+    "Or.imp",
+    "Exists.imp"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?m)^\\s*\\|\\s*in[lr]\\b",
+    "\\brcases\\b[^\\n]*\\bwith\\b\\s*\\(?[\\w']+\\)?\\s*\\|",
+    "\\bOr\\.elim\\b"
+   ],
+   "at": {},
+   "when": "Goal maps a disjunction/conjunction/existential to another with a per-case function.",
+   "how": "Or.imp, And.imp, Exists.imp, Or.elim, Iff.trans, Function.comp.",
+   "before": "example (p q r s : Prop) (f : p → r) (g : q → s) : p ∨ q → r ∨ s := by\n  intro h\n  cases h with\n  | inl hp => exact Or.inl (f hp)\n  | inr hq => exact Or.inr (g hq)",
+   "after": "example (p q r s : Prop) (f : p → r) (g : q → s) : p ∨ q → r ∨ s := Or.imp f g",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Mined as a repeated winning rewrite in earlier runs (see plan learnings).",
+   "move_class": "",
+   "source": "both"
+  },
+  {
+   "id": "S54-induction-principles",
+   "title": "Use a ready-made induction principle",
+   "tags": [
+    "induction"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\binduction\\b"
+   ],
+   "at": {},
+   "when": "Induction starts at a base other than 0, or over a well-founded order, or needs strong hypotheses.",
+   "how": "Nat.le_induction, Nat.strong_induction_on, Nat.twoStepInduction, List.rec-style via induction ... generalizing.",
+   "before": "example (n : ℕ) (h : 3 ≤ n) : 3 ≤ n * n := by\n  induction n with\n  | zero => omega\n  | succ k ih => nlinarith",
+   "after": "example (n : ℕ) (h : 3 ≤ n) : 3 ≤ n * n := by nlinarith",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Renames: Nat.le_induction argument order differs across Mathlib releases.",
+   "move_class": "",
+   "source": "both"
+  },
+  {
+   "id": "S55-show-by-in-rw",
+   "title": "Inline a side fact inside rw",
+   "tags": [
+    "rw",
+    "show"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?s)\\bhave\\s+[\\w']+\\s*:[^\\n]*=[^\\n]*\\n\\s*rw\\s*\\[\\s*[\\w']+\\s*\\]"
+   ],
+   "at": {},
+   "when": "A rewrite needs a one-off equation proved by a short tactic.",
+   "how": "rw [show _ = _ by tac] or rw [h (by omega)].",
+   "before": "example (a b : ℕ) (h : b = 2 * a) : a + b = 3 * a := by\n  have e : a + b = a + 2 * a := by rw [h]\n  rw [e]; ring",
+   "after": "example (a b : ℕ) (h : b = 2 * a) : a + b = 3 * a := by\n  rw [h]; ring",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "both"
+  },
+  {
+   "id": "S56-split-ifs",
+   "title": "Handle if-then-else with split_ifs or simp [if_pos]",
+   "tags": [
+    "if",
+    "by_cases"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bif_pos\\b",
+    "\\bif_neg\\b",
+    "\\bby_cases\\b"
+   ],
+   "at": {},
+   "when": "by_cases c followed by rw [if_pos]/[if_neg] in each branch.",
+   "how": "split_ifs <;> omega, or simp [h] with the decision in context.",
+   "before": "example (a b : ℕ) : (if a ≤ b then b else a) ≥ a := by\n  by_cases h : a ≤ b\n  · rw [if_pos h]; exact h\n  · rw [if_neg h]",
+   "after": "example (a b : ℕ) : (if a ≤ b then b else a) ≥ a := by\n  split_ifs <;> omega",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "public:https://github.com/cameronfreer/lean4-skills"
+  },
+  {
+   "id": "S57-nat-cases-pattern",
+   "title": "Split a Nat variable into a few concrete cases with one rcases",
+   "tags": [
+    "rcases",
+    "Nat"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?ms)\\bcases\\b.*\\bcases\\b.*\\bcases\\b",
+    "\\|\\s*(?:Nat\\.)?succ\\b"
+   ],
+   "at": {},
+   "when": "Nested cases on n for 0, 1, 2, n+3.",
+   "how": "rcases n with _ | _ | _ | n, then all_goals omega / simp, or match with | 0 | 1 => .. .",
+   "before": "example (n : ℕ) : n ≤ 2 ∨ 3 ≤ n := by\n  cases n with\n  | zero => left; omega\n  | succ k =>\n    cases k with\n    | zero => left; omega\n    | succ j =>\n      cases j with\n      | zero => left; omega\n      | succ m => right; omega",
+   "after": "example (n : ℕ) : n ≤ 2 ∨ 3 ≤ n := by\n  rcases n with _ | _ | _ | n <;> omega",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable; omega reads the numerals produced by rcases.",
+   "move_class": "",
+   "source": "public:https://github.com/cameronfreer/lean4-skills"
+  },
+  {
+   "id": "S58-finset-sum-closers",
+   "title": "Close sum/product identities with simp [Finset.sum_*] or induction-free lemmas",
+   "tags": [
+    "Finset",
+    "sum"
+   ],
+   "goal_tags": [
+    "Finset.sum",
+    "Finset.range",
+    "∑"
+   ],
+   "replaces": [
+    "\\bFinset\\.(?:sum|prod)_\\w+"
+   ],
+   "at": {},
+   "when": "A Finset sum identity is proved by induction on the index set.",
+   "how": "simp [Finset.sum_range_succ] for small concrete ranges; Finset.sum_comm / Finset.sum_congr / Finset.sum_le_sum for structure.",
+   "before": "example : ∑ i ∈ Finset.range 4, i = 6 := by\n  decide",
+   "after": "example : ∑ i ∈ Finset.range 4, i = 6 := by\n  simp [Finset.sum_range_succ]",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "BigOperators notation ∑ i ∈ s differs from ∑ i in s on older Mathlib; check on the oldest toolchain.",
+   "move_class": "",
+   "source": "public:https://leanprover-community.github.io/contribute/style.html"
+  },
+  {
+   "id": "S59-fun-prop-measurable",
+   "title": "Use domain closers for side conditions",
+   "tags": [
+    "fun_prop",
+    "continuity"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\b(?:continuous_\\w+|Continuous\\w*\\.\\w+|measurable_\\w+|Measurable\\w*\\.\\w+|differentiable_\\w+)"
+   ],
+   "at": {},
+   "when": "Continuity / measurability / differentiability / monotonicity side goals proved by lemma threading.",
+   "how": "fun_prop, continuity, measurability, positivity, bound.",
+   "before": "example : Continuous (fun x : ℝ => x ^ 2 + 1) :=\n  (continuous_pow 2).add continuous_const",
+   "after": "example : Continuous (fun x : ℝ => x ^ 2 + 1) := by fun_prop",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "public:https://leanprover-community.github.io/contribute/style.html"
+  },
+  {
+   "id": "S60-exact-mod-simp",
+   "title": "Replace exact + simp with simpa using",
+   "tags": [
+    "simpa"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bsimp\\b[^\\n]*\\bat\\s+([\\w']+)[^\\n]*(?:\\n\\s*|;\\s*)exact\\s+\\1\\b"
+   ],
+   "at": {},
+   "when": "have h := ..; simp at h; exact h",
+   "how": "simpa using term.",
+   "before": "example (xs : List ℕ) (h : 0 < (xs ++ []).length) : 0 < xs.length := by\n  have h' := h\n  simp at h'\n  exact h'",
+   "after": "example (xs : List ℕ) (h : 0 < (xs ++ []).length) : 0 < xs.length := by simpa using h",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "both"
+  },
+  {
+   "id": "S61-at-star-merge",
+   "title": "Merge repeated tactics with location lists",
+   "tags": [
+    "at",
+    "location"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?m)^\\s*(simp|norm_num|rw)\\b[^\\n]*\\bat\\s+[\\w']+\\s*$\\n\\s*\\1\\b[^\\n]*\\bat\\b"
+   ],
+   "at": {},
+   "when": "The same simp/rw/norm_num is applied to several hypotheses in turn.",
+   "how": "simp at h1 h2 ⊢, rw [e] at *, norm_num at h ⊢.",
+   "before": "example (a b : ℕ) (h1 : a + 0 = 1) (h2 : b + 0 = 2) : a + b = 3 := by\n  simp at h1\n  simp at h2\n  omega",
+   "after": "example (a b : ℕ) (h1 : a + 0 = 1) (h2 : b + 0 = 2) : a + b = 3 := by omega",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "both"
+  },
+  {
+   "id": "S62-subst-rfl",
+   "title": "Eliminate equalities by substitution",
+   "tags": [
+    "subst"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\brw\\s*\\[\\s*←?\\s*h[\\w']*\\s*\\]",
+    "\\bobtain\\b[^\\n]*\\brfl\\b",
+    "\\brcases\\b[^\\n]*\\brfl\\b"
+   ],
+   "at": {},
+   "when": "An equation x = e is used only to rewrite everywhere.",
+   "how": "subst or rintro rfl; then every later mention disappears.",
+   "before": "example (a b : ℕ) (h : a = b + 1) (p : ℕ → Prop) (hp : p (b + 1)) : p a := by\n  rw [h]\n  exact hp",
+   "after": "example (a b : ℕ) (h : a = b + 1) (p : ℕ → Prop) (hp : p (b + 1)) : p a := by\n  subst h; exact hp",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "both"
+  },
+  {
+   "id": "S63-trust-defeq",
+   "title": "Close with rfl or exact when the statement holds by definition",
+   "tags": [
+    "rfl",
+    "heartbeats"
+   ],
+   "goal_tags": [
+    "List.length"
+   ],
+   "replaces": [
+    "\\bunfold\\b",
+    "\\bdsimp\\b",
+    "(?m)^\\s*simp\\s*$"
+   ],
+   "at": {},
+   "when": "Goal is a unfolding of a definition or a computation on literals.",
+   "how": "rfl, or exact of the term; cheaper than simp/unfold.",
+   "before": "example (xs : List ℕ) : (0 :: xs).length = xs.length + 1 := by simp",
+   "after": "example (xs : List ℕ) : (0 :: xs).length = xs.length + 1 := rfl",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Library List.length structure changes can break rfl; test on all toolchains.",
+   "move_class": "",
+   "source": "public:https://leanprover-community.github.io/contribute/style.html"
+  },
+  {
+   "id": "S64-tactic-ladder",
+   "title": "Climb the tactic cost ladder from cheap to expensive",
+   "tags": [
+    "heartbeats",
+    "ladder"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\b(?:grind|aesop|nlinarith)\\b"
+   ],
+   "at": {},
+   "when": "Any slow step; use the profiler to locate it.",
+   "how": "Try in order: exact/rfl, rw, simp only, omega, simp, norm_num, nlinarith, aesop, grind. Use the cheapest that closes it.",
+   "before": "example (a b : ℕ) (h : a = b) : b = a := by\n  grind",
+   "after": "example (a b : ℕ) (h : a = b) : b = a := h.symm",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "public:https://leanprover-community.github.io/contribute/style.html"
+  },
+  {
+   "id": "S65-symmetric-lemma",
+   "title": "Use .symm / ▸ / Eq.subst to avoid rewriting direction flips",
+   "tags": [
+    "symm"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\brw\\s*\\[\\s*←",
+    "\\bexact\\b[^\\n]*\\.symm\\b"
+   ],
+   "at": {},
+   "when": "rw [← h] then exact, or exact h.symm after rewriting.",
+   "how": "Pass h.symm to the term that needs it.",
+   "before": "example (a b : ℕ) (h : a = b) : b = a := by\n  rw [h]",
+   "after": "example (a b : ℕ) (h : a = b) : b = a := h.symm",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "both"
+  },
+  {
+   "id": "S66-decide-over-cases",
+   "title": "Use fin_cases / interval_cases / decide for small finite domains",
+   "tags": [
+    "interval_cases",
+    "fin_cases"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?ms)\\bcases\\b.*\\bcases\\b"
+   ],
+   "at": {},
+   "when": "A bounded variable is split by repeated cases.",
+   "how": "interval_cases x <;> simp_all, fin_cases i <;> simp, or decide.",
+   "before": "example (x : ℕ) (h : x < 3) : x * x < 5 := by\n  cases x with\n  | zero => decide\n  | succ y =>\n    cases y with\n    | zero => decide\n    | succ z =>\n      cases z with\n      | zero => decide\n      | succ w => omega",
+   "after": "example (x : ℕ) (h : x < 3) : x * x < 5 := by\n  interval_cases x <;> decide",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "both"
+  },
+  {
+   "id": "S67-one-big-closer",
+   "title": "Replace the last few tactics by a single closer",
+   "tags": [
+    "tauto",
+    "simp_all",
+    "omega"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?m)^\\s*(?:constructor|apply|refine)\\b[^\\n]*\\n(?:\\s*[·•][^\\n]*\\n?){2,}"
+   ],
+   "at": {},
+   "when": "The final 2-4 lines of a proof all do arithmetic or logic simplification of the same shape.",
+   "how": "Delete from the bottom up, replace by omega / simp_all / grind / tauto and recompile; stop at the first failure.",
+   "before": "example (p q : Prop) (hp : p) (hq : q) (h : p ∧ q → ¬ ¬ p) : ¬ ¬ p := by\n  apply h\n  constructor\n  · exact hp\n  · exact hq",
+   "after": "example (p q : Prop) (hp : p) (hq : q) (h : p ∧ q → ¬ ¬ p) : ¬ ¬ p := by tauto",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "both"
+  },
+  {
+   "id": "S68-generalize-hyps-in-induction",
+   "title": "Strengthen the statement instead of adding side lemmas",
+   "tags": [
+    "induction",
+    "generalizing"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\binduction\\b(?![^\\n]*\\bgeneralizing\\b)"
+   ],
+   "at": {},
+   "when": "An induction fails or needs an extra have in each step.",
+   "how": "induction n generalizing m, so the hypothesis covers all m; delete side lemmas.",
+   "before": "example (n m : ℕ) : n + m = m + n := by\n  induction n with\n  | zero => omega\n  | succ k ih => omega",
+   "after": "example (n m : ℕ) : n + m = m + n := by\n  induction n generalizing m <;> omega",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "both"
+  },
+  {
+   "id": "S69-shared-prefix",
+   "title": "Hoist a repeated prefix out of branches",
+   "tags": [
+    "hoist"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?ms)^\\s*[·•]\\s*(\\w+[^\\n;]{3,}?)\\s*[;\\n].*^\\s*[·•]\\s*\\1\\b"
+   ],
+   "at": {},
+   "when": "Each case branch starts with the same rw/simp.",
+   "how": "Run the shared tactic before the split (or t <;> s), so it appears once.",
+   "before": "example (a b : ℕ) (h : a = b) : (a = 0 → b = 0) ∧ (b = 0 → a = 0) := by\n  constructor\n  · intro h0; rw [← h]; exact h0\n  · intro h0; rw [h]; exact h0",
+   "after": "example (a b : ℕ) (h : a = b) : (a = 0 → b = 0) ∧ (b = 0 → a = 0) := by\n  subst h; exact ⟨id, id⟩",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "public:general-practice"
+  },
+  {
+   "id": "S70-exists-intro-from-lemma",
+   "title": "Close ∃ goals by applying the lemma that already produces the witness",
+   "tags": [
+    "exists",
+    "library"
+   ],
+   "goal_tags": [
+    "List.head",
+    "∈"
+   ],
+   "replaces": [
+    "\\bobtain\\b[^\\n]*:=\\s*[\\w.]+[^\\n]*\\n\\s*(?:exact|refine|use)\\b[^\\n]*⟨",
+    "\\brefine\\s*⟨[^\\n]*\\?_"
+   ],
+   "at": {},
+   "when": "refine ⟨_, ?_⟩ followed by providing the witness from a lemma statement.",
+   "how": "exact lemma_name args (anonymous ∃ is a structure) or obtain from the lemma and pass on.",
+   "before": "example (xs : List ℕ) (h : xs ≠ []) : ∃ a, a ∈ xs := by\n  obtain ⟨a, t, rfl⟩ := List.exists_cons_of_ne_nil h\n  exact ⟨a, List.mem_cons_self⟩",
+   "after": "example (xs : List ℕ) (h : xs ≠ []) : ∃ a, a ∈ xs := ⟨xs.head h, List.head_mem h⟩",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Lemma names on lists are renamed often; verify on 4.25 and 4.33 before keeping.",
+   "move_class": "",
+   "source": "both"
+  },
+  {
+   "id": "S71-drop-helper-reclose-dependents",
+   "title": "Drop a helper fact and re-close its dependents another way",
+   "tags": [
+    "have",
+    "bullets"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?ms)^\\s*have\\s+[\\w']+\\s*:.*^\\s*[·•]"
+   ],
+   "at": {
+    "opening": "A helper stated at the start feeds every later step, so removing it changes the most; re-close the first dependents first.",
+    "middle": "Check which later steps name the helper before deleting it; each of them needs its own close.",
+    "closing": "A helper used only by the last steps is the easiest to fold into the final term."
+   },
+   "when": "A proof is already short, and one helper fact is used by a few later steps, each for one small rewrite or one argument; the helper's own proof is a large share of the cost.",
+   "how": "Delete the helper and the steps that mention it. Close each dependent goal on its own: a direct term, a one-line closer that finds the fact itself, or the library fact the helper wrapped. Keep the deletion only if the whole proof compiles and the total is lower.",
+   "before": "example (xs : List ℕ) (h : xs ≠ []) : 0 < xs.length ∧ xs.length ≠ 0 := by\n  have hl : 0 < xs.length := List.length_pos_iff.mpr h\n  constructor\n  · exact hl\n  · exact Nat.pos_iff_ne_zero.mp hl",
+   "after": "example (xs : List ℕ) (h : xs ≠ []) : 0 < xs.length ∧ xs.length ≠ 0 :=\n  ⟨List.length_pos_iff.mpr h, by simp [h]⟩",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "public:general-practice"
+  },
+  {
+   "id": "S72-sibling-fact-without-premise",
+   "title": "Find a sibling fact that needs no premise",
+   "tags": [
+    "library",
+    "exact?"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?m)^\\s*have\\s+[\\w']+\\s*:\\s*(?:0\\s*<|[\\w.()]+\\s*≠)",
+    "\\bexact\\?"
+   ],
+   "at": {
+    "opening": "A premise established at the start is usually shared with later steps; drop it only if nothing else uses it.",
+    "middle": "Search for the sibling by the goal's constants before adding a step that proves the premise.",
+    "closing": "At the end the goal is fixed; a weaker sibling may close it directly without the premise."
+   },
+   "when": "A library fact fits the goal except for a premise you do not have (a length, a bound, a nonemptiness), and proving the premise costs a step.",
+   "how": "Search by the constants in the goal, not by the failing name: look for a weaker or differently shaped fact about the same functions that states its result without the premise (a max or min form, an inequality instead of an equality, a membership form). Compile the sibling before dropping the premise step.",
+   "before": "example (n m : ℕ) (h : m ≤ n) : n ≤ n - m + m := by\n  have := Nat.sub_add_cancel h\n  omega",
+   "after": "example (n m : ℕ) (h : m ≤ n) : n ≤ n - m + m := by\n  rw [Nat.sub_add_eq_max]; exact le_max_left n m",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "public:general-practice"
+  },
+  {
+   "id": "S73-helper-must-pay",
+   "title": "Keep an auxiliary fact only if it removes more than it adds",
+   "tags": [
+    "have",
+    "set"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?m)^\\s*have\\s+[\\w']+\\s*:[^\\n]*:=\\s*by\\s*$",
+    "(?m)^\\s*set\\b"
+   ],
+   "at": {
+    "opening": "A helper at the start pays only if most later steps use it.",
+    "middle": "Count the uses after the helper; two short uses rarely repay a long statement.",
+    "closing": "A helper used only by the closing step can nearly always be inlined."
+   },
+   "when": "A have or a local lemma is introduced to share work, but it is used once or twice and its statement is long.",
+   "how": "Compile the proof with the helper and without it, and compare both totals before deciding: the helper's statement and proof add cost, and each use saves only the difference to the inline form. Never judge by reading alone.",
+   "before": "example (xs : List ℕ) : (xs ++ []).length + 0 = xs.length := by\n  have h : xs ++ [] = xs := List.append_nil xs\n  rw [h]; rfl",
+   "after": "example (xs : List ℕ) : (xs ++ []).length + 0 = xs.length := by simp",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "public:general-practice"
+  },
+  {
+   "id": "S74-split-chained-combinators",
+   "title": "Split a <;> chain into all_goals lines",
+   "tags": [
+    "<;>",
+    "all_goals"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "<;>[^\\n]*<;>"
+   ],
+   "at": {},
+   "when": "A line chains tactics with <;> (t <;> s <;> u) so that each stage runs on every goal the stage before produced.",
+   "how": "Write each stage on its own line and put all_goals in front of the later stages: t, then all_goals s, then all_goals u. The tactics are the same; each stage is elaborated once over the goal list, and a failing stage is easy to find. Compile it: the result is the same only when t left the goals that s should run on.",
+   "before": "example (a b : ℕ) (h : a < b) : (a ≤ b ∧ a ≠ b) ∧ (a < b + 1 ∧ b ≠ 0) := by\n  refine ⟨?_, ?_⟩ <;> refine ⟨?_, ?_⟩ <;> omega",
+   "after": "example (a b : ℕ) (h : a < b) : (a ≤ b ∧ a ≠ b) ∧ (a < b + 1 ∧ b ≠ 0) := by\n  refine ⟨?_, ?_⟩\n  all_goals refine ⟨?_, ?_⟩\n  all_goals omega",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Goal scheduling form seen to win in earlier runs; no mined move class, so no measured effect. all_goals stops at the first goal that fails, <;> does the same; use any_goals when some goals may fail.",
+   "move_class": "",
+   "source": "public:general-practice"
+  },
+  {
+   "id": "S75-two-pass-closing",
+   "title": "Close in two passes: any_goals assumption first, then split what is left",
+   "tags": [
+    "any_goals",
+    "all_goals",
+    "first",
+    "assumption"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bfirst\\s*\\|[^\\n]*\\b(?:assumption|exact)\\b|<;>\\s*(?:try\\s+)?assumption"
+   ],
+   "at": {},
+   "when": "A <;> line tries first | assumption | (a split followed by assumption) on every goal, so each goal pays for the failed alternatives before the one that closes it.",
+   "how": "Run any_goals assumption to close every goal a hypothesis already proves, then all_goals with the splitting tactic on the remaining goals, then all_goals assumption. Cheap closers run first and the failing alternatives disappear.",
+   "before": "example (a b c : ℕ) (h : a ≤ b) (h2 : b ≤ c) : a ≤ b ∧ (b ≤ c ∧ a ≤ c) := by\n  refine ⟨?_, ?_⟩ <;> first | exact h | (refine ⟨?_, ?_⟩ <;> omega)",
+   "after": "example (a b c : ℕ) (h : a ≤ b) (h2 : b ≤ c) : a ≤ b ∧ (b ≤ c ∧ a ≤ c) := by\n  refine ⟨?_, ?_⟩\n  any_goals exact h\n  all_goals refine ⟨?_, ?_⟩\n  all_goals omega",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Goal scheduling form seen to win in earlier runs; no mined move class, so no measured effect. any_goals fails when no goal succeeds, so drop it when nothing can close in the first pass.",
+   "move_class": "",
+   "source": "public:general-practice"
+  },
+  {
+   "id": "S76-choose-then-subst",
+   "title": "Destructure an existence fact with choose and subst instead of obtain with rfl",
+   "tags": [
+    "obtain",
+    "choose",
+    "subst",
+    "rfl"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bobtain\\s*⟨[^\\n]*\\brfl\\b[^\\n]*⟩\\s*:=",
+    "\\brcases\\b[^\\n]*\\brfl\\b"
+   ],
+   "at": {},
+   "when": "obtain ⟨x, hx, rfl⟩ := f _ _ ‹_› (or with explicit arguments) both destructures an existential and substitutes the equation it carries.",
+   "how": "Write choose x hx h using f .. and then subst h on its own line. The same variables and facts result, but the substitution is a separate step, which can be cheaper to elaborate and lets you leave h in place when substitution is not needed.",
+   "before": "example (f : ∀ a : ℕ, 0 < a → ∃ x, x < a ∧ a = x + 1) (n : ℕ) (hn : 0 < n)\n    (p : ℕ → Prop) (hp : ∀ x, p (x + 1)) : p n := by\n  obtain ⟨x, hx, rfl⟩ := f n hn\n  exact hp x",
+   "after": "example (f : ∀ a : ℕ, 0 < a → ∃ x, x < a ∧ a = x + 1) (n : ℕ) (hn : 0 < n)\n    (p : ℕ → Prop) (hp : ∀ x, p (x + 1)) : p n := by\n  choose x hx h using f n hn\n  subst h\n  exact hp x",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Seen to win in earlier runs; no mined move class, so no measured effect. choose names the witness and facts in the order of the existential; check the names against the facts you use later.",
+   "move_class": "",
+   "source": "public:general-practice"
+  },
+  {
+   "id": "S77-witness-fixing-goal-first",
+   "title": "Close the goal that fixes a metavariable witness before the others",
+   "tags": [
+    "apply",
+    "assumption",
+    "rotate_left"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\b(?:apply|refine|exact)\\b[^\\n]*\\(\\s*[\\w']+\\s*:=",
+    "\\brefine\\b[^\\n]*\\?[A-Za-z]\\w*",
+    "\\bapply\\b[^\\n]*(?:\\n\\s*[·•]|<;>)"
+   ],
+   "at": {},
+   "when": "A step spells out a witness or argument (apply f (m := w), refine with a named hole) only so that later assumption or exact calls unify.",
+   "how": "Leave the witness open and order the goals: close the one whose proof determines the witness first (swap or rotate_left to bring it forward, or exact it), then assumption on the others finds the instantiated statement. Drop the spelled witness.",
+   "before": "example (a b c : ℕ) (hx : a ≤ c) (h1 : a ≤ b) (h2 : b ≤ c) : a ≤ c := by\n  apply Nat.le_trans (m := b)\n  all_goals assumption",
+   "after": "example (a b c : ℕ) (hx : a ≤ c) (h1 : a ≤ b) (h2 : b ≤ c) : a ≤ c := by\n  apply Nat.le_trans\n  rotate_left\n  · exact h2\n  · assumption",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Too little mined evidence; measure with the profiler."
+   },
+   "verified": {
+    "v4.27.0": "pass",
+    "v4.26.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Goal scheduling form seen to win in earlier runs; no mined move class, so no measured effect. Goal order after apply can change between releases; check it, or name the goal with case.",
+   "move_class": "",
+   "source": "public:general-practice"
+  }
+ ]
+}

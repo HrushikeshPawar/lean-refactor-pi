@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from arena import orchestration, text
+from arena import campaign, ideas, orchestration, text
 
 
 def _render(key: str, **values) -> str:
@@ -15,6 +15,8 @@ def _render(key: str, **values) -> str:
 
 def _anchor(anchor: dict | None) -> str:
     anchor = anchor or {}
+    if isinstance(anchor.get("nodes"), list):
+        return _render("anchor_merge", nodes=", ".join(anchor["nodes"]))
     if anchor.get("hole"):
         return _render("anchor_hole", hole=anchor["hole"])
     steps = anchor.get("steps")
@@ -46,15 +48,19 @@ def render(action: str, result: dict, directory: Path) -> str:
     if action == "delegate":
         state = result.get("state", "?")
         if result.get("messaged") and not result.get("reused"):
-            return _render("delegate_messaged", job=job(result.get("job_id")))
-        if result.get("reused"):
-            return _render("delegate_reused", job=job(result.get("job_id")), state=state)
-        if result.get("resumed"):
-            return _render("delegate_resumed", job=job(result.get("job_id")), state=state)
-        return _render("delegate_started", job=job(result.get("job_id")), state=state,
-                       scope=result.get("scope", "?"), anchor=_anchor(result.get("anchor")))
+            line = _render("delegate_messaged", job=job(result.get("job_id")))
+        elif result.get("reused"):
+            line = _render("delegate_reused", job=job(result.get("job_id")), state=state)
+        elif result.get("resumed"):
+            line = _render("delegate_resumed", job=job(result.get("job_id")), state=state)
+        else:
+            line = _render("delegate_started", job=job(result.get("job_id")), state=state,
+                           scope=result.get("scope", "?"), anchor=_anchor(result.get("anchor")))
+        hyp = ideas.hypothesis_id(orchestration._history(directory), result.get("operation_id"))
+        return f"{line} {text.render('replies/ideas.hyp_noted', id=hyp)}" if hyp else line
     if action == "card":
-        return _render("card_saved", version=result.get("version"))
+        saved = _render("card_saved", version=result.get("version"))
+        return f"{saved} {orchestration.card_floor_text(result.get('unmeasured') or [])}" if result.get("floor") else saved
     if action == "cancel":
         return _render("cancel_done", job=job(result.get("job_id")), state=result.get("state", "?"))
     if action == "jobs":
@@ -64,13 +70,118 @@ def render(action: str, result: dict, directory: Path) -> str:
     raise ValueError(f"no team reply for {action}")
 
 
+def _take(sent: dict, kind: str, fingerprint: object, calls: int) -> bool:
+    """True when this notice is new for sol: its fingerprint changed. Records the send in `sent` (kind to
+    fingerprint and the sol call count at the send)."""
+    last = sent.get(kind)
+    if last is not None and last["fp"] == fingerprint:
+        return False
+    sent[kind] = {"fp": fingerprint, "call": calls}
+    return True
+
+
+def notices(directory: Path, bucket: dict, action: str | None) -> tuple[list[str], list[str]]:
+    """The merge-started, shorter-node and attempt log notices new for sol since its last tool call, as (kinds, lines).
+
+    The attempt log digest (see ideas.digest) is the delta since sol's previous digest, so each change is said once."""
+    sent = bucket.setdefault("notices", {})
+    calls = bucket.get("calls", 0)
+    kinds: list[str] = []
+    lines: list[str] = []
+    digest = ideas.lines_for(directory, "sol", bucket)[1]
+    if digest:
+        kinds.append("ideas")
+        lines += digest
+    for item in orchestration.merge_jobs(directory):
+        if item["creator"] == "harness" and _take(sent, f"merge_started:{item['job_id']}", True, calls):
+            kinds.append("merge_started")
+            lines.append(_render("merge_started", job=item["label"], nodes=", ".join(item["nodes"])))
+    for item in orchestration.token_short(directory):
+        if _take(sent, f"token_short:{item['node']}", True, calls):
+            if "token_short" not in kinds:
+                kinds.append("token_short")
+            lines.append(_render("token_short", node=item["node"], saved=item["saved"], best=item["best"],
+                                 tokens=item["tokens"], heartbeats=item["heartbeats"],
+                                 steps=_costly_steps(directory, item["proof_id"])))
+    numbers = text.numbers()
+    if (
+        calls >= numbers["open_track_idle_first_call"]
+        and (calls - numbers["open_track_idle_first_call"]) % numbers["open_track_idle_every"] == 0
+        and orchestration.is_open_track(directory)
+        and (idle := orchestration.open_track_idle(directory))
+    ):
+        kinds.append("open_track_idle")
+        lines.append(_render("open_track_idle", idle=idle, slots=orchestration.slot_limit(directory)))
+    return kinds, lines
+
+
+def _costly_steps(directory: Path, proof_id: str) -> str:
+    """The node's costliest steps with their tokens and heartbeats, by points at stake."""
+    from arena import campaign, reply
+
+    try:
+        rows = campaign.step_costs(directory, proof_id)[: text.numbers()["token_short_steps"]]
+    except (OSError, ValueError, KeyError):
+        rows = []
+    return ", ".join(_render("token_short_step", step=row["step"], tokens=reply.shown(row["tokens"]),
+                             heartbeats=reply.shown(row["heartbeats"])) for row in rows)
+
+
+def sol_notices(run_id: str, action: str, result: dict) -> dict:
+    """Add sol's new notices to a tool reply's `context`; the text the model reads is unchanged. Workers get no
+    notices."""
+    from arena import reply
+
+    if reply.current_actor() != "sol" or not isinstance(result, dict):
+        return result
+    with reply._delivery_lock(run_id):
+        state = reply._load(run_id)
+        bucket = reply._bucket(state, "sol")
+        bucket["calls"] = bucket.get("calls", 0) + 1
+        kinds, lines = notices(campaign.run_dir(run_id), bucket, action)
+        reply._write_actor(run_id, "sol", bucket, state)
+    return reply.add_context(result, [["", *lines]], kinds) if lines else result
+
+
+def open_requests(directory: Path) -> list[str]:
+    """Worker asks and floor claims the orchestrator has not acted on (see orchestration.open_requests), or []."""
+    from arena import reply
+
+    requests = orchestration.open_requests(directory)
+    if not requests:
+        return []
+    lines = [_render("open_requests_head")]
+    for item in requests:
+        if item["ask"]:
+            lines.append(_render("open_ask", job=item["job"], version=item["version"],
+                                 ask=" ".join(item["ask"].split())))
+        if item["floor"]:
+            lines.append(_render("open_floor", job=item["job"], version=item["version"]))
+        if item.get("unmeasured"):
+            lines.append(_render("open_unmeasured", job=item["job"],
+                                 names=", ".join(f"`{n}`" for n in item["unmeasured"])))
+    floor = next((item for item in requests if item["floor"]), None)
+    if floor is not None:
+        status = orchestration.island_status(directory, floor["job_id"]) or {}
+        route = status.get("route")
+        nodes = [node for node in orchestration.proof_nodes(directory).values()
+                 if node.status == "closed" and node.route is not None and node.route != route and node.score is not None]
+        families = reply._plateau_families(nodes, route)
+        axes = reply._plateau_axes(nodes)
+        candidates = " ".join(["; ".join(families), *([axes] if axes else [])]).strip()
+        options = _render("floor_options", route=route or "its shape", candidates=candidates) if candidates \
+            else _render("floor_none")
+        lines.append(_render("floor_push", options=options))
+    return lines
+
+
 def _jobs(result: dict, directory: Path, job) -> str:
     found = result.get("jobs") or []
     if not found:
         return _render("jobs_none")
     nodes = orchestration.proof_nodes(directory)
     used = sum(1 for item in found if item.get("occupies_slot"))
-    lines = [_render("jobs_head", used=used, slots=orchestration._MODEL_SLOTS)]
+    lines = [_render("jobs_head", used=used, slots=orchestration.slot_limit(directory))]
     cards = {row["job_id"]: row for row in orchestration.current_cards(directory).values() if row.get("job_id")}
     for item in found:
         saved = [nodes[f["proof_id"]] for f in item.get("findings") or [] if f.get("proof_id") in nodes]
@@ -83,8 +194,11 @@ def _jobs(result: dict, directory: Path, job) -> str:
             lines.append(_render("job_line", job=job(item["job_id"]), state=item.get("state", "?"),
                                  scope=item.get("scope", "?"), anchor=_anchor(item.get("anchor")), nodes=listed))
         lines.append(_render("job_task", task=" ".join(str(item.get("task", "")).split())))
+        ask = orchestration.open_ask(directory, item["job_id"]) if item.get("state") in orchestration._live_states else None
+        if ask:
+            lines.append(_render("job_open_ask", ask=ask[: text.numbers()["open_ask_chars"]]))
         card = cards.get(item["job_id"])
-        shown = [f"{name}: {' '.join(card['fields'][name].split())}" for name in ("focus", "best")
+        shown = [f"{name}: {' '.join(card['fields'][name].split())}" for name in ("focus", "asks")
                  if card and card["fields"].get(name)]
         if shown:
             lines.append(_render("job_card", fields=" | ".join(shown)))

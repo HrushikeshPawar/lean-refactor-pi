@@ -26,12 +26,15 @@ pi_version = "1.2.0"
 [dependency-groups]
 dev = [
     "pytest>=8",
+    "pytest-xdist>=3.8.0",
     "ruff>=0.17.0",
     "ty>=0.0.86",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Spread tests over every core (fast suite ~67 s -> ~20 s); tests marked slow share one worker, see tests/slow.py.
+addopts = "-n auto --dist loadgroup"
 
 [tool.ruff]
 line-length = 120

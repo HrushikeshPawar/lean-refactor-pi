@@ -132,6 +132,12 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(mimo["cost"]["cacheRead"], GOOD["models"]["mimo-v2.6-pro"]["price"]["cache_read"])
         self.assertEqual(models.pi_model("mimo-v2.6-pro", GOOD), "primalabs/primalabs-ai/MiMo-V2.6-Pro")
 
+    def test_thinking_level_map_reaches_the_registered_model(self):
+        config = copy.deepcopy(GOOD)
+        config["models"]["mimo-v2.6-pro"]["thinking_level_map"] = {"high": "medium"}
+        (mimo,) = models.pi_providers(config)["primalabs"]["models"]
+        self.assertEqual(mimo["thinkingLevelMap"], {"high": "medium"})
+
     def test_a_model_must_name_a_known_provider(self):
         config = copy.deepcopy(GOOD)
         config["models"]["mimo-v2.6-pro"]["provider"] = "nowhere"

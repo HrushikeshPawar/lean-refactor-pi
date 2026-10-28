@@ -15,20 +15,22 @@ import sys
 import threading
 import time
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TypedDict
+from typing import Annotated, TypedDict
 
+from cyclopts import Parameter
 from rich.console import Console
 
-from arena import campaign, lean_health, lean_session, text
+from arena import campaign, code_open, lean_health, lean_session, orchestration, run_control, text
 from arena import models as model_config
 from arena.campaign import _runtime_event, autocheck, init, packet, run_dir, submission, write_state
 from arena.cli import live, run_report
 from arena.coordinator import Coordinator
 from arena.engine import ROOT
+from arena.pi_rpc import WORKER_MODEL
 from arena.provenance import code_version
 from arena.run_control import run_threshold
 from arena.seed import check_seed, prior_work, read_seed_proof, start_from_proof
@@ -45,10 +47,19 @@ SYSTEM_PROMPT = text.render("messages/run.system_prompt")
 # Every per-model fact (prices, windows, output limits, compaction, timeout, thinking levels) lives in models.yaml.
 CONFIG = model_config.load()
 MODELS = model_config.models()
+GOLF_WORKER_MODEL = "deepseek-v4.1-flash"  # the default worker model, as in every run
+GOLF_WORKERS = 2
+# --code-mode: which actors get the `run` tool. "off" adds nothing to any run.
+CODE_MODES = ("off", "sol", "workers", "all")
+GOLF_MAX_WORKERS = 3
 # After Pi exits, pending background full checks get this long before the submission is chosen.
 DRAIN_S = 180  # wall-clock cap on the closing drain; candidates left unchecked are recorded in the summary
 # How long Pi gets to finish an in-flight evaluation and write cost.json after a stop request.
 STOP_GRACE_S = 45
+# A run checks for a peak window this often (models.yaml `peak`: OpenCode Go bills some models at 2x in UTC windows).
+PEAK_CHECK_S = 60
+PEAK_STOP_REASON = "peak_hours"
+PEAK_EXIT_CODE = 75  # EX_TEMPFAIL, as lean_health.EXIT_CODE: the run stopped for a reason that clears later
 THINKING_LEVELS = tuple(CONFIG["thinking"]["levels"])
 _tool_started: dict[str, float] = {}
 _request_count = 0
@@ -380,6 +391,56 @@ def watch_background_failure(failed: threading.Event, directory: Path, stop_fn) 
     return thread
 
 
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def run_models(args, directory: Path) -> list[tuple[str, str]]:
+    """(role, model) for each model the run calls: the orchestrator and the worker (run-config's on a resume)."""
+    worker = args.worker_model or WORKER_MODEL
+    config_path = directory / "run-config.json"
+    if args.resume_run and config_path.is_file():
+        worker = json.loads(config_path.read_text()).get("worker_model") or WORKER_MODEL
+    return [("orchestrator", args.model), ("worker", worker)]
+
+
+def peak_notice(at_peak: list[tuple[str, str]], when: datetime) -> list[str]:
+    """Which models bill at peak now, their multiplier, and when off-peak starts (UTC and local)."""
+    off = max(model_config.next_off_peak(name, when, CONFIG) for _, name in at_peak)
+    who = ", ".join(f"{name} ({role}, {CONFIG['models'][name]['peak']['multiplier']:g}x)" for role, name in at_peak)
+    return [
+        f"peak hours: {who} billed at peak pricing now",
+        f"off-peak starts {off:%Y-%m-%d %H:%M UTC} ({off.astimezone():%Y-%m-%d %H:%M %Z})",
+    ]
+
+
+def peak_stop_message(at_peak: list[tuple[str, str]], when: datetime) -> str:
+    first, second = peak_notice(at_peak, when)
+    return "\n".join([
+        f"Stopping Pi for {first}; no further spend",
+        second,
+        "continue with --resume-run after off-peak starts, or --resume-run --allow-peak now",
+    ])
+
+
+def watch_peak(
+    peak_models: list[tuple[str, str]], stop_fn, done: threading.Event, interval_s: float = PEAK_CHECK_S
+) -> threading.Thread:
+    """Stop Pi once a peak window begins while the run is going: one check per interval, until `done` is set."""
+
+    def watch() -> None:
+        while not done.wait(interval_s):
+            when = _now()
+            at_peak = [(role, name) for role, name in peak_models if model_config.in_peak(name, when, CONFIG)]
+            if at_peak:
+                stop_fn(peak_stop_message(at_peak, when))
+                return
+
+    thread = threading.Thread(target=watch, name="arena-peak-watcher", daemon=True)
+    thread.start()
+    return thread
+
+
 def start_lean_session(directory: Path, row: dict, run_id: str) -> None:
     """Lease this run's toolchains on the shared Lean service; failure only costs speed."""
     try:
@@ -471,6 +532,12 @@ def stop_lean_session() -> None:
         pass
 
 
+def code_mode_packet(mode: str) -> str:
+    """Sol's `run` guidance in a run with --code-mode sol or all."""
+    intro = text.render("packet/code-mode.sol_and_workers" if mode == "all" else "packet/code-mode.sol")
+    return "\n" + intro + "\n" + text.render("packet/code-mode.ideas") + "\n"
+
+
 @dataclass(frozen=True)
 class RunOptions:
     model: str
@@ -491,8 +558,22 @@ class RunOptions:
     seed_run: Path | None = None  # an ended run whose graph and history this run continues from
     seed_proof: Path | None = None  # a proof file this run starts from instead of the reference proof
     no_golf: bool = False  # compatibility flag; post-run golf is disabled for every run
+    # A short polishing session that starts from a best proof (--seed-proof) with Sol-class workers.
+    golf: Annotated[bool, Parameter(negative="")] = False
+    # Strategy cards: the `patterns` tool for every actor and cards in each worker's first packet. Off by default.
+    cards: Annotated[bool, Parameter(negative="")] = False
+    worker_model: str | None = None  # the run's worker model, any models.yaml model; default deepseek-v4.1-flash
+    workers: int | None = None  # golf only; default 2, at most 3
     dry_run: bool = False
     plain: bool = False
+    # Run in OpenCode Go peak hours (2x pricing) anyway. Without it a run refuses to start in a peak, and stops when one begins.
+    allow_peak: Annotated[bool, Parameter(negative="")] = False
+    # Open-model track: an idle-worker notice for the orchestrator and a clearer `read` description. Off by default.
+    open_track: Annotated[bool, Parameter(negative="")] = False
+    # Code mode: the `run` tool (a JavaScript snippet that calls the Lean tools) for sol, workers, or all. Off by default.
+    code_mode: str = "off"
+    # With --code-mode: the program runs on a sandboxed machine of its own (shell, files, network), not the tools alone.
+    code_open: Annotated[bool, Parameter(negative="")] = False
 
 
 def _release_setup() -> None:
@@ -503,6 +584,23 @@ def _release_setup() -> None:
     if setup is not None:
         for line in setup.restore():
             print(line, flush=True)
+
+
+def _golf_team(worker_model: str | None, workers: int | None) -> dict | str:
+    """The polishing session's team, or the refusal text."""
+    model = worker_model or GOLF_WORKER_MODEL
+    if model not in MODELS:
+        return f"unknown worker model {model!r}; choose from {', '.join(MODELS)}"
+    count = GOLF_WORKERS if workers is None else workers
+    if not 1 <= count <= GOLF_MAX_WORKERS:
+        return f"--workers must be between 1 and {GOLF_MAX_WORKERS}"
+    return {"worker_model": model, "workers": count}
+
+
+def _golf_start(theorem: str, run_id: str, seeded: dict, path: Path) -> str:
+    from arena.context import golf_start_section
+
+    return golf_start_section(seeded["candidate_id"], seeded["best_proxy"], read_seed_proof(theorem, path))
 
 
 def execute(options: RunOptions) -> int:
@@ -564,6 +662,27 @@ def run(options: RunOptions) -> int:
             file=sys.stderr,
         )
         return 2
+    if args.worker_model is not None and args.worker_model not in MODELS:
+        print(f"error: unknown worker model {args.worker_model!r}; choose from {', '.join(MODELS)}", file=sys.stderr)
+        return 2
+    if args.workers is not None and not args.golf:
+        print("error: --workers need --golf", file=sys.stderr)
+        return 2
+    if args.code_mode not in CODE_MODES:
+        print(f"error: unknown code mode {args.code_mode!r}; choose from {', '.join(CODE_MODES)}", file=sys.stderr)
+        return 2
+    if args.code_open and args.code_mode == "off":
+        print("error: --code-open needs --code-mode", file=sys.stderr)
+        return 2
+    golf_team = None
+    if args.golf:
+        if not args.resume_run and args.seed_proof is None:
+            print("error: --golf needs --seed-proof: it starts from a best proof", file=sys.stderr)
+            return 2
+        golf_team = _golf_team(args.worker_model, args.workers)
+        if isinstance(golf_team, str):
+            print(f"error: {golf_team}", file=sys.stderr)
+            return 2
     directory = run_dir(args.run_id)
     if directory.exists() != args.resume_run:
         print("error: --resume-run must be used exactly when the run ID already exists", file=sys.stderr)
@@ -582,6 +701,15 @@ def run(options: RunOptions) -> int:
             read_seed_proof(args.theorem, args.seed_proof)
         except ValueError as error:
             print(f"error: {error}", file=sys.stderr)
+            return 2
+    # Peak pricing (models.yaml `peak`): a run in a peak window does not start unless --allow-peak; a dry run only warns.
+    peak_watch = [(role, name) for role, name in run_models(args, directory) if CONFIG["models"][name].get("peak")]
+    at_peak = [(role, name) for role, name in peak_watch if model_config.in_peak(name, _now(), CONFIG)]
+    if at_peak and not args.allow_peak:
+        notice = peak_notice(at_peak, _now())
+        print(f"{'warning' if args.dry_run else 'error'}: {notice[0]}", file=sys.stderr)
+        print("\n".join([notice[1], "rerun with --allow-peak to run anyway"]), file=sys.stderr)
+        if not args.dry_run:
             return 2
     global _SETUP
     if not args.dry_run and live.enabled(args.plain):
@@ -602,12 +730,29 @@ def run(options: RunOptions) -> int:
         ):
             print("error: resume thinking level or skill differs from the original run", file=sys.stderr)
             return 2
+        if args.worker_model is not None and args.worker_model != (config.get("worker_model") or WORKER_MODEL):
+            print("error: resume worker model differs from the original run", file=sys.stderr)
+            return 2
+        saved = {key: config.get(key) for key in ("golf", "worker_model", "workers")}
+        if golf_team is not None and (not saved["golf"] or golf_team != {k: saved[k] for k in golf_team}):
+            print("error: resume golf settings differ from the original run", file=sys.stderr)
+            return 2
+        if args.cards and not config.get("cards"):
+            print("error: resume cards setting differs from the original run", file=sys.stderr)
+            return 2
+        args.cards = bool(config.get("cards"))
+        args.open_track = bool(config.get("open_track"))
+        args.code_mode = config.get("code_mode") or "off"
+        args.code_open = bool(config.get("code_open"))
         prompt = text.render("messages/run.resume")
     else:
         prompt = (
             text.render("messages/run.preflight")
             if args.preflight
-            else packet(args.theorem, args.model) + ("\nAdditional instructions:\n" + extra + "\n" if extra else "")
+            else packet(args.theorem, args.model, golf=golf_team, worker=args.worker_model)
+            + ("\n" + text.render("packet/cards-team") + "\n" if args.cards else "")
+            + (code_mode_packet(args.code_mode) if args.code_mode in ("sol", "all") and not args.code_open else "")
+            + ("\nAdditional instructions:\n" + extra + "\n" if extra else "")
         )
     if args.no_langfuse and not args.test_extension:
         print("error: --no-langfuse is only for offline runs with --test-extension", file=sys.stderr)
@@ -682,6 +827,12 @@ def run(options: RunOptions) -> int:
                     "thinking": args.thinking,
                     "seed_run": None if args.seed_run is None else str(args.seed_run),
                     "seed_proof": None if args.seed_proof is None else str(args.seed_proof),
+                    **({"worker_model": args.worker_model} if args.worker_model is not None else {}),
+                    **({"golf": True, **golf_team} if golf_team else {}),
+                    **({"cards": True} if args.cards else {}),
+                    **({"open_track": True} if args.open_track else {}),
+                    **({"code_mode": args.code_mode} if args.code_mode != "off" else {}),
+                    **({"code_open": True} if args.code_open else {}),
                     "merge_worker": args.merge_worker,
                     "compact_at_tokens": args.compact_at_tokens,
                     "compact_keep_tokens": args.compact_keep_tokens,
@@ -707,6 +858,8 @@ def run(options: RunOptions) -> int:
             print(f"Seeded from {args.seed_proof}: proxy {seeded['best_proxy']}", flush=True)
             # The recorded packet hash stays that of the plain packet; the prior work follows it.
             section = prior_work(args.run_id)
+            if golf_team:
+                section = _golf_start(args.theorem, args.run_id, seeded, args.seed_proof) + "\n\n" + section
             with (directory / "packet.txt").open("a") as packet_file:
                 packet_file.write("\n" + section)
             command[-1] = prompt + "\n" + section
@@ -716,6 +869,15 @@ def run(options: RunOptions) -> int:
     env["ARENA_BUDGET_REQUIRED"] = "1"
     env["ARENA_AUTOCONTINUE"] = "0" if args.preflight else "1"
     env["ARENA_RUN_ID"] = args.run_id
+    if args.cards:
+        env["ARENA_CARDS"] = "1"
+    if args.open_track:
+        env["ARENA_OPEN_TRACK"] = "1"
+    if args.code_mode in ("sol", "all"):
+        env["ARENA_CODE_MODE"] = "1"
+    if args.code_open:
+        code_open.prepare(directory, args.theorem)
+        env["ARENA_CODE_OPEN"] = "1"
     env["ARENA_MODEL"] = args.model
     env["ARENA_PI_MODEL_ID"] = CONFIG["models"][args.model].get("id", args.model)
     env["ARENA_MODELS_JSON"] = model_config.pi_json(CONFIG)
@@ -789,7 +951,7 @@ def run(options: RunOptions) -> int:
     )
     event_log = directory / "events.jsonl"
     event_offset = event_log.stat().st_size if event_log.exists() else 0
-    state: dict = {"process": None, "signal": None, "timer": None, "tripped": False}
+    state: dict = {"process": None, "signal": None, "timer": None, "tripped": False, "peak": False}
     stop_lock = threading.Lock()
     segment_started = time.time()
 
@@ -819,11 +981,12 @@ def run(options: RunOptions) -> int:
             state["timer"].daemon = True
             state["timer"].start()
 
-    def stop_for_lean(message: str) -> None:
+    def stop_pi(message: str, peak: bool = False) -> None:
         with stop_lock:
             if state["tripped"]:
                 return
             state["tripped"] = True
+            state["peak"] = peak
         print(message, file=sys.stderr, flush=True)
         process = state["process"]
         if process is not None and process.poll() is None:
@@ -860,7 +1023,9 @@ def run(options: RunOptions) -> int:
         )
         stderr_reader.start()
         if _BACKGROUND["thread"] is not None:
-            watch_background_failure(_BACKGROUND["failed"], directory, stop_for_lean)
+            watch_background_failure(_BACKGROUND["failed"], directory, stop_pi)
+        if peak_watch and not args.allow_peak:
+            watch_peak(peak_watch, lambda message: stop_pi(message, peak=True), _BACKGROUND["stop"])
         if state["signal"] is not None:
             process.terminate()
         assert process.stdout is not None
@@ -881,13 +1046,25 @@ def run(options: RunOptions) -> int:
                         f"Lean circuit breaker tripped ({lean_health.BREAKER_LIMIT} consecutive Lean timeouts or "
                         "failures); stopping Pi cleanly"
                     )
-                stop_for_lean(message)
+                stop_pi(message)
         try:
             exit_code = process.wait(timeout=STOP_GRACE_S)
         except subprocess.TimeoutExpired:
             kill_group(process, signal.SIGKILL)
             exit_code = process.wait()
         stderr_reader.join(timeout=5)
+        # Every stop path leaves one durable run_stop row, and the stop ends the jobs still open (the budget stop
+        # wrote its own row already).
+        stop_reason = (
+            PEAK_STOP_REASON if state["peak"]
+            else lean_health.STOP_REASON if state["tripped"] or lean_health.tripped(directory)
+            else "operator_stop" if state["signal"] is not None
+            else None
+        )
+        if stop_reason is not None:
+            run_control.stop_run(directory, stop_reason)
+        if run_control.stopped(directory):
+            orchestration.end_open_jobs(directory)
     _runtime_event(
         directory,
         {"kind": "phase", "phase": "model", "phase_id": model_phase_id, "status": "end", "exit_code": exit_code},
@@ -907,7 +1084,8 @@ def run(options: RunOptions) -> int:
         exit_code,
         state["signal"],
         segment_started,
-        tripped=state["tripped"] or lean_health.tripped(directory) is not None,
+        tripped=(state["tripped"] and not state["peak"]) or lean_health.tripped(directory) is not None,
+        peak=state["peak"],
     )
 
 
@@ -977,6 +1155,7 @@ def finish(
     interrupted: int | None,
     segment_started: float = 0.0,
     tripped: bool = False,
+    peak: bool = False,
 ) -> int:
     """Always leave cost.json and a run summary behind, even for a killed or crashed run."""
     report_path = directory / "cost.json"
@@ -1034,7 +1213,8 @@ def finish(
     try:
         written = write_summary(
             directory,
-            "interrupted" if interrupted is not None and not tripped else lean_health.STOP_REASON if tripped else None,
+            "interrupted" if interrupted is not None and not tripped
+            else lean_health.STOP_REASON if tripped else PEAK_STOP_REASON if peak else None,
         )
         if fancy:
             run_report.print_run_summary(Console(), directory, written)
@@ -1042,6 +1222,9 @@ def finish(
             print(render_text(written), end="", flush=True)
     except Exception as error:  # a summary failure must never hide the run's own result
         print(f"Run summary failed: {error}", file=sys.stderr)
+    if peak:
+        print(f"stop_reason={PEAK_STOP_REASON}; cost.json and summary.json were written", flush=True)
+        return PEAK_EXIT_CODE
     if tripped:
         print(f"stop_reason={lean_health.STOP_REASON}; cost.json and summary.json were written", flush=True)
         return lean_health.EXIT_CODE

@@ -12,7 +12,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from arena import campaign, text
+from arena import campaign, ideas, text
 
 DELIVERY_FILE = "tool-delivery.json"
 DELIVERY_LOCK = "tool-delivery.{actor}.lock"
@@ -25,7 +25,6 @@ def reply(
     facts: list[str] | None = None,
     items: list[dict] | None = None,
     handles: list[str] | None = None,
-    map_lines: list[str] | None = None,
     stop: bool = False,
 ) -> dict:
     return {
@@ -34,9 +33,29 @@ def reply(
         "facts": list(facts or []),
         "items": list(items or []),
         "handles": list(dict.fromkeys(handles or [])),
-        "map": map_lines,
         "stop": stop,
     }
+
+
+def _sections(result: dict) -> list[list[str]]:
+    """The ambient sections a reply carries in `context` (see add_context)."""
+    return [list(section) for section in (result.get("context") or {}).get("sections", [])]
+
+
+def _section(sections: list[list[str]], head: str) -> list[str]:
+    """The section under this header, header included, or []."""
+    return next((section for section in sections if section[:1] == [head]), [])
+
+
+def add_context(result: dict, sections: list[list[str]], kinds: list[str]) -> dict:
+    """Add ambient sections to a reply's `context`. The extension sends one turn's context as one hidden message,
+    so the reply text keeps only the call's own result. A section is [header, *lines]; header "" has none."""
+    previous = result.get("context") or {}
+    result["context"] = {
+        "sections": [*_sections(result), *(list(section) for section in sections if len(section) > 1)],
+        "kinds": list(dict.fromkeys([*previous.get("kinds", []), *kinds])),
+    }
+    return result
 
 
 def request_error(code: str, bad_input: object, valid: list[str], forms: list[str]) -> dict:
@@ -209,6 +228,7 @@ def reset_delivered(run_id: str) -> None:
     bucket = _bucket(state, actor)
     bucket.pop("map_hash", None)
     bucket.pop("map_key", None)
+    bucket.pop("notices", None)
     state["goals"] = {}
     state["diagnostics"] = {}
     if actor == "sol":
@@ -440,7 +460,7 @@ def _effort_lines(data: dict, compact: bool = False) -> list[str]:
     rows = sorted(data.get("effort", []), key=lambda item: (-(item.get("at_stake") or 0), -(item.get("tokens") or 0)))
     if not rows:
         return []
-    best = data.get("best") or {}
+    best = data.get("focus") or data.get("best") or {}
     lines = [
         text.render("replies/tools.map_steps_head", node=shown(best.get("node"))),
         *([] if compact else [text.render("replies/tools.map_steps_legend")]),
@@ -507,7 +527,7 @@ def cell(value: object, limit: int = LINE_TEXT_CHARS) -> str:
 def _line_cost_lines(data: dict, compact: bool = False) -> list[str]:
     """The best node's costliest tactic lines and its longest lines that run nothing of their own."""
     costs = data.get("line_costs") or {}
-    node = shown((data.get("best") or {}).get("node"))
+    node = shown((data.get("focus") or data.get("best") or {}).get("node"))
     lines: list[str] = []
     if costs.get("tactic"):
         lines.append(text.render("replies/tools.map_tactic_lines_head", node=node))
@@ -636,9 +656,26 @@ def _map_lines(data: dict, compact: bool = False) -> list[str]:
     return lines
 
 
-def _map_key(data: dict) -> list:
-    """What makes a map worth showing again: the best node."""
-    return [(data.get("best") or {}).get("node")]
+def _map_key(data: dict) -> dict:
+    """What a map shows that is worth a second send: the step table (each shown step's points at stake, keyed by
+    step id). With no table the map has only its best node, so that node is the key."""
+    rows = sorted(data.get("effort", []), key=lambda item: (-(item.get("at_stake") or 0), -(item.get("tokens") or 0)))
+    if rows:
+        return {"steps": {str(item.get("step")): float(item.get("at_stake") or 0) for item in rows[:EFFORT_SHOWN]}}
+    return {"node": (data.get("focus") or data.get("best") or {}).get("node")}
+
+
+def _map_changed(old, new: dict) -> bool:
+    """A map is worth sending again when its step table has other steps, or a step's points at stake moved by at
+    least `map_resend_points`. A new best or focus node with the same table (a score or line-cost wobble) is not."""
+    if not isinstance(old, dict) or old.keys() != new.keys():
+        return True
+    if "node" in new:
+        return old["node"] != new["node"]
+    if old["steps"].keys() != new["steps"].keys():
+        return True
+    return any(abs(new["steps"][step] - old["steps"][step]) >= text.numbers()["map_resend_points"]
+               for step in new["steps"])
 
 
 def _commit_delivery(run_id: str, actor: str, fresh: list[dict]) -> dict:
@@ -723,16 +760,44 @@ def _idle_note(run_id: str, actor: str, bucket: dict) -> list[str]:
     bucket["idle_noted_at"] = now
     if not idle:
         return []
-    note = text.render("replies/team.idle_slots", idle=idle, slots=orchestration._MODEL_SLOTS)
+    note = text.render("replies/team.idle_slots", idle=idle, slots=orchestration.slot_limit(directory))
     if ended:
         note += " " + text.render("replies/team.idle_ended", jobs=", ".join(ended))
     return [note + " " + text.render("replies/team.idle_fill")]
 
 
+def _island_job(run_id: str, actor: str) -> str | None:
+    """The job id when `actor` is an island worker, else None."""
+    from arena import orchestration
+
+    try:
+        directory = campaign.run_dir(run_id)
+        label = orchestration.worker_job_labels(directory).get(actor)
+        job = label and orchestration.resolve_job(directory, label)
+        return job if job and orchestration._job_original(directory, job).get("scope") == "island" else None
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def _island_focus(run_id: str, actor: str) -> str | None:
+    """An island worker's own best node id (see orchestration.island_status), shown in its map in place of the run best."""
+    from arena import orchestration
+
+    job = _island_job(run_id, actor)
+    if job is None:
+        return None
+    try:
+        status = orchestration.island_status(campaign.run_dir(run_id), job)
+    except (OSError, ValueError, KeyError):
+        return None
+    return status and status["node"]
+
+
 def _best_note(run_id: str, actor: str, bucket: dict, changed: bool) -> list[str]:
     """Say once, per actor, when the run's best verified node changed since this actor last saw it.
 
-    Nothing is said to the node's own author, or on first sight when the best is still the original proof."""
+    Nothing is said to the node's own author, or on first sight when the best is still the original proof.
+    An island worker is told only when the best's route differs from the route of the best it was last told of."""
     if "best_seen" in bucket and not changed:
         return []
     from arena import orchestration
@@ -745,10 +810,17 @@ def _best_note(run_id: str, actor: str, bucket: dict, changed: bool) -> list[str
         seen = bucket.get("best_seen")
         known = seen is not None and best.score <= seen["score"] + 1e-9
         first_sight = seen is None and best.origin == "reference"
-        bucket["best_seen"] = {"node": best.id, "score": max(best.score, seen["score"] if seen else best.score)}
+        bucket["best_seen"] = {"node": best.id, "score": max(best.score, seen["score"] if seen else best.score),
+                               "route": seen.get("route") if seen else None}
         author = node_authors(run_id).get(best.id)
         if known or first_sight or author is None:
+            if first_sight:
+                bucket["best_seen"]["route"] = best.route
             return []
+        if _island_job(run_id, actor) is not None:
+            if best.route == bucket["best_seen"]["route"]:
+                return []
+        bucket["best_seen"]["route"] = best.route
         return [text.render("replies/team.steer_best", node=best.id, score=round(best.score, 2), author=author)]
     except (OSError, ValueError, KeyError):
         return []
@@ -765,84 +837,38 @@ def _first_saved_times(directory: Path) -> dict[str, float]:
     return times
 
 
-def _measure(objective: str | None):
-    """A node's standing for a job, higher is better: its score, or minus its tokens or heartbeats on an axis island."""
-    if objective in ("tokens", "heartbeats"):
-        return lambda node: None if getattr(node, objective) is None else -getattr(node, objective)
-    return lambda node: node.score
-
-
-def _card_nudge(bucket: dict, candidates: list[str]) -> list[str]:
-    """Names the candidate nodes not yet named, the three most recent, at most once per `card_stale_minutes`.
-    Unnamed candidates wait for the next reminder window rather than being dropped."""
-    mentioned = set(bucket.get("card_nudged", []))
-    fresh = [node_id for node_id in candidates if node_id not in mentioned]
-    if not fresh:
-        return []
-    now = time.time()
-    last = bucket.get("card_stale_at")
-    if last is not None and now - float(last) < text.numbers()["card_stale_minutes"] * 60:
-        return []
-    named = fresh[-3:]
-    bucket["card_stale_at"] = now
-    bucket["card_nudged"] = sorted(mentioned | set(named))
-    return [text.render("replies/tools.card_stale", nodes=", ".join(named))]
-
-
-def _orchestrator_card_note(directory: Path, bucket: dict) -> list[str]:
-    """The orchestrator is reminded when the run best is a node saved after its own latest card (any author)."""
+def _open_ask_note(run_id: str, actor: str) -> list[str]:
+    """A worker carries the orchestrator's newest unanswered message to its job on every turn (see orchestration.open_ask)."""
     from arena import orchestration
 
-    best = orchestration.run_best(directory)
-    if best is None:
+    if actor == "sol":
         return []
-    card = orchestration.current_cards(directory).get("sol")
-    if card is None:
-        newer = best.origin != "reference"
-    else:
-        newer = _first_saved_times(directory).get(best.proof_id, 0.0) > float(card.get("ts", 0.0))
-    return _card_nudge(bucket, [best.id] if newer else [])
-
-
-def _card_stale_note(run_id: str, actor: str, bucket: dict) -> list[str]:
-    """A worker whose own best improved after its card was saved is told once per node to update the card.
-    An axis island's best is its fewest tokens or heartbeats. With no card yet, every improving node counts."""
-    from arena import orchestration
-
     try:
         directory = campaign.run_dir(run_id)
-        if actor == "sol":
-            return _orchestrator_card_note(directory, bucket)
         label = orchestration.worker_job_labels(directory).get(actor)
-        if label is None:
-            return []
-        job = orchestration.resolve_job(directory, label)
-        card = orchestration.current_cards(directory).get(actor)
-        times = _first_saved_times(directory)
-        measure = _measure(orchestration._job_original(directory, job).get("objective"))
-        own = sorted(
-            (
-                node
-                for node in orchestration.proof_nodes(directory).values()
-                if node.status == "closed" and node.route is not None and orchestration.node_author_job(node) == job
-            ),
-            key=lambda node: times.get(node.proof_id, 0.0),
-        )
-        # Nodes saved before the card set the bar; later nodes that beat the bar are stale. No card: every node is later.
-        saved = float(card.get("ts", 0.0)) if card is not None else float("-inf")
-        before = [measure(node) for node in own if times.get(node.proof_id, 0.0) <= saved]
-        best = max((value for value in before if value is not None), default=None)
-        stale: list[str] = []
-        for node in own:
-            value = measure(node)
-            if value is None or times.get(node.proof_id, 0.0) <= saved:
-                continue
-            if best is None or value > best:
-                stale.append(node.id)
-            best = value if best is None else max(best, value)
-        return _card_nudge(bucket, stale)
-    except (OSError, ValueError, KeyError, TypeError):
+        ask = label and orchestration.open_ask(directory, orchestration.resolve_job(directory, label))
+    except (OSError, ValueError, KeyError):
         return []
+    if not ask:
+        return []
+    limit = text.numbers()["open_ask_line_chars"]  # the full message already reached the worker once
+    return [text.render("replies/team.open_ask_line", task=ask if len(ask) <= limit else ask[:limit].rstrip() + "…")]
+
+
+def _compile_nudge(actor: str, bucket: dict, action: str | None) -> list[str]:
+    """A worker that made `compile_nudge_calls` tool calls in a row without a compile is told to test its drafts with
+    compile. The count lives in the worker's own delivery bucket, one per job, so it is deterministic and per job.
+    Only the protocol's outer call passes `action`, so each tool call is counted once."""
+    if actor == "sol" or action is None:
+        return []
+    if action == "compile":
+        bucket["calls_since_compile"] = 0
+        return []
+    calls = int(bucket.get("calls_since_compile", 0)) + 1
+    bucket["calls_since_compile"] = calls
+    if calls != text.numbers()["compile_nudge_calls"]:
+        return []
+    return [text.render("replies/tools.compile_nudge", calls=calls)]
 
 
 def _eval_score(result: object) -> float | None:
@@ -982,6 +1008,12 @@ def _plateau_note(run_id: str, actor: str, bucket: dict) -> list[str]:
         return []
 
 
+def _new_sentences(before: str, after: str) -> str:
+    """The sentences of `after` that `before` lacks. A sentence ends at a period followed by space, or at a newline."""
+    known = {sentence.strip() for sentence in re.split(r"(?<=\.)\s+|\n+", before)}
+    return " ".join(sentence.strip() for sentence in re.split(r"(?<=\.)\s+|\n+", after) if sentence.strip() not in known)
+
+
 def _card_lines(run_id: str, actor: str, bucket: dict) -> list[str]:
     """Cards this actor has not seen at their current version: every card but its own."""
     from arena import orchestration
@@ -994,12 +1026,26 @@ def _card_lines(run_id: str, actor: str, bucket: dict) -> list[str]:
             if owner != actor and row["version"] > seen.get(owner, 0)
         ]
         lines = []
+        history = orchestration.card_rows(directory) if fresh else []
         for row in fresh:
+            before = seen.get(row["actor_id"], 0)
+            # A receiver that saw an earlier version gets only the fields changed since; the first sight shows all.
+            changed = {name for item in history if item["actor_id"] == row["actor_id"] and item["version"] > before
+                       for name in item["changed"]} if before else None
             seen[row["actor_id"]] = row["version"]
+            # The version this receiver last saw: a changed field then shows only the sentences new since it.
+            earlier = next((item["fields"] for item in history
+                            if item["actor_id"] == row["actor_id"] and item["version"] == before), {})
+            shown = {}
+            for name in orchestration.CARD_FIELDS:
+                if not row["fields"].get(name) or (changed is not None and name not in changed):
+                    continue
+                value = row["fields"][name] if changed is None else _new_sentences(earlier.get(name, ""), row["fields"][name])
+                if value:
+                    shown[name] = value
             lines.append(text.render("replies/team.card_head", label=row["label"], version=row["version"],
-                                     changed=", ".join(row["changed"])))
-            lines += [text.render("replies/team.card_field", name=name, value=row["fields"][name])
-                      for name in orchestration.CARD_FIELDS if row["fields"].get(name)]
+                                     changed=", ".join(n for n in orchestration.CARD_FIELDS if n in (row["changed"] if changed is None else changed))))
+            lines += [text.render("replies/team.card_field", name=name, value=value) for name, value in shown.items()]
             if actor == "sol" and (compared := orchestration.card_comparison(directory, row)):
                 lines.append(compared)
         return [text.render("replies/tools.section_cards"), *lines] if lines else []
@@ -1027,9 +1073,12 @@ def attach_context(
     include_map: bool = False,
     force_map: bool = False,
     holes: list[dict] | None = None,
+    action: str | None = None,
 ) -> dict:
-    """Attach new state updates and a changed map, persisting this actor's delivery cursor.
-    `holes`, when given, replaces the map's open holes (the caller's current lineage only)."""
+    """Attach new state updates, a changed map and unseen cards to the reply's `context`, persisting this actor's
+    delivery cursor. The reply text keeps only the call's own result (plus an update about a node this call filed).
+    `holes`, when given, replaces the map's open holes (the caller's current lineage only).
+    `action` is the tool call's name; it feeds the worker's compile nudge (see _compile_nudge)."""
     actor = current_actor()
     state = _load(run_id)
     bucket = _bucket(state, actor)
@@ -1039,34 +1088,48 @@ def attach_context(
         updates = []
     delivered = int(bucket.get("delivered_seq", -1))
     fresh = [item for item in updates if int(item.get("seq", -1)) > delivered]
+    # Sections an earlier pass over this reply already added.
+    earlier = _sections(result)
+    map_head = text.render("replies/tools.section_map")
+    map_part = _section(earlier, map_head)
     if include_map or force_map:
-        data = campaign.map_view(run_id)
+        data = campaign.map_view(run_id, _island_focus(run_id, actor))
         if holes is not None:
             data["open"] = holes
         key = _map_key(data)
         # A compile reply carries the map only for a first or new best; `read` with view "map" shows all of it.
-        if force_map or "map_hash" not in bucket or key != bucket.get("map_key"):
+        if force_map or "map_hash" not in bucket or _map_changed(bucket.get("map_key"), key):
             lines = _map_lines(data, compact=not force_map)
-            result["map"] = [text.render("replies/tools.section_map"), *lines] if lines else lines
-        bucket["map_hash"], bucket["map_key"] = "shown", key
+            map_part = [map_head, *lines] if lines else []
+            # The key moves only when a map is sent, so small wobbles cannot add up unnoticed.
+            bucket["map_key"] = key
+        bucket["map_hash"] = "shown"
     # Node ids the model has been shown; an update never names a node outside them.
-    seen = set(bucket.get("seen_nodes", [])) | _node_ids(result)
+    seen = set(bucket.get("seen_nodes", [])) | _node_ids(result, extra=map_part)
     authors = node_authors(run_id) if fresh else {}
     facts = [
         _tag_authors(_update_text(item, seen), authors)
         for item in fresh
         if isinstance(item.get("text"), str) and not item.get("quiet")
     ]
-    # A reply that already passed through here keeps its card section apart from the update facts.
-    earlier = result.get("facts", [])
+    updates_head = text.render("replies/tools.section_updates")
+    facts += _section(earlier, updates_head)[1:]
+    # Trim and merge read each new best as an attempt log line (what changed, its effect), not as a bare node id.
+    role, logged = ("sol", []) if actor == "sol" else ideas.lines_for(campaign.run_dir(run_id), actor, bucket)
+    notes = {
+        "idle": _idle_note(run_id, actor, bucket),
+        "best": [] if role in ("trim", "merge") else _best_note(run_id, actor, bucket, bool(fresh)),
+        "ideas": logged,
+        "plateau": _plateau_note(run_id, actor, bucket),
+        "compile_nudge": _compile_nudge(actor, bucket, action),
+        "open_ask": _open_ask_note(run_id, actor),
+    }
+    for lines in notes.values():
+        facts += lines
     cards_head = text.render("replies/tools.section_cards")
-    split = earlier.index(cards_head) if cards_head in earlier else len(earlier)
-    facts += earlier[:split]
-    facts += _idle_note(run_id, actor, bucket)
-    facts += _best_note(run_id, actor, bucket, bool(fresh))
-    facts += _plateau_note(run_id, actor, bucket)
-    facts += _card_stale_note(run_id, actor, bucket)
-    cards = earlier[split:] + [line for line in _card_lines(run_id, actor, bucket) if not earlier[split:] or line != cards_head]
+    earlier_cards = _section(earlier, cards_head)
+    new_cards = _card_lines(run_id, actor, bucket)
+    cards = [*earlier_cards, *new_cards[1:]] if earlier_cards else new_cards
     if fresh:
         receipt = _commit_delivery(run_id, actor, fresh)
         bucket["delivered_seq"] = max(int(item.get("seq", -1)) for item in fresh)
@@ -1080,26 +1143,31 @@ def attach_context(
             },
         }
         result["delivery"] = {"actor_id": actor, "event_ids": receipt["event_ids"], "cursor": bucket["delivered_seq"]}
-    # Sections: updates from background checks, this call's result, then the search map.
-    # A reply can pass through here more than once; each header is added once.
-    updates_head, result_head = (
-        text.render("replies/tools.section_updates"),
-        text.render("replies/tools.section_result"),
-    )
-    facts = [line for line in facts if line != updates_head]
+    result_head = text.render("replies/tools.section_result")
     first = next((item for item in result.get("items", []) if item.get("lines")), None)
     # An update about a node this call filed (its cross-version verdict) belongs with this call's result.
     own = set(result.get("handles", []))
+    own_facts = list(result.get("facts", []))
     mine = [
-        line for line in facts if own and re.match(r"(n[1-9][0-9]*)\b", line) and line.split()[0].rstrip(":") in own
+        line for line in [*own_facts, *facts]
+        if own and re.match(r"(n[1-9][0-9]*)\b", line) and line.split()[0].rstrip(":") in own
     ]
     if first is not None and mine:
         facts = [line for line in facts if line not in mine]
-    result["facts"] = [updates_head, *facts] if facts else facts
-    result["facts"] = [*result["facts"], *cards]
+        result["facts"] = [line for line in own_facts if line not in mine]
     if first is not None:
         body = first["lines"][1:] if first["lines"][0] == result_head else first["lines"]
         first["lines"] = [result_head, *[line for line in mine if line not in body], *body]
+    # Updates from background checks, then the cards, then the search map. Other sections stay where they were.
+    others = [section for section in earlier if section[:1] not in ([updates_head], [cards_head], [map_head])]
+    parts = [[updates_head, *facts] if facts else [], cards, map_part]
+    kinds = [name for name, present in (("updates", bool(facts)), ("cards", bool(cards)), ("map", bool(map_part)))
+             if present]
+    kinds += [name for name, lines in notes.items() if lines]
+    result["context"] = {
+        "sections": [section for section in parts if section] + others,
+        "kinds": list(dict.fromkeys([*(result.get("context") or {}).get("kinds", []), *kinds])),
+    }
     bucket["seen_nodes"] = sorted(seen | _node_ids(result))
     _write_actor(run_id, actor, bucket, state)
     return result
@@ -1142,8 +1210,9 @@ def _tag_authors(line: str, authors: dict[str, str]) -> str:
     return re.sub(r"\bn[1-9][0-9]*\b", tag, line)
 
 
-def _node_ids(result: dict) -> set[str]:
-    shown_text = [*result.get("facts", []), *(result.get("map") or []), *result.get("handles", [])]
+def _node_ids(result: dict, extra: list[str] = ()) -> set[str]:
+    shown_text = [*result.get("facts", []), *extra, *result.get("handles", [])]
+    shown_text += [line for section in _sections(result) for line in section]
     shown_text += [
         line for item in result.get("items", []) for line in item.get("lines") or [] if isinstance(line, str)
     ]

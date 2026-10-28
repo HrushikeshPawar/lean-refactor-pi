@@ -263,6 +263,34 @@ def _restore(base: bytes | None, row: dict, middle: str, prefix_key: str, suffix
     return base[: row[prefix_key]] + middle.encode() + (base[len(base) - suffix :] if suffix else b"")
 
 
+_HOOK_CHAINS = 16
+
+
+def _restore_hook(hooks: list[bytes], row: dict) -> bytes:
+    """Full post-hook payload of a request row; `hooks` holds the latest payload of each delta chain.
+
+    Every Pi session (orchestrator, workers) keeps its own chain, and rows carry no session key, so a delta
+    is applied to the chain head whose result matches the row's sha256, trying the most recent head first.
+    """
+    if row["post_hook_encoding"] != "delta":
+        data = row["post_hook"].encode()
+        base = None
+    else:
+        for base in reversed(hooks):
+            data = _restore(base, row, row["post_hook"], "post_hook_prefix", "post_hook_suffix")
+            if hashlib.sha256(data).hexdigest() == row.get("post_hook_sha256"):
+                break
+        else:
+            raise JournalError(f"post-hook payload of {row.get('id')} does not match its sha256")
+    if hashlib.sha256(data).hexdigest() != row.get("post_hook_sha256"):
+        raise JournalError(f"post-hook payload of {row.get('id')} does not match its sha256")
+    if base is not None:
+        hooks.remove(base)
+    hooks.append(data)
+    del hooks[:-_HOOK_CHAINS]
+    return data
+
+
 def expand_journal(rows: list[dict]) -> list[dict]:
     """Rows with their full `body` (wire) and `post_hook` (request) restored.
 
@@ -270,7 +298,7 @@ def expand_journal(rows: list[dict]) -> list[dict]:
     keyframe first and every few rows. Rows without an encoding field are returned as they are, so older
     journals and hand-built rows pass through. The full-bytes sha256 on each row is checked.
     """
-    out, wire, hook = [], None, None
+    out, wire, hooks = [], None, []
     for row in rows:
         if row.get("kind") == "wire" and isinstance(row.get("body"), str):
             data = (
@@ -285,14 +313,7 @@ def expand_journal(rows: list[dict]) -> list[dict]:
                 "body": data.decode()
             }
         elif row.get("kind") == "request" and row.get("post_hook_encoding"):
-            data = (
-                _restore(hook, row, row["post_hook"], "post_hook_prefix", "post_hook_suffix")
-                if row["post_hook_encoding"] == "delta"
-                else row["post_hook"].encode()
-            )
-            if hashlib.sha256(data).hexdigest() != row.get("post_hook_sha256"):
-                raise JournalError(f"post-hook payload of {row.get('id')} does not match its sha256")
-            hook = data
+            data = _restore_hook(hooks, row)
             row = {key: value for key, value in row.items() if not key.startswith("post_hook_")} | {
                 "post_hook": json.loads(data)
             }
@@ -307,7 +328,7 @@ def post_hook_bytes(stored_rows: list[dict]) -> dict[str, bytes]:
     that was hashed, with no extra newline. `expand_journal` itself still returns the parsed object.
     """
     found: dict[str, bytes] = {}
-    hook = None
+    hooks: list[bytes] = []
     for row in stored_rows:
         if (
             row.get("kind") != "request"
@@ -315,14 +336,7 @@ def post_hook_bytes(stored_rows: list[dict]) -> dict[str, bytes]:
             or not isinstance(row.get("post_hook"), str)
         ):
             continue
-        data = (
-            _restore(hook, row, row["post_hook"], "post_hook_prefix", "post_hook_suffix")
-            if row["post_hook_encoding"] == "delta"
-            else row["post_hook"].encode()
-        )
-        if hashlib.sha256(data).hexdigest() != row.get("post_hook_sha256"):
-            raise JournalError(f"post-hook payload of {row.get('id')} does not match its sha256")
-        hook = data
+        data = _restore_hook(hooks, row)
         if isinstance(row.get("id"), str):
             found[row["id"]] = data
     return found

@@ -26,6 +26,12 @@ class LoadEnvTests(unittest.TestCase):
 
 
 class CommandTreeTests(unittest.TestCase):
+    def setUp(self):
+        # provision takes the machine-wide campaign lock: a private one keeps parallel tests and live campaigns apart.
+        lock = patch("arena.scheduler.LOCK_PATH", Path(tempfile.mkdtemp()) / "campaign.lock")
+        lock.start()
+        self.addCleanup(lock.stop)
+
     def test_required_eval_arguments_are_enforced(self):
         with patch("sys.stderr"), self.assertRaises(SystemExit) as result:
             app(["eval"])

@@ -88,6 +88,7 @@ _OPERATION_RECEIPTS: ContextVar[list[dict] | None] = ContextVar("arena_operation
 _SALVAGE_DIRECTORY: ContextVar[Path | None] = ContextVar("arena_salvage_directory", default=None)
 _SUBMISSION_ADMISSIONS: ContextVar[dict | None] = ContextVar("arena_submission_admissions", default=None)
 _SELECT_COMPILED: ContextVar[bool] = ContextVar("arena_select_compiled", default=False)
+_IDEA_WHEN: ContextVar[str] = ContextVar("arena_idea_when", default="")  # the compile call's `when`, filed with its nodes
 
 
 @contextmanager
@@ -753,11 +754,11 @@ def _source_hint(name: str, symbol: str) -> tuple[str, str | None, tuple[int, in
     return symbol, module, span
 
 
-def packet(name: str, model: str | None = None) -> str:
+def packet(name: str, model: str | None = None, golf: dict | None = None, worker: str | None = None) -> str:
     """Kickoff packet: task, exchange rates, source-derived context. The model is the orchestrating one."""
     from arena.context import render_packet
 
-    return render_packet(name, model=model)
+    return render_packet(name, model=model, golf=golf, worker=worker)
 
 
 def _append(directory: Path, event: dict) -> None:
@@ -1603,6 +1604,7 @@ def _summaries(history: list[dict]) -> list[dict]:
                 "n": len(rows) + 1,
                 "origin": item.get("origin", "model"),
                 "parents": item.get("parents", []),
+                "job": item.get("job_id"),
                 "evaluations": [],
             }
         elif item.get("kind") == "evaluation" and item["candidate_id"] in rows:
@@ -1920,6 +1922,7 @@ def record_evaluation(
                 "parents": lineage,
                 "hypothesis": hypothesis,
                 "hypothesis_ref": hypothesis_ref,
+                **({"when": _IDEA_WHEN.get()} if _IDEA_WHEN.get() else {}),
                 "origin": origin,
                 "merge": merge,
                 "source_versions": versions(row),
@@ -2376,6 +2379,7 @@ def probe(
                 "parent": parent_id,
                 "named_parent": None if named_parent is _NAMED_PARENT_UNSET else named_parent,
                 "note": note,
+                **({"when": _IDEA_WHEN.get()} if _IDEA_WHEN.get() else {}),
                 "result": result,
             },
         )
@@ -2930,14 +2934,15 @@ def price_table(name: str, run_id: str, reference: str | None = None) -> dict:
     }
 
 
-def map_view(run_id: str) -> dict:
+def map_view(run_id: str, focus: str | None = None) -> dict:
     """Return the hidden JSON map without rendering it into model-facing prose."""
     directory = run_dir(run_id)
-    return map_view_from(events(directory), directory)
+    return map_view_from(events(directory), directory, focus)
 
 
-def map_view_from(history: list[dict], directory: Path) -> dict:
-    """The map for `history`, reading stored proofs from `directory`. Cached data only, never Lean."""
+def map_view_from(history: list[dict], directory: Path, focus: str | None = None) -> dict:
+    """The map for `history`, reading stored proofs from `directory`. Cached data only, never Lean.
+    `focus` (a node id) puts that node's steps and line costs where the run best's would be (an island's own best)."""
     graph = Graph.from_history(
         history, _proof_reader(directory), committed_operations=committed_operation_ids(directory)
     )
@@ -2952,15 +2957,42 @@ def map_view_from(history: list[dict], directory: Path) -> dict:
     price_rates = rates(reference_tokens, reference_heartbeats, total_versions)
     profiles = _cached_profiles(name, history)
     tables = {node.proof_id: _table_for_node(name, node, profiles, price_rates, total_versions) for node in graph.nodes}
-    view = graph_map_view(graph, effort_table(graph, tables), (reference_tokens, reference_heartbeats))
+    chosen = next((node for node in graph.nodes if node.id == focus), None)
+    view = graph_map_view(graph, effort_table(graph, tables, chosen), (reference_tokens, reference_heartbeats))
     scored = [node for node in graph.nodes if node.score is not None]
+    if chosen is not None:
+        view["focus"] = {"node": chosen.id}
     if scored:
-        best = max(scored, key=lambda node: node.score)
+        best = chosen or max(scored, key=lambda node: node.score)
         view["line_costs"] = {
             **_line_costs(best.proof_text, profiles.get(best.proof_id)),
             "repeated": repeated_text(best.proof_text, price_rates["points_per_token"]),
         }
     return view
+
+
+def step_costs(directory: Path, proof_id: str) -> list[dict]:
+    """A saved node's steps, costliest first: `{step, tokens, heartbeats, points}`. Cached data only, never Lean;
+    heartbeats and points are None for a step with no profile."""
+    history = events(directory)
+    graph = Graph.from_history(
+        history, _proof_reader(directory), committed_operations=committed_operation_ids(directory)
+    )
+    node = next((item for item in graph.nodes if item.proof_id == proof_id), None)
+    if node is None:
+        return []
+    from arena.scoring import reference as scoring_reference
+
+    name = history[0]["theorem"]
+    total_versions = len(history[0].get("versions") or [1])
+    try:
+        price_rates = rates(*scoring_reference(name), total_versions)
+    except ValueError:
+        return []
+    table = _table_for_node(name, node, _cached_profiles(name, history), price_rates, total_versions)
+    rows = [{"step": row["id"], "tokens": row["tokens"], "heartbeats": row["incl_hb"], "points": row["pts_if_gone"]}
+            for row in table["rows"]]
+    return sorted(rows, key=lambda row: (-(row["points"] or 0), -(row["tokens"] or 0)))
 
 
 # Rows in each of the best node's two line lists.
@@ -3491,7 +3523,31 @@ def _autocheck_jobs(rows: list[dict], closing: bool = False) -> list[dict]:
     bar = best_verified["score"] if best_verified else None
     if bar is not None:
         jobs = [row for row in jobs if row["score"] is None or row["score"] >= bar]
+    if not closing:
+        chosen = {row["id"] for row in jobs}
+        jobs += [row for row in _worker_records(rows) if row["id"] not in chosen]
     return sorted(jobs, key=lambda r: (r["score"] if r["score"] is not None else float("-inf"), r["n"]), reverse=True)
+
+
+def _worker_records(rows: list[dict]) -> list[dict]:
+    """Each worker job's unchecked record on each measure (fewest tokens, fewest heartbeats, top score) that beats
+    the job's own best verified node on that measure: an island's best counts as closed only once every version
+    compiles it, even when it does not beat the run best. Not in the closing drain: such a node cannot be the
+    submission."""
+    picked: dict[str, dict] = {}
+    for job in {row["job"] for row in rows if row.get("job")}:
+        mine = [row for row in rows if row.get("job") == job]
+        unchecked = _unchecked(mine)
+        verified = [row for row in mine if row["verified"]]
+        for key, sign in (("tokens", 1), ("heartbeats", 1), ("score", -1)):
+            pool = [row for row in unchecked if row[key] is not None]
+            if not pool:
+                continue
+            record = min(pool, key=lambda row: (sign * row[key], row["n"]))
+            held = [sign * row[key] for row in verified if row[key] is not None]
+            if not held or sign * record[key] < min(held):
+                picked[record["id"]] = record
+    return list(picked.values())
 
 
 def _submitted_full_jobs(directory: Path, history: list[dict], rows: list[dict], closing: bool) -> list[dict]:
@@ -4015,6 +4071,14 @@ def _run_step_goals(name: str, run_id: str, proof_id: str) -> None:
     write_state(run_id)
 
 
+def _model_over(directory: Path, history: list[dict]) -> bool:
+    """The run has stopped, or its model phase has ended (a resumed segment opens a new one)."""
+    from arena.run_control import stopped
+
+    last = next((e for e in reversed(history) if e.get("kind") == "phase" and e.get("phase") == "model"), None)
+    return stopped(directory) or (last is not None and last.get("status") == "end")
+
+
 def _autocheck_impl(
     name: str,
     run_id: str,
@@ -4044,8 +4108,9 @@ def _autocheck_impl(
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 break
             except BlockingIOError:
-                # An in-call wait (kinds given) takes its turn after the background job; the background loop does not.
-                if kinds is None or max_seconds is None or time.monotonic() - started >= max_seconds:
+                # An in-call wait (kinds given) and the closing drain take their turn after the background job; the
+                # background loop does not.
+                if (kinds is None and not closing) or max_seconds is None or time.monotonic() - started >= max_seconds:
                     return {"ok": True, "checked": [], "running_elsewhere": True}
                 time.sleep(0.2)
         phase_started = time.monotonic()
@@ -4063,6 +4128,8 @@ def _autocheck_impl(
             if lean_health.tripped(directory):
                 break  # Lean is unhealthy: background checks pause with the model's work
             history = events(directory)
+            if not closing and _model_over(directory, history):
+                break  # the model has ended: the closing drain does the full checks, the rest only serves the model
             projection = Graph.from_history(
                 history, _proof_reader(directory), committed_operations=committed_operation_ids(directory)
             )
