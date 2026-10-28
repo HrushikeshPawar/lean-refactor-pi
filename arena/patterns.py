@@ -28,6 +28,7 @@ from functools import cache, lru_cache
 from pathlib import Path
 
 from arena import text
+from arena.case_bodies import case_bodies
 from arena.run_dir import Identity
 from arena.steps import split_steps
 
@@ -212,6 +213,35 @@ def render_fresh(step_text: str, where: str, goal: str, directory: Path | None, 
     if memory:
         _remember(directory, actor, [card["id"] for card in cards])
     return "\n\n".join(render_card(card, where) for card in cards)
+
+
+def pushed_card(run_id: str, actor: str) -> list[str]:
+    """One reference card this actor has not been shown, as lines that follow the search map when it changes: a card
+    whose `proof_signals` the run best shows (same_move_branches: branches that do the same thing, see case_bodies),
+    else the best card for its costliest step; nothing when no unseen card matches. The card is remembered as shown."""
+    from arena import campaign, orchestration
+
+    directory = campaign.run_dir(run_id)
+    best = orchestration.run_best(directory)
+    if best is None:
+        return []
+    seen = set(_load_seen(directory, actor))
+    count, distinct, kinds = case_bodies(best.proof_text)
+    signals = {"same_move_branches"} if count > kinds and kinds < distinct else set()
+    signalled = [card for card in load_cards() if signals & set(card.get("proof_signals", ())) and card["id"] not in seen]
+    if signalled:
+        step, where, card = "", "middle", signalled[0]
+    else:
+        theorem = json.loads((directory / "run-config.json").read_text())["theorem"]
+        costly = costliest_step(theorem, run_id, best)
+        cards = costly and rank(costly[1], 1, costly[1], seen, where=costly[2])
+        if not cards:
+            return []
+        step, where, card = costly[0], costly[2], cards[0]
+    _remember(directory, actor, [card["id"]])
+    head = text.render("replies/patterns.pushed", step=step, node=best.id) if step \
+        else text.render("replies/patterns.pushed_proof", node=best.id)
+    return [head, render_card(card, where)]
 
 
 def costliest_step(theorem: str, run_id: str, node, objective: str | None = None) -> tuple[str, str, str] | None:

@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from arena import campaign, reply, text
+from tests.graph_support import stamp_run
 
 
 class ReplyTests(unittest.TestCase):
@@ -15,7 +16,7 @@ class ReplyTests(unittest.TestCase):
         self.patch_root = patch.object(campaign, "RUNS_ROOT", self.root / "runs")
         self.patch_root.start()
         self.addCleanup(self.patch_root.stop)
-        campaign.run_dir(self.run_id).mkdir(parents=True)
+        stamp_run(campaign.run_dir(self.run_id))
 
     def test_reply_shape_and_empty_arguments_name_the_valid_keys(self):
         result = reply.error_reply("empty_arguments", "{}", ["drafts", "check"], ["drafts[1..N]"])

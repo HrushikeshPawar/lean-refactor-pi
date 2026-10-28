@@ -1085,6 +1085,10 @@ def attach_context(
         # A compile reply carries the map only for a first or new best; `read` with view "map" shows all of it.
         if force_map or "map_hash" not in bucket or _map_changed(bucket.get("map_key"), key):
             lines = _map_lines(data, compact=not force_map)
+            from arena import orchestration, patterns
+
+            if lines and orchestration.is_cards(campaign.run_dir(run_id)):
+                lines += patterns.pushed_card(run_id, actor)
             map_part = [map_head, *lines] if lines else []
             # The key moves only when a map is sent, so small wobbles cannot add up unnoticed.
             bucket["map_key"] = key

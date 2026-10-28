@@ -243,7 +243,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/sections.titles.worker` | 1 | Initial theorem packet | once per run |
 | `packet/sections.titles.worker_goals` | 6 | Initial theorem packet | once per run |
 | `packet/task` | 10 | Initial theorem packet | once per run |
-| `packet/team` | 1088 | Initial theorem packet | once per run |
+| `packet/team` | 1118 | Initial theorem packet | once per run |
 | `packet/team-cost` | 10 | Initial theorem packet | once per run |
 | `packet/trim` | 118 | Initial theorem packet | once per run |
 | `packet/worker` | 284 | Initial theorem packet | once per run |
@@ -360,6 +360,8 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/patterns.down` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/patterns.mixed` | 1 | Tool replies | when the matching tool result occurs |
 | `replies/patterns.none` | 6 | Tool replies | when the matching tool result occurs |
+| `replies/patterns.pushed` | 12 | Tool replies | when the matching tool result occurs |
+| `replies/patterns.pushed_proof` | 18 | Tool replies | when the matching tool result occurs |
 | `replies/patterns.seen_all` | 30 | Tool replies | when the matching tool result occurs |
 | `replies/patterns.seen_note` | 8 | Tool replies | when the matching tool result occurs |
 | `replies/patterns.unknown` | 2 | Tool replies | when the matching tool result occurs |

@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 from arena import campaign, reply, text, tools
+from tests.graph_support import stamp_run
 
 GOALS = "\n".join(f"case c{i}\nh : Nat\n⊢ G{i}" for i in range(5))
 
@@ -35,6 +36,7 @@ def test_failure_reply_puts_syntax_error_first_caps_and_dedupes_goals(monkeypatc
 
 def _attach(monkeypatch, best):
     state = {}
+    stamp_run(campaign.run_dir("run"))
     monkeypatch.setattr(reply, "_load", lambda _r: state)
     monkeypatch.setattr(reply, "_write_actor", lambda *a: None)
     monkeypatch.setattr(reply, "current_actor", lambda: "sol")

@@ -67,7 +67,8 @@ budget:
   # 1452: 2026-10-28 the orchestrator packet says to name with `from` the node or nodes each draft was built from.
   # 1466: 2026-10-28 the orchestrator packet names `from` for every scratch with code as well.
   # 1508: 2026-10-28 Sol: branch tokens follow distinct branch bodies (compression); merge and trim name `from`.
-  packet_words: 1508
+  # 1538: 2026-10-28 Sol: same-move branches become siblings first and share one body that names hypotheses by type.
+  packet_words: 1538
   # 215: the worker packet explains the card (what to write, what arrives in replies).
   # 240: read a definition's source before using it instead of reconstructing it (GLM trace analysis 2026-10-23).
   # 260: short card fields, only what is new or still true.

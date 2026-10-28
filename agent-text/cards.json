@@ -2792,6 +2792,47 @@
    "version_notes": "Goal scheduling form seen to win in earlier runs; no mined move class, so no measured effect. Goal order after apply can change between releases; check it, or name the goal with case.",
    "move_class": "",
    "source": "public:general-practice"
+  },
+  {
+   "id": "S78-mirrored-branches-one-body",
+   "title": "Give mirrored branches one shared body",
+   "proof_signals": [
+    "same_move_branches"
+   ],
+   "tags": [
+    "cases",
+    "case",
+    "all_goals",
+    "assumption"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?m)^\\s*case\\s+\\w+\\.\\w+",
+    "(?ms)^\\s*(?:case\\s[^\\n]*|\\|\\s*[^\\n]*)=>\\s*\\n\\s+cases\\b"
+   ],
+   "at": {},
+   "when": "Branches do the same thing with hypotheses in a different order or under a different parent, often because one split happens inside one branch and again after it.",
+   "how": "Split every goal at the same level first (a <;> b or all_goals), so the mirrored branches become siblings; then list them in one case A | B => line and write the body against hypotheses by type (‹T›, assumption) instead of by name.",
+   "before": "example (p q : Prop) (h : p ∨ q) (g : q ∨ p) : q ∨ p := by\n  cases h with\n  | inl hp =>\n    cases g with\n    | inl hq => exact Or.inl hq\n    | inr hp' => exact Or.inr hp\n  | inr hq =>\n    cases g with\n    | inl hq' => exact Or.inl hq\n    | inr hp => exact Or.inr hp",
+   "after": "example (p q : Prop) (h : p ∨ q) (g : q ∨ p) : q ∨ p := by\n  cases h <;> cases g\n  case inl.inl | inr.inl => exact Or.inl ‹q›\n  all_goals exact Or.inr ‹p›",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "Saves one body per mirrored pair; measure with the profiler."
+   },
+   "verified": {
+    "v4.33.0-rc2": "pass",
+    "v4.27.0": "pass",
+    "v4.25.0": "pass"
+   },
+   "version_notes": "Stable across 4.25-4.33 as far as known.",
+   "move_class": "",
+   "source": "public:general-practice"
   }
  ]
 }

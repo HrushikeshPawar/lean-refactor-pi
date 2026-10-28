@@ -6,6 +6,7 @@ from unittest.mock import patch
 from arena import campaign, reply, text, tools
 from arena import graph as graph_module
 from arena.graph import Graph
+from tests.graph_support import stamp_run
 from tests.test_tools_compile import CascadeCase
 
 
@@ -68,7 +69,7 @@ class MapDeliveryTests(unittest.TestCase):
         patcher = patch.object(campaign, "RUNS_ROOT", Path(self.temporary.name) / "runs")
         patcher.start()
         self.addCleanup(patcher.stop)
-        campaign.run_dir("m").mkdir(parents=True)
+        stamp_run(campaign.run_dir("m"))
 
     def view(self, best: str, recent: str = "x") -> dict:
         row = {"node": "n1", "status": "closed", "score": 1, "tokens": 1, "heartbeats": 1, "visits": 1, "letter": "A"}
