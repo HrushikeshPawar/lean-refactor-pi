@@ -77,13 +77,17 @@ _STRUCTURAL = frozenset({
 _CLAIMS = frozenset({"have", "obtain", "rcases", "let", "letI", "haveI", "set", "specialize", "choose", "show"})
 
 
+# Spellings of one move: an introduction is an introduction however its names are written.
+_SAME_MOVE = {"intros": "intro", "rintro": "intro", "cases'": "cases", "induction'": "induction", "funext": "ext"}
+
+
 def shape_of(steps: list) -> tuple[str, str]:
     """A whole proof's structure signature, (hash, text), computed by the harness from its top-level statements: the
     head words of the structural ones (`_STRUCTURAL`, claims folded to one kind), repeats collapsed, the first
     `structure_heads` kept, joined by `>`. Rewriting, closing and bookkeeping steps are detail, so polishing keeps a
     structure; a different opening organisation makes a different one. Checked on the latest run of all 15 benchmark
     theorems: 1 to 35 structures per run (most 2 to 14), against 1 to 166 when every top-level head counted."""
-    heads = ["claim" if head in _CLAIMS else head
+    heads = ["claim" if head in _CLAIMS else _SAME_MOVE.get(head, head)
              for head in ((step.text.split(None, 1) or [""])[0] for step in steps) if head in _STRUCTURAL]
     kept = [head for head, _ in itertools.groupby(heads)][: text.numbers()["structure_heads"]]
     shape = ">".join(kept)
