@@ -61,7 +61,8 @@ budget:
   # 1368: the digest names a silent hypothesis, each structure's best, and a best with no structure challenger;
   # islands hear which structures were tried, and wins and dead ends reach trim and merge.
   # 1411: 2026-10-28 the board paragraph (lines of work, portfolio and gaps, the harness starting an unanswered gap's job).
-  packet_words: 1411
+  # 1440: 2026-10-28 the packet states what a token is worth in heartbeats; the trim job brief names branch-body tightening.
+  packet_words: 1440
   # 215: the worker packet explains the card (what to write, what arrives in replies).
   # 240: read a definition's source before using it instead of reconstructing it (GLM trace analysis 2026-10-23).
   # 260: short card fields, only what is new or still true.
@@ -145,6 +146,12 @@ idea_query_ids: 4
 merge_auto_poll_seconds: 15
 # The harness acts on a portfolio gap when Sol has not answered it within this many of its own model requests after the line was shown.
 gap_sol_turns: 5
+# An island is told its line is exhausted after this many attempt calls in a row without a gain on its measure.
+island_exhausted_attempts: 6
+# The harness starts no gap job once the spend reaches this fraction of the run limit (not named in agent text).
+gap_quiet_fraction: 0.9
+# The merge view lists at most this many per-goal lines (the take line names every step).
+board_merge_goals: 4
 # After a merge job has ended, another starts only when at least this many new record nodes exist (see merge_record_tokens
 # below for the exception: one clear record).
 merge_auto_new_nodes: 3

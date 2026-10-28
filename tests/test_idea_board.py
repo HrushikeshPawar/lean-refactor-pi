@@ -195,12 +195,11 @@ class ViewTests(unittest.TestCase):
         (tokens_role, tokens), (family_role, family) = drain("actor-jk"), drain("actor-jf")
         self.assertEqual((sol_role, trim_role, tokens_role, family_role), ("sol", "trim", "tokens", "family"))
         self.assertIn("I4 trunk shape: best 60.0, in the best", sol)
-        self.assertTrue(any(line.startswith("Closed and not combined: I2") for line in sol))
         self.assertEqual(trim, [])  # its own best is not news to it, and the older bests are in its packet
-        self.assertEqual(tokens, ["Your line: n2 250 tok; run best n4 290 tok",
-                                  "Structures already covered: I3 another family, I4 trunk shape"])
-        self.assertEqual(family, ["I3 another family: attempts 1, best 35.0",
-                                  "Structures already covered: I2 fewer branches, I4 trunk shape"])
+        self.assertEqual(tokens, ["Your line: n2 250 tok; run best on that measure: n2 250 tok",
+                                  "Structures already compiled: trunk shape (n1), another family (n3)"])
+        self.assertEqual(family, ["Your line: n3 35.0; run best on that measure: n4 62.0",
+                                  "Structures already compiled: trunk shape (n1), fewer branches (n2)"])
         self.assertEqual(len({tuple(sol), tuple(trim), tuple(tokens), tuple(family)}), 4)
 
     def test_trim_hears_another_actors_new_best_not_its_own_and_a_new_trim_skips_old_ones(self):
@@ -217,19 +216,6 @@ class ViewTests(unittest.TestCase):
         again = ideas.lines_from(board, later, jobs, "actor-jt", bucket)[1]
         self.assertEqual(len([line for line in again if line.startswith("New best n5 (70.0) from n1")]), 1)
         self.assertEqual(len([line for line in again if line.startswith("New best")]), 1)
-
-    def test_merge_reads_closed_nodes_of_different_ideas_and_their_cheapest_steps(self):
-        published, jobs = _team(delegation("jm", "merge", "combine", 5.0))
-        rows = _fixture_rows()
-        board = ideas.derive(published, rows, jobs)
-        costs = lambda proof: [{"step": "s1", "tokens": 5, "heartbeats": 300, "points": 1.0},  # noqa: E731
-                               {"step": "s2", "tokens": 9, "heartbeats": 100, "points": 2.0},
-                               {"step": "s3", "tokens": 1, "heartbeats": None, "points": 0.0}]
-        role, lines = ideas.lines_from(board, rows, jobs, "actor-jm", {}, costs)
-        self.assertEqual(role, "merge")
-        self.assertEqual(len(lines), 3)
-        self.assertTrue(lines[0].startswith("I2 fewer branches: best n2, cheapest steps s2 (9 tok, 100 HB), s1 (5 tok, 300 HB)"))
-        self.assertTrue(lines[2].startswith("I5 trunk shape: best n1"))
 
     def test_overflow_lines_arrive_on_the_next_turn_and_only_shown_lines_are_marked_sent(self):
         cap = text.numbers()["idea_push_lines"]
@@ -290,15 +276,6 @@ class GapTests(unittest.TestCase):
         self.assertEqual(ideas.board_gaps(board, rows), [{"kind": "structure", "ideas": ["I1"]}])
         published = [delegation("ja", "family", "another", 2.0)]
         rows = [attempt(1, idea="trunk", ts=1.0, score=80.0, kept=True, **closed)]
-        self.assertEqual(ideas.board_gaps(board_of(published, rows), rows), [])
-
-    def test_two_closed_structures_of_different_owners_are_a_merge_gap_until_a_node_combines_them(self):
-        closed = {"closed": True, "verified": True}
-        published = [delegation("ja", "family", "another", 1.0)]
-        rows = [attempt(1, idea="trunk", ts=2.0, score=80.0, kept=True, proof="p1", **closed),
-                attempt(2, "job1", ts=3.0, score=50.0, proof="p2", **closed)]
-        self.assertEqual([gap["kind"] for gap in ideas.board_gaps(board_of(published, rows), rows)], ["merge"])
-        rows.append(attempt(3, "job1", ts=4.0, score=85.0, proof="p3", **{**closed, "from": ["p1", "p2"]}))
         self.assertEqual(ideas.board_gaps(board_of(published, rows), rows), [])
 
     def test_the_sol_request_count_when_a_gap_line_was_first_shown_is_kept_and_a_closed_gap_is_forgotten(self):

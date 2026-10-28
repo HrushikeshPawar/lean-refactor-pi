@@ -16,7 +16,7 @@ def gap(kind="structure", shown=10, **fields):
 
 
 class GapStartTests(unittest.TestCase):
-    def run_gap(self, found, requests=15, delegations=None, admit=True, slot=True, live_merge=False):
+    def run_gap(self, found, requests=15, delegations=None, admit=True, slot=True, live_merge=False, spent="1.0"):
         self.state = {"acted": []}
         patches = [
             patch.object(orchestration, "_run_status", return_value="running"),
@@ -32,6 +32,7 @@ class GapStartTests(unittest.TestCase):
             patch.object(orchestration, "delegate", return_value={"ok": True, "job_id": "j9"}),
             patch.object(reply, "mark_gap_acted", side_effect=lambda run, kind: self.state["acted"].append(kind)),
             patch.object(campaign, "_append"),
+            patch.object(orchestration.run_control, "read_state", return_value={"total": spent, "limit_usd": "2.50"}),
         ]
         mocks = [item.start() for item in patches]
         self.addCleanup(lambda: [item.stop() for item in patches])

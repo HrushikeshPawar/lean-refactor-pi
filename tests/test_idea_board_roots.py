@@ -53,7 +53,8 @@ class GapLineTests(CascadeCase):
     def test_structures_without_a_trunk_do_not_name_one(self):
         published = [{"type": "delegation", "job_id": "ja", "scope": "island", "objective": None, "task": "x",
                       "worker_actor_id": "w", "ts": 1.0, "operation_id": "o"}]
-        board = board_of(published, [])
+        compiled = attempt(1, "job1", ts=2.0, closed=True, verified=False, score=None)
+        board = board_of(published, [compiled])
         board["ideas"][0]["status"] = "parked"
         board.update(run={"score": 70.0}, trunk=None)
         (line,) = [text for text in self.lines(board) if "Tried so far" in text]

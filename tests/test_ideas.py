@@ -22,6 +22,7 @@ def row(n: int, **fields) -> dict:
         "closed": True, "move": f"use simp only {n}", "when": "the goal is a sum", "harness": False, "sources": [],
         "kind": "edited_from", "from": [], "new_best": False, "best_ts": None, "settled": True, "win": True,
         "kept": False, "dead_trigger": False, "status": "win", "proof": f"p{n}", "idea_ref": "", "idea": None, "whole": False,
+        "shape": f"sh{n}", "shape_text": f"simp>rw{n}", "goals": {},
     }
     return {**base, **fields}
 

@@ -11,8 +11,9 @@ outcome) as the evidence; a step-signature dead end is kept only for step and ti
 Each actor reads its own view, delta-only through its delivery state (a line counts as sent only when shown; lines
 over `idea_push_lines` wait for the next turn): Sol the portfolio of structure ideas, the gaps (see `gaps`), the
 costliest steps nobody tried and refuted ideas; trim the newest best and what others gained or lost on steps; merge
-the closed nodes of different ideas and the steps each closes cheapest; token and heartbeat islands their own best
-against the run best and the structures already covered; family islands those structures and their own attempts.
+per goal of the run best the cheapest closing among the structures' best nodes; every island its own best against the
+run's best on its measure, a line when it is exhausted, and the structures already compiled (a structure is a proof
+signature, see shape_of, never an agent's label; a label is only its gloss).
 The `ideas` tool gives the whole view, or one idea or step. Wording lives in agent-text/replies/ideas.yaml.
 """
 
@@ -55,6 +56,30 @@ def _render(key: str, **values) -> str:
 def _heads(steps: list) -> set[str]:
     """The tactic words used in these steps."""
     return {word for step in steps for word in _TACTICS.findall(step.text)}
+
+
+_BULLET = re.compile(r"^\s*(?:·|case\b|next\b|\|)")  # log: matches Lean case-block openers
+
+
+def shape_of(steps: list) -> tuple[str, str]:
+    """A whole proof's structure signature, (hash, text), computed by the harness from its top-level steps alone: each
+    step contributes its head word (`have`, `rcases`, `simp`, `calc`, ...) followed by the number of case blocks
+    (`·`, `case`, `next`, `|`) written inside it, steps joined by `>`. Two proofs with the same head words and case
+    counts in the same order share a signature whatever their lemma names, terms or the labels agents gave them; a
+    changed head word, an added or removed step, or another case count makes a different structure."""
+    parts = []
+    for step in steps:
+        words = step.text.split(None, 1)
+        bullets = sum(1 for line in step.text.splitlines()[1:] if _BULLET.match(line))
+        parts.append(f"{words[0] if words else ''}{bullets or ''}")
+    shape = ">".join(parts)
+    return hashlib.sha1(shape.encode()).hexdigest()[:8], shape
+
+
+def _goal_hashes(steps: list) -> dict[str, str]:
+    """Step id to a hash of the goal state before the step, for the steps whose goal the harness has recorded."""
+    return {step.id: hashlib.sha1(" ".join(step.before.split()).encode()).hexdigest()[:10]
+            for step in steps if step.before}
 
 
 def _signed(value: int) -> str:
@@ -247,7 +272,9 @@ def build_rows(history: list[dict], read_text, committed, jobs: dict[str, dict])
         d_hb = child.heartbeats - parent.heartbeats if closed and child.heartbeats and parent.heartbeats else None
         if parent is child:
             d_hb = step_hb = None
+        shape, shape_text = shape_of(child.steps)
         row = {
+            "shape": shape, "shape_text": shape_text, "goals": _goal_hashes(child.steps),
             "id": f"i{len(rows) + 1}", "ts": edge["ts"], "actor": attempt.get("actor_id"), "job": job.get("label"),
             "proof": proof_id, "idea_ref": idea_names.get(proof_id, ""),
             "whole": proof_id in wholes,
@@ -354,7 +381,7 @@ def _marker(history: list[dict]) -> list[int]:
     """What changes the rows: counts of the events they read."""
     kinds = ("edge", "probe", "candidate", "evaluation", "profile")
     counts = [sum(1 for event in history if event.get("kind") == kind) for kind in kinds]
-    return [*counts, sum(1 for event in history if event.get("type") in ("delegation", "job_message"))]
+    return [*counts, sum(1 for event in history if event.get("type") in ("delegation", "job_message")), 2]
 
 
 def sync(directory: Path) -> list[dict]:
@@ -592,16 +619,39 @@ def derive(published: list[dict], rows: list[dict], jobs: dict[str, dict]) -> di
         _standing(idea, [row for row in rows if row["idea"] == idea["id"] and not row["harness"]], run,
                   idea["owner"] in cancelled, numbers)
     return {"ideas": list(ideas.values()), "by_id": ideas, "run": run, "trunk": trunk, "operations": operations,
-            "unlabelled": any(idea["unlabelled"] for idea in ideas.values()), "ended": ended}
+            "unlabelled": any(idea["unlabelled"] for idea in ideas.values()), "ended": ended, "rows": rows,
+            "lines": _structure_lines(rows, ideas)}
 
 
-def _standing(idea: dict, mine: list[dict], run: dict | None, parked: bool, numbers: dict) -> None:
-    """Set best_row, best, attempts, stale and status on one idea from its rows and calls."""
-    measure = idea["measure"]
-    scored = [(_value(row, measure), row) for row in mine if _value(row, measure) is not None]
-    best = max(scored, key=lambda pair: pair[0], default=(None, None))[1]
+def _compiled(row: dict) -> bool:
+    return row["closed"] or row["outcome"].startswith("holes")
+
+
+def _structure_lines(rows: list[dict], ideas: dict[str, dict]) -> dict[str, dict]:
+    """The structures of the run by signature (see shape_of), oldest first: {shape: {shape, text, gloss, idea, rows,
+    compiled, best_row}}. A structure exists once a whole-proof attempt carries its signature; every model attempt with
+    that signature belongs to it, whatever label or idea it was filed under. `gloss` is the first label given to it and
+    only a gloss; `compiled` are the attempts that compiled; `best_row` is its best verified closed node by score."""
+    groups: dict[str, list[dict]] = {}
+    for row in rows:
+        if not row["harness"]:
+            groups.setdefault(row["shape"], []).append(row)
+    found = {}
+    for shape, group in groups.items():
+        first = next((row for row in group if row["idea"] and ideas[row["idea"]]["kind"] == "structure"), None)
+        if first is None:
+            continue
+        verified = [row for row in group if row["closed"] and row["verified"] and row["score"] is not None]
+        found[shape] = {"shape": shape, "text": first["shape_text"], "gloss": ideas[first["idea"]]["label"],
+                        "idea": first["idea"], "rows": group, "compiled": [row for row in group if _compiled(row)],
+                        "best_row": max(verified, key=lambda row: row["score"], default=None)}
+    return found
+
+
+def _streak(calls: list[dict], measure: str) -> tuple[int, int]:
+    """(attempt calls since the last gain on a measure, gains after the first closed proof), settled calls only."""
     running, stale, improved = None, 0, 0
-    for call in sorted(idea["calls"], key=lambda call: call["ts"]):
+    for call in sorted(calls, key=lambda call: call["ts"]):
         if not call["rows"] or any(not row["settled"] for row in call["rows"]):
             continue
         value = max((v for v in (_value(row, measure) for row in call["rows"]) if v is not None), default=None)
@@ -610,6 +660,15 @@ def _standing(idea: dict, mine: list[dict], run: dict | None, parked: bool, numb
             running, stale = value, 0
         else:
             stale += 1
+    return stale, improved
+
+
+def _standing(idea: dict, mine: list[dict], run: dict | None, parked: bool, numbers: dict) -> None:
+    """Set best_row, best, attempts, stale and status on one idea from its rows and calls."""
+    measure = idea["measure"]
+    scored = [(_value(row, measure), row) for row in mine if _value(row, measure) is not None]
+    best = max(scored, key=lambda pair: pair[0], default=(None, None))[1]
+    stale, improved = _streak(idea["calls"], measure)
     near = measure == "score" and run is not None and best is not None \
         and run["score"] - best["score"] <= numbers["idea_promising_points"]
     idea.update(
@@ -631,25 +690,96 @@ def _open(board: dict, idea: dict) -> bool:
     return idea["status"] not in ("refuted", "parked") and idea["owner"] not in board["ended"]
 
 
-def _merged(rows: list[dict], first: dict, second: dict) -> bool:
-    """True when some saved node was built from nodes of both ideas."""
-    one, two = ({row["proof"] for row in idea["rows"]} for idea in (first, second))
-    return any(set(row["from"]) & one and set(row["from"]) & two for row in rows)
+def _merged(rows: list[dict], first: set[str], second: set[str]) -> bool:
+    """True when some saved node was built from nodes of both proof sets."""
+    return any(set(row["from"]) & first and set(row["from"]) & second for row in rows)
 
 
-def board_gaps(board: dict, rows: list[dict]) -> list[dict]:
-    """The gaps in the portfolio now, as {kind, ideas}: `structure` when the run has a best and no structure idea
-    besides the trunk is open; `merge` for the first two closed structure ideas of different owners that no saved
-    node combines."""
+def _goal_steps(row: dict, costs, cache: dict) -> dict[str, dict]:
+    """Goal hash to the cheapest step of a node that closes that goal: {step, tokens, heartbeats}. The cost rows come
+    from `costs` (campaign.step_costs); a node with no recorded goals has none."""
+    if not row["goals"]:
+        return {}
+    if row["proof"] not in cache:
+        cache[row["proof"]] = {entry["step"]: entry for entry in costs(row["proof"])}
+    found: dict[str, dict] = {}
+    for step, goal in row["goals"].items():
+        entry = cache[row["proof"]].get(step)
+        if entry is not None and (goal not in found or _price(entry) < _price(found[goal])):
+            found[goal] = entry
+    return found
+
+
+def _price(entry: dict) -> float:
+    return (entry["tokens"] or 0) + (entry["heartbeats"] or 0) / HB_PER_TOKEN
+
+
+def _saves(here: dict, there: dict) -> tuple[int, int] | None:
+    """(tokens, heartbeats) saved by closing a goal as `there` does instead of as `here` does, when the saving is
+    significant (`idea_win_tokens` or `idea_win_heartbeats`) and positive overall; else None. An unmeasured axis is 0."""
+    tokens = (here["tokens"] or 0) - (there["tokens"] or 0) if here["tokens"] is not None and there["tokens"] is not None else 0
+    beats = (here["heartbeats"] or 0) - (there["heartbeats"] or 0) \
+        if here["heartbeats"] is not None and there["heartbeats"] is not None else 0
+    numbers = text.numbers()
+    if (tokens >= numbers["idea_win_tokens"] or beats >= numbers["idea_win_heartbeats"]) and tokens + beats / HB_PER_TOKEN > 0:
+        return tokens, beats
+    return None
+
+
+def compare_goals(base: dict, other: dict, costs, cache: dict) -> tuple[list[dict], list[dict]]:
+    """Per goal that both nodes close (matched by the goal state before the step, never by step number): (takes, gives).
+    `takes` are the goals the other node closes significantly cheaper than the base, `gives` those the base closes
+    significantly cheaper. Each is {goal, step, other_step, tokens, heartbeats} with the saving."""
+    mine, theirs = _goal_steps(base, costs, cache), _goal_steps(other, costs, cache)
+    takes, gives = [], []
+    for goal in mine.keys() & theirs.keys():
+        for found, here, there in ((takes, mine[goal], theirs[goal]), (gives, theirs[goal], mine[goal])):
+            saved = _saves(here, there)
+            if saved:
+                found.append({"goal": goal, "step": mine[goal]["step"], "other_step": theirs[goal]["step"],
+                              "tokens": saved[0], "heartbeats": saved[1]})
+    order = {goal: number for number, goal in enumerate(base["goals"].values())}
+    for found in (takes, gives):
+        found.sort(key=lambda item: order[item["goal"]])
+    return takes, gives
+
+
+def _difference(first: str, second: str) -> float:
+    """How different two structure signatures are, 0 (same) to 1, over their step heads."""
+    return 1 - difflib.SequenceMatcher(None, first.split(">"), second.split(">"), autojunk=False).ratio()
+
+
+def board_gaps(board: dict, rows: list[dict], costs=None) -> list[dict]:
+    """The gaps in the portfolio now, as {kind, ideas[, proofs]}: `structure` when the run has a best and no structure
+    idea besides the trunk is open (`ideas` are the structures with a compiled attempt); `merge` when the run best and
+    the best node of another structure are complementary: each closes some goal significantly cheaper than the other
+    (see compare_goals), and no saved node builds on both. Of the complementary structures the most different from the
+    run best, by signature, is named; `proofs` are the run best's and that structure's best node. A merge gap needs
+    `costs`."""
     found = []
     structures = [idea for idea in board["ideas"] if idea["kind"] == "structure"]
     if board["run"] is not None and not any(_open(board, idea) and idea["id"] != board["trunk"] for idea in structures):
-        found.append({"kind": "structure", "ideas": [idea["id"] for idea in structures]})
-    closed = [idea for idea in structures if idea["best_row"] is not None]
-    pair = next(((a, b) for n, a in enumerate(closed) for b in closed[n + 1:]
-                 if a["owner"] != b["owner"] and not _merged(rows, a, b)), None)
-    if pair:
-        found.append({"kind": "merge", "ideas": [pair[0]["id"], pair[1]["id"]]})
+        found.append({"kind": "structure",
+                      "ideas": [line["idea"] for line in board["lines"].values() if line["compiled"]]})
+    base = board["run"]
+    if base is None or costs is None or not base["goals"]:
+        return found
+    cache: dict = {}
+    base_line = board["lines"].get(base["shape"])
+    base_idea = base["idea"] or (base_line or {}).get("idea")
+    base_proofs = {row["proof"] for row in (base_line["rows"] if base_line else [base])}
+    options = []
+    for line in board["lines"].values():
+        other = line["best_row"]
+        if other is None or line["shape"] == base["shape"] or base_idea is None \
+                or _merged(rows, base_proofs, {row["proof"] for row in line["rows"]}):
+            continue
+        takes, gives = compare_goals(base, other, costs, cache)
+        if takes and gives:
+            options.append((_difference(base["shape_text"], line["text"]), line))
+    if options:
+        line = max(options, key=lambda pair: pair[0])[1]
+        found.append({"kind": "merge", "ideas": [base_idea, line["idea"]], "proofs": [base["proof"], line["best_row"]["proof"]]})
     return found
 
 
@@ -695,7 +825,7 @@ def _item(priority: int, order: float, key: str, fingerprint, line: str, gap: st
 def _sol_items(board: dict, rows: list[dict], state: dict, best_of, costs) -> list[tuple]:
     """Sol's view: the portfolio of structure ideas, the gaps, the costliest steps nobody tried, refuted ideas."""
     items = []
-    for number, gap in enumerate(board_gaps(board, rows)):
+    for number, gap in enumerate(board_gaps(board, rows, costs)):
         refs = ", ".join(_ref(board["by_id"][name]) for name in gap["ideas"])
         key = f"gap_{gap['kind']}"
         if gap["kind"] == "structure":
@@ -765,42 +895,81 @@ def _trim_items(board: dict, rows: list[dict], job: str | None, since: float) ->
     return items
 
 
+def _line_name(board: dict, row: dict) -> str:
+    """The gloss of the structure a node belongs to (by signature), else the node's own id."""
+    line = board["lines"].get(row["shape"])
+    return line["gloss"] if line else row["node"]
+
+
 def _merge_items(board: dict, costs) -> list[tuple]:
-    """Merge's view: each closed structure idea's best node and the steps it closes most cheaply, when closed nodes
-    of different owners exist."""
-    closed = [idea for idea in board["ideas"] if idea["kind"] == "structure" and idea["best_row"] is not None]
-    if len({idea["owner"] for idea in closed}) < 2:
+    """Merge's view, per goal: for each step of the run best, the cheapest closing of the same goal (matched by the
+    goal before the step) among the best nodes of the structures, only where one is significantly cheaper than the
+    run best; then one line naming the base and the steps to take."""
+    base = board["run"]
+    if base is None or costs is None or not base["goals"]:
+        return []
+    cache: dict = {}
+    best: dict[str, dict] = {}
+    for line in board["lines"].values():
+        other = line["best_row"]
+        if other is None or line["shape"] == base["shape"]:
+            continue
+        for take in compare_goals(base, other, costs, cache)[0]:
+            if take["goal"] not in best or _price_saved(take) > _price_saved(best[take["goal"]]["take"]):
+                best[take["goal"]] = {"take": take, "row": other}
+    ordered = sorted(best.values(), key=lambda item: int(item["take"]["step"][1:]))
+    if not ordered:
         return []
     items = []
-    for idea in closed:
-        row = idea["best_row"]
-        priced = [entry for entry in (costs(row["proof"]) if costs else []) if entry["heartbeats"] is not None]
-        cheapest = sorted(priced, key=lambda entry: (entry["heartbeats"], entry["tokens"] or 0))[: text.numbers()["board_digest_steps"]]
-        steps = ", ".join(_render("stall_step", step=entry["step"], tokens=_shown(entry["tokens"]),
-                                  heartbeats=entry["heartbeats"]) for entry in cheapest)
-        items.append(_item(0, int(idea["id"][1:]), f"m:{idea['id']}", [row["node"], steps],
-                           _render("merge_closed", idea=_ref(idea), node=row["node"], steps=steps or "-")))
+    parts = []
+    for number, item in enumerate(ordered):
+        take, row = item["take"], item["row"]
+        saving = _render("saves", tokens=take["tokens"], heartbeats=take["heartbeats"])
+        parts.append(_render("merge_take_part", step=take["step"], line=_line_name(board, row), node=row["node"], saving=saving))
+        if number < text.numbers()["board_merge_goals"]:
+            items.append(_item(1, number, f"m:{take['goal']}", [row["node"], take["other_step"], take["tokens"], take["heartbeats"]],
+                               _render("merge_goal", step=take["step"], base=base["node"], other=take["other_step"],
+                                       line=_line_name(board, row), node=row["node"], saving=saving)))
+    items.append(_item(0, 0, "m:take", parts, _render("merge_take", line=_line_name(board, base), node=base["node"],
+                                                      takes="; ".join(parts))))
     return items
 
 
+def _price_saved(take: dict) -> float:
+    return take["tokens"] + take["heartbeats"] / HB_PER_TOKEN
+
+
+def _leader(board: dict, measure: str) -> dict | None:
+    """The run's best verified closed node on a measure, any author."""
+    scored = [row for row in board["rows"] if _value(row, measure) is not None]
+    return max(scored, key=lambda row: _value(row, measure), default=None)
+
+
 def _island_items(board: dict, role: str, job: str | None) -> list[tuple]:
-    """An island's view. Token and heartbeat islands: their own best against the run best on their measure, and the
-    structures already covered. Family islands: those structures and their own attempts."""
-    items = []
+    """An island's view, the same for every island on its own measure (tokens, heartbeats, score for a family): its best
+    node against the run's best on that measure, re-sent whenever either side changes; after `island_exhausted_attempts`
+    attempt calls in a row without a gain, the line now winning on that measure; and the structures other actors
+    compiled, each once."""
     own = [idea for idea in board["ideas"] if idea["owner"] == job]
-    others = [idea for idea in board["ideas"] if idea["kind"] == "structure" and idea["owner"] != job]
-    if role in ("tokens", "heartbeats"):
-        best = max((idea["best_row"] for idea in own if idea["best_row"] is not None),
-                   key=lambda row: _value(row, role), default=None)
-        if any(idea["calls"] for idea in own):
-            items.append(_item(0, 0, "o", [best["node"] if best else None, (board["run"] or {}).get("node")],
-                               _render("own_vs_run", own=_standing_text(best, role), run=_standing_text(board["run"], role))))
-    else:
-        items += [_item(0, int(idea["id"][1:]), f"a:{idea['id']}", [idea["attempts"], _score(idea)],
-                        _render("own_attempts", idea=_ref(idea), count=idea["attempts"], score=_score(idea)))
-                  for idea in own if idea["calls"]]
-    covered = [_ref(idea) for idea in others]
-    items.append(_item(1, 0, "c", covered, _render("covered", ideas=", ".join(covered) or "none")))
+    measure = _measure(role)
+    items = []
+    if any(idea["calls"] for idea in own):
+        mine = max((row for idea in own for row in idea["rows"] if _value(row, measure) is not None),
+                   key=lambda row: _value(row, measure), default=None)
+        lead = _leader(board, measure)
+        items.append(_item(0, 0, "o", [(row["node"], _value(row, measure)) if row else None for row in (mine, lead)],
+                           _render("own_vs_run", own=_standing_text(mine, measure), run=_standing_text(lead, measure))))
+        stale = _streak([call for idea in own for call in idea["calls"]], measure)[0]
+        limit = text.numbers()["island_exhausted_attempts"]
+        if stale >= limit and lead is not None:
+            winning = _standing_text(lead, measure)
+            items.append(_item(0, 1, "x", [lead["node"], stale // limit],
+                               _render("exhausted", count=stale, line=_render("line_of", label=_line_name(board, lead), standing=winning)
+                                       if board["lines"].get(lead["shape"]) else winning)))
+    seen = [line for line in board["lines"].values() if any(row["job"] != job for row in line["compiled"])]
+    covered = [_render("covered_item", label=line["gloss"], node=(line["best_row"] or line["compiled"][0])["node"]) for line in seen]
+    if covered:
+        items.append(_item(1, 0, "c", [line["shape"] for line in seen], _render("covered", ideas=", ".join(covered))))
     return items
 
 
@@ -890,7 +1059,7 @@ def lines_for(directory: Path, actor: str, bucket: dict) -> tuple[str, list[str]
 def gaps(directory: Path) -> list[dict]:
     """The portfolio gaps open now, for the harness to act on: [{kind: structure|merge, ideas, labels, proofs, since_ts,
     shown_at_sol_request, shown_ts, acted}]. `ideas` are the ids the gap names with their `labels`; `proofs` are the best
-    proof ids of a merge gap's two ideas. `since_ts` is when Sol's board first saw the gap, `shown_at_sol_request` the
+    proof ids of a merge gap (the run best and the other structure's best, as of this call). `since_ts` is when Sol's board first saw the gap, `shown_at_sol_request` the
     number of Sol model requests made (see sol_requests) when its line was first shown to Sol and `shown_ts` the time
     (both None while not shown); `acted` is true once the harness started a job for this occurrence."""
     rows, _jobs, board = _snapshot(directory)
@@ -901,11 +1070,12 @@ def gaps(directory: Path) -> list[dict]:
     except (OSError, ValueError, KeyError, TypeError):
         kept = {}
     found = []
-    for gap in board_gaps(board, rows):
+    costs = lambda proof_id: campaign.step_costs(directory, proof_id)  # noqa: E731
+    for gap in board_gaps(board, rows, costs):
         entry = kept.get(gap["kind"]) or {}
         found.append({
             "kind": gap["kind"], "ideas": gap["ideas"], "labels": [board["by_id"][name]["label"] for name in gap["ideas"]],
-            "proofs": [board["by_id"][name]["best_row"]["proof"] for name in gap["ideas"]] if gap["kind"] == "merge" else [],
+            "proofs": gap.get("proofs", []),
             "since_ts": entry.get("since_ts", time.time()), "shown_at_sol_request": entry.get("shown"),
             "shown_ts": entry.get("shown_ts"), "acted": bool(entry.get("acted"))})
     return found

@@ -2342,9 +2342,14 @@ def _gap_answered(directory: Path, gap: dict) -> bool:
 def start_gap(directory: Path, open_child) -> dict | None:
     """Act on a portfolio gap Sol has left unanswered for `gap_sol_turns` of its model requests after its line was
     shown to it (ideas.gaps). A structure gap starts a family island whose mission names the structures already
-    tried, in a free normal slot (it waits for one; no job is cancelled and the extra merge slot is not used); a merge
-    gap starts the merge job on the two ideas' best nodes. Once per occurrence of the gap. The receipt, or None."""
+    compiled, in a free normal slot (it waits for one; no job is cancelled and the extra merge slot is not used); a
+    merge gap starts the merge job on the run best and the best node of the most different complementary structure,
+    both read at this call, not when the gap was first seen. Once per occurrence of the gap. Nothing starts once the
+    spend reaches `gap_quiet_fraction` of the run limit. The receipt, or None."""
     if _run_status(directory) != "running":
+        return None
+    spend = run_control.read_state(directory)
+    if float(spend["total"]) >= text.numbers()["gap_quiet_fraction"] * float(spend["limit_usd"]):
         return None
     from arena import campaign, ideas, reply
 

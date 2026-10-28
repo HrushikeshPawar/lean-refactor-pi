@@ -163,7 +163,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/price-table.row` | 11 | Prices action replies | when the table is requested |
 | `packet/price-table.row_no_hb` | 9 | Prices action replies | when the table is requested |
 | `packet/price-table.summary` | 28 | Prices action replies | when the table is requested |
-| `packet/scoring` | 155 | Initial theorem packet | once per run |
+| `packet/scoring` | 177 | Initial theorem packet | once per run |
 | `packet/search` | 190 | Initial theorem packet | once per run |
 | `packet/sections.fixed.anchor_best` | 13 | Initial theorem packet | once per run |
 | `packet/sections.fixed.anchor_hole` | 9 | Initial theorem packet | once per run |
@@ -246,7 +246,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/task` | 10 | Initial theorem packet | once per run |
 | `packet/team` | 1013 | Initial theorem packet | once per run |
 | `packet/team-cost` | 10 | Initial theorem packet | once per run |
-| `packet/trim` | 82 | Initial theorem packet | once per run |
+| `packet/trim` | 116 | Initial theorem packet | once per run |
 | `packet/worker` | 251 | Initial theorem packet | once per run |
 | `replies/await_results.cursor` | 13 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.identity` | 7 | Tool replies | when the matching tool result occurs |
@@ -294,13 +294,15 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/ideas.change` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.change_tactics` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.covered` | 4 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.covered_item` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.dead_head` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.effect_hb` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.effect_hb_proof` | 6 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.effect_tok` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.error` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.exhausted` | 16 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.fails` | 6 | Tool replies | when the matching tool result occurs |
-| `replies/ideas.gap_merge` | 11 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.gap_merge` | 20 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.gap_structure` | 22 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.gap_structure_none` | 14 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.gap_structure_open` | 18 | Tool replies | when the matching tool result occurs |
@@ -323,12 +325,14 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/ideas.island_best_tokens` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.island_none` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.label_compiles` | 24 | Tool replies | when the matching tool result occurs |
-| `replies/ideas.merge_closed` | 6 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.line_of` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.merge_goal` | 12 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.merge_take` | 5 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.merge_take_part` | 5 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.more` | 12 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.no_gain` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.noted` | 3 | Tool replies | when the matching tool result occurs |
-| `replies/ideas.own_attempts` | 5 | Tool replies | when the matching tool result occurs |
-| `replies/ideas.own_vs_run` | 6 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.own_vs_run` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.portfolio` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.query_bad` | 27 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.query_head` | 3 | Tool replies | when the matching tool result occurs |
@@ -337,7 +341,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/ideas.query_unknown` | 5 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.refuted` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.role_sol` | 1 | Tool replies | when the matching tool result occurs |
-| `replies/ideas.stall_step` | 5 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.saves` | 6 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.status_dead` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.status_failed` | 1 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.status_kept` | 1 | Tool replies | when the matching tool result occurs |
@@ -497,6 +501,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.map_archive` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/tools.map_best` | 8 | Tool replies | when the matching tool result occurs |
 | `replies/tools.map_best_head` | 4 | Tool replies | when the matching tool result occurs |
+| `replies/tools.map_case_bodies` | 13 | Tool replies | when the matching tool result occurs |
 | `replies/tools.map_effort` | 12 | Tool replies | when the matching tool result occurs |
 | `replies/tools.map_hole` | 5 | Tool replies | when the matching tool result occurs |
 | `replies/tools.map_hole_goal` | 5 | Tool replies | when the matching tool result occurs |
