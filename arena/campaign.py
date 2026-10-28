@@ -1104,15 +1104,19 @@ def _graph_proof_ids(history: list[dict]) -> list[str]:
     return found
 
 
-def worker_anchor_proof(run_id: str, history: list[dict]) -> str | None:
-    """The proof id of the anchor node of the job this process works for; None for any other actor."""
+def _worker_job(directory: Path) -> dict | None:
+    """The snapshot (scope, anchor) of the job this process works for; None for any other actor."""
     job_id = Identity.from_env().job
     if not job_id:
         return None
     from arena.orchestration import jobs
 
-    snapshot = next((job for job in jobs(run_dir(run_id), [job_id])["jobs"] if job.get("job_id") == job_id), None)
-    node = ((snapshot or {}).get("anchor") or {}).get("node")
+    return next((job for job in jobs(directory, [job_id])["jobs"] if job.get("job_id") == job_id), None)
+
+
+def worker_anchor_proof(run_id: str, history: list[dict]) -> str | None:
+    """The proof id of the anchor node of the job this process works for; None for any other actor."""
+    node = ((_worker_job(run_dir(run_id)) or {}).get("anchor") or {}).get("node")
     try:
         return resolve_node_ref(history, node) if node else None
     except (ValueError, KeyError):
@@ -1332,6 +1336,35 @@ def _record_construction(
         receipts.append(receipt)
 
 
+def _job_filing(
+    job: dict, graph: Graph, history: list[dict], focus_id: str | None, run_best_id: str | None,
+    named_parent: str | None,
+) -> tuple[str, list[str]]:
+    """Where a worker job's bare draft is filed, by role and with no similarity gate: a merge job's draft is made
+    from all its input nodes; a trim job's from the run best; any other job's from its own newest closed node, else
+    its anchor. A parent the agent named wins. Only a run with no node at all leaves a root."""
+    from arena.orchestration import node_author_job
+
+    anchor = job.get("anchor") or {}
+    if named_parent:
+        parents = [named_parent]
+    elif job["scope"] == "merge":
+        return "merged_from", [resolve_node_ref(history, reference) for reference in anchor["nodes"]]
+    elif job["scope"] == "trim":
+        parents = [run_best_id or focus_id]
+    else:
+        newly_filed = _BATCH_NEWLY_FILED.get() or set()  # a batch keeps one parent across its drafts
+        own = [
+            node.proof_id
+            for node in graph.nodes
+            if node.status == "closed" and node_author_job(node) == job["job_id"] and node.proof_id not in newly_filed
+        ]
+        anchored = resolve_node_ref(history, anchor["node"]) if anchor.get("node") else focus_id
+        parents = [own[-1] if own else anchored]
+    parents = [parent for parent in parents if parent]
+    return ("filed_under_focus", parents) if parents else ("root", [])
+
+
 def _file_node(
     directory: Path,
     history: list[dict],
@@ -1349,6 +1382,13 @@ def _file_node(
     from arena.run_control import control_lock
 
     directory.mkdir(parents=True, exist_ok=True)
+    job = _worker_job(directory) if operation is None else None
+    run_best_id = None
+    if job is not None and job["scope"] == "trim":
+        from arena.orchestration import run_best
+
+        best = run_best(directory)
+        run_best_id = best.proof_id if best else None
     with control_lock(directory), (directory / "graph.lock").open("a") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         history = _published_events(directory)
@@ -1399,7 +1439,10 @@ def _file_node(
             focus_id = batch_focus if in_batch else graph.focus
             focus_proof = read(focus_id) if focus_id else None
             focus_similarity = similarity(focus_proof, proof) if focus_proof is not None else None
-            if focus_id and focus_similarity is not None and focus_similarity >= FILING_MIN_SIMILARITY:
+            if job is not None:
+                edge_type, sources = _job_filing(job, graph, history, focus_id, run_best_id, named_parent)
+                exact = False
+            elif focus_id and focus_similarity is not None and focus_similarity >= FILING_MIN_SIMILARITY:
                 edge_type, sources, exact = "filed_under_focus", [focus_id], False
             else:
                 edge_type, sources, exact = "root", [], False

@@ -895,10 +895,9 @@ def _compile_tool(theorem: str, run_id: str, request: dict) -> dict:
 
     outcomes: list[tuple[str, dict, str]] = []
     evidence_by_ref = {}
-    defaulted_base = None
+    defaulted_base = False
     if op is None and not request.get("base"):
-        if Identity.from_env().job:
-            defaulted_base = _focus_ref(run_id)
+        defaulted_base = bool(Identity.from_env().job)
         raw_drafts = request["drafts"]
         good_drafts = []
         normalized_drafts = []
@@ -1058,7 +1057,13 @@ def _compile_tool(theorem: str, run_id: str, request: dict) -> dict:
     result = reply.reply(facts=facts, items=items, handles=handles)
     first = next((item for item in items if item.get("lines")), None)
     if defaulted_base and first is not None:
-        first["lines"] = [_render("base_defaulted", base=defaulted_base), *first["lines"]]
+        filed = next((node for node in projection.nodes if node.id == first.get("node")), None)
+        parents = [
+            item.id for source in (filed.edge or {}).get("from", []) for item in projection.nodes
+            if item.proof_id == source
+        ] if filed else []
+        if parents:
+            first["lines"] = [_render("base_defaulted", base=", ".join(parents)), *first["lines"]]
     return reply.attach_context(run_id, result, include_map=True, holes=_open_holes(projection, lineage))
 
 

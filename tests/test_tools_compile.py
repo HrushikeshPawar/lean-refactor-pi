@@ -340,7 +340,7 @@ class CompileToolTests(CascadeCase):
         anchor_proof = tools._node(run_id, anchor).proof_id
         tools.compile_tool("T", run_id, {"drafts": ["by\n  sorry"]})  # the orchestrator's focus moves on
         env = {"ARENA_ACTOR_ID": "worker", "ARENA_JOB_ID": "job-x"}
-        view = {"jobs": [{"job_id": "job-x", "anchor": {"node": anchor}}]}
+        view = {"jobs": [{"job_id": "job-x", "scope": "island", "anchor": {"node": anchor}}]}
         with patch.dict(os.environ, env), patch("arena.orchestration.jobs", return_value=view):
             made = tools.compile_tool("T", run_id, {"drafts": ["by\n  simp"]})
             same = tools.compile_tool("T", run_id, {"drafts": ["by\n  trivial"]})
