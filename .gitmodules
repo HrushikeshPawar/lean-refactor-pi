@@ -1,6 +1,0 @@
-[submodule "vendor/lean-refactor"]
-	path = vendor/lean-refactor
-	url = https://github.com/delta-lab-ai/lean-refactor.git
-[submodule "vendor/arena-space"]
-	path = vendor/arena-space
-	url = https://huggingface.co/spaces/delta-lab-ai/lean-refactor-arena
