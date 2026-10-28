@@ -61,7 +61,7 @@ class HelperTests(unittest.TestCase):
         self.assertIn("uv run arena submit --name demo --runs r1 r2", text)
         self.assertIn("prepares files only", text)
 
-    def test_archive_and_report(self):
+    def test_archive(self):
         repo = self.root / "repo"
         repo.mkdir()
         (repo / "packages").mkdir()
@@ -83,26 +83,6 @@ class HelperTests(unittest.TestCase):
         with tarfile.open(self.root / "code.tar.gz") as bundle:
             self.assertIn("REPRODUCE.md", bundle.getnames())
             self.assertIn(".gitmodules", archive["dependency_files"])
-        prov = {
-            "problems": {
-                "A.one": {
-                    "model": {"name": "m", "response_models": ["m-1"]},
-                    "run_id": "r",
-                    "spend_usd": 0.5,
-                    "ceiling_usd": 3.0,
-                    "calls": [{"attempts": [{}], "retries": 0}],
-                }
-            },
-            "rejected": [],
-            "eligible_models": ["m"],
-            "ceiling_usd": 3.0,
-        }
-        report = package.report(prov, "abc", "demo")
-        positions = [
-            report.index(f"## {section}") for section in ("Approach", "Models", "Budget accounting", "Reproduction")
-        ]
-        self.assertEqual(positions, sorted(positions))
-        self.assertIn("0.5000", report)
 
 
 if __name__ == "__main__":

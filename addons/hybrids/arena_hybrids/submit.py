@@ -59,6 +59,7 @@ def build_hybrid_submission(
     verified, and `diff.md` compares the new rows with its proofs. `hybrids` swaps cheaper steps
     between runs, cold-checking at most `max_hybrids` per row.
     """
+    kwargs.setdefault("single_run", False)
     if max_hybrids < 0:
         raise SubmitError("max_hybrids cannot be negative")
     destination_root = output_root or (RUNS_ROOT / "submission")

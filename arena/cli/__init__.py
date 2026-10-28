@@ -63,7 +63,21 @@ def campaign(options: Annotated[CampaignOptions, Parameter(name="*")]) -> int:
     return cli_execute(options)
 
 
-@app.command()
+submit_app = App(name="submit", result_action="return_value")
+app.command(submit_app)
+
+
+@submit_app.command(name="budget-table")
+def submit_budget_table(*, name: str) -> int:
+    """Write budget.md and budget.tex from runs/submission/NAME/provenance.json."""
+    from arena.submit.budget import write_tables
+
+    for path in write_tables(name):
+        print(path)
+    return 0
+
+
+@submit_app.default
 def submit(
     *,
     name: str,
@@ -72,6 +86,7 @@ def submit(
     ceiling_usd: float = 3.0,
     discover: bool = False,
     archive: bool = False,
+    commit: str | None = None,
     overwrite: bool = False,
     json_output: Annotated[bool, Parameter(name="json")] = False,
 ) -> int:
@@ -91,7 +106,9 @@ def submit(
     4. Upload the code archive when Submit → Code opens on November 1, 2026, and submit the
        technical report to OpenReview by November 8, 2026.
 
-    Each row comes from one run. Cross-run hybrids and the diff against an earlier submission
+    Each row comes from one named run; two runs for one row are refused. `--archive` needs
+    `--commit REF`, a code commit (not a GitButler workspace commit; HEAD must be clean).
+    Cross-run hybrids and the diff against an earlier submission
     are in `arena-hybrids submit`.
     """
     from rich.console import Console
@@ -116,6 +133,7 @@ def submit(
             ceiling_usd=ceiling_usd,
             discover=discover,
             archive=archive,
+            commit=commit,
             overwrite=overwrite,
             progress=on_progress,
         )

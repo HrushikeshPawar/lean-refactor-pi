@@ -147,6 +147,7 @@ class SubmitTests(unittest.TestCase):
         return proof_id, proof, directory
 
     def build(self, *run_ids, **kwargs):
+        kwargs.setdefault("single_run", False)
         return build_submission(
             kwargs.pop("name", "pack"),
             list(run_ids),
@@ -214,6 +215,7 @@ class SubmitTests(unittest.TestCase):
             "static",
             ["forbidden", "good"],
             max_cold=1,
+            single_run=False,
             cold_check=recording,
             runs_root=self.runs,
             output_root=self.out,
@@ -318,7 +320,7 @@ class SubmitTests(unittest.TestCase):
         git("init", "-q")
         git("add", ".")
         git("commit", "-qm", "init")
-        result = self.build("good", archive=True, repo=repo)
+        result = self.build("good", archive=True, commit="HEAD", repo=repo)
         self.assertEqual(result.code, 0)
         self.assertEqual({path.relative_to(directory).as_posix() for path in directory.rglob("*")}, before)
         written = sorted(path.name for path in result.directory.iterdir())

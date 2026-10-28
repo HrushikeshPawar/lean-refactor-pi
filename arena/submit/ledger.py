@@ -25,6 +25,23 @@ def _settled_usd(spent: dict) -> float:
     return round(sum(float(row.get("usd") or 0) for row in spent.get("settles") or []), 6)
 
 
+def _provider(model: object) -> str | None:
+    """The models.yaml provider of a model name, None when the name is unknown."""
+    from arena import models
+
+    try:
+        config = models.load()
+    except models.ModelConfigError:
+        return None
+    entry = (config.get("models") or {}).get(model)
+    return None if entry is None else entry.get("provider", config["provider"])
+
+
+def _lane(path: object) -> str | None:
+    """The last component of the lane agent-dir path; never the directory's contents."""
+    return Path(path).name if isinstance(path, str) and path else None
+
+
 def _calls(run_ids: list[str], runs_root: Path, selected: str | None, donors: set[str]) -> tuple[list[dict], float]:
     """One entry per run. A run that gave a step to the final hybrid is a donor, not discarded."""
     rows, total = [], 0.0
@@ -38,6 +55,10 @@ def _calls(run_ids: list[str], runs_root: Path, selected: str | None, donors: se
         call = {
             "run_id": run_id,
             "model": config.get("model"),
+            "provider": _provider(config.get("model")),
+            "worker_model": config.get("worker_model"),
+            "worker_provider": _provider(config.get("worker_model")),
+            "agent_dir": _lane(config.get("agent_dir")),
             "selected_run": run_id == selected,
             "discarded": run_id != selected and not donor,
             "settled_usd": settled,

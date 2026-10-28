@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -46,6 +47,36 @@ class SubmissionResult:
     rows: list[dict] = field(default_factory=list)
 
 
+def archive_commit(repo: Path, ref: str | None) -> str:
+    """Resolve `ref` to the commit to archive, or refuse with a message naming the problem."""
+    if not ref:
+        raise SubmitError("--archive needs --commit REF")
+    try:
+        commit = _git(repo, "rev-parse", "--verify", ref + "^{commit}").strip()
+        head = _git(repo, "rev-parse", "HEAD").strip()
+        subject = _git(repo, "log", "-1", "--format=%s", commit).strip()
+        parents = _git(repo, "rev-list", "--parents", "-n", "1", commit).split()[1:]
+        dirty = commit == head and bool(_git(repo, "status", "--porcelain").strip())
+    except (subprocess.CalledProcessError, OSError) as error:
+        raise SubmitError(f"cannot resolve --commit {ref}: {error}") from error
+    # A PR merge on main (two parents, e.g. tag v9) is a code commit; only GitButler's own merge is refused.
+    if subject == "GitButler Workspace Commit" or (len(parents) > 1 and "gitbutler" in subject.lower()):
+        raise SubmitError(f"--commit {ref} ({commit[:12]}) is a GitButler workspace merge commit, not a code commit")
+    if dirty:
+        raise SubmitError(f"--commit {ref} is HEAD and the working tree is dirty; commit or stash first")
+    return commit
+
+
+def _one_run_per_row(loaded: list[LoadedRun]) -> None:
+    owner: dict[str, str] = {}
+    for run in loaded:
+        if run.reason is not None or run.theorem is None:
+            continue
+        if run.theorem in owner:
+            raise SubmitError(f"row {run.theorem} has two runs: {owner[run.theorem]} and {run.run_id}; name one")
+        owner[run.theorem] = run.run_id
+
+
 def _replace(directory: Path, overwrite: bool) -> None:
     if directory.exists():
         if not overwrite:
@@ -61,6 +92,8 @@ def build_submission(
     ceiling_usd: float = CEILING_USD,
     discover: bool = False,
     archive: bool = False,
+    commit: str | None = None,
+    single_run: bool = True,
     overwrite: bool = False,
     cold_check=None,
     memory_reader=None,
@@ -75,6 +108,8 @@ def build_submission(
 
     `cold_check` and `memory_reader` are injection points. The default cold check runs Lean,
     one proof at a time. `refine` lets an add-on change the selection before the ledger reads it.
+    Each row comes from one named run (`single_run`); two runs for one row raise `SubmitError`.
+    `archive` needs `commit`, a code commit that is not a GitButler workspace merge.
     A blocked submission writes only `blocked.json`, beside the files of an existing submission
     of the same name when there is one (it is left intact).
     """
@@ -86,10 +121,13 @@ def build_submission(
     destination = destination_root / name
     if destination.exists() and not overwrite:
         raise SubmitError(f"{destination} already exists")
+    archive_sha = archive_commit(repo, commit) if archive else None
     manifest = load_manifest(manifest_path)
     run_ids = resolve_runs(list(runs), runs_root)
     checker = cold_check or (lambda theorem, proof: default_cold_check(theorem, proof, memory_reader=memory_reader))
     loaded, rejected_runs = load_runs(run_ids, runs_root)
+    if single_run:
+        _one_run_per_row(loaded)
     selection = select_rows(manifest, loaded, checker, max_cold, progress)
     hybrid_attempts = None
     if refine is not None:
@@ -129,7 +167,7 @@ def build_submission(
     _replace(destination, overwrite)
     write(destination, chosen, document, provenance)
     if archive:
-        commit = _git(repo, "rev-parse", "HEAD").strip()
+        commit = archive_sha
         toolchains = [
             version
             for row in chosen
