@@ -891,7 +891,7 @@ def _copy_tracked(project: Path, shadow: Path) -> None:
         shutil.copy2(source, target)
 
 
-def init(name: str, run_id: str, model: str | None = None) -> dict:
+def init(name: str, run_id: str, model: str | None = None, worker: str | None = None) -> dict:
     """Start a run from the pinned reference proof."""
     directory = run_dir(run_id)
     # The runner may already have started the run's Lean session here; nothing else counts as a run.
@@ -903,7 +903,7 @@ def init(name: str, run_id: str, model: str | None = None) -> dict:
     version, commit = versions(row)[0]
     project = workspace(row, version, commit)
     directory.mkdir(parents=True, exist_ok=True)
-    text = packet(name, model)
+    text = packet(name, model, worker)
     (directory / "packet.txt").write_text(text)
     shadow = directory / "scratch" / "project"
     _copy_tracked(project, shadow)

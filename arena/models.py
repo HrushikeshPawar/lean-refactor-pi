@@ -147,6 +147,21 @@ def _peak(owner: str, peak) -> None:
         raise ModelConfigError(f"models.yaml: {owner}.peak.utc must be a list of HH:MM-HH:MM UTC windows, start before end")
 
 
+PROFILE_ROLES = ("orchestrator", "worker")
+
+
+def _profiles(config: dict) -> None:
+    profiles = config.get("profiles")
+    if not isinstance(profiles, dict) or not profiles:
+        raise ModelConfigError("models.yaml: missing profiles (name: {orchestrator: <model>, worker: <model>})")
+    for name, profile in profiles.items():
+        if not isinstance(profile, dict) or set(profile) != set(PROFILE_ROLES):
+            raise ModelConfigError(f"models.yaml: profiles.{name} needs exactly {', '.join(PROFILE_ROLES)}")
+        for role, model in profile.items():
+            if model not in config["models"]:
+                raise ModelConfigError(f"models.yaml: profiles.{name}.{role} names unknown model {model!r}")
+
+
 def validate(config: dict) -> dict:
     for key in ("provider", "models", "thinking", "provider_timeout_ms", "outage_limit_ms", "retry"):
         if key not in config:
@@ -199,6 +214,7 @@ def validate(config: dict) -> dict:
             raise ModelConfigError(f"models.yaml: {name}.provider {provider!r} is neither the default, in providers, nor in builtin_providers")
         if provider in providers and not isinstance(model.get("reasoning"), bool):
             raise ModelConfigError(f"models.yaml: {name}.reasoning (true/false) is required for a registered provider")
+    _profiles(config)
     for name, preset in (config.get("presets") or {}).items():
         unknown = [model for model in preset.get("models", []) if model not in models]
         if unknown:
@@ -216,6 +232,16 @@ def load(path: Path = PATH) -> dict:
 
 def models() -> tuple[str, ...]:
     return tuple(load()["models"])
+
+
+def profile_names() -> tuple[str, ...]:
+    return tuple(load()["profiles"])
+
+
+def profile_models(name: str, config: dict | None = None) -> tuple[str, str]:
+    """(orchestrator, worker) model names of one profile."""
+    profile = (config or load())["profiles"][name]
+    return profile["orchestrator"], profile["worker"]
 
 
 def _utc(when: datetime) -> datetime:
@@ -362,6 +388,6 @@ def catalog_price_problems(config: dict | None = None, home: Path | None = None)
     return problems
 
 
-# One Sol session and four active DeepSeek sessions (the worker slots). Not a measured concurrency; Lean checks beyond
+# Four active worker sessions (the worker slots), for any profile. Not a measured concurrency; Lean checks beyond
 # the session's Lean workers queue (lean_session.MODEL_QUEUE_TIMEOUT).
-_SESSION_CONCURRENCY = {"gpt-6.1-sol": 1, "deepseek-v4.1-flash": 4}
+WORKER_SLOTS = 4

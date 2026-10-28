@@ -143,7 +143,8 @@ class GatingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             Path(name, "run-config.json").write_text(json.dumps({"theorem": "demo", **config}))
             return pi_rpc.worker_launch(Path(name), run_id="r", worker_actor_id="w", worker_session_id="s",
-                                        job_id="j", activation_id="a", anchor={"node": "n1"})
+                                        job_id="j", activation_id="a", anchor={"node": "n1"},
+                                        model="deepseek-v4.1-flash")
 
     def test_worker_tools_are_unchanged_without_cards(self):
         launch = self.launch()
@@ -264,8 +265,8 @@ class RunFlagTests(unittest.TestCase):
         import io
 
         run_cli = importlib.import_module("arena.cli.run")
-        self.assertFalse(run_cli.RunOptions(model="m", theorem="t", run_id="r").cards)
-        options = run_cli.RunOptions(model="gpt-6.1-sol", theorem="Core.InitsUpdatesComm", run_id="cards-dry-run-test",
+        self.assertFalse(run_cli.RunOptions(profile="openrouter", theorem="t", run_id="r").cards)
+        options = run_cli.RunOptions(profile="openrouter", theorem="Core.InitsUpdatesComm", run_id="cards-dry-run-test",
                                      limit_usd=1.0, cards=True, dry_run=True, plain=True)
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(run_cli.run(options), 0)

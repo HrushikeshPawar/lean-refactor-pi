@@ -713,24 +713,24 @@ class PacketBehaviourTests(unittest.TestCase):
 
     def test_team_section_only_in_orchestrator_packet_with_computed_numbers(self):
         from arena import context
-        from arena.models import _SESSION_CONCURRENCY, load
-        from arena.pi_rpc import WORKER_MODEL
+        from arena.models import WORKER_SLOTS, load
 
+        worker = "deepseek-v4.1-flash"
         cached, measured = _fixture("ski")
         prices = load()["models"]
-        ratio = round(prices["gpt-6.1-sol"]["price"]["output"] / prices[WORKER_MODEL]["price"]["output"])
+        ratio = round(prices["gpt-6.1-sol"]["price"]["output"] / prices[worker]["price"]["output"])
 
         def team(model):
             with (
                 patch.object(context, "cached_context", return_value=cached),
                 patch.object(context, "reference_profile", return_value=measured),
             ):
-                return context.packet_sections(ROWS["ski"], cache_only=True, model=model)
+                return context.packet_sections(ROWS["ski"], cache_only=True, model=model, worker=worker)
 
         body = dict(team("gpt-6.1-sol"))["Team"]
-        self.assertIn(f"up to {_SESSION_CONCURRENCY[WORKER_MODEL]} worker sessions ({WORKER_MODEL})", body)
+        self.assertIn(f"up to {WORKER_SLOTS} worker sessions ({worker})", body)
         self.assertIn(f"costs about {ratio}\u00d7 less than yours", body)
-        self.assertNotIn("less than yours", dict(team(WORKER_MODEL))["Team"])
+        self.assertNotIn("less than yours", dict(team(worker))["Team"])
         self.assertNotIn("Team", dict(team(None)))
 
     def test_worker_packet_carries_contract_anchor_and_task_without_team(self):
@@ -748,7 +748,7 @@ class PacketBehaviourTests(unittest.TestCase):
             patch.object(context, "cached_context", return_value=cached),
             patch.object(context, "reference_profile", return_value=measured),
         ):
-            orchestrator = context.render_packet(ROWS["ski"], cache_only=True, model=sol)
+            orchestrator = context.render_packet(ROWS["ski"], cache_only=True, model=sol, worker="deepseek-v4.1-flash")
         whole = context.worker_packet(ROWS["ski"], task="try symmetry", anchor={"node": "n1"}, node=node)
         stepped = context.worker_packet(
             ROWS["ski"], task="try symmetry", anchor={"node": "n1", "steps": [2, 2]}, node=node

@@ -73,32 +73,31 @@ class CommandTreeTests(unittest.TestCase):
                     "t",
                     "--rows",
                     "Core.InitsUpdatesComm",
-                    "--models",
-                    "deepseek-v4.1-flash",
+                    "--profile",
+                    "subscription",
                     "--dry-run",
                 ]
             )
         self.assertEqual(status, 0)
-        self.assertIn("arena run --model", output.getvalue())
+        self.assertIn("arena run --profile subscription", output.getvalue())
         self.assertFalse(any(Path("runs/pi-budget").glob("t-Core.InitsUpdatesComm-*")))
 
-    def test_campaign_dynamic_model_error_names_the_model(self):
+    def test_campaign_unknown_profile_is_refused_naming_the_choices(self):
         output = io.StringIO()
-        with redirect_stdout(output), patch("sys.stderr", output):
-            status = app(
-                [
-                    "campaign",
-                    "--prefix",
-                    "t",
-                    "--rows",
-                    "Core.InitsUpdatesComm",
-                    "--models",
-                    "no-such-model",
-                    "--dry-run",
-                ]
-            )
-        self.assertEqual(status, 2)
-        self.assertIn("no-such-model", output.getvalue())
+        with patch("sys.stdout", output), patch("sys.stderr", output), self.assertRaises(SystemExit) as result:
+            app(["campaign", "--prefix", "t", "--rows", "Core.InitsUpdatesComm", "--profile", "no-such-profile", "--dry-run"])
+        self.assertEqual(result.exception.code, 2)
+        self.assertIn("subscription", output.getvalue())
+        self.assertIn("openrouter", output.getvalue())
+
+    def test_run_requires_a_profile_and_no_longer_takes_model_flags(self):
+        for argv in (
+            ["run", "--theorem", "Core.InitsUpdatesComm", "--run-id", "r"],
+            ["run", "--profile", "openrouter", "--model", "gpt-6.1-sol", "--theorem", "Core.InitsUpdatesComm", "--run-id", "r"],
+        ):
+            with self.subTest(argv=argv), patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit) as result:
+                app(argv)
+            self.assertEqual(result.exception.code, 2)
 
     def test_provision_progress_json_reports_each_environment(self):
         from unittest.mock import patch

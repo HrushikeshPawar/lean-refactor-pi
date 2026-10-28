@@ -13,8 +13,9 @@ import time
 import uuid
 from datetime import UTC, datetime
 
+from arena import models as model_config
 from arena.campaign import run_dir
-from arena.cli.run import MODELS
+from arena.cli.run import PROFILES
 from arena.engine import ROOT
 from arena.traces import (
     PATCH_SHA256,
@@ -26,12 +27,14 @@ from arena.traces import (
 )
 
 
-def execute(theorem: str = "Core.InitsUpdatesComm", models_csv: str | None = None, json_output: bool = False) -> int:
-    models = [item.strip() for item in (models_csv or ",".join(MODELS)).split(",") if item.strip()]
-    unknown = [model for model in models if model not in MODELS]
-    if unknown or len(models) != len(set(models)):
-        print(f"error: models must be distinct members of {', '.join(MODELS)}", file=sys.stderr)
+def execute(theorem: str = "Core.InitsUpdatesComm", profiles_csv: str | None = None, json_output: bool = False) -> int:
+    """One traced request through each profile's orchestrator model; the receipt is keyed by that model."""
+    profiles = [item.strip() for item in (profiles_csv or ",".join(PROFILES)).split(",") if item.strip()]
+    unknown = [profile for profile in profiles if profile not in PROFILES]
+    if unknown or len(profiles) != len(set(profiles)):
+        print(f"error: profiles must be distinct members of {', '.join(PROFILES)}", file=sys.stderr)
         return 2
+    models = [model_config.profile_models(profile)[0] for profile in profiles]
     problems = plugin_problems()
     if problems:
         print("\n".join(problems), file=sys.stderr)
@@ -39,7 +42,7 @@ def execute(theorem: str = "Core.InitsUpdatesComm", models_csv: str | None = Non
 
     covered = {}
     failed = False
-    for model in models:
+    for profile, model in zip(profiles, models, strict=True):
         run_id = f"preflight-{model.replace('.', '-')}-{uuid.uuid4().hex[:8]}"
         started = datetime.now(UTC)
         proc = subprocess.run(
@@ -48,8 +51,8 @@ def execute(theorem: str = "Core.InitsUpdatesComm", models_csv: str | None = Non
                 "-m",
                 "arena.cli",
                 "run",
-                "--model",
-                model,
+                "--profile",
+                profile,
                 "--theorem",
                 theorem,
                 "--run-id",

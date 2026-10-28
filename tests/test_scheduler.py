@@ -24,11 +24,10 @@ class OrderingTests(unittest.TestCase):
         groups = {"A1": "A", "B1": "B", "A2": "A"}
         rows = scheduler.plan_order(["A1", "B1", "A2"], groups.__getitem__)
         self.assertEqual(rows, ["A1", "A2", "B1"])
-        models = list(campaigns.MODELS)
-        specs = campaigns.plan("p", ["A1", "B1", "A2"], models, 2, groups.__getitem__)
+        specs = campaigns.plan("p", ["A1", "B1", "A2"], "openrouter", 2, groups.__getitem__)
         self.assertEqual(
             [(s["row"], s["replicate"], s["model"]) for s in specs],
-            [(r, k, m) for r in rows for k in (1, 2) for m in models],
+            [(r, k, "gpt-6.1-sol-or") for r in rows for k in (1, 2)],
         )
 
 
@@ -240,9 +239,10 @@ class CampaignRecordTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             row = {"name": "A", "source": "src", "version_info": [{"v1": "c1"}]}
-            specs = campaigns.plan("fake", ["A"], [campaigns.MODELS[0]], 1)
+            specs = campaigns.plan("fake", ["A"], "openrouter", 1)
             args = SimpleNamespace(
                 prefix="fake",
+                profile="openrouter",
                 replicates=1,
                 jobs=1,
                 limit_usd=0.1,
@@ -282,7 +282,7 @@ class CampaignRecordTests(unittest.TestCase):
                 code = campaigns._run_campaign(
                     args,
                     ["A"],
-                    [campaigns.MODELS[0]],
+                    ["gpt-6.1-sol-or"],
                     specs,
                     [],
                     {"pid": 42, "prefix": "fake", "started": "2026-10-13T00:00:00+00:00", "argv": []},

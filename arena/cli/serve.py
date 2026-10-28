@@ -14,7 +14,6 @@ keys in ~/.pi/agent/langfuse.json (never sent to the browser) and cached; `--no-
 from __future__ import annotations
 
 import fnmatch
-import inspect
 import json
 import re
 import signal
@@ -295,16 +294,12 @@ def graph_payload(run_id: str) -> dict:
 
 
 def run_models(directory: Path) -> dict:
-    """The model behind the orchestrator role (run-config `model`) and behind workers (run-config `worker_model`,
-    else `pi_rpc.worker_launch`'s default model)."""
-    from arena.pi_rpc import worker_launch
-
-    worker = inspect.signature(worker_launch).parameters["model"].default
+    """The model behind the orchestrator role (run-config `model`) and behind workers (run-config `worker_model`)."""
     try:
         config = json.loads((directory / "run-config.json").read_text())
     except (OSError, json.JSONDecodeError):
-        return {"orchestrator": None, "worker": worker}
-    return {"orchestrator": config.get("model"), "worker": config.get("worker_model") or worker}
+        return {"orchestrator": None, "worker": None}
+    return {"orchestrator": config.get("model"), "worker": config.get("worker_model")}
 
 
 def target_to_beat(theorem: str | None, runs_root: Path) -> dict | None:

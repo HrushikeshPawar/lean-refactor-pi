@@ -6,9 +6,10 @@ passing Langfuse preflight receipt covers every model (run here, or a fresh one)
 packet certifies with its mandatory sections. `--dry-run` prints the plan and worst-case cost.
 
     python arena campaign --prefix v6c1 --rows Core.InitsUpdatesComm,fundamental_theorem_of_variational_calculus' \\
-        --models deepseek-v4.1-flash --limit-usd 0.10 --replicates 1
+        --profile openrouter --limit-usd 0.10 --replicates 1
 
-`--preset v6-matrix` is the standing comparison: the configured models x the Core and PhysLib rows x 3 replicates at the preset's spend limit.
+`--profile` (models.yaml `profiles`) names the orchestrator and worker model every run uses.
+`--preset v6-matrix` is the standing comparison: the Core and PhysLib rows x 3 replicates at the preset's spend limit.
 
 Arguments after `--` are passed to every run.
 """
@@ -33,19 +34,20 @@ from contextlib import suppress
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Literal
 
 from rich.console import Console
 from rich.table import Table
 
 from arena import engine, lean_session, scheduler
+from arena import models as model_config
 from arena.cli import live
-from arena.cli.run import CONFIG, MODELS
+from arena.cli.run import CONFIG, PROFILES
 from arena.engine import ROOT
 
 RUNS = ROOT / "runs" / "pi-budget"
 RECEIPT_MAX_AGE_HOURS = 12.0
-# Named campaign configurations (models.yaml); explicit --rows/--models/--replicates/--limit-usd override a preset's values.
+# Named campaign configurations (models.yaml); explicit --rows/--replicates/--limit-usd override a preset's values.
 PRESETS = CONFIG.get("presets", {})
 HELPER_DECL = re.compile(r"(?m)^\s*(?:private\s+|protected\s+)?(?:theorem|lemma)\s+\S+")
 
@@ -200,21 +202,27 @@ def slug(text: str, limit: int = 40) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "-", text)[:limit].strip("-._") or "row"
 
 
-def plan(prefix: str, rows: list[str], models: list[str], replicates: int, group_of=None) -> list[dict]:
-    """Plan row-major specs, optionally grouping rows by a stable cache key."""
+def plan(prefix: str, rows: list[str], profile: str, replicates: int, group_of=None) -> list[dict]:
+    """Plan row-major specs, optionally grouping rows by a stable cache key. Run IDs and reports name the profile's
+    orchestrator model."""
     if replicates < 1:
         raise ValueError("--replicates must be at least 1")
-    if not rows or len(set(rows)) != len(rows) or not models or len(set(models)) != len(models):
-        raise ValueError("rows and models must be non-empty and distinct")
-    bad = [model for model in models if model not in MODELS]
-    if bad:
-        raise ValueError(f"unknown models {bad}; choose from {', '.join(MODELS)}")
+    if not rows or len(set(rows)) != len(rows):
+        raise ValueError("rows must be non-empty and distinct")
+    if profile not in PROFILES:
+        raise ValueError(f"unknown profile {profile!r}; choose from {', '.join(PROFILES)}")
+    model = model_config.profile_models(profile, CONFIG)[0]
     ordered_rows = rows if group_of is None else scheduler.plan_order(rows, group_of)
     specs = [
-        {"row": row, "model": model, "replicate": k, "run_id": f"{prefix}-{slug(row)}-{slug(model)}-r{k}"}
+        {
+            "row": row,
+            "profile": profile,
+            "model": model,
+            "replicate": k,
+            "run_id": f"{prefix}-{slug(row)}-{slug(model)}-r{k}",
+        }
         for row in ordered_rows
         for k in range(1, replicates + 1)
-        for model in models
     ]
     if len({spec["run_id"] for spec in specs}) != len(specs):
         raise ValueError("run IDs collide; use shorter distinct row names or another prefix")
@@ -232,8 +240,8 @@ def command(spec: dict, limit: float, thinking: str, passthrough: list[str]) -> 
         "-m",
         "arena.cli",
         "run",
-        "--model",
-        spec["model"],
+        "--profile",
+        spec["profile"],
         "--theorem",
         spec["row"],
         "--run-id",
@@ -247,10 +255,10 @@ def command(spec: dict, limit: float, thinking: str, passthrough: list[str]) -> 
 
 
 def check_packets(
-    rows: list[str], packet_fn=None, progress: Progress | None = None, models: list[str] | None = None
+    rows: list[str], packet_fn=None, progress: Progress | None = None, team: tuple[str, str] | None = None
 ) -> dict[str, str]:
-    """Row -> sha256 of its certified packet; with `models`, also "row|model" -> sha256 of that orchestrator's packet.
-    Any uncertifiable row aborts the campaign."""
+    """Row -> sha256 of its certified packet; with `team` (orchestrator, worker), also "row|orchestrator" -> sha256 of
+    the packet that team gets. Any uncertifiable row aborts the campaign."""
     if packet_fn is None:
         from arena.campaign import packet as packet_fn
     progress = progress or Progress()
@@ -268,7 +276,7 @@ def check_packets(
         started = time.monotonic()
         try:
             text = packet_fn(row)
-            by_model = {model: packet_fn(row, model) for model in models or ()}
+            by_model = {team[0]: packet_fn(row, *team)} if team else {}
         except Exception as error:
             failures.append(f"{row}: {error}")
             progress.step_end(key, False, str(error), f"{name}: FAILED after {time.monotonic() - started:.0f}s")
@@ -299,7 +307,7 @@ def check_indexes(rows: list[str], path_fn=None) -> None:
 
 
 def check_preflight(
-    models: list[str],
+    profile: str,
     skip: bool,
     block_fn=None,
     receipt_fn=None,
@@ -308,9 +316,11 @@ def check_preflight(
     now_fn=time.time,
     progress: Progress | None = None,
 ) -> str:
-    """Return how the gate was satisfied: 'skipped', 'fresh receipt' or 'ran preflight'. With a live view each
-    model is a check step and the preflight's own output is captured into the view's log."""
+    """Return how the gate was satisfied: 'skipped', 'fresh receipt' or 'ran preflight'. The receipt must cover the
+    profile's orchestrator model. With a live view each model is a check step and the preflight's own output is
+    captured into the view's log."""
     progress = progress or Progress()
+    models = [model_config.profile_models(profile, CONFIG)[0]]
     for model in models:
         progress.step_begin(
             f"preflight:{model}",
@@ -321,7 +331,7 @@ def check_preflight(
             model=model,
         )
     try:
-        how = _preflight_gate(models, skip, block_fn, receipt_fn, run_fn, max_age_hours, now_fn, progress)
+        how = _preflight_gate(profile, models, skip, block_fn, receipt_fn, run_fn, max_age_hours, now_fn, progress)
     except CampaignAbort as error:
         for model in models:
             progress.step_end(f"preflight:{model}", False, str(error), None)
@@ -331,7 +341,7 @@ def check_preflight(
     return how
 
 
-def _preflight_gate(models, skip, block_fn, receipt_fn, run_fn, max_age_hours, now_fn, progress: Progress) -> str:
+def _preflight_gate(profile, models, skip, block_fn, receipt_fn, run_fn, max_age_hours, now_fn, progress: Progress) -> str:
     if skip:
         return "skipped"
     if block_fn is None or receipt_fn is None:
@@ -348,7 +358,7 @@ def _preflight_gate(models, skip, block_fn, receipt_fn, run_fn, max_age_hours, n
     if run_fn is None:
 
         def run_fn(models: list[str]) -> int:
-            preflight = [sys.executable, "-m", "arena.cli", "preflight", "--models", ",".join(models)]
+            preflight = [sys.executable, "-m", "arena.cli", "preflight", "--profiles", profile]
             if not progress.showing:
                 return subprocess.run(preflight, cwd=ROOT).returncode
             # A child writing to the terminal would tear the live view: its lines go through the view instead.
@@ -844,9 +854,9 @@ def execute(
 @dataclass(frozen=True, kw_only=True)  # keyword-only: tokens after `--` go to the run, never to `preset`
 class CampaignOptions:
     prefix: str
+    profile: Literal[PROFILES]  # models.yaml `profiles`: every run's orchestrator and worker models
     preset: str | None = None
     rows: str | None = None
-    models: str | None = None
     replicates: int | None = None
     limit_usd: float | None = None
     jobs: int | None = None
@@ -871,12 +881,12 @@ def cli_execute(options: CampaignOptions, passthrough: tuple[str, ...] = ()) -> 
         print(f"unknown preset {args.preset!r}; choose from {', '.join(sorted(PRESETS))}", file=sys.stderr)
         return 2
     preset = PRESETS[args.preset] if args.preset else {}
-    for name, default in (("rows", None), ("models", None), ("replicates", 3), ("limit_usd", MAX_LIMIT_USD), ("jobs", 1)):
+    for name, default in (("rows", None), ("replicates", 3), ("limit_usd", MAX_LIMIT_USD), ("jobs", 1)):
         if getattr(args, name) is None:
             value = preset.get("cap" if name == "limit_usd" else name, default)
             setattr(args, name, ",".join(value) if isinstance(value, list) else value)
-    if not args.rows or not args.models:
-        print("--rows and --models are required unless --preset supplies them", file=sys.stderr)
+    if not args.rows:
+        print("--rows is required unless --preset supplies it", file=sys.stderr)
         return 2
     if not 0 < args.limit_usd <= MAX_LIMIT_USD:
         print(f"--limit-usd must be above 0 and at most {MAX_LIMIT_USD:g}", file=sys.stderr)
@@ -887,12 +897,12 @@ def cli_execute(options: CampaignOptions, passthrough: tuple[str, ...] = ()) -> 
     if args.prewarm_minutes < 0:
         print("--prewarm-minutes must be at least 0", file=sys.stderr)
         return 2
-    rows, models = [r for r in args.rows.split(",") if r], [m for m in args.models.split(",") if m]
+    rows = [r for r in args.rows.split(",") if r]
     try:
         specs = plan(
             args.prefix,
             rows,
-            models,
+            args.profile,
             args.replicates,
             # Rows sharing toolchains run next to each other.
             group_of=lambda name: scheduler.row_group(engine.problem(name)),
@@ -900,12 +910,17 @@ def cli_execute(options: CampaignOptions, passthrough: tuple[str, ...] = ()) -> 
     except ValueError as error:
         print(error, file=sys.stderr)
         return 2
+    orchestrator, worker = model_config.profile_models(args.profile, CONFIG)
+    models = [orchestrator]  # the models a campaign compares: the profile's orchestrator
     overview = campaign_plan(args, rows, models, specs, passthrough_tokens)
+    profile_line = f"profile {args.profile}: orchestrator {orchestrator}, worker {worker}"
     if live.enabled(args.plain):
         # The live view shows the plan itself; a dry run shows it once, with every command.
         if args.dry_run:
+            print(profile_line)
             Console().print(live.plan_panel(args.prefix, overview, commands=None))
     else:
+        print(profile_line)
         print(
             f"{len(specs)} runs ({len(rows)} rows x {len(models)} models x {args.replicates} replicates, {args.jobs} at a time); "
             f"limit ${args.limit_usd:g} each; planned spend ${worst_case_usd(specs, args.limit_usd):.2f}"
@@ -978,6 +993,7 @@ def _campaign_body(
     settings = {
         "prefix": args.prefix,
         "rows": rows,
+        "profile": args.profile,
         "models": models,
         "replicates": args.replicates,
         "jobs": args.jobs,
@@ -994,8 +1010,8 @@ def _campaign_body(
     }
     try:
         check_indexes(rows)
-        expected = check_packets(rows, progress=progress, models=models)
-        progress.plain(f"preflight: {check_preflight(models, args.skip_preflight, progress=progress)}")
+        expected = check_packets(rows, progress=progress, team=model_config.profile_models(args.profile, CONFIG))
+        progress.plain(f"preflight: {check_preflight(args.profile, args.skip_preflight, progress=progress)}")
     except CampaignAbort as error:
         progress.close()
         print(f"aborted before any paid run: {error}", file=sys.stderr)

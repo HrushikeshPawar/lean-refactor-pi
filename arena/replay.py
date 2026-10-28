@@ -245,7 +245,9 @@ def _packet_body(run: Run, turn: int) -> str:
         return ""
     from arena.context import render_packet
 
-    return render_packet(theorem, cache_only=True, model=run.config.get("model"))
+    # The team section needs both recorded models; a run written before profiles has no worker_model and shows none.
+    worker = run.config.get("worker_model")
+    return render_packet(theorem, cache_only=True, model=run.config.get("model") if worker else None, worker=worker)
 
 
 def _nodes_body(run: Run, turn: int) -> str:

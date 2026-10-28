@@ -14,7 +14,17 @@ from arena.engine import ROOT, problem, versions
 from arena.index import index_path
 from arena.scoring import exchange_rates
 from arena.skill import skill_hash, skill_prompt
-from tests.pi_support import LIVE_LANGFUSE, NAME, PI_AVAILABLE, AnthropicWire, FakeRun, message_text
+from tests.pi_support import (
+    LIVE_LANGFUSE,
+    NAME,
+    ORCHESTRATOR,
+    PI_AVAILABLE,
+    AnthropicWire,
+    FakeRun,
+    message_text,
+    same_usd,
+    usd_output_tokens,
+)
 from tests.slow import slow
 
 # Text-only turns never end a run; only the actual-cost limit does. These two follow a turn that spends to 90%.
@@ -96,7 +106,7 @@ class LifecycleTests(unittest.TestCase):
             [
                 cheap_tool("read", {"node": "n1"}),
                 cheap_tool("read", {"node": "n1"}, output=SPEND_90_PCT),
-                cheap_tool("read", {"node": "n1"}, output=20_000),
+                cheap_tool("read", {"node": "n1"}, output=same_usd(20_000)),
                 {"text": "must not be requested after the limit"},
                 {"text": "nor this"},
             ],
@@ -176,12 +186,24 @@ def _spend_facts(message: str) -> str:
 def cheap_tool(name: str, arguments: dict, **usage) -> dict:
     return {
         "tool_calls": [{"name": name, "arguments": arguments}],
-        "usage": {"input": 300, "output": 40, "cacheRead": 4000, "cacheWrite": 100, **usage},
+        # Token counts that cost what 300 in / 40 out / 4000 cached tokens cost at DeepSeek's price (see same_usd).
+        "usage": {
+            "input": same_usd(300, "input"),
+            "output": same_usd(40),
+            "cacheRead": same_usd(4000, "cache_read"),
+            "cacheWrite": 100,
+            **usage,
+        },
     }
 
 
-# One scripted response whose 150K output tokens ($0.60/M) spend 90% of the $0.1 test cap.
-SPEND_90_PCT = 150_000
+# One scripted response whose output tokens spend 90% of the $0.1 test cap at the profile orchestrator's price.
+SPEND_90_PCT = usd_output_tokens(0.09)
+# The run's output ceiling for one request on the profile orchestrator, and a limit that holds a cut turn at it.
+CEILING = models.load()["models"][ORCHESTRATOR]["request_output_tokens"]
+CUT_LIMIT = 0.5
+# The turn that takes a CUT_LIMIT run (after one CEILING-token cut turn) to 90% of its limit.
+CUT_SPEND = usd_output_tokens(0.9 * CUT_LIMIT) - CEILING
 
 
 @slow
@@ -369,7 +391,7 @@ class AutomaticChecksTests(unittest.TestCase):
         steps = [cheap_tool(name, args) for name, args in calls]
         # A text-only turn at 90% continues; the final read crosses the limit and ends the run.
         steps += [cheap_tool("read", {"view": "map"}, output=SPEND_90_PCT), {"text": "done"},
-                  cheap_tool("read", {"view": "map"}, output=20_000)]
+                  cheap_tool("read", {"view": "map"}, output=same_usd(20_000))]
         run = self.fake(steps, session=True, timeout=900)  # goal needs the Lean session's LSP lane
         summary = run.json("summary.json")
         self.assertEqual(summary["tools"]["errors"], {}, run.stdout[-1500:])
@@ -574,7 +596,7 @@ class AnthropicWireTests(unittest.TestCase):
     def run_wire(self, thinking: str, replies: list[dict]) -> tuple[FakeRun, AnthropicWire]:
         wire = AnthropicWire(replies)
         self.addCleanup(wire.close)
-        run = FakeRun([], "--thinking", thinking, model="deepseek-v4.1-flash", env={"ARENA_FAKE_WIRE_URL": wire.url})
+        run = FakeRun([], "--thinking", thinking, env={"ARENA_FAKE_WIRE_URL": wire.url})
         self.addCleanup(run.cleanup)
         return run.run(), wire
 
@@ -585,7 +607,7 @@ class AnthropicWireTests(unittest.TestCase):
                     thinking,
                     [
                         {"tool": "search", "input": {"queries": ["Core"]}},
-                        {"tool": "read", "input": {"view": "map"}, "usage": {"output_tokens": 150_000}},
+                        {"tool": "read", "input": {"view": "map"}, "usage": {"output_tokens": SPEND_90_PCT}},
                         {"text": "done"},
                         {"text": "done"},
                     ],
@@ -605,7 +627,7 @@ class AnthropicWireTests(unittest.TestCase):
         run, wire = self.run_wire(
             "low",
             [
-                {"tool": "read", "input": {"node": "n1"}, "usage": {"output_tokens": 150_000}},
+                {"tool": "read", "input": {"node": "n1"}, "usage": {"output_tokens": SPEND_90_PCT}},
                 {"text": "done"},
                 {"text": "done"},
             ],
@@ -634,7 +656,7 @@ class AnthropicWireTests(unittest.TestCase):
             [
                 {"tool": "search", "input": {"queries": [pad]}},
                 {"text": text, "redacted": "opaque-signature-1"},
-                {"tool": "read", "input": {"view": "map"}, "usage": {"output_tokens": 150_000}},
+                {"tool": "read", "input": {"view": "map"}, "usage": {"output_tokens": SPEND_90_PCT}},
                 {"text": "done"},
                 {"text": "done"},
             ],
@@ -646,7 +668,6 @@ class AnthropicWireTests(unittest.TestCase):
             [],
             "--thinking",
             "high",
-            model="deepseek-v4.1-flash",
             timeout=300,
             langfuse=LIVE_LANGFUSE,
             env={"ARENA_FAKE_WIRE_URL": wire.url, "ARENA_TRACE_PAD": "20001"},
@@ -667,7 +688,9 @@ class AnthropicWireTests(unittest.TestCase):
         self.assertEqual(wires, [], detail)
         self.assertEqual(wire.raw_bodies[0], wire.raw_bodies[1], detail)
         self.assertEqual(
-            [row["post_hook"]["model"] for row in requests], ["deepseek-v4.1-flash"] * len(requests), detail
+            [row["post_hook"]["model"] for row in requests],
+            [models.load()["models"][ORCHESTRATOR].get("id", ORCHESTRATOR)] * len(requests),
+            detail,
         )
         self.assertIn(200, [row["status"] for row in journal if row["kind"] == "http_response"], detail)
         self.assertGreater(sum(row.get("retry_of") is not None for row in requests), 0, detail)
@@ -785,9 +808,9 @@ class ErrorLoopAndContinuationTests(unittest.TestCase):
         # the failure continuation with a restart packet.
         run = self.fake(
             [
-                cheap_tool("compile", {"drafts": [FIXTURE.read_text()], "check": "lean"}, output=10_000),
+                cheap_tool("compile", {"drafts": [FIXTURE.read_text()], "check": "lean"}, output=same_usd(10_000)),
                 {"error": "brief outage"},
-                cheap_tool("read", {"node": "n1"}, output=5_000),
+                cheap_tool("read", {"node": "n1"}, output=same_usd(5_000)),
                 {"text": "finished"},
                 {"text": "more"},
                 cheap_tool("read", {"view": "map"}, output=SPEND_90_PCT),
@@ -896,7 +919,7 @@ class ErrorLoopAndContinuationTests(unittest.TestCase):
             [
                 cheap_tool("read", {"node": "n1"}, output=SPEND_90_PCT),
                 {"text": "done"},
-                cheap_tool("read", {"node": "n1"}, output=20_000),
+                cheap_tool("read", {"node": "n1"}, output=same_usd(20_000)),
                 {"text": "must not be requested"},
             ],
             env={"ARENA_AUTOCONTINUE": "1"},
@@ -931,7 +954,7 @@ class ErrorLoopAndContinuationTests(unittest.TestCase):
             script += [read, {"text": f"final {index}"}]
         # Two more no-work turns inside the final tenth continue; the last read crosses the limit.
         script += [cheap_tool("read", {"node": "n1"}, output=SPEND_90_PCT), {"text": ""}]
-        script += [cheap_tool("read", {"node": "n1"}, output=20_000), {"text": "must not be requested"}]
+        script += [cheap_tool("read", {"node": "n1"}, output=same_usd(20_000)), {"text": "must not be requested"}]
         run = self.fake(script, env={"ARENA_AUTOCONTINUE": "1"})
         # Two turns without work in a row restart the context before the final tenth, so the reads are gathered
         # across every request: each scripted read reaches the model once, in full or as a stub.
@@ -1034,15 +1057,16 @@ class TruncationTests(unittest.TestCase):
             run.cleanup()
 
     def test_cut_turn_is_kept_without_compaction_and_the_next_message_names_the_cut(self):
-        ceiling = models.load()["models"]["deepseek-v4.1-flash"]["request_output_tokens"]
+        ceiling = CEILING
         run = FakeRun(
             [
                 {"text": "reasoning before the cut", "stop_reason": "length", "usage": {"output": ceiling}},
                 {"text": "done"},
-                cheap_tool("read", {"node": "n1"}, output=SPEND_90_PCT),
+                cheap_tool("read", {"node": "n1"}, output=CUT_SPEND),
                 {"text": "done"},
                 {"text": "done"},
             ],
+            limit=str(CUT_LIMIT),
             timeout=900,
         )
         self.runs.append(run)
@@ -1056,7 +1080,7 @@ class TruncationTests(unittest.TestCase):
         self.assertIn(f"The previous turn was cut at {ceiling} tokens.", transcript)
 
     def test_cut_turn_tool_errors_also_name_the_cut(self):
-        ceiling = models.load()["models"]["deepseek-v4.1-flash"]["request_output_tokens"]
+        ceiling = CEILING
         run = FakeRun(
             [
                 {
@@ -1066,10 +1090,11 @@ class TruncationTests(unittest.TestCase):
                     "usage": {"output": ceiling},
                 },
                 {"text": "done"},
-                cheap_tool("read", {"view": "map"}, output=SPEND_90_PCT),
+                cheap_tool("read", {"view": "map"}, output=CUT_SPEND),
                 {"text": "done"},
                 {"text": "done"},
             ],
+            limit=str(CUT_LIMIT),
             timeout=900,
         )
         self.runs.append(run)
@@ -1090,7 +1115,7 @@ class FinishReplayTests(unittest.TestCase):
             [
                 cheap_tool("compile", {"drafts": [FIXTURE.read_text()], "check": "lean"}, output=SPEND_90_PCT),
                 {"text": "done"},
-                cheap_tool("read", {"view": "map"}, output=20_000),
+                cheap_tool("read", {"view": "map"}, output=same_usd(20_000)),
                 {"text": "must not be requested"},
             ],
             timeout=1200,
@@ -1134,11 +1159,11 @@ class CompactionPolicyTests(unittest.TestCase):
             run.cleanup()
 
     def script(self):
-        usage = {"input": 14000, "output": 50, "cacheRead": 0, "cacheWrite": 0}
+        usage = {"input": same_usd(14000, "input"), "output": same_usd(50), "cacheRead": 0, "cacheWrite": 0}
         steps = [{"tool_calls": [{"name": "read", "arguments": arguments}], "usage": usage} for arguments in self.READS]
         # The last read also carries the run into its final tenth (the reads spent ~13%; 133K output adds 80%),
         # where two text turns end it (D42).
-        steps[-1] = {**steps[-1], "usage": {**usage, "output": 133_000}}
+        steps[-1] = {**steps[-1], "usage": {**usage, "output": same_usd(133_000)}}
         return steps + [{"text": "done", "usage": {"input": 100, "output": 20}}] * 2
 
     def fake(self, *extra) -> FakeRun:
@@ -1147,7 +1172,7 @@ class CompactionPolicyTests(unittest.TestCase):
         return run.run(*extra)
 
     def test_past_the_threshold_only_the_tail_is_summarized_and_the_prefix_stays_identical(self):
-        run = FakeRun(self.script(), compaction={"at_tokens": 12000, "keep_recent_tokens": 300})
+        run = FakeRun(self.script(), compaction={"at_tokens": same_usd(12000, "input"), "keep_recent_tokens": 300})
         self.runs.append(run)
         run.run()
         requests = run.requests
@@ -1187,14 +1212,14 @@ class CompactionPolicyTests(unittest.TestCase):
     def test_a_length_stop_does_not_compact_after_the_output_ceiling(self):
         # Pi compacts after a length stop below the model's output ceiling (it reads that as context
         # pressure); a turn cut at the ceiling itself must stay in history.
-        ceiling = models.load()["models"]["deepseek-v4.1-flash"]["request_output_tokens"]
+        ceiling = CEILING
         steps: list[dict] = [
             {"tool_calls": [{"name": "read", "arguments": arguments}], "usage": {"input": 3000, "output": 50}}
             for arguments in self.READS[:2]
         ]
         spend = {
             "tool_calls": [{"name": "read", "arguments": {"node": "n1"}}],
-            "usage": {"input": 3000, "output": SPEND_90_PCT},
+            "usage": {"input": 3000, "output": CUT_SPEND},
         }
         steps = [
             *steps,
@@ -1204,7 +1229,7 @@ class CompactionPolicyTests(unittest.TestCase):
             {"text": "done"},
             {"text": "done"},
         ]
-        run = FakeRun(steps, compaction={"keep_recent_tokens": 300})
+        run = FakeRun(steps, limit=str(CUT_LIMIT), compaction={"keep_recent_tokens": 300})
         self.runs.append(run)
         run.run()
         requests = run.requests

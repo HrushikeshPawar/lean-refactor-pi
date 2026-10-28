@@ -1,4 +1,4 @@
-"""A normal run's worker model: the OpenRouter GLM entry, the run flag and its resume check, and the packet's team line."""
+"""A run's worker model: the OpenRouter GLM entry, the profile flag and its resume check, and the packet's team line."""
 
 import contextlib
 import importlib
@@ -14,7 +14,6 @@ from tests.test_text import ROWS, _fixture
 
 run_cli = importlib.import_module("arena.cli.run")
 GLM = "glm-5.3-flash"
-SOL = "gpt-6.1-sol"
 THEOREM = "Core.InitsUpdatesComm"
 
 
@@ -30,31 +29,36 @@ class GlmEntryTests(unittest.TestCase):
         self.assertEqual(compat["deepseek/deepseek-v4.1-flash-1017"], {"openRouterRouting": {"only": ["deepseek"]}})
 
 
-class WorkerFlagTests(unittest.TestCase):
-    def dry_run(self, **flags) -> tuple[int, str]:
-        options = run_cli.RunOptions(model=SOL, theorem=THEOREM, run_id="worker-model-dry-run-test", limit_usd=1.0,
-                                     dry_run=True, plain=True, **flags)
+class ProfileFlagTests(unittest.TestCase):
+    def dry_run(self, profile: str, **flags) -> tuple[int, str]:
+        options = run_cli.RunOptions(profile=profile, theorem=THEOREM, run_id="profile-dry-run-test", limit_usd=1.0,
+                                     dry_run=True, plain=True, allow_peak=True, **flags)
         err = io.StringIO()
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
             code = run_cli.run(options)
         return code, err.getvalue()
 
-    def test_worker_model_is_accepted_on_a_normal_run(self):
-        self.assertEqual(self.dry_run(worker_model=GLM)[0], 0)
-        self.assertEqual(self.dry_run(worker_model="no-such-model")[0], 2)
+    def test_every_profile_is_accepted_and_an_unknown_one_is_refused(self):
+        for profile in models.profile_names():
+            with self.subTest(profile=profile):
+                self.assertEqual(self.dry_run(profile)[0], 0)
+        code, err = self.dry_run("no-such-profile")
+        self.assertEqual(code, 2)
+        self.assertIn("unknown profile 'no-such-profile'", err)
 
-    def test_resume_refuses_a_different_worker_model(self):
+    def test_resume_refuses_a_different_profile(self):
         with tempfile.TemporaryDirectory() as directory:
             Path(directory, "run-config.json").write_text(json.dumps(
-                {"theorem": THEOREM, "model": SOL, "limit_usd": 1.0, "thinking": "high", "skill": None}))
-            options = run_cli.RunOptions(model=SOL, theorem=THEOREM, run_id="worker-model-resume-test", limit_usd=1.0,
-                                         resume_run=True, dry_run=True, plain=True, worker_model=GLM)
+                {"theorem": THEOREM, "profile": "openrouter", "model": "gpt-6.1-sol-or",
+                 "worker_model": "deepseek-v4.1-flash-or", "limit_usd": 1.0, "thinking": "high", "skill": None}))
+            options = run_cli.RunOptions(profile="subscription", theorem=THEOREM, run_id="profile-resume-test",
+                                         limit_usd=1.0, resume_run=True, dry_run=True, plain=True, allow_peak=True)
             err = io.StringIO()
             with (patch.object(run_cli, "run_dir", return_value=Path(directory)),
                   contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO())):
                 code = run_cli.run(options)
         self.assertEqual(code, 2)
-        self.assertIn("resume worker model differs", err.getvalue())
+        self.assertIn("resume theorem, profile, or limit differs", err.getvalue())
 
 
 class WorkerPacketTests(unittest.TestCase):
@@ -64,7 +68,7 @@ class WorkerPacketTests(unittest.TestCase):
             patch.object(context, "cached_context", return_value=cached),
             patch.object(context, "reference_profile", return_value=measured),
         ):
-            body = dict(context.packet_sections(ROWS["ski"], cache_only=True, model=SOL, worker=GLM))["Team"]
+            body = dict(context.packet_sections(ROWS["ski"], cache_only=True, model="gpt-6.1-sol", worker=GLM))["Team"]
         self.assertIn(f"worker sessions ({GLM})", body)
         self.assertNotIn("deepseek-v4.1-flash", body)
 

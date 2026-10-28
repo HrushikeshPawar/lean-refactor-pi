@@ -934,20 +934,18 @@ def _reference_price_table(table: dict, proof: str, profile: dict | None) -> lis
 def _team_section(model: str | None, worker: str | None = None) -> list[str]:
     """The orchestrator's team paragraph. Worker count, model and the output-price ratio are computed here.
 
-    `worker` is the run's worker model (default WORKER_MODEL); the worker count is the default pool either way."""
+    `worker` is the run's worker model, from its profile; the worker count is the same pool for every profile.
+    A packet built for no model (the certification read) has no team section."""
     if model is None:
         return []
-    from arena.models import _SESSION_CONCURRENCY, load
-    from arena.pi_rpc import WORKER_MODEL
+    from arena.models import WORKER_SLOTS, load
 
-    worker_model = worker or WORKER_MODEL
-    workers = _SESSION_CONCURRENCY[WORKER_MODEL]
     prices = load()["models"]
     # One simple rule: how many times cheaper a worker's output token is than the orchestrator's.
-    worker_price = prices[worker_model]["price"]["output"]
+    worker_price = prices[worker]["price"]["output"]
     ratio = round(prices[model]["price"]["output"] / worker_price) if worker_price else 0  # self-hosted: price 0
     cost = render_text("packet/team-cost", ratio=ratio) if ratio > 1 else ""
-    return render_text("packet/team", workers=workers, worker_model=worker_model, cost=cost).strip().splitlines()
+    return render_text("packet/team", workers=WORKER_SLOTS, worker_model=worker, cost=cost).strip().splitlines()
 
 
 def _scoring_lines(rates: dict) -> list[str]:

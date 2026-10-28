@@ -41,7 +41,13 @@ presets:
     cap: 0.5
     jobs: 3
 
-# Order here is the order of --model choices and of `arena_preflight` runs.
+# Run profiles: `arena run --profile <name>` picks the run's orchestrator and worker model from here. A profile
+# names exactly these two roles, each an entry of `models` below.
+profiles:
+  subscription: {orchestrator: gpt-6.1-sol, worker: deepseek-v4.1-flash}
+  openrouter: {orchestrator: gpt-6.1-sol-or, worker: deepseek-v4.1-flash-or}
+
+# Order here is the order of `arena_preflight` runs.
 models:
   deepseek-v4.1-flash:         # OpenAI chat completions on opencode-go (Pi 1.2.0 catalog)
     # Automatic caching: cache writes are free and not reported (cache_write 0 is expected).
@@ -76,6 +82,22 @@ models:
     request_output_tokens: 32000
     compaction:
       # Window 272K: compaction at 200K leaves room for one turn's results (~25K) and a 32K output turn.
+      at_tokens: 200000
+      keep_recent_tokens: 40000
+
+  gpt-6.1-sol-or:              # GPT-6.1 Sol on OpenRouter, pinned to OpenAI's own endpoint
+    provider: openrouter-pin
+    id: openai/gpt-6.1-sol
+    name: GPT-6.1 Sol (OpenAI via OpenRouter)
+    reasoning: true
+    # Same list prices as gpt-6.1-sol (Pi's openai catalog); cache_write is 0 as in the other openrouter-pin entries
+    # (not checked against OpenAI's OpenRouter endpoint). Prompts above 272K tokens cost 2x.
+    price: {input: 2.0, output: 10.0, cache_read: 0.1, cache_write: 0}
+    context_window: 272000
+    max_tokens: 128000
+    request_output_tokens: 32000
+    compat: {open_router_routing: {only: [openai]}}
+    compaction:
       at_tokens: 200000
       keep_recent_tokens: 40000
 

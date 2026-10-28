@@ -194,12 +194,12 @@ def submit(
 @app.command()
 def preflight(
     theorem: str = "Core.InitsUpdatesComm",
-    models: str | None = None,
+    profiles: str | None = None,
     json_output: Annotated[bool, Parameter(name="json")] = False,
 ) -> int:
     from arena.cli.preflight import execute
 
-    return execute(theorem, models, json_output)
+    return execute(theorem, profiles, json_output)
 
 
 @app.command()

@@ -395,7 +395,7 @@ class PlainPathTests(unittest.TestCase):
             mock.patch.object(run_module, "stop_lean_session") as release,
             redirect_stderr(errors),
         ):
-            code = run_module.execute(run_module.RunOptions(model="m", theorem="t", run_id="r"))
+            code = run_module.execute(run_module.RunOptions(profile="openrouter", theorem="t", run_id="r"))
         self.assertEqual(code, 130)
         release.assert_called_once()
         self.assertIn("interrupted before Pi started", errors.getvalue())

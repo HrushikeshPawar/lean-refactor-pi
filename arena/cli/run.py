@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Annotated, TypedDict
+from typing import Annotated, Literal, TypedDict
 
 from cyclopts import Parameter
 from rich.console import Console
@@ -30,7 +30,6 @@ from arena.campaign import _runtime_event, autocheck, init, packet, run_dir, sub
 from arena.cli import live, run_report
 from arena.coordinator import Coordinator
 from arena.engine import ROOT
-from arena.pi_rpc import WORKER_MODEL
 from arena.provenance import code_version
 from arena.run_control import run_threshold
 from arena.skill import skill_hash, skill_prompt
@@ -46,6 +45,7 @@ SYSTEM_PROMPT = text.render("messages/run.system_prompt")
 # Every per-model fact (prices, windows, output limits, compaction, timeout, thinking levels) lives in models.yaml.
 CONFIG = model_config.load()
 MODELS = model_config.models()
+PROFILES = model_config.profile_names()
 # --code-mode: which actors get the `run` tool. "off" adds nothing to any run.
 CODE_MODES = ("off", "sol", "workers", "all")
 # After Pi exits, pending background full checks get this long before the submission is chosen.
@@ -392,12 +392,12 @@ def _now() -> datetime:
 
 
 def run_models(args, directory: Path) -> list[tuple[str, str]]:
-    """(role, model) for each model the run calls: the orchestrator and the worker (run-config's on a resume)."""
-    worker = args.worker_model or WORKER_MODEL
-    config_path = directory / "run-config.json"
-    if args.resume_run and config_path.is_file():
-        worker = json.loads(config_path.read_text()).get("worker_model") or WORKER_MODEL
-    return [("orchestrator", args.model), ("worker", worker)]
+    """(role, model) for each model the run calls: the orchestrator and the worker, from the profile (a resume uses
+    the models run-config recorded)."""
+    if args.resume_run:
+        recorded = json.loads((directory / "run-config.json").read_text())
+        return [("orchestrator", recorded["model"]), ("worker", recorded["worker_model"])]
+    return list(zip(model_config.PROFILE_ROLES, model_config.profile_models(args.profile, CONFIG), strict=True))
 
 
 def peak_notice(at_peak: list[tuple[str, str]], when: datetime) -> list[str]:
@@ -536,7 +536,7 @@ def code_mode_packet(mode: str) -> str:
 
 @dataclass(frozen=True)
 class RunOptions:
-    model: str
+    profile: Literal[PROFILES]  # models.yaml `profiles`: the run's orchestrator and worker models
     theorem: str
     run_id: str
     limit_usd: float = DEFAULT_LIMIT_USD
@@ -548,7 +548,6 @@ class RunOptions:
     resume_run: bool = False
     # Strategy cards: the `patterns` tool for every actor and cards in each worker's first packet. Off by default.
     cards: Annotated[bool, Parameter(negative="")] = False
-    worker_model: str | None = None  # the run's worker model, any models.yaml model; default deepseek-v4.1-flash
     dry_run: bool = False
     plain: bool = False
     # Run in OpenCode Go peak hours (2x pricing) anyway. Without it a run refuses to start in a peak, and stops when one begins.
@@ -593,8 +592,8 @@ def run(options: RunOptions) -> int:
     _BACKGROUND["failed"].clear()
     _BACKGROUND["thread"] = None
     args = SimpleNamespace(**asdict(options))
-    if args.model not in MODELS:
-        print(f"error: unknown model {args.model!r}; choose from {', '.join(MODELS)}", file=sys.stderr)
+    if args.profile not in PROFILES:
+        print(f"error: unknown profile {args.profile!r}; choose from {', '.join(PROFILES)}", file=sys.stderr)
         return 2
     if args.thinking not in THINKING_LEVELS:
         print(
@@ -616,9 +615,6 @@ def run(options: RunOptions) -> int:
         print(f"error: unknown warm-up theorem: {args.theorem}", file=sys.stderr)
         return 2
 
-    if args.worker_model is not None and args.worker_model not in MODELS:
-        print(f"error: unknown worker model {args.worker_model!r}; choose from {', '.join(MODELS)}", file=sys.stderr)
-        return 2
     if args.code_mode not in CODE_MODES:
         print(f"error: unknown code mode {args.code_mode!r}; choose from {', '.join(CODE_MODES)}", file=sys.stderr)
         return 2
@@ -630,7 +626,9 @@ def run(options: RunOptions) -> int:
         print("error: --resume-run must be used exactly when the run ID already exists", file=sys.stderr)
         return 2
     # Peak pricing (models.yaml `peak`): a run in a peak window does not start unless --allow-peak; a dry run only warns.
-    peak_watch = [(role, name) for role, name in run_models(args, directory) if CONFIG["models"][name].get("peak")]
+    models = run_models(args, directory)
+    args.model, args.worker_model = (name for _role, name in models)
+    peak_watch = [(role, name) for role, name in models if CONFIG["models"][name].get("peak")]
     at_peak = [(role, name) for role, name in peak_watch if model_config.in_peak(name, _now(), CONFIG)]
     if at_peak and not args.allow_peak:
         notice = peak_notice(at_peak, _now())
@@ -645,20 +643,17 @@ def run(options: RunOptions) -> int:
         start_lean_session(directory, row, args.run_id)
     if args.resume_run:
         config = json.loads((directory / "run-config.json").read_text())
-        if (config["theorem"], config["model"], configured_cap(config)) != (
+        if (config["theorem"], config["profile"], configured_cap(config)) != (
             args.theorem,
-            args.model,
+            args.profile,
             args.limit_usd,
         ):
-            print("error: resume theorem, model, or limit differs from the original run", file=sys.stderr)
+            print("error: resume theorem, profile, or limit differs from the original run", file=sys.stderr)
             return 2
         if config.get("thinking") not in (None, args.thinking) or (
             config.get("skill") and config["skill"]["sha256"] != skill_hash()
         ):
             print("error: resume thinking level or skill differs from the original run", file=sys.stderr)
-            return 2
-        if args.worker_model is not None and args.worker_model != (config.get("worker_model") or WORKER_MODEL):
-            print("error: resume worker model differs from the original run", file=sys.stderr)
             return 2
         if args.cards and not config.get("cards"):
             print("error: resume cards setting differs from the original run", file=sys.stderr)
@@ -731,17 +726,18 @@ def run(options: RunOptions) -> int:
         print("\n".join(price_problems), file=sys.stderr)
         return 1
     if not args.resume_run:
-        init(args.theorem, args.run_id, model=args.model)
+        init(args.theorem, args.run_id, model=args.model, worker=args.worker_model)
         (directory / "run-config.json").write_text(
             json.dumps(
                 {
                     "theorem": args.theorem,
+                    "profile": args.profile,
                     "model": args.model,
                     "pi_model": model_config.pi_model(args.model, CONFIG),
                     "limit_usd": args.limit_usd,
                     "packet_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
                     "thinking": args.thinking,
-                    **({"worker_model": args.worker_model} if args.worker_model is not None else {}),
+                    "worker_model": args.worker_model,
                     **({"cards": True} if args.cards else {}),
                     **({"code_mode": args.code_mode} if args.code_mode != "off" else {}),
                     **({"code_open": True} if args.code_open else {}),

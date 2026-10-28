@@ -107,7 +107,7 @@ class PlanTests(unittest.TestCase):
                 rc.CampaignOptions(
                     prefix="p",
                     rows="A.b,C.d",
-                    models="deepseek-v4.1-flash",
+                    profile="openrouter",
                     limit_usd=0.10,
                     dry_run=True,
                 )
@@ -120,15 +120,15 @@ class PlanTests(unittest.TestCase):
         self.assertIn("--limit-usd 0.1", text)
 
     def test_replicates_are_sequential_and_ids_distinct(self):
-        specs = rc.plan("p", ["A", "B"], ["deepseek-v4.1-flash"], 2)
+        specs = rc.plan("p", ["A", "B"], "openrouter", 2)
         self.assertEqual([s["replicate"] for s in specs], [1, 2, 1, 2])
         self.assertEqual(len({s["run_id"] for s in specs}), 4)
         self.assertEqual(rc.worst_case_usd(specs, 0.1), 0.4)
         with self.assertRaises(ValueError):
-            rc.plan("p", ["A"], ["not-a-model"], 1)
+            rc.plan("p", ["A"], "not-a-profile", 1)
 
     def test_apostrophe_row_name_gives_valid_run_id(self):
-        spec = rc.plan("p", ["fundamental_theorem'"], ["deepseek-v4.1-flash"], 1)[0]
+        spec = rc.plan("p", ["fundamental_theorem'"], "openrouter", 1)[0]
         self.assertRegex(spec["run_id"], r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?")
 
 
@@ -282,9 +282,9 @@ class GateTests(unittest.TestCase):
     def test_preflight_failure_aborts_and_skip_is_explicit(self):
         with self.assertRaisesRegex(rc.CampaignAbort, "no receipt"):
             rc.check_preflight(
-                ["m"], False, block_fn=lambda m: "no receipt", receipt_fn=lambda: "/nope", run_fn=lambda m: 1
+                "openrouter", False, block_fn=lambda m: "no receipt", receipt_fn=lambda: "/nope", run_fn=lambda m: 1
             )
-        self.assertEqual(rc.check_preflight(["m"], True), "skipped")
+        self.assertEqual(rc.check_preflight("openrouter", True), "skipped")
 
     def test_fresh_receipt_accepted_stale_reruns(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -292,11 +292,11 @@ class GateTests(unittest.TestCase):
             receipt.write_text("{}")
             calls = []
             got = rc.check_preflight(
-                ["m"], False, block_fn=lambda m: None, receipt_fn=lambda: receipt, run_fn=lambda m: calls.append(m) or 0
+                "openrouter", False, block_fn=lambda m: None, receipt_fn=lambda: receipt, run_fn=lambda m: calls.append(m) or 0
             )
             self.assertEqual((got, calls), ("fresh receipt", []))
             got = rc.check_preflight(
-                ["m"],
+                "openrouter",
                 False,
                 block_fn=lambda m: None,
                 receipt_fn=lambda: receipt,
@@ -320,7 +320,7 @@ class GateTests(unittest.TestCase):
                 contextlib.redirect_stderr(err),
             ):
                 code = rc.cli_execute(
-                    rc.CampaignOptions(prefix="zz-offline-test", rows="A", models="deepseek-v4.1-flash", replicates=1)
+                    rc.CampaignOptions(prefix="zz-offline-test", rows="A", profile="openrouter", replicates=1)
                 )
             self.assertFalse((runs / "zz-offline-test-campaign").exists())
             execute.assert_not_called()
@@ -342,7 +342,7 @@ class GateTests(unittest.TestCase):
                 contextlib.redirect_stderr(err),
             ):
                 code = rc.cli_execute(
-                    rc.CampaignOptions(prefix="zz-offline-test", rows="A,B", models="deepseek-v4.1-flash", replicates=1)
+                    rc.CampaignOptions(prefix="zz-offline-test", rows="A,B", profile="openrouter", replicates=1)
                 )
             self.assertFalse((runs / "zz-offline-test-campaign").exists())
             execute.assert_not_called()
@@ -367,7 +367,7 @@ class ExecuteAndReportTests(unittest.TestCase):
     def test_execute_runs_one_subprocess_with_limit_and_reads_summary(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            spec = rc.plan("p", ["A"], ["deepseek-v4.1-flash"], 1)[0]
+            spec = rc.plan("p", ["A"], "openrouter", 1)[0]
             directory = write_run(root, spec["run_id"], True)
             (directory / "run-config.json").write_text(json.dumps({"packet_sha256": "h"}))
             seen = []
@@ -385,7 +385,7 @@ class ExecuteAndReportTests(unittest.TestCase):
 
     def test_sequential_execution_order(self):
         order = []
-        specs = rc.plan("p", ["A", "B"], ["deepseek-v4.1-flash"], 2)
+        specs = rc.plan("p", ["A", "B"], "openrouter", 2)
         fake = lambda cmd, **kw: order.append(cmd[cmd.index("--run-id") + 1]) or SimpleNamespace(returncode=0)  # noqa: E731
         with tempfile.TemporaryDirectory() as tmp:
             for spec in specs:
@@ -393,7 +393,7 @@ class ExecuteAndReportTests(unittest.TestCase):
         self.assertEqual(order, [s["run_id"] for s in specs])
 
     def test_aggregation_over_replicates(self):
-        specs = rc.plan("p", ["A"], ["deepseek-v4.1-flash"], 3)
+        specs = rc.plan("p", ["A"], "openrouter", 3)
         proxies = [60.0, 80.0, None]
         runs = [
             rc.run_row(
@@ -423,7 +423,7 @@ class ExecuteAndReportTests(unittest.TestCase):
         self.assertFalse(bad["identical_packets"])
 
     def test_route_depth_reaches_the_campaign_table(self):
-        spec = rc.plan("p", ["A"], ["deepseek-v4.1-flash"], 1)[0]
+        spec = rc.plan("p", ["A"], "openrouter", 1)[0]
         summary = fixture_summary(60.0) | {
             "route_progress": {"credited_routes": 2, "explored_routes": 1, "new_state_share": 0.5}
         }
@@ -444,13 +444,14 @@ class ExecuteAndReportTests(unittest.TestCase):
 
 # Plain (non-TTY) output captured before the live campaign view existed; it must stay byte-identical.
 PLAIN_DRY_RUN = (
+    "profile openrouter: orchestrator gpt-6.1-sol-or, worker deepseek-v4.1-flash-or\n"
     "6 runs (2 rows x 1 models x 3 replicates, 1 at a time); limit $0.1 each; planned spend $0.60\n"
-    "  arena run --model deepseek-v4.1-flash --theorem A.b --run-id p-A.b-deepseek-v4.1-flash-r1 --limit-usd 0.1 --thinking high\n"
-    "  arena run --model deepseek-v4.1-flash --theorem A.b --run-id p-A.b-deepseek-v4.1-flash-r2 --limit-usd 0.1 --thinking high\n"
-    "  arena run --model deepseek-v4.1-flash --theorem A.b --run-id p-A.b-deepseek-v4.1-flash-r3 --limit-usd 0.1 --thinking high\n"
-    "  arena run --model deepseek-v4.1-flash --theorem C.d --run-id p-C.d-deepseek-v4.1-flash-r1 --limit-usd 0.1 --thinking high\n"
-    "  arena run --model deepseek-v4.1-flash --theorem C.d --run-id p-C.d-deepseek-v4.1-flash-r2 --limit-usd 0.1 --thinking high\n"
-    "  arena run --model deepseek-v4.1-flash --theorem C.d --run-id p-C.d-deepseek-v4.1-flash-r3 --limit-usd 0.1 --thinking high\n"
+    "  arena run --profile openrouter --theorem A.b --run-id p-A.b-gpt-6.1-sol-or-r1 --limit-usd 0.1 --thinking high\n"
+    "  arena run --profile openrouter --theorem A.b --run-id p-A.b-gpt-6.1-sol-or-r2 --limit-usd 0.1 --thinking high\n"
+    "  arena run --profile openrouter --theorem A.b --run-id p-A.b-gpt-6.1-sol-or-r3 --limit-usd 0.1 --thinking high\n"
+    "  arena run --profile openrouter --theorem C.d --run-id p-C.d-gpt-6.1-sol-or-r1 --limit-usd 0.1 --thinking high\n"
+    "  arena run --profile openrouter --theorem C.d --run-id p-C.d-gpt-6.1-sol-or-r2 --limit-usd 0.1 --thinking high\n"
+    "  arena run --profile openrouter --theorem C.d --run-id p-C.d-gpt-6.1-sol-or-r3 --limit-usd 0.1 --thinking high\n"
 )
 PLAIN_FAKE_RUN = (
     "packet 1/2 A: building (Lean context; cached rows are quick, new rows take minutes)\n"
@@ -458,20 +459,20 @@ PLAIN_FAKE_RUN = (
     "packet 2/2 B: building (Lean context; cached rows are quick, new rows take minutes)\n"
     "packet 2/2 B: certified in 0s (1,234 chars)\n"
     "preflight: skipped\n"
-    "12:00:00 start  fake-A-deepseek-v4.1-flash-r1\n"
-    "12:00:00 cleanup fake-A-deepseek-v4.1-flash-r1: reaped 0, MemAvailable 16.4 GB\n"
-    "12:00:00 done   fake-A-deepseek-v4.1-flash-r1 (exit 0)\n"
-    "12:00:00 start  fake-B-deepseek-v4.1-flash-r1\n"
-    "12:00:00 cleanup fake-B-deepseek-v4.1-flash-r1: reaped 0, MemAvailable 16.4 GB\n"
-    "12:00:00 done   fake-B-deepseek-v4.1-flash-r1 (exit 75)\n"
-    "12:00:00 skipped fake-B-deepseek-v4.1-flash-r1: Lean unhealthy, no model spend; continuing with the next row\n"
-    "                      Campaign fake                      \n"
-    "┏━━━━━┳━━━━━━━━━━━━━━━━━━━━━┳━━━━━━┳━━━━━━━━━━┳━━━━━━━━━┓\n"
-    "┃ Row ┃ Model               ┃ Runs ┃ Verified ┃ Spend   ┃\n"
-    "┡━━━━━╇━━━━━━━━━━━━━━━━━━━━━╇━━━━━━╇━━━━━━━━━━╇━━━━━━━━━┩\n"
-    "│ A   │ deepseek-v4.1-flash │ 1    │ 0        │ $0.0500 │\n"
-    "│ B   │ deepseek-v4.1-flash │ 1    │ 0        │ $0.0500 │\n"
-    "└─────┴─────────────────────┴──────┴──────────┴─────────┘\n"
+    "12:00:00 start  fake-A-gpt-6.1-sol-or-r1\n"
+    "12:00:00 cleanup fake-A-gpt-6.1-sol-or-r1: reaped 0, MemAvailable 16.4 GB\n"
+    "12:00:00 done   fake-A-gpt-6.1-sol-or-r1 (exit 0)\n"
+    "12:00:00 start  fake-B-gpt-6.1-sol-or-r1\n"
+    "12:00:00 cleanup fake-B-gpt-6.1-sol-or-r1: reaped 0, MemAvailable 16.4 GB\n"
+    "12:00:00 done   fake-B-gpt-6.1-sol-or-r1 (exit 75)\n"
+    "12:00:00 skipped fake-B-gpt-6.1-sol-or-r1: Lean unhealthy, no model spend; continuing with the next row\n"
+    "                   Campaign fake                    \n"
+    "┏━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━┳━━━━━━━━━━┳━━━━━━━━━┓\n"
+    "┃ Row ┃ Model          ┃ Runs ┃ Verified ┃ Spend   ┃\n"
+    "┡━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━╇━━━━━━━━━━╇━━━━━━━━━┩\n"
+    "│ A   │ gpt-6.1-sol-or │ 1    │ 0        │ $0.0500 │\n"
+    "│ B   │ gpt-6.1-sol-or │ 1    │ 0        │ $0.0500 │\n"
+    "└─────┴────────────────┴──────┴──────────┴─────────┘\n"
 )
 
 SLEEPER = """
@@ -508,6 +509,7 @@ class FakeSampler:
 def campaign_args(prefix: str) -> SimpleNamespace:
     return SimpleNamespace(
         prefix=prefix,
+        profile="openrouter",
         replicates=1,
         jobs=1,
         limit_usd=0.1,
@@ -530,7 +532,7 @@ def offline_campaign(root: Path, packets=None):
     with (
         mock.patch.object(rc, "RUNS", root),
         mock.patch.object(rc, "check_indexes"),
-        mock.patch("arena.campaign.packet", side_effect=packets or (lambda row, model=None: "x" * 1234)),
+        mock.patch("arena.campaign.packet", side_effect=packets or (lambda row, model=None, worker=None: "x" * 1234)),
         mock.patch.object(rc, "Housekeeping", housekeeping),
         mock.patch.object(rc.scheduler, "ResourceSampler", FakeSampler),
         mock.patch.object(rc.scheduler, "mem_total_default", return_value=16.0),
@@ -560,7 +562,7 @@ class PlainOutputTests(unittest.TestCase):
         ):
             code = rc.cli_execute(
                 rc.CampaignOptions(
-                    prefix="p", rows="A.b,C.d", models="deepseek-v4.1-flash", limit_usd=0.1, dry_run=True
+                    prefix="p", rows="A.b,C.d", profile="openrouter", limit_usd=0.1, dry_run=True
                 )
             )
         self.assertEqual(code, 0)
@@ -569,7 +571,7 @@ class PlainOutputTests(unittest.TestCase):
     def test_fake_run_plain_output_is_byte_identical(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            specs = rc.plan("fake", ["A", "B"], [rc.MODELS[0]], 1)
+            specs = rc.plan("fake", ["A", "B"], "openrouter", 1)
             codes = {specs[0]["run_id"]: 0, specs[1]["run_id"]: 75}
 
             def fake_run(cmd, **_kw):
@@ -586,7 +588,7 @@ class PlainOutputTests(unittest.TestCase):
                 contextlib.redirect_stderr(io.StringIO()),
             ):
                 code = rc._run_campaign(
-                    campaign_args("fake"), ["A", "B"], [rc.MODELS[0]], specs, [], LOCK, run_fn=fake_run
+                    campaign_args("fake"), ["A", "B"], ["gpt-6.1-sol-or"], specs, [], LOCK, run_fn=fake_run
                 )
         self.assertEqual(code, 1)  # the fake packets do not match the runs' recorded hash
         self.assertEqual(out.getvalue(), PLAIN_FAKE_RUN)
@@ -596,7 +598,7 @@ class OperatorStopTests(unittest.TestCase):
     def test_first_ctrl_c_stops_launching_and_lets_the_running_run_finish_cleanly(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            specs = rc.plan("fake", ["A", "B"], [rc.MODELS[0]], 1)
+            specs = rc.plan("fake", ["A", "B"], "openrouter", 1)
             ready = root / "ready"
             launched, controls = [], []
 
@@ -621,7 +623,7 @@ class OperatorStopTests(unittest.TestCase):
             with offline_campaign(root), contextlib.redirect_stdout(raw):
                 thread.start()
                 code = rc._run_campaign(
-                    campaign_args("fake"), ["A", "B"], [rc.MODELS[0]], specs, [], LOCK, run_fn=sleeper, console=console
+                    campaign_args("fake"), ["A", "B"], ["gpt-6.1-sol-or"], specs, [], LOCK, run_fn=sleeper, console=console
                 )
             thread.join()
             self.assertLess(time.monotonic() - started, 5)
@@ -664,14 +666,14 @@ class OperatorStopTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            specs = rc.plan("fake", ["A"], [rc.MODELS[0]], 1)
+            specs = rc.plan("fake", ["A"], "openrouter", 1)
             errors = io.StringIO()
             with (
                 offline_campaign(root, packets=interrupted),
                 contextlib.redirect_stdout(io.StringIO()),
                 contextlib.redirect_stderr(errors),
             ):
-                code = rc._run_campaign(campaign_args("fake"), ["A"], [rc.MODELS[0]], specs, [], LOCK)
+                code = rc._run_campaign(campaign_args("fake"), ["A"], ["gpt-6.1-sol-or"], specs, [], LOCK)
             self.assertEqual(code, 130)
             self.assertFalse((root / "fake-campaign").exists())
             self.assertIn("interrupted before any paid run", errors.getvalue())
@@ -708,7 +710,7 @@ class StdlibSourceTest(unittest.TestCase):
 
 class LeanUnhealthyTests(unittest.TestCase):
     def test_campaign_continues_after_a_lean_unhealthy_row_and_reports_it(self):
-        specs = rc.plan("p", ["A", "B"], ["deepseek-v4.1-flash"], 1)
+        specs = rc.plan("p", ["A", "B"], "openrouter", 1)
         codes = {specs[0]["run_id"]: 75, specs[1]["run_id"]: 0}
         ran = []
 
@@ -740,7 +742,7 @@ class LeanUnhealthyTests(unittest.TestCase):
         self.assertIn(specs[0]["run_id"], text)
 
     def test_execute_cleans_up_around_each_run(self):
-        spec = rc.plan("p", ["A"], ["deepseek-v4.1-flash"], 1)[0]
+        spec = rc.plan("p", ["A"], "openrouter", 1)[0]
         calls = []
         hk = mock.Mock()
         hk.before_run.side_effect = lambda run_id: calls.append(("before", run_id))
@@ -751,7 +753,7 @@ class LeanUnhealthyTests(unittest.TestCase):
         self.assertEqual(calls, [("before", spec["run_id"]), ("run",), ("after", spec["run_id"])])
 
     def test_provider_unreachable_runs_are_listed_for_rerun(self):
-        spec = rc.plan("p", ["A"], ["deepseek-v4.1-flash"], 1)[0]
+        spec = rc.plan("p", ["A"], "openrouter", 1)[0]
         row = rc.run_row(spec, fixture_summary(None, spent=0.03, stop="provider_unreachable"), 1, "h", "h")
         self.assertEqual(rc.provider_unreachable_rows([row]), [row])
         text = rc.render(rc.aggregate([row], {"A": "h"}))

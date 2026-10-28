@@ -99,7 +99,7 @@ def test_rpc_child_launch_uses_current_generation(tmp_path):
     (tmp_path / "run-config.json").write_text(json.dumps({"theorem": "demo"}))
     launch = pi_rpc.worker_launch(
         tmp_path, run_id="run", worker_actor_id="worker", worker_session_id="s", job_id="job",
-        activation_id="activation", anchor={"node": "n1"}, generation="g",
+        activation_id="activation", anchor={"node": "n1"}, model="deepseek-v4.1-flash", generation="g",
     )
 
     class Inspector:
@@ -178,6 +178,6 @@ def test_worker_launch_carries_the_run_limit(tmp_path):
     (tmp_path / "run-config.json").write_text(json.dumps({"theorem": "demo", "limit_usd": 0.25}))
     launch = pi_rpc.worker_launch(
         tmp_path, run_id="run", worker_actor_id="worker", worker_session_id="s", job_id="job",
-        activation_id="activation", anchor={"node": "n1"},
+        activation_id="activation", anchor={"node": "n1"}, model="deepseek-v4.1-flash",
     )
     assert launch["env"]["ARENA_LIMIT_USD"] == "0.25"

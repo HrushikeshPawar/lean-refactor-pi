@@ -11,8 +11,8 @@ from arena.cli.run import RunOptions, run
 
 class CodeModeOptionTests(unittest.TestCase):
     def test_option_is_off_by_default_and_unknown_values_are_refused(self):
-        self.assertEqual(RunOptions(model="m", theorem="t", run_id="r").code_mode, "off")
-        options = RunOptions(model="gpt-6.1-sol", theorem="Core.InitsUpdatesComm", run_id="code-mode-bad",
+        self.assertEqual(RunOptions(profile="openrouter", theorem="t", run_id="r").code_mode, "off")
+        options = RunOptions(profile="openrouter", theorem="Core.InitsUpdatesComm", run_id="code-mode-bad",
                              code_mode="everyone", dry_run=True, plain=True)
         self.assertEqual(run(options), 2)
 
@@ -28,7 +28,8 @@ class WorkerLaunchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             Path(name, "run-config.json").write_text(json.dumps({"theorem": "demo", **config}))
             return pi_rpc.worker_launch(Path(name), run_id="r", worker_actor_id="w", worker_session_id="s",
-                                        job_id="j", activation_id="a", anchor={"node": "n1"})
+                                        job_id="j", activation_id="a", anchor={"node": "n1"},
+                                        model="deepseek-v4.1-flash")
 
     def test_off_leaves_the_worker_tools_and_env_unchanged(self):
         for config in ({}, {"code_mode": "off"}, {"code_mode": "sol"}):

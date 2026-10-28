@@ -96,12 +96,17 @@ class PeakRunGuardTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.absent = Path(self.directory.name) / "absent-run"
+        # `subscription` (Sol + peak-priced DeepSeek) is the shipped profile; the others put a peak model in each role.
+        self.config = copy.deepcopy(run_cli.CONFIG)
+        self.config["profiles"]["peak-orchestrator"] = {"orchestrator": DEEPSEEK, "worker": FLASH_OR}
+        self.config["profiles"]["no-peak"] = {"orchestrator": SOL, "worker": FLASH_OR}
 
-    def run_with_clock(self, now: datetime, dry_run: bool, **flags) -> tuple[int, str]:
-        options = RunOptions(model=flags.pop("model", SOL), theorem=THEOREM, run_id="peak-guard-test", limit_usd=1.0,
+    def run_with_clock(self, now: datetime, dry_run: bool, profile: str = "subscription", **flags) -> tuple[int, str]:
+        options = RunOptions(profile=profile, theorem=THEOREM, run_id="peak-guard-test", limit_usd=1.0,
                              dry_run=dry_run, plain=True, **flags)
         err = io.StringIO()
         with (patch.object(run_cli, "_now", return_value=now), patch.object(run_cli, "run_dir", return_value=self.absent),
+              patch.object(run_cli, "CONFIG", self.config), patch.object(run_cli, "PROFILES", tuple(self.config["profiles"])),
               contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO())):
             code = run_cli.run(options)
         return code, err.getvalue()
@@ -115,16 +120,15 @@ class PeakRunGuardTests(unittest.TestCase):
         self.assertFalse(self.absent.exists())
 
     def test_the_orchestrator_is_named_when_it_is_the_peak_model(self):
-        code, err = self.run_with_clock(MON_PEAK, dry_run=False, model=DEEPSEEK, worker_model=FLASH_OR)
+        code, err = self.run_with_clock(MON_PEAK, dry_run=False, profile="peak-orchestrator")
         self.assertEqual(code, 2)
         self.assertIn(f"{DEEPSEEK} (orchestrator, 2x)", err)
         self.assertNotIn("worker", err)
 
-    def test_a_resumed_run_is_judged_by_its_own_worker_model(self):
+    def test_a_resumed_run_is_judged_by_the_models_it_recorded(self):
         self.absent.mkdir()
-        (self.absent / "run-config.json").write_text(json.dumps({"worker_model": DEEPSEEK}))
-        options = dict(model=FLASH_OR, resume_run=True)
-        code, err = self.run_with_clock(MON_PEAK, dry_run=False, **options)
+        (self.absent / "run-config.json").write_text(json.dumps({"model": SOL, "worker_model": DEEPSEEK}))
+        code, err = self.run_with_clock(MON_PEAK, dry_run=False, profile="no-peak", resume_run=True)
         self.assertEqual(code, 2)
         self.assertIn(f"{DEEPSEEK} (worker, 2x)", err)
 
@@ -145,7 +149,7 @@ class PeakRunGuardTests(unittest.TestCase):
         self.assertIn("rerun with --allow-peak to run anyway", err)
 
     def test_models_without_a_peak_block_never_trigger(self):
-        code, err = self.run_with_clock(MON_PEAK, dry_run=True, model=FLASH_OR, worker_model=FLASH_OR)
+        code, err = self.run_with_clock(MON_PEAK, dry_run=True, profile="no-peak")
         self.assertEqual(code, 0)
         self.assertNotIn("peak", err)
 

@@ -6,7 +6,6 @@ import json
 from codecs import getincrementaldecoder
 from pathlib import Path
 
-WORKER_MODEL = "deepseek-v4.1-flash"
 WORKER_TOOLS = ("compile", "goal", "search", "read", "scratch", "card", "ideas")
 CARDS_TOOL = "patterns"  # added to the worker tools only in a run started with --cards
 CODE_TOOL = "run"  # added to the worker tools only in a run started with --code-mode workers or all
@@ -72,7 +71,7 @@ def worker_launch(
     job_id: str,
     activation_id: str,
     anchor: dict,
-    model: str = WORKER_MODEL,
+    model: str,
     generation: str | None = None,
     island: bool = False,
 ) -> dict:

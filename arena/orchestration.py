@@ -21,10 +21,9 @@ from pathlib import Path
 
 from arena import run_control, text
 from arena.campaign import _append, events
-from arena.models import _SESSION_CONCURRENCY
+from arena.models import WORKER_SLOTS
 from arena.pi_rpc import (
     CARDS_TOOL,
-    WORKER_MODEL,
     WORKER_TOOLS,
     FrameReader,
     cancel_lines,
@@ -34,7 +33,7 @@ from arena.pi_rpc import (
 )
 from arena.run_control import OperationRejected
 
-_MODEL_SLOTS = _SESSION_CONCURRENCY[WORKER_MODEL]
+_MODEL_SLOTS = WORKER_SLOTS
 
 
 def _run_config(directory: Path) -> dict:
@@ -45,8 +44,8 @@ def _run_config(directory: Path) -> dict:
 
 
 def worker_model(directory: Path) -> str:
-    """The run's worker model: its run config, else the default every normal run uses."""
-    return _run_config(directory).get("worker_model") or WORKER_MODEL
+    """The run's worker model, from its run config."""
+    return _run_config(directory)["worker_model"]
 
 
 def is_cards(directory: Path) -> bool:

@@ -4,12 +4,12 @@ import json
 import re
 import unittest
 
-from tests.pi_support import PI_AVAILABLE, FakeRun
+from tests.pi_support import PI_AVAILABLE, FakeRun, usd_output_tokens
 from tests.slow import slow
 from tests.test_runner import FIXTURE, cheap_tool, offered_tools
 
-# Output tokens that cross the $0.1 test cap at $0.60/M, so the run ends after the snippet.
-OVER_LIMIT = 200_000
+# Output tokens that cross the $0.1 test cap on the profile orchestrator, so the run ends after the snippet.
+OVER_LIMIT = usd_output_tokens(0.12)
 
 
 def snippet() -> str:

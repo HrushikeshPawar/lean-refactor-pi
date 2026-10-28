@@ -271,8 +271,8 @@ class PacketTests(unittest.TestCase):
         cached, measured = _fixture("ski")
         with patch.object(context, "cached_context", return_value=cached), \
                 patch.object(context, "reference_profile", return_value=measured):
-            first = context.render_packet(ROWS["ski"], cache_only=True, model="gpt-6.1-sol")
-            second = context.render_packet(ROWS["ski"], cache_only=True, model="gpt-6.1-sol")
+            first = context.render_packet(ROWS["ski"], cache_only=True, model="gpt-6.1-sol", worker="deepseek-v4.1-flash")
+            second = context.render_packet(ROWS["ski"], cache_only=True, model="gpt-6.1-sol", worker="deepseek-v4.1-flash")
         self.assertEqual(first, second)
         self.assertNotIn("Plan v", first)
         self.assertNotIn("save a plan", first)

@@ -8,7 +8,7 @@ import json
 import re
 import unittest
 
-from tests.pi_support import PI_AVAILABLE, FakeRun, message_text
+from tests.pi_support import PI_AVAILABLE, FakeRun, message_text, same_usd
 from tests.slow import slow
 from tests.test_runner import FIXTURE, SPEND_90_PCT, START_TOOLS, STOP_TEXT, cheap_tool, offered_tools
 
@@ -71,7 +71,7 @@ class GoldenSessionTests(unittest.TestCase):
         # background (not the closing drain) can land in that window. The fake answers faster than Lean checks.
         cls.turns = turns
         # The text-only turn continues the run; a final read crosses the limit and ends it.
-        closing = [{"text": "done", "delay_ms": FINISH_THINKING_MS}, cheap_tool("read", {"view": "map"}, output=20_000)]
+        closing = [{"text": "done", "delay_ms": FINISH_THINKING_MS}, cheap_tool("read", {"view": "map"}, output=same_usd(20_000))]
         cls.run_ = FakeRun([*steps, *closing], session=True, timeout=1800)
         try:
             cls.run_.run(guard=False)  # every guard condition is asserted below, each on its own

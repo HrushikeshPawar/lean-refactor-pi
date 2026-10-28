@@ -113,3 +113,46 @@ class ProviderTests(unittest.TestCase):
     def test_no_installed_pi_means_no_price_check(self):
         with tempfile.TemporaryDirectory() as temporary:
             self.assertEqual(models.catalog_price_problems(GOOD, Path(temporary)), [])
+
+
+class ProfileTests(unittest.TestCase):
+    def test_each_profile_resolves_to_its_two_models_with_prices(self):
+        expected = {
+            "subscription": ("gpt-6.1-sol", "deepseek-v4.1-flash"),
+            "openrouter": ("gpt-6.1-sol-or", "deepseek-v4.1-flash-or"),
+        }
+        self.assertEqual(models.profile_names(), tuple(expected))
+        for name, pair in expected.items():
+            with self.subTest(profile=name):
+                self.assertEqual(models.profile_models(name), pair)
+                for model in pair:
+                    price = GOOD["models"][model]["price"]
+                    self.assertEqual(set(price), set(models.PRICE_KEYS))
+        sol = GOOD["models"]["gpt-6.1-sol-or"]
+        self.assertEqual((sol["provider"], sol["id"]), ("openrouter-pin", "openai/gpt-6.1-sol"))
+        self.assertEqual({key: sol["price"][key] for key in ("input", "output", "cache_read")}, {"input": 2.0, "output": 10.0, "cache_read": 0.1})
+        self.assertEqual(sol["compat"], {"open_router_routing": {"only": ["openai"]}})
+        self.assertEqual(models.pi_model("gpt-6.1-sol-or"), "openrouter-pin/openai/gpt-6.1-sol")
+
+    def test_a_config_without_profiles_fails_load_with_a_clear_message(self):
+        config = copy.deepcopy(GOOD)
+        del config["profiles"]
+        with self.assertRaisesRegex(models.ModelConfigError, "missing profiles"):
+            models.validate(config)
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "models.yaml"
+            path.write_text("\n".join(line for line in models.PATH.read_text().splitlines() if "profiles" not in line and "orchestrator" not in line))
+            with self.assertRaisesRegex(models.ModelConfigError, "missing profiles"):
+                models.load.__wrapped__(path)
+
+    def test_a_profile_needs_exactly_orchestrator_and_worker_naming_existing_models(self):
+        for bad in (
+            {"orchestrator": "gpt-6.1-sol"},
+            {"orchestrator": "gpt-6.1-sol", "worker": "deepseek-v4.1-flash", "extra": "gpt-6.1-sol"},
+            {"orchestrator": "gpt-6.1-sol", "worker": "no-such-model"},
+            "gpt-6.1-sol",
+        ):
+            config = copy.deepcopy(GOOD)
+            config["profiles"]["subscription"] = bad
+            with self.subTest(profile=bad), self.assertRaises(models.ModelConfigError):
+                models.validate(config)

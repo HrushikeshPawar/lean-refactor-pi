@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from arena import lean_session
+from arena import lean_session, models
 from arena.campaign import run_dir
 from arena.engine import ROOT
 
@@ -24,6 +24,23 @@ COMPACTION_ENTRY = (
     "models.load()['models'][o.pop('model')]['compaction'].update(o); main()"
 )
 PI_AVAILABLE = shutil.which("pi") is not None and (ROOT / "workspaces/strata-v4.29.1").is_dir()
+
+
+# Fake runs use this profile: neither of its models has a peak window, so the clock never matters to them.
+PROFILE = "openrouter"
+ORCHESTRATOR, WORKER = models.profile_models(PROFILE)
+# The prices the scripted token counts in these tests were first written for (DeepSeek, $0.15 in / $0.60 out per M).
+REFERENCE = models.load()["models"]["deepseek-v4.1-flash-or"]["price"]
+
+
+def same_usd(tokens: int, kind: str = "output") -> int:
+    """Tokens of `kind` on the profile's orchestrator that cost what `tokens` cost at the reference price."""
+    return max(1, round(tokens * REFERENCE[kind] / models.load()["models"][ORCHESTRATOR]["price"][kind]))
+
+
+def usd_output_tokens(usd: float) -> int:
+    """Output tokens of the profile's orchestrator that cost `usd`."""
+    return round(usd / models.load()["models"][ORCHESTRATOR]["price"]["output"] * 1e6)
 
 
 # Live Langfuse checks need the patched plugin, ~/.pi/agent/langfuse.json and a running server.
@@ -41,7 +58,7 @@ class FakeRun:
         env: dict | None = None,
         run_id: str | None = None,
         timeout: int = 240,
-        model: str = "deepseek-v4.1-flash-or",  # same prices, no peak window: the provider is fake, so the clock must not matter
+        profile: str = PROFILE,
         langfuse: bool = False,
         session: bool = False,
         theorem: str = NAME,
@@ -62,10 +79,8 @@ class FakeRun:
             sys.executable,
             *entry,
             "run",
-            "--model",
-            model,
-            "--worker-model",
-            model,
+            "--profile",
+            profile,
             "--theorem",
             theorem,
             "--run-id",
@@ -84,7 +99,7 @@ class FakeRun:
             "OPENROUTER_API_KEY": "offline-test",
             "ARENA_FAKE_SCRIPT": str(self.script),
             "ARENA_FAKE_LOG": str(self.log),
-            **({} if compaction is None else {"ARENA_TEST_COMPACTION": json.dumps({"model": model, **compaction})}),
+            **({} if compaction is None else {"ARENA_TEST_COMPACTION": json.dumps({"model": models.profile_models(profile)[0], **compaction})}),
             **(env or {}),
         }
         # A session run gets a Lean service of its own, stopped by cleanup(): the shared one would linger after

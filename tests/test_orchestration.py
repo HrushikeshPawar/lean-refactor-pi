@@ -30,7 +30,7 @@ def setUpModule():
 
 
 def _seed_parent(directory: Path) -> None:
-    (directory / "run-config.json").write_text(json.dumps({"theorem": "demo", "model": "gpt-6-sol"}))
+    (directory / "run-config.json").write_text(json.dumps({"theorem": "demo", "model": "gpt-6.1-sol", "worker_model": "deepseek-v4.1-flash"}))
     (directory / "proofs").mkdir(parents=True)
     (directory / "proofs" / "parent.lean").write_text(_PROOF)
     (directory / "ledger.jsonl").write_text(
