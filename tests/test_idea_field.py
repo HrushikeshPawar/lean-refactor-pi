@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from arena import campaign, orchestration, text, tools
+from arena import campaign, orchestration, tools
 from tests import test_orchestration
 from tests.test_orchestration import _run_dir, _seed_parent
 from tests.test_tools_compile import CascadeCase
@@ -22,12 +22,11 @@ class CompileIdeaTests(CascadeCase):
         self.assertEqual(len(_rows(self.directory, "candidate", idea="I9")), 1)
         self.assertEqual(len(_rows(self.directory, "probe", idea="two lines")), 1)
 
-    def test_idea_is_cut_and_a_splice_carries_it(self):
+    def test_idea_is_kept_whole_and_a_splice_carries_it(self):
         tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  ring\n  exact foo"]})
         done = tools.compile_tool("T", "logic", {"steps": "s1", "text": "simp only", "idea": "x" * 200})
         self.assertTrue(done["ok"])
-        cap = text.numbers()["idea_label_chars"]
-        self.assertEqual(len(_rows(self.directory, "candidate", idea="x" * cap)), 1)
+        self.assertEqual(len(_rows(self.directory, "candidate", idea="x" * 200)), 1)
 
     def test_omitted_idea_leaves_no_field_and_is_not_rejected(self):
         result = tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  ring"]})

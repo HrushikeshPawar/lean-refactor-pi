@@ -456,7 +456,7 @@ _NEW = re.compile(r"new\s*:\s*", re.I)
 
 
 def _clean(value) -> str:
-    return " ".join(str(value or "").split())[: text.numbers()["idea_label_chars"]]
+    return " ".join(str(value or "").split())
 
 
 def _measure(role: str) -> str:

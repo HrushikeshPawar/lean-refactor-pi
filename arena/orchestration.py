@@ -1246,7 +1246,7 @@ def delegate(
         return _reject(operation_id, "identity", hint="replies/delegate.identity")
     if objective is not None and (job_id or scope != "island" or objective not in _OBJECTIVES):
         return _reject(operation_id, "objective", hint="replies/delegate.objective")
-    idea = " ".join(idea.split())[: text.numbers()["idea_label_chars"]] if isinstance(idea, str) else ""
+    idea = " ".join(idea.split()) if isinstance(idea, str) else ""
     if job_id:
         return _follow_up(
             directory,

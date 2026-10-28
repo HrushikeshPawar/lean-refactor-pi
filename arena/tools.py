@@ -815,7 +815,8 @@ def _idea_field(value: object, limit_key: str = "idea_field_chars") -> str:
 
 def _idea_label(request: object) -> str:
     """The call's `idea`: an existing id or a new label, accepted as given (never checked against the board)."""
-    return _idea_field(request.get("idea"), "idea_label_chars") if isinstance(request, dict) else ""
+    idea = request.get("idea") if isinstance(request, dict) else None
+    return " ".join(idea.split()) if isinstance(idea, str) else ""
 
 
 @_ledgered("compile")
