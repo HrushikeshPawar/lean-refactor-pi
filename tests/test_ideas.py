@@ -82,17 +82,17 @@ class RowTests(CascadeCase):
 
 
 class PushTests(unittest.TestCase):
-    def test_a_row_reaches_an_island_once_and_at_most_three_lines_come_per_turn(self):
+    def test_a_row_reaches_trim_once_and_at_most_three_lines_come_per_turn(self):
         rows = [row(n, job="job2", role="family") for n in range(1, 6)]
         state: dict = {}
-        first = ideas.push(rows, "tokens", "job1", state)
+        first = ideas.push(rows, "trim", "job1", state)
         self.assertEqual(len(first), text.numbers()["idea_push_lines"])
         self.assertTrue(first[-1].startswith("+3 more"))
-        second = ideas.push(rows, "tokens", "job1", state)
+        second = ideas.push(rows, "trim", "job1", state)
         self.assertEqual(len(second), 3)
         self.assertTrue(all("use simp only" in line for line in second))
-        self.assertEqual(ideas.push(rows, "tokens", "job1", state), [])
-        later = ideas.push([*rows, row(6, job="job2", role="family")], "tokens", "job1", state)
+        self.assertEqual(ideas.push(rows, "trim", "job1", state), [])
+        later = ideas.push([*rows, row(6, job="job2", role="family")], "trim", "job1", state)
         self.assertEqual(len(later), 1)
         self.assertIn("use simp only 6", later[0])
 
@@ -100,7 +100,7 @@ class PushTests(unittest.TestCase):
         rows = [row(1, job="job2", move="apply on n31 and n7", sig="x"), row(2, job="job3", sig="x"),
                 row(3, job="job1", sig="own"), row(4, job="job2", d_tokens=-1, step_hb=-5, sig="small"),
                 row(5, job="job2", move="", change=None, sig="empty")]
-        lines = ideas.push(rows, "tokens", "job1", {})
+        lines = ideas.push(rows, "trim", "job1", {})
         self.assertEqual(len(lines), 1)
         self.assertNotRegex(lines[0], r"\bn\d+\b")
         self.assertIn("applies when the goal is a sum", lines[0])
@@ -110,16 +110,17 @@ class PushTests(unittest.TestCase):
         rows = [row(1, new_best=True, best_ts=10.0), row(2, new_best=True, best_ts=20.0, job="job2")]
         state: dict = {"cursor": 0, "since": 5.0}
         lines = ideas.push(rows, "trim", "job4", state)
-        self.assertEqual(len(lines), 1)
-        self.assertIn("New best n2", lines[0])
+        self.assertEqual([line for line in lines if line.startswith("New best")], [
+            next(line for line in lines if line.startswith("New best n2"))])
         self.assertEqual(state["last"]["superseded"], ["b:1"])
         self.assertEqual(ideas.push(rows, "trim", "job4", state), [])
-        self.assertEqual(ideas.push(rows, "merge", "job5", {}), [])  # first sight: its packet names the best
+        # A new actor's packet already names the run best, so the old bests stay unsaid.
+        self.assertFalse(any(line.startswith("New best") for line in ideas.push(rows, "merge", "job5", {})))
 
-    def test_dead_ends_reach_everyone_once_even_the_actor_that_failed(self):
+    def test_dead_ends_reach_trim_and_merge_once_even_the_actor_that_failed(self):
         failed = [row(n, sig="dead", win=False, closed=False, status="dead", outcome="unsolved goals", job="job1",
                       dead_trigger=n == 3) for n in range(1, 4)]
-        for role in ("trim", "tokens", "proof"):
+        for role in ("trim", "merge"):
             state: dict = {}
             lines = ideas.push(failed, role, "job1", state)
             self.assertEqual(len(lines), 1)
@@ -130,9 +131,9 @@ class PushTests(unittest.TestCase):
     def test_a_closed_row_waits_for_its_full_check_before_the_cursor_passes_it(self):
         pending = row(1, job="job2", settled=False, status="pending", win=False)
         state: dict = {}
-        self.assertEqual(ideas.push([pending], "tokens", "job1", state), [])
+        self.assertEqual(ideas.push([pending], "trim", "job1", state), [])
         self.assertEqual(state["cursor"], 0)
-        self.assertEqual(len(ideas.push([{**pending, "settled": True, "win": True, "status": "win"}], "tokens", "job1", state)), 1)
+        self.assertEqual(len(ideas.push([{**pending, "settled": True, "win": True, "status": "win"}], "trim", "job1", state)), 1)
 
 
 class StallTests(unittest.TestCase):
@@ -148,7 +149,8 @@ class StallTests(unittest.TestCase):
     def test_five_attempts_on_one_step_push_one_line_naming_the_next_costliest_steps_once_per_streak(self):
         limit = text.numbers()["stall_same_step"]
         state: dict = {}
-        self.assertEqual(ideas.push(self.streak(limit - 1), "heartbeats", "job1", state, self.costs), [])
+        self.assertEqual(ideas.push(self.streak(limit - 1), "heartbeats", "job1", state, self.costs),
+                         ["Structures tried: none"])
         rows = self.streak(limit)
         lines = ideas.push(rows, "heartbeats", "job1", state, self.costs)
         self.assertEqual(len(lines), 1)
@@ -165,8 +167,8 @@ class StallTests(unittest.TestCase):
         limit = text.numbers()["stall_same_step"]
         mixed = self.streak(limit)
         mixed[2]["pstep"] = "s4"
-        self.assertEqual(ideas.push(mixed, "tokens", "job1", {}, self.costs), [])
-        self.assertEqual(ideas.push(self.streak(limit), "tokens", "job2", {}, self.costs), [])
+        self.assertEqual(ideas.push(mixed, "proof", "job1", {}, self.costs), [])
+        self.assertEqual(ideas.push(self.streak(limit), "proof", "job2", {}, self.costs), [])
         busy = [*self.streak(limit), *(row(40 + n, job="job2", new_best=True, best_ts=float(n), sig=None) for n in range(3)),
                 *(row(50 + n, job="job3", sig=f"w{n}", step_hb=-300, d_hb=-300) for n in range(4))]
         lines = ideas.push(busy, "tokens", "job1", {"cursor": 0, "since": 0.0}, self.costs)

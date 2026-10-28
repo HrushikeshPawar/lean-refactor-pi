@@ -9,9 +9,11 @@ run best), win (better than its parent on the actor's objective), failed, or dea
 
 Every delegation and every message to a running job is a hypothesis (H1, H2, ...; the task and the optional `expect`),
 and each row links to the hypothesis its job held when the row was saved. Actors read the log three ways, all
-delta-only per actor: `push` (lines in the per-turn context), `digest` (the orchestrator's one line per hypothesis whose
-measurements changed, its dead ends and job status, and the untried costly steps) and the `ideas` tool (`query`, or
-the `board` of the run best's steps when called with nothing). Wording lives in agent-text/replies/ideas.yaml.
+delta-only per actor: `push` (trim and merge hear new bests, other actors' wins and dead ends; the token, heartbeat and
+family islands hear which structures were already tried; a job stalled on one step hears that once), `digest` (the
+orchestrator's one line per hypothesis whose measurements changed, a silent hypothesis, each structure's best, a line
+when the best has no structure challenger, its dead ends and job status, and the untried costly steps) and the `ideas`
+tool (`query`, or the `board` of the run best's steps when called with nothing). Wording lives in agent-text/replies/ideas.yaml.
 """
 
 from __future__ import annotations
@@ -512,8 +514,8 @@ def _advance_cursor(rows: list[dict], withheld: set[int]) -> int:
 def push(rows: list[dict], role: str, job: str | None, state: dict, costs=None) -> list[str]:
     """Lines for one actor's next turn, and its cursor moved past them (`state` is the actor's delivery bucket entry).
 
-    Trim and merge get the row behind each new run best; islands get other actors' significant wins as technique
-    lines; everyone, the authors of the failures included, gets dead ends. A worker whose last attempts all changed one
+    Trim and merge get each new run best, other actors' significant wins as technique lines, and dead ends. Token,
+    heartbeat and family islands get the structure labels already tried. A worker whose last attempts all changed one
     step without a gain gets one stall line per streak (see stall; `costs(proof_id)` prices the base node's steps).
     A change reaches an actor once."""
     first = "cursor" not in state
@@ -530,15 +532,27 @@ def push(rows: list[dict], role: str, job: str | None, state: dict, costs=None) 
         if number <= cursor or row["harness"] or not row["settled"] or row["sig"] is None:
             continue
         sig = row["sig"]
+        if role not in ("trim", "merge"):
+            continue
         if row["dead_trigger"] and f"d:{sig}" not in sent:
             group = [other for other in rows if other["sig"] == sig and other["status"] in ("failed", "dead")]
             items.append((1, len(group), f"d:{sig}", dead_line(rows, sig), number))
-        elif role in ("tokens", "heartbeats", "family") and row["job"] != job and row["status"] in ("win", "kept") \
+        elif row["job"] != job and row["status"] in ("win", "kept") \
                 and row["closed"] and _significant(row) and (_bare(row["move"]) or row["change"]) \
                 and f"t:{sig}" not in sent \
                 and not any(other["sig"] == sig and other["status"] == "dead" for other in rows):
-            objective = role if role in ("tokens", "heartbeats") else None
-            items.append((2, _gain(row, objective), f"t:{sig}", technique_line(row), number))
+            items.append((2, _gain(row), f"t:{sig}", technique_line(row), number))
+    if role in ("tokens", "heartbeats", "family"):
+        labels: list[str] = []
+        seen_labels: set[str] = set()
+        for row in rows:
+            label = row.get("move") or ""
+            if row.get("kind") == "structure" and label and label not in seen_labels:
+                seen_labels.add(label)
+                labels.append(label)
+        key = "g:" + "\n".join(labels)
+        if key not in sent:
+            items.append((3, len(labels), key, _render("structures_tried", labels=", ".join(labels) if labels else "none"), None))
     found = stall(rows, job) if job else None
     if found and found["key"] not in sent:
         items.append((-1, found["count"], found["key"], stall_line(found, costs), None))

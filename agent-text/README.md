@@ -236,7 +236,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/sections.titles.worker` | 1 | Initial theorem packet | once per run |
 | `packet/sections.titles.worker_goals` | 6 | Initial theorem packet | once per run |
 | `packet/task` | 10 | Initial theorem packet | once per run |
-| `packet/team` | 937 | Initial theorem packet | once per run |
+| `packet/team` | 970 | Initial theorem packet | once per run |
 | `packet/team-cost` | 10 | Initial theorem packet | once per run |
 | `packet/trim` | 82 | Initial theorem packet | once per run |
 | `packet/worker` | 221 | Initial theorem packet | once per run |
@@ -338,6 +338,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/ideas.status_win` | 1 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.structure` | 6 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.structure_gap` | 12 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.structures_tried` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.technique_head` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.verdict_confirmed` | 1 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.verdict_open` | 1 | Tool replies | when the matching tool result occurs |
