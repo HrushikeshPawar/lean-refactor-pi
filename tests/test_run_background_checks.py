@@ -64,37 +64,6 @@ class BackgroundCheckTests(unittest.TestCase):
             self.assertFalse(thread.is_alive())
             self.assertFalse(run_module._BACKGROUND["failed"].is_set())
 
-    def test_unavailable_cold_fallback_trips_even_when_reference_compile_passes(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            directory = Path(tmp)
-            (directory / lean_health.HEALTH_FILE).write_text(
-                json.dumps({"versions": {"v1": {"checked": True}}, "pending": ["v2"]})
-            )
-            run_module._BACKGROUND["stop"].clear()
-            run_module._BACKGROUND["failed"].clear()
-            with (
-                mock.patch.object(lean_health, "gate_versions", return_value=[("v1", "c1"), ("v2", "c2")]),
-                mock.patch("arena.engine.problem", return_value={"name": "T"}),
-            ):
-                thread = run_module.start_background_checks(
-                    "T",
-                    directory,
-                    {"pending": ["v2"]},
-                    lambda *_args, **_kwargs: {
-                        "seconds": 1,
-                        "passed": True,
-                        "path": "cold-fallback",
-                        "detail": "worker unavailable",
-                    },
-                )
-                assert thread is not None
-                thread.join(2)
-            self.assertFalse(thread.is_alive())
-            self.assertTrue(run_module._BACKGROUND["failed"].is_set())
-            marker = lean_health.tripped(directory)
-            assert marker is not None
-            self.assertEqual(marker["source"], "reference_check")
-
     def test_watcher_stops_once_with_the_marker_details(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)

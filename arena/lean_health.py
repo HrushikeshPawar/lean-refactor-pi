@@ -30,13 +30,10 @@ MAX_USE = 0.5  # a warm reference check may use at most this share of the limit
 BREAKER_LIMIT = 5
 TIMEOUT_ENV = "ARENA_LEAN_TIMEOUT"
 GATE_ENV = "ARENA_LEAN_GATE"  # "0" turns the gate off (offline tests with a fake Lean)
-# A worker refused for memory is a wait, not a Lean fault: the gate retries until ROOM_WAIT_S, and a background check
-# that fell back to the cold path for memory is retried ROOM_RETRIES times, ROOM_RETRY_S apart, before it trips.
+# A worker refused for memory is a wait, not a Lean fault: the gate retries until ROOM_WAIT_S.
 MEMORY_REFUSALS = ("no room for a Lean worker", "no memory to load a Lean worker")
 ROOM_WAIT_S = 600
 ROOM_POLL_S = 15
-ROOM_RETRIES = 3
-ROOM_RETRY_S = 60
 
 
 def memory_refused(*texts: object) -> bool:
@@ -266,14 +263,8 @@ def check_others(
     cancelled=lambda: False,
     log=print,
     now_fn=time.time,
-    sleep_fn=time.sleep,
-    retries: int = ROOM_RETRIES,
-    retry_s: float = ROOM_RETRY_S,
 ) -> list[dict]:
-    """Run pending cross-version reference checks serially and trip on the first failure.
-
-    A check that ran on the cold path because no worker had memory is retried (`retries` times, `retry_s` apart)
-    before it counts: memory is a wait, and a passing cold check says nothing bad about the toolchain."""
+    """Run pending cross-version reference checks serially and trip on the first failure."""
     report = read_health(directory)
     if report is None:
         return []
@@ -291,14 +282,7 @@ def check_others(
         entry = report.get("versions", {}).get(version, {})
         if entry.get("checked"):
             continue
-        for attempt in range(retries + 1):
-            check = check_fn(row, version, commit, lane="background")
-            starved = check.get("path") == "cold-fallback" and memory_refused(check.get("reason", ""))
-            if not starved or attempt == retries or cancelled():
-                break
-            _say(log, f"reference {version}: no memory for a warm worker; retry {attempt + 1} in {retry_s:.0f} s")
-            sleep_fn(retry_s)
-        cold = check.get("path") == "cold-fallback"
+        check = check_fn(row, version, commit, lane="background")
         entry.update(
             checked=True,
             check_seconds=check["seconds"],
@@ -311,14 +295,9 @@ def check_others(
         report["pending"] = [pending for pending in report.get("pending", []) if pending != version]
         _write_health(directory, report)
         completed.append({"version": version, **entry})
-        if not entry["passed"] or cold:
-            outcome = "timed out" if entry["timed_out"] else ("passed" if entry["passed"] else "failed")
-            detail = (
-                f"cold path ({check.get('reason') or 'no warm worker'}); reference {outcome} in {entry['check_seconds']:.0f} s"
-                if cold
-                else entry["detail"] or outcome
-            )
-            trip_unhealthy(directory, version, detail, now_fn=now_fn)
+        if not entry["passed"]:
+            outcome = "timed out" if entry["timed_out"] else "failed"
+            trip_unhealthy(directory, version, entry["detail"] or outcome, now_fn=now_fn)
             break
         _say(log, f"reference {version}: {entry['check_seconds']:.0f} s passed")
     return completed

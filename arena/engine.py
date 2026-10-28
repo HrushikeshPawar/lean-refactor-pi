@@ -124,7 +124,7 @@ def workspace(row: dict, version: str, commit: str) -> Path:
 
 def lease_projects(row: dict) -> tuple[str, list[str]]:
     """The workspaces a run of `row` leases on the Lean service: the measuring toolchain's, then every other
-    provisioned one. An unprovisioned toolchain is left out; calls on it compile cold."""
+    provisioned one. An unprovisioned toolchain is left out; calls on it are inconclusive."""
     primary_version = measure_version(row)
     others = []
     for version, commit in versions(row):
@@ -544,41 +544,37 @@ def reorder_lean_path(lean_path: str, project: Path) -> str:
 
 
 @lru_cache(maxsize=16)
-def _lean_command(project: str) -> tuple[str, dict[str, str]] | None:
-    """(lean binary, environment) for compiling directly in `project`, or None to use `lake env lean`."""
+def _lean_command(project: str) -> tuple[str, dict[str, str]]:
+    """(lean binary, environment) for compiling directly in `project`; raises when the binary cannot be found."""
     try:
         done = subprocess.run(["lake", "env", "env", "-0"], cwd=project, capture_output=True, timeout=120)
         if done.returncode != 0:
-            return None
+            raise RuntimeError(f"`lake env` failed in {project}")  # not-model-facing
         env = dict(item.split("=", 1) for item in done.stdout.decode(errors="replace").split("\0") if "=" in item)
         lean_path = env.get("LEAN_PATH")
         if not lean_path:
-            return None
+            raise RuntimeError(f"`lake env` gave no LEAN_PATH in {project}")  # not-model-facing
         env["LEAN_PATH"] = reorder_lean_path(lean_path, Path(project))
         binary = env.get("LEAN") or ""
         if not binary and env.get("LEAN_SYSROOT"):
             binary = str(Path(env["LEAN_SYSROOT"]) / "bin" / "lean")
         binary = binary or shutil.which("lean", path=env.get("PATH")) or ""
         if not binary or not os.access(binary, os.X_OK):
-            return None
+            raise RuntimeError(f"Lean binary not found or not executable for {project}")  # not-model-facing
         return binary, env
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return None
+    except (OSError, subprocess.SubprocessError, ValueError) as error:
+        raise RuntimeError(f"cannot locate the Lean binary for {project}: {error}") from error  # not-model-facing
 
 
 def _run_cold(row: dict, project: Path, text: str, timeout: int) -> tuple[int, str] | None:
     scratch = RUNS_ROOT / "evaluations"
     scratch.mkdir(parents=True, exist_ok=True)
-    direct = _lean_command(str(project))
+    binary, lean_env = _lean_command(str(project))
     with tempfile.TemporaryDirectory(prefix="arena-", dir=scratch) as directory:
         candidate = Path(directory) / Path(source_path(row)).name
         candidate.write_text(text, encoding="utf-8")
-        # Own process group: on timeout the `lean` that `lake env` started must die too, or it keeps
-        # running orphaned and competes with every later compile.
-        if direct is not None:
-            command, env = [direct[0], str(candidate)], {**os.environ, **direct[1]}
-        else:
-            command, env = ["lake", "env", "lean", str(candidate)], None
+        # Own process group: on timeout the `lean` must die too, or it keeps running orphaned.
+        command, env = [binary, str(candidate)], {**os.environ, **lean_env}
         proc = subprocess.Popen(
             command,
             cwd=project,
@@ -623,8 +619,8 @@ def run_lean(
     An omitted `request_class` is "opportunistic".
 
     With a per-run Lean session configured, only the changed part of the file is
-    re-elaborated by the session's server. If the session cannot answer, the file is
-    compiled cold. `last_lean_run()` says which path ran. `prefix_end` is where the target
+    re-elaborated by the session's server. If the session cannot answer, the check is
+    inconclusive. `last_lean_run()` says which path ran. `prefix_end` is where the target
     declaration starts: the text before it is pinned, and a session whose prefix differs is stale;
     it is also the header a fresh session worker loads before the timeout starts counting.
     `lane` is "model" (the default) or "background" (extraction, cold verification): background work has
@@ -657,7 +653,7 @@ def run_lean(
         # queue for a worker + header open + the check (+ a restore after a timeout) + slack
         queue = lean_session.MODEL_QUEUE_TIMEOUT if lane == "model" else timeout + lean_session.OPEN_TIMEOUT
         wait = queue + lean_session.OPEN_TIMEOUT + 2 * timeout + 60
-        reply = lean_session.request(payload, wait) or {}
+        reply = lean_session.request(payload, wait)
         if reply.get("ok"):
             _LAST.info = {
                 "path": "session",
@@ -686,10 +682,8 @@ def run_lean(
         if reply.get("admission") or reply.get("outcome") == "inconclusive":
             _LAST.info = {"path": "denied", "reason": reason, "seconds": round(time.monotonic() - started, 2)}
             raise LeanInconclusive(str(reply.get("cause") or "worker"), str(reply.get("admission") or "denied"), reason)
-        if request_class in ("ds_experiment", "opportunistic"):
-            _LAST.info = {"path": "denied", "reason": reason, "seconds": round(time.monotonic() - started, 2)}
-            raise LeanInconclusive("worker", "denied", reason)
-        info = {"path": "cold-fallback", "reason": reason}
+        _LAST.info = {"path": "denied", "reason": reason, "seconds": round(time.monotonic() - started, 2)}
+        raise LeanInconclusive("worker", "denied", reason)
     _cold_admission(request_class)
     done = _run_cold(row, project, text, timeout)
     _LAST.info = {**info, "seconds": round(time.monotonic() - started, 2)}
@@ -725,7 +719,7 @@ def warm_session(
 def lean_goals(
     row: dict, project: Path, text: str, prefix_end: int, line: int, column: int, timeout: int | None = None
 ) -> dict | None:
-    """Ask the configured LSP session for goals at a code-point position; no cold fallback."""
+    """Ask the configured LSP session for goals at a code-point position; no cold compile."""
     from arena import lean_session
 
     if not lean_session.configured():
@@ -749,7 +743,7 @@ def lean_goals(
 def lean_try(
     row: dict, project: Path, text: str, prefix_end: int, hole: dict, snippets: list[str], timeout: int | None = None
 ) -> dict | None:
-    """Run snippets at a hole on the configured LSP session; no cold fallback."""
+    """Run snippets at a hole on the configured LSP session; no cold compile."""
     from arena import lean_session
 
     if not lean_session.configured():

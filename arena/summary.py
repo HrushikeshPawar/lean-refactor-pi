@@ -629,7 +629,7 @@ def lean_stats(ledger: list[dict], directory: Path | None = None, stop_reason: s
             checks += 1
             timeouts += str(entry.get("error") or "").startswith("Lean timed out")
             warm_kept += bool(lean.get("warm_kept"))
-            cold += lean.get("path") in ("cold", "cold-fallback")
+            cold += lean.get("path") == "cold"
             if isinstance(lean.get("seconds"), (int, float)):
                 seconds.append(float(lean["seconds"]))
     rate = round(timeouts / checks, 3) if checks else 0.0

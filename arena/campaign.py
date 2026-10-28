@@ -1739,8 +1739,6 @@ def _model_view(result: dict) -> dict:
         lean = info.get("lean") or {}
         if lean.get("path") == "session":
             item["lean"] = "session"
-        elif lean.get("path") == "cold-fallback":
-            item["lean"] = text.render("messages/errors.cold_session_unavailable", reason=lean.get("reason"))
         counts = info.get("diagnostic_counts") or {}
         if counts.get("omitted"):
             item["omitted_diagnostics"] = counts["omitted"]

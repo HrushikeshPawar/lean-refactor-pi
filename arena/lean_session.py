@@ -1992,11 +1992,11 @@ def stop_service(directory: Path | None = None, grace: float = 20.0) -> None:
 # -- client --------------------------------------------------------------------------------------
 
 
-def request(payload: dict, timeout: float, path: str | None = None) -> dict | None:
-    """One round trip to the service; None when no socket is configured."""
+def request(payload: dict, timeout: float, path: str | None = None) -> dict:
+    """One round trip to the service; raises SessionError when no socket is configured."""
     path = path or os.environ.get(ENV)
     if not path:
-        return None
+        raise SessionError("no Lean session is configured")
     try:
         with socket.socket(socket.AF_UNIX) as connection:
             connection.settimeout(timeout)

@@ -1073,7 +1073,7 @@ class ColdPathTests(unittest.TestCase):
             os.environ.pop("ARENA_LEAN_TIMEOUT", None)
             self.assertEqual(engine.lean_timeout(), 180)
 
-    def test_the_cold_path_runs_lean_directly_with_the_reordered_path_and_falls_back(self):
+    def test_the_cold_path_runs_lean_directly_with_the_reordered_path(self):
         calls = []
 
         class Proc:
@@ -1095,9 +1095,6 @@ class ColdPathTests(unittest.TestCase):
             engine._run_cold(row, Path("/p"), "t", 5)
         self.assertEqual(calls[0][0][0], "/tc/bin/lean")
         self.assertEqual(calls[0][1]["LEAN_PATH"], "/x")
-        with patch.object(engine, "_lean_command", return_value=None), patch.object(engine.subprocess, "Popen", popen):
-            engine._run_cold(row, Path("/p"), "t", 5)
-        self.assertEqual(calls[1][0][:3], ["lake", "env", "lean"])
 
 
 if __name__ == "__main__":

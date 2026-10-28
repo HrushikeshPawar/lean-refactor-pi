@@ -390,8 +390,8 @@ def run_models(args, directory: Path) -> list[tuple[str, str]]:
     return list(zip(model_config.PROFILE_ROLES, model_config.profile_models(args.profile, CONFIG), strict=True))
 
 
-def start_lean_session(directory: Path, row: dict, run_id: str) -> None:
-    """Lease this run's toolchains on the shared Lean service; failure only costs speed."""
+def start_lean_session(directory: Path, row: dict, run_id: str) -> str | None:
+    """Lease this run's toolchains on the shared Lean service; returns the failure reason, or None when leased."""
     try:
         from arena import engine
 
@@ -417,9 +417,11 @@ def start_lean_session(directory: Path, row: dict, run_id: str) -> None:
         os.environ[lean_session.RUN_ID_ENV] = run_id
         status = lean_session.request({"op": "status", "protocol": lean_session.PROTOCOL}, 5, path) or {}
         print(f"Lean session pid={status.get('pid')}; socket={path}", flush=True)
+        return None
     except (lean_session.SessionError, OSError) as error:
         os.environ.pop(lean_session.ENV, None)
-        print(f"Lean session unavailable ({error}); Lean calls will compile cold", file=sys.stderr, flush=True)
+        print(f"Lean session unavailable ({error}); not starting the model", file=sys.stderr, flush=True)
+        return f"Lean session unavailable ({error})"
 
 
 def lean_gate(theorem: str, directory: Path, gate_fn=None) -> dict | None:
@@ -588,8 +590,9 @@ def run(options: RunOptions) -> int:
     global _SETUP
     if not args.dry_run and live.enabled(args.plain):
         _SETUP = _Setup(args.run_id)
+    lease_error = None
     if not args.dry_run and not args.no_lean_session:
-        start_lean_session(directory, row, args.run_id)
+        lease_error = start_lean_session(directory, row, args.run_id)
     if args.resume_run:
         config = open_run(directory)
         if (config.theorem, config.profile, config.limit_usd) != (args.theorem, args.profile, args.limit_usd):
@@ -691,6 +694,8 @@ def run(options: RunOptions) -> int:
             model=args.model,
             worker=args.worker_model,
         )
+    if lease_error is not None:
+        return stop_unhealthy(args, directory, [lease_error])
     health = lean_gate(args.theorem, directory)
     if health is not None and health["verdict"] != "healthy":
         return stop_unhealthy(args, directory, health["reasons"])

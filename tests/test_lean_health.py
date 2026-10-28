@@ -565,7 +565,7 @@ class MemoryWaitTests(unittest.TestCase):
         )
         self.assertEqual(report["verdict"], "unhealthy")
 
-    def _others(self, directory, results, retries=2):
+    def _others(self, directory, results):
         calls, sleeps = [], []
 
         def check(row, version, commit, lane="model"):
@@ -578,35 +578,9 @@ class MemoryWaitTests(unittest.TestCase):
             row_fn=lambda _: {},
             versions_fn=lambda _: [("v1", "c1"), ("v2", "c2")],
             check_fn=check,
-            sleep_fn=sleeps.append,
-            retries=retries,
-            retry_s=5,
             log=lambda m: None,
         )
         return rows, calls, sleeps
-
-    def test_memory_starved_cold_check_is_retried_and_recovers(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            directory = Path(tmp)
-            run_gate({"v1": ok(2)}, directory=directory)
-            starved = {**ok(30), "path": "cold-fallback", "reason": "no room for a Lean worker: memory (6.8 GB)"}
-            rows, calls, sleeps = self._others(directory, [starved, {**ok(3), "path": "lsp"}])
-            self.assertEqual(calls, ["v2", "v2"])
-            self.assertEqual(sleeps, [5])
-            self.assertIsNone(lh.tripped(directory))
-            self.assertTrue(rows[0]["passed"])
-
-    def test_persistent_starvation_trips_with_an_honest_detail(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            directory = Path(tmp)
-            run_gate({"v1": ok(2)}, directory=directory)
-            starved = {**ok(896), "path": "cold-fallback", "reason": "no memory to load a Lean worker (6.8 GB)"}
-            _rows, calls, _ = self._others(directory, [dict(starved) for _ in range(3)])
-            self.assertEqual(len(calls), 3)
-            marker = lh.tripped(directory)
-            self.assertIn("cold path (no memory to load a Lean worker", marker["detail"])
-            self.assertIn("reference passed in 896 s", marker["detail"])
-            self.assertNotIn("reference failed", marker["detail"])
 
     def test_genuine_failure_is_not_retried(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -572,7 +572,7 @@ def service_gb(status_fn=None) -> float:
     status = (
         status_fn()
         if status_fn is not None
-        else lean_session.request({"op": "status", "protocol": lean_session.PROTOCOL}, 5)
+        else lean_session.request({"op": "status", "protocol": lean_session.PROTOCOL}, 5, str(lean_session.socket_path()))
     )
     if not status or not status.get("ok"):
         return 0.0
@@ -581,7 +581,8 @@ def service_gb(status_fn=None) -> float:
 
 def close_idle_servers(request_fn=None) -> list[str]:
     """Close every Lean project no live run names; [] when the service is unavailable."""
-    reply = (request_fn or lean_session.request)({"op": "close_idle", "protocol": lean_session.PROTOCOL}, 30)
+    payload = {"op": "close_idle", "protocol": lean_session.PROTOCOL}
+    reply = request_fn(payload, 30) if request_fn else lean_session.request(payload, 30, str(lean_session.socket_path()))
     return list(reply.get("closed", [])) if reply and reply.get("ok") else []
 
 
@@ -1039,7 +1040,7 @@ def _campaign_body(
             # Holding queued rows keeps their toolchains in memory between runs; only pre-warming needs that.
             hold.start(row_info if prewarm else [])
         except Exception as error:
-            progress.note(f"Lean service hold unavailable ({error}); continuing with cold fallback")
+            raise SystemExit(f"error: Lean service hold unavailable ({error}); campaign not started") from error
         if prewarm:
 
             def poll_prewarm():

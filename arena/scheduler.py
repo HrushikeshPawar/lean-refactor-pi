@@ -118,6 +118,10 @@ def row_projects(row: dict, *, workspace_fn=None) -> list[Path]:
     return projects
 
 
+class HoldError(RuntimeError):
+    """The Lean service refused or lost a hold; the campaign cannot run warm."""
+
+
 class HoldKeeper:
     def __init__(self, owner: str, pid: int, request_fn: Callable, *, log=print):
         self.owner, self.pid, self.request_fn, self.log = owner, pid, request_fn, log
@@ -130,14 +134,14 @@ class HoldKeeper:
         with self.lock:
             self.projects = dict(rows)
             self.unfinished = set(self.projects)
-            self._send("hold")
+            self._send("hold", raising=True)
 
     def row_finished(self, row: str) -> None:
         with self.lock:
             self.unfinished.discard(row)
             self._send("hold")
 
-    def _send(self, op: str) -> None:
+    def _send(self, op: str, *, raising: bool = False) -> None:
         if self.failed:
             return
         try:
@@ -154,7 +158,9 @@ class HoldKeeper:
                 raise ConnectionError("Lean service rejected hold")
         except Exception as error:
             self.failed = True
-            self.log(f"Lean service holds unavailable ({error}); continuing with cold fallback")
+            if raising:
+                raise HoldError(f"Lean service hold unavailable: {error}") from error
+            self.log(f"Lean service hold lost ({error}); a queued row whose own lease fails stops lean_unhealthy")
 
     def close(self) -> None:
         with self.lock:

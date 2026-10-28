@@ -112,16 +112,6 @@ class FallbackTests(unittest.TestCase):
         self.assertEqual(result, (0, "x"))
         self.assertEqual(last_lean_run()["path"], "cold")
 
-    def test_unavailable_stale_or_crashed_sessions_fall_back_and_say_why(self):
-        for reason in (
-            "session unreachable: FileNotFoundError",
-            "stale session: toolchain changed",
-            "Lean server crashed",
-        ):
-            result, info = self.run_lean({"ok": False, "reason": reason})
-            self.assertEqual(result, (0, "cold output"))
-            self.assertEqual((info["path"], info["reason"]), ("cold-fallback", reason))
-
     def test_a_denied_or_queued_admission_is_inconclusive_and_never_cold(self):
         for admission in ("denied", "queued"):
             reply = {"ok": False, "reason": "no room", "outcome": "inconclusive", "cause": "resource",
@@ -153,13 +143,11 @@ class FallbackTests(unittest.TestCase):
     def test_model_view_reports_the_path_only_when_it_is_not_plain_cold(self):
         compat = {
             "v1": {"passed": True, "lean": {"path": "session"}},
-            "v2": {"passed": True, "lean": {"path": "cold-fallback", "reason": "stale session: wrapper changed"}},
-            "v3": {"passed": True, "lean": {"path": "cold"}},
+            "v2": {"passed": True, "lean": {"path": "cold"}},
         }
         view = campaign._model_view({"ok": True, "compat": compat})["compat"]
         self.assertEqual(view["v1"]["lean"], "session")
-        self.assertEqual(view["v2"]["lean"], "cold (session unavailable: stale session: wrapper changed)")
-        self.assertNotIn("lean", view["v3"])
+        self.assertNotIn("lean", view["v2"])
 
     def test_model_view_labels_a_failed_draft_heartbeat_and_marks_it_not_compiled(self):
         failed = {"ok": True, "heartbeat": 6834, "tokens": 42, "compat": {"v1": {"passed": False, "heartbeats": 6834}}}
@@ -568,47 +556,6 @@ class CoreSessionTests(SessionHarness, unittest.TestCase):
         self.assertTrue(all(r["lean"]["path"] == "session" for r in results), [r["lean"] for r in results])
         self.assertTrue(any(r["lean"]["new_worker"] for r in results), [r["lean"] for r in results])
         self.assertGreaterEqual(workers(), 2)
-
-    def test_a_changed_pin_or_toolchain_is_stale_and_runs_cold(self):
-        project = engine.workspace(self.row, self.version, self.commit)
-        real = engine._fingerprint(str(project))
-        changed = {**real, "toolchain": "leanprover/lean4:v0.0.0"}
-        with patch.object(engine, "_fingerprint", return_value=changed):
-            result = compile_version(self.row, self.row["src"], self.version, self.commit, measure=True)
-        self.assertEqual(result["lean"]["path"], "cold-fallback")
-        self.assertIn("stale session: toolchain changed", result["lean"]["reason"])
-        self.assertTrue(result["passed"], "the cold fallback still answers correctly")
-        # The stale server was dropped; the next call with the right fingerprint starts a fresh one.
-        again = compile_version(self.row, self.row["src"], self.version, self.commit, measure=True)
-        self.assertEqual(again["lean"]["path"], "session")
-        self.assertTrue(again["lean"]["new_worker"])
-
-    def test_a_changed_file_prefix_is_stale_and_runs_cold(self):
-        built = engine.candidate_file(self.row, self.row["src"], self.version, self.commit)
-        text, project = built["text"], built["path"]
-        first = engine.run_lean(self.row, project, text, prefix_end=10)
-        self.assertEqual(last_lean_run()["path"], "session")
-        self.assertEqual(first[0], 0, first)
-        engine.run_lean(self.row, project, text, prefix_end=11)
-        info = last_lean_run()
-        self.assertEqual(info["path"], "cold-fallback")
-        self.assertIn("file prefix changed", info["reason"])
-        engine.run_lean(self.row, project, text, prefix_end=10)
-        self.assertEqual(last_lean_run()["path"], "session")
-
-    def test_a_crashed_server_falls_back_then_recovers(self):
-        compile_version(self.row, self.row["src"], self.version, self.commit, measure=True)
-        victims = [pid for server in status_of(self.socket, 5)["servers"] for pid in server["pids"]]
-        for pid in victims:
-            with contextlib.suppress(ProcessLookupError):
-                os.kill(pid, signal.SIGKILL)
-        self.assertTrue(wait_until(lambda: not any(alive(pid) for pid in victims), 10))
-        first = compile_version(self.row, self.row["src"], self.version, self.commit, measure=True)
-        self.assertTrue(first["passed"])
-        self.assertIn(first["lean"]["path"], ("cold-fallback", "session"))
-        second = compile_version(self.row, self.row["src"], self.version, self.commit, measure=True)
-        self.assertEqual(second["lean"]["path"], "session")
-        self.assertTrue(second["passed"])
 
     def test_a_timeout_frees_the_worker(self):
         project = engine.workspace(self.row, self.version, self.commit)
