@@ -21,7 +21,7 @@ module-name = "arena"
 module-root = ""
 
 [tool.arena.pins]
-pi_version = "1.2.0"
+pi_version = "1.4.0"
 
 [tool.arena.pins.arena-space]
 repo = "https://huggingface.co/spaces/delta-lab-ai/lean-refactor-arena"
