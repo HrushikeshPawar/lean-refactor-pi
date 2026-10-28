@@ -1,0 +1,20 @@
+[project]
+name = "arena-legacy-runs"
+version = "0.1.0"
+description = "Readers for run directories from before the v10 run schema: summaries, replay, era adapters."
+requires-python = ">=3.13"
+dependencies = ["lean-refactor-arena"]
+
+[project.scripts]
+arena-legacy-runs = "arena_legacy_runs.cli:main"
+
+[tool.uv.sources]
+lean-refactor-arena = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "arena_legacy_runs"
+module-root = ""

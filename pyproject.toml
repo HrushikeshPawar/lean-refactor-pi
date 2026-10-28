@@ -42,8 +42,26 @@ revision = "a2372caad69ab61a42a0e997106b87e00d9d7d65"
 "lean_refactor/cc_agent/tools/check_proof.py" = "6cc3f27a64fda5847b8a8101ae071ee11f6388ba9762bc9732ef849015f2d60c"
 "lean_refactor/cc_agent/tools/heartbeat.py" = "2a0bd3e501f4626e18072aa66d75c1c0c8bdc5f36bfff73eca725452ff09a263"
 
+[tool.uv.workspace]
+# Operator tooling outside the core; addons/README.md lists them. The core never imports an addon.
+members = ["addons/dashboard", "addons/langfuse", "addons/legacy-runs", "addons/lean-bench", "addons/check", "addons/hybrids"]
+
+[tool.uv.sources]
+arena-dashboard = { workspace = true }
+arena-langfuse = { workspace = true }
+arena-legacy-runs = { workspace = true }
+arena-lean-bench = { workspace = true }
+arena-check = { workspace = true }
+arena-hybrids = { workspace = true }
+
 [dependency-groups]
 dev = [
+    "arena-dashboard",
+    "arena-langfuse",
+    "arena-legacy-runs",
+    "arena-lean-bench",
+    "arena-check",
+    "arena-hybrids",
     "pytest>=8",
     "pytest-xdist>=3.8.0",
     "ruff>=0.17.0",
@@ -51,7 +69,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "addons"]
 # Spread tests over every core (fast suite ~67 s -> ~20 s); tests marked slow share one worker, see tests/slow.py.
 addopts = "-n auto --dist loadgroup"
 

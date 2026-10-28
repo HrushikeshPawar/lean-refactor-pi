@@ -2,6 +2,83 @@ version = 1
 revision = 5
 requires-python = ">=3.13"
 
+[manifest]
+members = [
+    "arena-check",
+    "arena-dashboard",
+    "arena-hybrids",
+    "arena-langfuse",
+    "arena-lean-bench",
+    "arena-legacy-runs",
+    "lean-refactor-arena",
+]
+
+[[package]]
+name = "arena-check"
+version = "0.1.0"
+source = { editable = "addons/check" }
+dependencies = [
+    { name = "lean-refactor-arena" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "lean-refactor-arena", editable = "." }]
+
+[[package]]
+name = "arena-dashboard"
+version = "0.1.0"
+source = { editable = "addons/dashboard" }
+dependencies = [
+    { name = "lean-refactor-arena" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "lean-refactor-arena", editable = "." }]
+
+[[package]]
+name = "arena-hybrids"
+version = "0.1.0"
+source = { editable = "addons/hybrids" }
+dependencies = [
+    { name = "lean-refactor-arena" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "lean-refactor-arena", editable = "." }]
+
+[[package]]
+name = "arena-langfuse"
+version = "0.1.0"
+source = { editable = "addons/langfuse" }
+dependencies = [
+    { name = "lean-refactor-arena" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "lean-refactor-arena", editable = "." }]
+
+[[package]]
+name = "arena-lean-bench"
+version = "0.1.0"
+source = { editable = "addons/lean-bench" }
+dependencies = [
+    { name = "lean-refactor-arena" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "lean-refactor-arena", editable = "." }]
+
+[[package]]
+name = "arena-legacy-runs"
+version = "0.1.0"
+source = { editable = "addons/legacy-runs" }
+dependencies = [
+    { name = "lean-refactor-arena" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "lean-refactor-arena", editable = "." }]
+
 [[package]]
 name = "attrs"
 version = "26.1.0"
@@ -73,6 +150,12 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "arena-check" },
+    { name = "arena-dashboard" },
+    { name = "arena-hybrids" },
+    { name = "arena-langfuse" },
+    { name = "arena-lean-bench" },
+    { name = "arena-legacy-runs" },
     { name = "pytest" },
     { name = "pytest-xdist" },
     { name = "ruff" },
@@ -87,6 +170,12 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "arena-check", editable = "addons/check" },
+    { name = "arena-dashboard", editable = "addons/dashboard" },
+    { name = "arena-hybrids", editable = "addons/hybrids" },
+    { name = "arena-langfuse", editable = "addons/langfuse" },
+    { name = "arena-lean-bench", editable = "addons/lean-bench" },
+    { name = "arena-legacy-runs", editable = "addons/legacy-runs" },
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
     { name = "ruff", specifier = ">=0.17.0" },

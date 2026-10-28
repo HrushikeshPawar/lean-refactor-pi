@@ -1,0 +1,20 @@
+[project]
+name = "arena-check"
+version = "0.1.0"
+description = "Operator checks: certify, check, smoke, evaluate, tool schema and text budget."
+requires-python = ">=3.13"
+dependencies = ["lean-refactor-arena"]
+
+[project.scripts]
+arena-check = "arena_check.cli:main"
+
+[tool.uv.sources]
+lean-refactor-arena = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "arena_check"
+module-root = ""
