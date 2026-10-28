@@ -2071,6 +2071,19 @@ def _scratch_form(request: dict) -> str:
     return "anchored" if anchored else "general"
 
 
+def _rename_target_header(code: str, start: int, statement: str) -> str | None:
+    """A theorem or lemma whose type is the target's, rewritten so the header is the target statement."""
+    target = re.match(r"(?:theorem|lemma)\s+\S+\s*:\s*([\s\S]*)", statement.strip())
+    header = re.match(r"(?:theorem|lemma)\s+\S+\s*:\s*", code[start:])
+    if target is None or header is None or not target.group(1).strip():
+        return None
+    rest = code[start + header.end():]
+    matched = re.match(re.escape(target.group(1).strip()) + r"\s*:=", rest)
+    if matched is None:
+        return None
+    return code[:start] + statement + " :=" + rest[matched.end():]
+
+
 def _nonpromotion_reason(code: str) -> str:
     stripped = code.lstrip()
     if _COMMAND.match(stripped):
@@ -2442,6 +2455,10 @@ def scratch_tool(theorem: str, run_id: str, request: dict) -> dict:
         while (end := code.find("\n", start)) >= 0 and code[start:end].strip() in preamble:
             start = end + 1 + len(code[end + 1:]) - len(code[end + 1:].lstrip())
         head = statement
+        if not code.startswith(head, start):
+            renamed = _rename_target_header(code, start, head)
+            if renamed is not None:
+                code = renamed
         if code.startswith(head, start):
             assignment = re.match(r"\s*:=", code[start + len(head):])
             if assignment is not None:
