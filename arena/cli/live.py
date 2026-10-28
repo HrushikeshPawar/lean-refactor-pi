@@ -598,7 +598,7 @@ class CampaignPlan:
 
     runs: int
     rows: int
-    models: int
+    profile: str
     replicates: int
     jobs: int
     limit_usd: float
@@ -612,7 +612,7 @@ def plan_panel(prefix: str, plan: CampaignPlan, commands: int | None = PLAN_COMM
     parts: list[RenderableType] = [
         Text.assemble(
             (f"{plan.runs} runs", "bold"),
-            f" ({plan.rows} rows x {plan.models} models x {plan.replicates} replicates, {plan.jobs} at a time)",
+            f" ({plan.rows} rows x {plan.replicates} replicates, profile {plan.profile}, {plan.jobs} at a time)",
             ("  limit ", "dim"),
             (f"${plan.limit_usd:g}", "bold"),
             (" each", "dim"),

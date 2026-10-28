@@ -486,24 +486,30 @@ def code_mode_packet(mode: str) -> str:
     return "\n" + intro + "\n" + text.render("packet/code-mode.ideas") + "\n"
 
 
-@dataclass(frozen=True)
-class RunOptions:
+@dataclass(frozen=True, kw_only=True)
+class RunSettings:
+    """Options `arena run` and `arena campaign` share (a campaign forwards them to every run)."""
+
+    thinking: str = CONFIG["thinking"]["default"]
+    # Strategy cards: the `patterns` tool for every actor and cards in each worker's first packet. Off by default.
+    cards: Annotated[bool, Parameter(negative="")] = False
+    # Code mode: the `run` tool (a JavaScript snippet that calls the Lean tools) for sol, workers, or all. Off by default.
+    code_mode: str = "off"
+
+
+@dataclass(frozen=True, kw_only=True)
+class RunOptions(RunSettings):
     profile: Literal[PROFILES]  # models.yaml `profiles`: the run's orchestrator and worker models
     theorem: str
     run_id: str
     limit_usd: float = CONFIG["spend_limit_usd"]
-    thinking: str = CONFIG["thinking"]["default"]
     no_lean_session: Annotated[bool, Parameter(negative="")] = False
     preflight: bool = False
     no_langfuse: Annotated[bool, Parameter(negative="")] = False
     test_extension: list[Path] = field(default_factory=list)
     resume_run: bool = False
-    # Strategy cards: the `patterns` tool for every actor and cards in each worker's first packet. Off by default.
-    cards: Annotated[bool, Parameter(negative="")] = False
     dry_run: bool = False
     plain: bool = False
-    # Code mode: the `run` tool (a JavaScript snippet that calls the Lean tools) for sol, workers, or all. Off by default.
-    code_mode: str = "off"
 
 
 def _release_setup() -> None:

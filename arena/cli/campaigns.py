@@ -10,7 +10,7 @@ packet certifies with its mandatory sections. `--dry-run` prints the plan and wo
 
 `--profile` (models.yaml `profiles`) names the orchestrator and worker model every run uses.
 
-Arguments after `--` are passed to every run.
+`--thinking`, `--cards` and `--code-mode` are the run options every run gets (declared once, in `arena.cli.run.RunSettings`).
 """
 
 from __future__ import annotations
@@ -33,15 +33,16 @@ from contextlib import suppress
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Literal
+from typing import Annotated, Any, Literal  # noqa: F401  (Annotated: inherited RunSettings hints resolve here)
 
+from cyclopts import Parameter  # noqa: F401  (inherited RunSettings hints resolve here)
 from rich.console import Console
 from rich.table import Table
 
 from arena import engine, lean_session, scheduler
 from arena import models as model_config
 from arena.cli import live
-from arena.cli.run import CONFIG, PROFILES
+from arena.cli.run import CONFIG, PROFILES, RunSettings
 from arena.engine import ROOT
 
 RUNS = ROOT / "runs" / "pi-budget"
@@ -230,7 +231,7 @@ def worst_case_usd(specs: list[dict], limit: float) -> float:
     return round(len(specs) * limit, 6)
 
 
-def command(spec: dict, limit: float, thinking: str, passthrough: list[str]) -> list[str]:
+def command(spec: dict, limit: float, thinking: str, run_flags: list[str]) -> list[str]:
     return [
         sys.executable,
         "-m",
@@ -246,7 +247,7 @@ def command(spec: dict, limit: float, thinking: str, passthrough: list[str]) -> 
         f"{limit:g}",
         "--thinking",
         thinking,
-        *passthrough,
+        *run_flags,
     ]
 
 
@@ -788,7 +789,7 @@ def execute(
     spec: dict,
     limit: float,
     thinking: str,
-    passthrough: list[str],
+    run_flags: list[str],
     logs: Path,
     expected: str,
     run_fn: Callable[..., Any] = subprocess.run,
@@ -820,7 +821,7 @@ def execute(
     try:
         with (logs / f"{spec['run_id']}.log").open("w") as log:
             proc = run_fn(
-                command(spec, spec.get("limit_usd", limit), thinking, passthrough),
+                command(spec, spec.get("limit_usd", limit), thinking, run_flags),
                 cwd=ROOT,
                 stdout=log,
                 stderr=subprocess.STDOUT,
@@ -847,15 +848,14 @@ def execute(
     return run_row(spec, summary, proc.returncode, packet_sha, expected, directory if directory.exists() else None)
 
 
-@dataclass(frozen=True, kw_only=True)  # keyword-only: tokens after `--` go to the run, never to an option
-class CampaignOptions:
+@dataclass(frozen=True, kw_only=True)
+class CampaignOptions(RunSettings):  # thinking, cards, code_mode: forwarded to every run
     prefix: str
     profile: Literal[PROFILES]  # models.yaml `profiles`: every run's orchestrator and worker models
     rows: str | None = None
     replicates: int | None = None
     limit_usd: float | None = None
     jobs: int | None = None
-    thinking: str = CONFIG["thinking"]["default"]
     min_free_gb: float = MIN_FREE_GB
     cleanup_wait: float = CLEANUP_WAIT_S
     prewarm_minutes: float = 0  # >0 opens the next row's Lean early; off: only live runs hold memory
@@ -865,13 +865,13 @@ class CampaignOptions:
     plain: bool = False
 
 
-def cli_execute(options: CampaignOptions, passthrough: tuple[str, ...] = ()) -> int:
-    """Execute a typed campaign request, preserving extra run options after ``--``."""
+def cli_execute(options: CampaignOptions) -> int:
+    """Execute a typed campaign request."""
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if callable(reconfigure):
         reconfigure(line_buffering=True)
     args = SimpleNamespace(**asdict(options))
-    passthrough_tokens = list(passthrough)
+    run_flags = [*("--cards",) * options.cards, *("--code-mode", options.code_mode) * (options.code_mode != "off")]
     for name, default in (("replicates", 3), ("limit_usd", CONFIG["spend_limit_usd"]), ("jobs", 1)):
         if getattr(args, name) is None:
             setattr(args, name, default)
@@ -902,7 +902,7 @@ def cli_execute(options: CampaignOptions, passthrough: tuple[str, ...] = ()) -> 
         return 2
     orchestrator, worker = model_config.profile_models(args.profile, CONFIG)
     models = [orchestrator]  # the models a campaign compares: the profile's orchestrator
-    overview = campaign_plan(args, rows, models, specs, passthrough_tokens)
+    overview = campaign_plan(args, rows, models, specs, run_flags)
     profile_line = f"profile {args.profile}: orchestrator {orchestrator}, worker {worker}"
     if live.enabled(args.plain):
         # The live view shows the plan itself; a dry run shows it once, with every command.
@@ -912,7 +912,7 @@ def cli_execute(options: CampaignOptions, passthrough: tuple[str, ...] = ()) -> 
     else:
         print(profile_line)
         print(
-            f"{len(specs)} runs ({len(rows)} rows x {len(models)} models x {args.replicates} replicates, {args.jobs} at a time); "
+            f"{len(specs)} runs ({len(rows)} rows x {args.replicates} replicates, profile {args.profile}, {args.jobs} at a time); "
             f"limit ${args.limit_usd:g} each; planned spend ${worst_case_usd(specs, args.limit_usd):.2f}"
         )
         for line in overview.commands:
@@ -930,30 +930,30 @@ def cli_execute(options: CampaignOptions, passthrough: tuple[str, ...] = ()) -> 
         print(error, file=sys.stderr)
         return 1
     try:
-        return _run_campaign(args, rows, models, specs, passthrough_tokens, lock_info)
+        return _run_campaign(args, rows, models, specs, run_flags, lock_info)
     finally:
         lock.release()
 
 
 def campaign_plan(
-    args, rows: list[str], models: list[str], specs: list[dict], passthrough: list[str]
+    args, rows: list[str], models: list[str], specs: list[dict], run_flags: list[str]
 ) -> live.CampaignPlan:
     return live.CampaignPlan(
         runs=len(specs),
         rows=len(rows),
-        models=len(models),
+        profile=args.profile,
         replicates=args.replicates,
         jobs=args.jobs,
         limit_usd=args.limit_usd,
         planned_usd=worst_case_usd(specs, args.limit_usd),
         commands=[
-            "arena run " + shlex.join(command(spec, args.limit_usd, args.thinking, passthrough)[4:]) for spec in specs
+            "arena run " + shlex.join(command(spec, args.limit_usd, args.thinking, run_flags)[4:]) for spec in specs
         ],
     )
 
 
 def _run_campaign(
-    args, rows, models, specs, passthrough_tokens, lock_info, run_fn=run_child, console: Console | None = None
+    args, rows, models, specs, run_flags, lock_info, run_fn=run_child, console: Console | None = None
 ) -> int:
     """Pre-spend checks, then the runs, then the report. With a terminal (or `console`) everything shows in one
     live view: plan, check steps, run board; event lines print above it."""
@@ -962,21 +962,21 @@ def _run_campaign(
         specs,
         RUNS,
         args.limit_usd,
-        plan=campaign_plan(args, rows, models, specs, passthrough_tokens),
+        plan=campaign_plan(args, rows, models, specs, run_flags),
         plain=getattr(args, "plain", False),
         console=console,
     )
     progress = Progress(board)
     stop = StopControl(progress)
     try:
-        return _campaign_body(args, rows, models, specs, passthrough_tokens, lock_info, run_fn, progress, stop)
+        return _campaign_body(args, rows, models, specs, run_flags, lock_info, run_fn, progress, stop)
     finally:
         stop.restore()
         progress.close()
 
 
 def _campaign_body(
-    args, rows, models, specs, passthrough_tokens, lock_info, run_fn, progress: Progress, stop: StopControl
+    args, rows, models, specs, run_flags, lock_info, run_fn, progress: Progress, stop: StopControl
 ) -> int:
     board = progress.board
     out = RUNS / f"{args.prefix}-campaign"
@@ -1086,7 +1086,7 @@ def _campaign_body(
                     spec,
                     args.limit_usd,
                     args.thinking,
-                    passthrough_tokens,
+                    run_flags,
                     out,
                     expected.get(f'{spec["row"]}|{spec["model"]}', expected[spec["row"]]),
                     housekeeping=housekeeping,

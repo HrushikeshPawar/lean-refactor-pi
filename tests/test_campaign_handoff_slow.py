@@ -18,7 +18,7 @@ from pathlib import Path
 
 from arena import lean_session
 from arena.engine import ROOT
-from tests.pi_support import FAKE, PI_AVAILABLE
+from tests.pi_support import PI_AVAILABLE
 from tests.slow import slow
 from tests.test_runner import SPEND_90_PCT, cheap_tool
 
@@ -68,10 +68,6 @@ class CampaignHandoffTests(unittest.TestCase):
             "1",
             "--skip-preflight",
             "--plain",
-            "--",
-            "--test-extension",
-            str(FAKE),
-            "--no-langfuse",
         ]
         cls.status_after = None
         try:

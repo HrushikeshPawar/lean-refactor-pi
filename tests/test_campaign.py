@@ -445,7 +445,7 @@ class ExecuteAndReportTests(unittest.TestCase):
 # Plain (non-TTY) output captured before the live campaign view existed; it must stay byte-identical.
 PLAIN_DRY_RUN = (
     "profile openrouter: orchestrator gpt-6.1-sol-or, worker deepseek-v4.1-flash-or\n"
-    "6 runs (2 rows x 1 models x 3 replicates, 1 at a time); limit $0.1 each; planned spend $0.60\n"
+    "6 runs (2 rows x 3 replicates, profile openrouter, 1 at a time); limit $0.1 each; planned spend $0.60\n"
     "  arena run --profile openrouter --theorem A.b --run-id p-A.b-gpt-6.1-sol-or-r1 --limit-usd 0.1 --thinking high\n"
     "  arena run --profile openrouter --theorem A.b --run-id p-A.b-gpt-6.1-sol-or-r2 --limit-usd 0.1 --thinking high\n"
     "  arena run --profile openrouter --theorem A.b --run-id p-A.b-gpt-6.1-sol-or-r3 --limit-usd 0.1 --thinking high\n"
@@ -679,13 +679,28 @@ class OperatorStopTests(unittest.TestCase):
             self.assertIn("interrupted before any paid run", errors.getvalue())
 
 
-class RunArgsSplitTests(unittest.TestCase):
-    def test_tokens_after_double_dash_go_to_each_run(self):
-        from arena.cli import split_run_args
+class CampaignRunOptionsTests(unittest.TestCase):
+    def test_run_options_are_campaign_options_and_double_dash_is_refused(self):
+        from cyclopts.exceptions import CycloptsError
 
-        argv = ["campaign", "--prefix", "p", "--", "--test-extension", "f.ts", "--no-langfuse"]
-        self.assertEqual(split_run_args(argv), (argv[:3], ["--test-extension", "f.ts", "--no-langfuse"]))
-        self.assertEqual(split_run_args(["run", "--", "x"]), (["run", "--", "x"], []))
+        from arena.cli import app
+
+        def plan(*extra):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                code = app(["campaign", "--dry-run", "--plain", "--prefix", "t06", "--rows", "Core.InitsUpdatesComm",
+                            "--profile", "subscription", "--replicates", "1", "--limit-usd", "2.5", *extra],
+                           exit_on_error=False, print_error=False)
+            return code, out.getvalue()
+
+        code, out = plan("--cards", "--code-mode", "sol")
+        self.assertEqual(code, 0)
+        self.assertIn("1 rows x 1 replicates, profile subscription", out)
+        self.assertIn("--thinking", out)
+        self.assertIn("--cards --code-mode sol", out)
+        self.assertNotIn("--cards", plan()[1])
+        with self.assertRaises(CycloptsError):
+            plan("--", "--cards")
 
 
 if __name__ == "__main__":

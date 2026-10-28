@@ -196,7 +196,7 @@ SPECS = [
 PLAN = live.CampaignPlan(
     runs=3,
     rows=2,
-    models=1,
+    profile="subscription",
     replicates=2,
     jobs=1,
     limit_usd=0.5,
@@ -232,7 +232,7 @@ class CampaignPhaseTests(unittest.TestCase):
         for width in (80, 160):
             with self.subTest(width=width, phase="building"):
                 text = frame(view, width)
-                for figure in ("3 runs", "2 rows x 1 models x 2 replicates", "$0.5", "$1.50", "--run-id run2", "7s"):
+                for figure in ("3 runs", "2 rows x 2 replicates, profile subscription", "$0.5", "$1.50", "--run-id run2", "7s"):
                     self.assertIn(figure, text)
                 self.assertIn("building", text)
                 self.assertTrue(all(len(line) <= width for line in text.splitlines()))
