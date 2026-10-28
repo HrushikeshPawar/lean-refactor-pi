@@ -57,8 +57,7 @@ class NoticeTests(unittest.TestCase):
 
     def test_await_and_jobs_replies_carry_no_merge_lines(self):
         with patch.object(orchestration, "run_best", return_value=node("n5", 70.0)), \
-                patch.object(orchestration, "merge_jobs", return_value=[]), \
-                patch.object(team_reply, "open_requests", return_value=[]):
+                patch.object(orchestration, "merge_jobs", return_value=[]):
             awaited = team_reply.render("await_results", {"events": [], "jobs": []}, Path("run"))
             listed = team_reply.render("jobs", {"jobs": []}, Path("run"))
         for shown in (awaited, listed):

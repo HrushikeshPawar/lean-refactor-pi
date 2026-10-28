@@ -1844,34 +1844,6 @@ def card_floor_text(unmeasured: list[str]) -> str:
     return f"{body} " + text.render("replies/team.card_unmeasured", names=", ".join(f"`{n}`" for n in unmeasured))
 
 
-def open_requests(directory: Path) -> list[dict]:
-    """Worker cards of a golf run the orchestrator has not yet acted on: an `asks` field, or a floor claim.
-
-    Each is `{job, version, ask, floor}`. A request is handled once a new job was delegated after the card was
-    saved, or the orchestrator's own latest card (saved after it) names the job in `focus` (a decline)."""
-    if not is_golf(directory):
-        return []
-    labels = job_labels(directory)
-    started = [row["ts"] for row in _delegations(directory)
-               if row.get("job_id") and _job_rows(directory, row["job_id"])[0] is row]
-    mine = current_cards(directory).get("sol")
-    found = []
-    for row in current_cards(directory).values():
-        label = labels.get(row.get("job_id"))
-        fields = row["fields"]
-        ask, floor = fields.get("asks"), is_cards(directory) and card_claims_floor(fields)
-        if not label or not (ask or floor):
-            continue
-        saved = float(row.get("ts", 0.0))
-        declined = mine is not None and float(mine.get("ts", 0.0)) > saved and any(
-            label in str(mine["fields"].get("focus") or ""))
-        if declined or any(ts > saved for ts in started):
-            continue
-        found.append({"job": label, "version": row["version"], "ask": ask, "floor": floor,
-                      "job_id": row["job_id"], "unmeasured": unmeasured_constructs(directory, fields) if floor else []})
-    return found
-
-
 def open_ask(directory: Path, job_id: str) -> str | None:
     """The orchestrator's newest message to a running job that its card has not answered, as one line of text.
     A card version saved after the message, with a field changed, answers it; a newer message replaces it."""

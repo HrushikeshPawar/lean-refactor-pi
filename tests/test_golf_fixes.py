@@ -35,35 +35,15 @@ class GolfFixTests(unittest.TestCase):
         self.assertIn("`patterns`", team_reply.render("card", {"ok": True, "version": 2, "floor": True}, self.directory))
         self.assertNotIn("patterns", team_reply.render("card", {"ok": True, "version": 2}, self.directory))
 
-    def test_asks_and_floor_push_stay_until_a_job_starts(self):
-        nodes = {"p1": _node("n1", "a", 90.0, 100, 50), "p2": _node("n2", "b", 88.0, 90, 70)}
-        cards = {"w": _card("j1", 3, 10.0, asks="try the b shape", focus="heartbeat floor confirmed")}
-        delegations = [{"job_id": "j1", "ts": 1.0}]
-        with patch.object(orchestration, "current_cards", lambda d: cards), \
-                patch.object(orchestration, "_delegations", lambda d: delegations), \
-                patch.object(orchestration, "job_labels", lambda d: {"j1": "job1"}), \
-                patch.object(orchestration, "_job_rows", lambda d, j: delegations), \
-                patch.object(orchestration, "proof_nodes", lambda d: nodes), \
-                patch.object(orchestration, "island_status", lambda d, j: {"route": "a"}):
-            shown = "\n".join(team_reply.open_requests(self.directory))
-            self.assertIn("asks: try the b shape", shown)
-            self.assertIn("n2", shown)  # a different shape's node, named at runtime
-            self.assertNotIn("n1", shown.split("floor_options")[0].split("Candidates")[-1])
-            delegations.append({"job_id": "j2", "ts": 20.0})
-            with patch.object(orchestration, "_job_rows", lambda d, j: [r for r in delegations if r["job_id"] == j]):
-                self.assertEqual(team_reply.open_requests(self.directory), [])
-
-    def test_open_requests_and_cards_ride_in_context_and_leave_the_await_text(self):
+    def test_cards_ride_in_context_and_leave_the_await_text(self):
         protocol = importlib.import_module("arena.cli.protocol")
 
         with patch.object(protocol, "run_dir", return_value=self.directory), \
-                patch.object(team_reply, "open_requests", return_value=["## Open", "asks"]), \
                 patch.object(protocol.tool_reply, "card_lines", return_value=["## Cards", "card"]):
             result = protocol._with_text("await_results", {"ok": True, "wake_reason": "no_pending_work"}, "run-1")
-        self.assertNotIn("asks", result["text"])
         self.assertNotIn("card", result["text"])
-        self.assertEqual(result["context"]["sections"], [["## Open", "asks"], ["## Cards", "card"]])
-        self.assertEqual(result["context"]["kinds"], ["open_requests", "cards"])
+        self.assertEqual(result["context"]["sections"], [["## Cards", "card"]])
+        self.assertEqual(result["context"]["kinds"], ["cards"])
 
     def test_floor_claim_naming_an_uncompiled_construct_is_flagged_unmeasured(self):
         (self.directory / "proofs").mkdir()

@@ -144,16 +144,14 @@ def _resolve_jobs(run_id: str, job_ids):
 
 
 def _with_text(action: str, result: dict, run_id: str) -> dict:
-    """The model reads `text`: the call's own result. Open requests and the cards the caller has not seen go to
+    """The model reads `text`: the call's own result. The cards the caller has not seen go to
     `context`, which the extension sends with the turn's other ambient lines."""
     directory = run_dir(run_id)
     shown = {**result, "text": team_reply.render(action, result, directory)}
     if result.get("ok") is False:
         return shown
-    requests = team_reply.open_requests(directory) if action in ("await_results", "jobs") else []
     cards = tool_reply.card_lines(run_id)
-    kinds = [name for name, lines in (("open_requests", requests), ("cards", cards)) if lines]
-    return tool_reply.add_context(shown, [requests, cards], kinds)
+    return tool_reply.add_context(shown, [cards], ["cards"] if cards else [])
 
 
 def _harness_actor() -> str:
