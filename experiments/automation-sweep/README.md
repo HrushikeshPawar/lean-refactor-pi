@@ -1,0 +1,9 @@
+# Automation sweep
+
+Question. Can mechanical rewrites (closers, Mathlib hints, suggestion tactics, line and segment golfing) shorten already-verified proofs without a model in the loop, and is that worth adding to the harness?
+
+Setup. `sweep.py` takes a submitted proof and tries each candidate family against it: golf-segment, golf-line, golf-list, rewrite, collapse, closer, mathlib, hinted, suggest, and the `from-*?` families that turn a search tactic's output into a proof. Every candidate is compiled with Lean and compared with its parent by tokens and the primary proxy. Results per run live in `runs/analysis/automation-sweep/<run>/`; copies of the three reports are in `reports/`. No model calls are made.
+
+Result. pilot2 (Core.InitsUpdatesComm 3491 checked, 0 passed; Cslib.CCS.bisimilarity_congr_choice 1817 checked, 0 passed; Cslib.SKI.parallelReduction_diamond 1663 checked, 28 passed, best 93 tok vs 133 submitted, proxy -263.56 vs 80.84 submitted). cheaprows (Fsub Typing.progress 2001 checked, 51 passed, 64 tok vs 71, proxy 89.61 vs 91.45; putnam_1964_a4 281 checked, 1 passed, 132 tok vs 147, proxy 91.13 vs 96.39; putnam_1964_b2 0 checked). mathlib (Electromagnetism time_der 1677 checked, 0 passed; WickAlgebra ι_timeOrderF_superC 2066 checked, 0 passed). Only the golf-segment, golf-line, golf-list and rewrite families ever compiled; closer, mathlib, hinted, suggest, collapse and every `from-*?` family compiled nothing. Timeouts clustered on `simp_all`, `all_goals`, `cases`, `grind?` and `try?`.
+
+Verdict. Token cuts exist but are small, and in the two rows with a measured proxy the best candidate scored below the submitted proof (-263.56 vs 80.84; 89.61 vs 91.45; 91.13 vs 96.39). Closers and Mathlib hints found nothing. Kept as a measurement tool only, per the rule that the harness measures and the agent refactors; no sweep output feeds a submission.
