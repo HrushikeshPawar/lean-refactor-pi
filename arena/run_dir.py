@@ -28,6 +28,7 @@ class RunConfig:
     packet_sha256: str = ""
     thinking: str = ""
     worker_model: str = ""
+    worker_thinking: str = ""
     cards: bool = False
     code_mode: str = "off"
     skill: dict | None = None

@@ -652,6 +652,7 @@ def run(options: RunOptions) -> int:
                 "packet_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
                 "thinking": args.thinking,
                 "worker_model": args.worker_model,
+                "worker_thinking": CONFIG["models"][args.worker_model]["worker_thinking"],
                 **({"cards": True} if args.cards else {}),
                 **({"code_mode": args.code_mode} if args.code_mode != "off" else {}),
                 "skill": {"name": "arena-lean", "sha256": skill_hash()},

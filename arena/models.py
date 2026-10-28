@@ -160,6 +160,8 @@ def _profiles(config: dict) -> None:
         for role, model in profile.items():
             if model not in config["models"]:
                 raise ModelConfigError(f"models.yaml: profiles.{name}.{role} names unknown model {model!r}")
+        if "worker_thinking" not in config["models"][profile["worker"]]:
+            raise ModelConfigError(f"models.yaml: profiles.{name}.worker model needs worker_thinking")
 
 
 def validate(config: dict) -> dict:
@@ -189,6 +191,8 @@ def validate(config: dict) -> dict:
         _price(f"{name}.price", model.get("price"))
         for key in POSITIVE:
             _number(name, key, model.get(key), integer=True)
+        if "worker_thinking" in model and model["worker_thinking"] not in thinking["levels"]:
+            raise ModelConfigError(f"models.yaml: {name}.worker_thinking must be one of thinking.levels")
         if model["request_output_tokens"] > model["max_tokens"]:
             raise ModelConfigError(f"models.yaml: {name}.request_output_tokens exceeds max_tokens")
         if "peak" in model:

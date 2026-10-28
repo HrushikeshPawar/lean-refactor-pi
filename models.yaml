@@ -42,6 +42,9 @@ models:
     price: {input: 0.15, output: 0.60, cache_read: 0.003, cache_write: 0}
     context_window: 1000000
     max_tokens: 384000
+    # Thinking level Pi runs this model at as a worker (--thinking). Pi's default medium is clamped up to high for
+    # this model (its thinkingLevelMap has medium: null) and DeepSeek maps medium to high too, so low is set explicitly.
+    worker_thinking: low
     request_output_tokens: 64000   # 16K, then 32K, were hit by high thinking (v6cov time_deriv: 4 turns); a 64K turn costs ~$0.038
     # OpenCode Go bills this model at 2x the price above during these UTC windows (weekdays only; weekends are off-peak).
     # Source: OpenCode Go docs (opencode.ai/docs/go), checked 2026-10-23. Each call's cost is scaled at settlement; runs continue through a window.
@@ -101,6 +104,7 @@ models:
     peak: {multiplier: 2, weekdays: [mon, tue, wed, thu, fri], utc: ["01:00-04:00", "06:00-10:00"]}
     context_window: 1048576
     max_tokens: 393216         # the DeepSeek endpoint's max completion
+    worker_thinking: medium    # what workers sent here in v9 (Pi's default level)
     request_output_tokens: 64000
     compat: {open_router_routing: {only: [deepseek], allow_fallbacks: false}}
     compaction:

@@ -109,6 +109,8 @@ def worker_launch(
             tools,
             "--model",
             pi_model(model, config),
+            "--thinking",
+            model_config["worker_thinking"],
             "--session-dir",
             str(session_dir),
             "--session-id",
