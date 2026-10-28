@@ -949,13 +949,6 @@ def cli_execute(options: CampaignOptions) -> int:
         for line in lines:
             print(line)
     if args.dry_run:
-        # A dry run never reaches the pre-spend gates, and the operator still gets the plan on disk.
-        log = CampaignLog(RUNS / f"{args.prefix}-campaign" / "campaign.log")
-        try:
-            for line in lines:
-                log.line(line)
-        finally:
-            log.close()
         return 0
     clashes = [] if args.resume else [spec["run_id"] for spec in specs if (RUNS / spec["run_id"]).exists()]
     if clashes:

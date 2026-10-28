@@ -50,7 +50,7 @@ class PlainAndRichPlanTests(unittest.TestCase):
         self.assertEqual(dry_run(out), 0)
         self.assertEqual(out.getvalue(), PLAIN_DRY_RUN)
 
-    def test_a_terminal_shows_the_lane_table_and_the_log_keeps_the_plain_plan(self):
+    def test_a_terminal_shows_the_lane_table(self):
         out = Tty()
         self.assertEqual(dry_run(out), 0)
         text = out.getvalue()
@@ -58,10 +58,12 @@ class PlainAndRichPlanTests(unittest.TestCase):
         self.assertIn("/tmp", text)
         self.assertIn("╭", text)
         self.assertNotEqual(text, PLAIN_DRY_RUN)
-        log = (rc.RUNS / "p-campaign" / "campaign.log").read_text()
-        for line in PLAIN_DRY_RUN.splitlines():
-            self.assertIn(line, log)
-        self.assertRegex(log, r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} profile openrouter:")
+
+    def test_a_dry_run_leaves_no_campaign_log(self):
+        out = io.StringIO()
+        self.assertEqual(dry_run(out), 0)
+        self.assertIn("planned spend $0.60", out.getvalue())
+        self.assertFalse((rc.RUNS / "p-campaign" / "campaign.log").exists())
 
 
 def fake_child(root: Path, codes: dict[str, int]):

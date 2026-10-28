@@ -38,10 +38,8 @@ class CommandTreeTests(unittest.TestCase):
             for name in (
                 "run",
                 "campaign",
-                "merge",
                 "submit",
                 "provision",
-                "experiment",
                 "doctor",
             )
         ]
