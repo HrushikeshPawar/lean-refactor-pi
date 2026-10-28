@@ -28,7 +28,7 @@ Tool descriptions and every other model-facing string live in `agent-text/`, not
 
 ## Jobs and slots
 
-`delegate` returns a job id at once. A job is a hypothesis for one worker, written as a task plus `expect`, the change Sol expects, such as a number of heartbeats saved. The harness numbers each delegation H1, H2 and so on, and measures what the worker's attempts then save. Sol reads the verdict against its own `expect`, and a message to a running job is steered into that job's current turn.
+`delegate` returns a job id at once. A job is a task for one worker. The harness opens a line of work for it and measures what the worker's attempts then save, and a message to a running job is steered into that job's current turn.
 
 Four worker sessions run at once (`WORKER_SLOTS` in `arena/models.py`). A merge job may take one extra slot, and only one merge job does at a time. A queued job waits for a real process exit, and a cancelled job keeps its slot until its child is gone. The reason is spend. A slot freed before the process dies would let a new worker start while the old one still bills.
 
@@ -43,7 +43,7 @@ The harness ends an island when it stops improving, after a number of consecutiv
 
 ## What the harness shares
 
-Workers do not relay results. The harness writes an idea log of every attempt with its measured effect. New bests, wins and dead ends reach trim and merge jobs. Token, heartbeat and family islands hear only the structure labels already tried, so trunk edits do not pull them back to the trunk. Sol reads a digest with one line per hypothesis whose measurements changed. It also has a line for a hypothesis with no compiled attempt, a line for each structure that is new or has a better score, and a line when the best has no structure challenger. `ideas` with no argument returns a board of the best proof's steps ordered by cost.
+Workers do not relay results. The harness keeps one board of lines of work, each with an id such as I3, and every attempt's measured result; the model only names a line (an `idea` on a compile or scratch) and the harness counts. New bests, wins and dead ends reach trim and merge jobs, and token, heartbeat and family islands hear only the structure labels already tried. Sol reads a portfolio of structures and a list of gaps, such as no open structure besides the best's or two closed structures nothing combines. If Sol leaves a gap unanswered for `gap_sol_turns` of its own requests, the harness starts the job itself in a free normal slot (a family island, or the merge job) and tells Sol, who can message or cancel it. `ideas` with no argument returns a board of the best proof's steps ordered by cost.
 
 Run state arrives as context, not as text pasted into tool replies. The extension flushes one hidden `arena-context` message per turn with updates, notices and the spend line. Tool replies then stay short.
 

@@ -244,10 +244,10 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/sections.titles.worker` | 1 | Initial theorem packet | once per run |
 | `packet/sections.titles.worker_goals` | 6 | Initial theorem packet | once per run |
 | `packet/task` | 10 | Initial theorem packet | once per run |
-| `packet/team` | 970 | Initial theorem packet | once per run |
+| `packet/team` | 1013 | Initial theorem packet | once per run |
 | `packet/team-cost` | 10 | Initial theorem packet | once per run |
 | `packet/trim` | 82 | Initial theorem packet | once per run |
-| `packet/worker` | 221 | Initial theorem packet | once per run |
+| `packet/worker` | 251 | Initial theorem packet | once per run |
 | `replies/await_results.cursor` | 13 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.identity` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.job_ids` | 17 | Tool replies | when the matching tool result occurs |
@@ -268,7 +268,6 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/delegate.anchor_proof` | 29 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.anchor_step` | 15 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.anchor_trim` | 12 | Tool replies | when the matching tool result occurs |
-| `replies/delegate.expect` | 11 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.follow_up` | 11 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.hole` | 12 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.identity` | 14 | Tool replies | when the matching tool result occurs |
@@ -401,6 +400,8 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/team.delegate_resumed` | 11 | Tool replies | when the matching tool result occurs |
 | `replies/team.delegate_reused` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/team.delegate_started` | 13 | Tool replies | when the matching tool result occurs |
+| `replies/team.gap_started` | 23 | Tool replies | when the matching tool result occurs |
+| `replies/team.gap_structure_task` | 5 | Tool replies | when the matching tool result occurs |
 | `replies/team.idle_ended` | 5 | Tool replies | when the matching tool result occurs |
 | `replies/team.idle_ended_job` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/team.idle_fill` | 39 | Tool replies | when the matching tool result occurs |
@@ -656,13 +657,12 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/compile.params.splice_steps` | 6 | Model tool definitions | every request |
 | `tools/compile.params.splice_text` | 6 | Model tool definitions | every request |
 | `tools/compile.params.when` | 23 | Model tool definitions | every request |
-| `tools/delegate.description` | 74 | Model tool definitions | every request |
+| `tools/delegate.description` | 69 | Model tool definitions | every request |
 | `tools/delegate.params.at` | 24 | Model tool definitions | every request |
 | `tools/delegate.params.at_hole` | 12 | Model tool definitions | every request |
 | `tools/delegate.params.at_node` | 4 | Model tool definitions | every request |
 | `tools/delegate.params.at_nodes` | 17 | Model tool definitions | every request |
 | `tools/delegate.params.at_steps` | 13 | Model tool definitions | every request |
-| `tools/delegate.params.expect` | 31 | Model tool definitions | every request |
 | `tools/delegate.params.idea` | 20 | Model tool definitions | every request |
 | `tools/delegate.params.job_id` | 15 | Model tool definitions | every request |
 | `tools/delegate.params.objective` | 29 | Model tool definitions | every request |

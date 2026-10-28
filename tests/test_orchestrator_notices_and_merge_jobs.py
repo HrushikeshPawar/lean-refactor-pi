@@ -262,7 +262,7 @@ class NudgeTests(unittest.TestCase):
 class PacketTests(unittest.TestCase):
     def test_the_orchestrator_guides_a_stalled_job_before_its_own_compile_and_the_harness_starts_merge_jobs(self):
         packet = text.template("packet/team")
-        self.assertIn("when your digest reports a job stalled", packet)
+        self.assertIn("when your board reports a job stalled", packet)
         self.assertIn("before your next compile of your own", packet)
         self.assertIn("guide the same way whenever you have no structure of your own to try", packet)
         self.assertIn("the harness starts it itself on those nodes", packet)
@@ -277,7 +277,7 @@ class PacketTests(unittest.TestCase):
         self.assertEqual(first, second)
         self.assertNotIn("Plan v", first)
         self.assertNotIn("save a plan", first)
-        self.assertIn("keeps an idea log of every attempt", first)
+        self.assertIn("keeps one board of lines of work", first)
 
 
 if __name__ == "__main__":

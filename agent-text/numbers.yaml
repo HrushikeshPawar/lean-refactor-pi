@@ -60,12 +60,14 @@ budget:
   # 1340: the scoring lines say a run compiles only the measurement version.
   # 1368: the digest names a silent hypothesis, each structure's best, and a best with no structure challenger;
   # islands hear which structures were tried, and wins and dead ends reach trim and merge.
-  packet_words: 1368
+  # 1411: 2026-10-28 the board paragraph (lines of work, portfolio and gaps, the harness starting an unanswered gap's job).
+  packet_words: 1411
   # 215: the worker packet explains the card (what to write, what arrives in replies).
   # 240: read a definition's source before using it instead of reconstructing it (GLM trace analysis 2026-10-23).
   # 260: short card fields, only what is new or still true.
   # 290: the worker packet names the ideas tool and the attempt log the harness shares (idea log).
-  worker_words: 290
+  # 317: 2026-10-28 the board of lines of work and its optional label on a compile or scratch.
+  worker_words: 317
   reply_words: 60
   # Continuation nudges are sent only after a turn with no tool call, a few times a run.
   nudge_words: 60
@@ -124,8 +126,6 @@ idea_win_heartbeats: 100
 idea_dead_failures: 3
 # At most this many attempt log lines reach an actor in one turn, the "+N more" line included.
 idea_push_lines: 3
-# The orchestrator's expected effect on a delegation is cut to hyp_expect_chars.
-hyp_expect_chars: 60
 # An idea (a line of work) whose best is within this many points of the run best, or that beat its own previous best, is promising.
 idea_promising_points: 5
 # An idea with this many attempt calls since its last gain on its own measure is refuted.
@@ -145,6 +145,8 @@ idea_query_ids: 4
 # The harness starts the merge job itself (arena/orchestration.py start_merge) when two jobs have new closed nodes and the
 # merge slot is free. It checks this often (seconds).
 merge_auto_poll_seconds: 15
+# The harness acts on a portfolio gap when Sol has not answered it within this many of its own model requests after the line was shown.
+gap_sol_turns: 5
 # After a merge job has ended, another starts only when at least this many new record nodes exist (see merge_record_tokens
 # below for the exception: one clear record).
 merge_auto_new_nodes: 3

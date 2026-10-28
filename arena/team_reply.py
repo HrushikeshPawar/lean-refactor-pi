@@ -98,6 +98,10 @@ def notices(directory: Path, bucket: dict, action: str | None) -> tuple[list[str
         if item["creator"] == "harness" and _take(sent, f"merge_started:{item['job_id']}", True, calls):
             kinds.append("merge_started")
             lines.append(_render("merge_started", job=item["label"], nodes=", ".join(item["nodes"])))
+    for item in orchestration.harness_islands(directory):
+        if _take(sent, f"gap_started:{item['job_id']}", True, calls):
+            kinds.append("gap_started")
+            lines.append(_render("gap_started", job=item["label"]))
     for item in orchestration.token_short(directory):
         if _take(sent, f"token_short:{item['node']}", True, calls):
             if "token_short" not in kinds:

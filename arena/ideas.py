@@ -832,6 +832,7 @@ def _track_gaps(items: list[tuple], state: dict, requests: int) -> None:
         entry = gaps.setdefault(kind, {"since_ts": time.time(), "shown": None})
         if entry["shown"] is None and item[2] in shown:
             entry["shown"] = requests
+            entry["shown_ts"] = time.time()
 
 
 def lines_from(board: dict, rows: list[dict], jobs: dict[str, dict], actor: str, bucket: dict, costs=None, best=None,
@@ -875,9 +876,11 @@ def lines_for(directory: Path, actor: str, bucket: dict) -> tuple[str, list[str]
 
 
 def gaps(directory: Path) -> list[dict]:
-    """The portfolio gaps open now, for the harness to act on: [{kind: structure|merge, since_ts, shown_at_sol_request}].
-    `since_ts` is when Sol's board first saw the gap and `shown_at_sol_request` the number of Sol model requests made
-    (see sol_requests) when its line was first shown to Sol, None while it has not been shown."""
+    """The portfolio gaps open now, for the harness to act on: [{kind: structure|merge, ideas, labels, proofs, since_ts,
+    shown_at_sol_request, shown_ts, acted}]. `ideas` are the ids the gap names with their `labels`; `proofs` are the best
+    proof ids of a merge gap's two ideas. `since_ts` is when Sol's board first saw the gap, `shown_at_sol_request` the
+    number of Sol model requests made (see sol_requests) when its line was first shown to Sol and `shown_ts` the time
+    (both None while not shown); `acted` is true once the harness started a job for this occurrence."""
     rows, _jobs, board = _snapshot(directory)
     from arena import reply
 
@@ -885,8 +888,15 @@ def gaps(directory: Path) -> list[dict]:
         kept = json.loads((directory / reply.DELIVERY_FILE).read_text())["actors"]["sol"]["ideas"]["gaps"]
     except (OSError, ValueError, KeyError, TypeError):
         kept = {}
-    return [{"kind": gap["kind"], "since_ts": (kept.get(gap["kind"]) or {}).get("since_ts", time.time()),
-             "shown_at_sol_request": (kept.get(gap["kind"]) or {}).get("shown")} for gap in board_gaps(board, rows)]
+    found = []
+    for gap in board_gaps(board, rows):
+        entry = kept.get(gap["kind"]) or {}
+        found.append({
+            "kind": gap["kind"], "ideas": gap["ideas"], "labels": [board["by_id"][name]["label"] for name in gap["ideas"]],
+            "proofs": [board["by_id"][name]["best_row"]["proof"] for name in gap["ideas"]] if gap["kind"] == "merge" else [],
+            "since_ts": entry.get("since_ts", time.time()), "shown_at_sol_request": entry.get("shown"),
+            "shown_ts": entry.get("shown_ts"), "acted": bool(entry.get("acted"))})
+    return found
 
 
 # --- steps of the best --------------------------------------------------------------------------------------------

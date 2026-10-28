@@ -125,7 +125,7 @@ class PlanRemovalTests(unittest.TestCase):
         self.assertNotIn("plan", protocol.NOTICE_ACTIONS)
         self.assertFalse((Path(__file__).parents[1] / "agent-text/tools/plan.yaml").exists())
         self.assertNotIn("save a plan", text.template("packet/team"))
-        self.assertIn("idea log", text.template("packet/team"))
+        self.assertIn("board of lines of work", text.template("packet/team"))
         self.assertIn("n164-600-tok-12917-HB", text.template("packet/team"))
         self.assertIn("n160-352-tok-369-HB", text.template("tools/delegate.params.task"))
 

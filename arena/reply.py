@@ -83,13 +83,13 @@ def _path(run_id: str) -> Path:
 
 
 @contextmanager
-def _delivery_lock(run_id: str):
+def _delivery_lock(run_id: str, actor: str | None = None):
     """One actor's reply-state read-modify-write at a time, across the processes of its parallel tool calls.
     Per actor: `_save` merges only the caller's bucket, so different actors never need to wait for each other.
     Its own lock file: `control_lock` is taken inside `_save`, and flock on one file is not re-entrant."""
     directory = campaign.run_dir(run_id)
     directory.mkdir(parents=True, exist_ok=True)
-    actor = re.sub(r"[^A-Za-z0-9_-]", "_", current_actor())
+    actor = re.sub(r"[^A-Za-z0-9_-]", "_", actor or current_actor())
     fd = os.open(directory / DELIVERY_LOCK.format(actor=actor), os.O_RDWR | os.O_CREAT, 0o600)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
@@ -182,6 +182,18 @@ def _write_actor(run_id: str, actor: str, bucket: dict, state: dict | None = Non
                 state[key] = bucket[key]
     _save(run_id, state, actor_update=(actor, bucket))
     return state
+
+
+def mark_gap_acted(run_id: str, kind: str) -> None:
+    """Record in Sol's delivery state that the harness acted on its open `kind` gap, so it acts once per occurrence
+    (the entry goes when the gap clears). Takes Sol's lock, whichever process calls."""
+    with _delivery_lock(run_id, "sol"):
+        state = _load(run_id)
+        bucket = _bucket(state, "sol")
+        entry = bucket.get("ideas", {}).get("gaps", {}).get(kind)
+        if entry is not None:
+            entry["acted"] = True
+            _write_actor(run_id, "sol", bucket, state)
 
 
 def actor_focuses(run_id: str) -> list[tuple[str, str]]:

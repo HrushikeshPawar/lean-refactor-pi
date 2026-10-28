@@ -95,10 +95,15 @@ class Coordinator:
                 thread.start()
 
     def _start_merges(self) -> None:
-        """The harness starts the merge job itself when its nodes are ready (orchestration.start_merge)."""
+        """The harness starts the merge job itself when its nodes are ready (orchestration.start_merge) and a job for a
+        portfolio gap Sol left unanswered (orchestration.start_gap)."""
         while not self._closed.wait(text.numbers()["merge_auto_poll_seconds"]):
             try:
                 orchestration.start_merge(self.directory, self._open_child)
+            except Exception:
+                pass
+            try:
+                orchestration.start_gap(self.directory, self._open_child)
             except Exception:
                 pass
 
@@ -205,7 +210,6 @@ class Coordinator:
             anchor=request.get("at"),
             job_id=request.get("job_id"),
             objective=request.get("objective"),
-            expect=request.get("expect"),
             idea=request.get("idea"),
         )
 
@@ -249,8 +253,6 @@ def _rejected_delegate(request: dict) -> dict | None:
     task = request.get("task")
     if not isinstance(task, str) or not task:
         return _delegate_invalid("task", operation_id)
-    if request.get("expect") is not None and not isinstance(request["expect"], str):
-        return _delegate_invalid("expect", operation_id)
     job_id = request.get("job_id")
     scope = request.get("scope")
     anchor = request.get("at")

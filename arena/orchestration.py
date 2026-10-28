@@ -1086,8 +1086,7 @@ def _steer(directory: Path, activation_id: str, command_id: str, message: str) -
         _write_prompt(transport, steer_line(command_id, message))
 
 
-def _steer_job(directory: Path, current: dict, arguments: dict, operation_id: str, task: str, expect: str = "",
-               idea: str = "") -> dict:
+def _steer_job(directory: Path, current: dict, arguments: dict, operation_id: str, task: str, idea: str = "") -> dict:
     """The orchestrator's message to a running job. Caller holds the control lock."""
     activation_id = current["activation_id"]
 
@@ -1095,7 +1094,7 @@ def _steer_job(directory: Path, current: dict, arguments: dict, operation_id: st
         message = text.render("replies/team.steer_task", task=task)
         _steer(directory, activation_id, f"{operation_id}:steer", message)
         writer.append_ledger({"type": "job_message", "job_id": current["job_id"], "text": task,
-                              "disposition": "sent", **({"expect": expect} if expect else {}),
+                              "disposition": "sent",
                               **({"idea": idea} if idea else {})})
         return []
 
@@ -1128,7 +1127,6 @@ def _follow_up(
     anchor: object,
     job_id: str,
     open_child,
-    expect: str = "",
     idea: str = "",
 ) -> dict:
     activation_id = uuid.uuid4().hex
@@ -1166,7 +1164,7 @@ def _follow_up(
                 return {"ok": True, "operation_id": operation_id, "job_id": job_id, "state": current["state"],
                         "messaged": True, "reused": True}
             if existing is None and current["state"] == "active":
-                return _steer_job(directory, current, arguments, operation_id, task, expect, idea)
+                return _steer_job(directory, current, arguments, operation_id, task, idea)
             if existing is None and (current["state"] in _active_states | {"cancelling"}):
                 return _reject(operation_id, "active", "busy", "replies/delegate.active")
             delegation = {
@@ -1180,7 +1178,6 @@ def _follow_up(
                 "worker_actor_id": source["worker_actor_id"],
                 "task": task,
                 "hypothesis": source.get("hypothesis", source["task"]),
-                **({"expect": expect} if expect else {}),
                 **({"idea": idea} if idea else {}),
                 "scope": source["scope"],
                 "anchor": source["anchor"],
@@ -1241,17 +1238,14 @@ def delegate(
     job_id: str | None = None,
     objective: str | None = None,
     creator: str | None = None,
-    expect: str | None = None,
     idea: str | None = None,
 ) -> dict:
     """Accept one hypothesis, or resume its saved session, and return before the worker settles. `creator` names the
-    harness when it started the job itself; the orchestrator still owns the job (messages, cancel). `expect` is the
-    effect the orchestrator expects, kept with the hypothesis the idea log records (see ideas.job_table)."""
+    harness when it started the job itself; the orchestrator still owns the job (messages, cancel)."""
     if not operation_id or not run_id or not actor_id or not session_id or not isinstance(task, str) or not task:
         return _reject(operation_id, "identity", hint="replies/delegate.identity")
     if objective is not None and (job_id or scope != "island" or objective not in _OBJECTIVES):
         return _reject(operation_id, "objective", hint="replies/delegate.objective")
-    expect = " ".join(expect.split())[: text.numbers()["hyp_expect_chars"]] if isinstance(expect, str) else ""
     idea = " ".join(idea.split())[: text.numbers()["idea_label_chars"]] if isinstance(idea, str) else ""
     if job_id:
         return _follow_up(
@@ -1265,7 +1259,6 @@ def delegate(
             anchor=anchor,
             job_id=job_id,
             open_child=open_child,
-            expect=expect,
             idea=idea,
         )
     if scope == "trim" and anchor is not None:
@@ -1305,7 +1298,6 @@ def delegate(
         "worker_actor_id": worker_actor_id,
         "task": task,
         "hypothesis": task,
-        **({"expect": expect} if expect else {}),
         "scope": scope,
         "anchor": resolved,
         "objective": objective,
@@ -2259,6 +2251,11 @@ def merge_records(directory: Path) -> list[dict]:
     return sorted(found, key=lambda item: saved.get(item["node"].proof_id, 0.0))
 
 
+def _merge_live(directory: Path) -> bool:
+    return any((_job_snapshot(directory, job) or {}).get("state") in _live_states
+               for job, row in _first_delegations(directory).items() if row.get("scope") == "merge")
+
+
 def _merge_auto_nodes(directory: Path) -> list[str]:
     """The nodes the harness starts a merge job on, run best first, or []. No merge job is queued or running. The nodes
     are the run best and the jobs' record nodes (see merge_records). A record is new when no earlier merge job used its
@@ -2268,7 +2265,7 @@ def _merge_auto_nodes(directory: Path) -> list[str]:
     job, so a merge job that ended without a gain is not restarted."""
     first = _first_delegations(directory)
     merges = {job for job, row in first.items() if row.get("scope") == "merge"}
-    if any((_job_snapshot(directory, job) or {}).get("state") in _live_states for job in merges):
+    if _merge_live(directory):
         return []
     best = run_best(directory)
     records = merge_records(directory)
@@ -2320,12 +2317,73 @@ def start_merge(directory: Path, open_child) -> dict | None:
     ids = _merge_auto_nodes(directory)
     if len(ids) < 2 or not _slot_open(directory, "merge"):
         return None
+    return _start_merge_on(directory, ids, open_child)
+
+
+def _start_merge_on(directory: Path, ids: list[str], open_child) -> dict:
     count = sum(1 for row in _first_delegations(directory).values() if row.get("scope") == "merge")
     return delegate(
         directory, operation_id=f"harness-merge-{count + 1}", run_id=directory.name, actor_id="sol",
         session_id=directory.name, task=_merge_auto_task(directory, ids),
         open_child=open_child, scope="merge", anchor={"nodes": ids}, creator="harness",
     )
+
+
+_GAP_ANSWERS = ("island", "proof", "merge")
+
+
+def _gap_answered(directory: Path, gap: dict) -> bool:
+    """Sol delegated a fresh island, proof or merge job after the gap was shown to it."""
+    return any(row.get("creator") != "harness" and row.get("scope") in _GAP_ANSWERS
+               and float(row.get("ts", 0.0)) > float(gap["shown_ts"] or 0.0)
+               for row in _first_delegations(directory).values())
+
+
+def start_gap(directory: Path, open_child) -> dict | None:
+    """Act on a portfolio gap Sol has left unanswered for `gap_sol_turns` of its model requests after its line was
+    shown to it (ideas.gaps). A structure gap starts a family island whose mission names the structures already
+    tried, in a free normal slot (it waits for one; no job is cancelled and the extra merge slot is not used); a merge
+    gap starts the merge job on the two ideas' best nodes. Once per occurrence of the gap. The receipt, or None."""
+    if _run_status(directory) != "running":
+        return None
+    from arena import campaign, ideas, reply
+
+    requests = ideas.sol_requests(directory)
+    for gap in ideas.gaps(directory):
+        shown = gap["shown_at_sol_request"]
+        if shown is None or gap["acted"] or requests - shown < text.numbers()["gap_sol_turns"] \
+                or _gap_answered(directory, gap):
+            continue
+        if gap["kind"] == "merge":
+            by_proof = {node.proof_id: node.id for node in proof_nodes(directory).values()}
+            ids = [by_proof[proof] for proof in gap["proofs"] if proof in by_proof]
+            if len(ids) < 2 or _merge_live(directory) or not _slot_open(directory, "merge"):
+                continue
+            receipt = _start_merge_on(directory, ids, open_child)
+        else:
+            if not _can_admit_directly(directory, "island"):
+                continue
+            count = sum(1 for row in _first_delegations(directory).values() if row.get("creator") == "harness"
+                        and row.get("scope") == "island")
+            receipt = delegate(
+                directory, operation_id=f"harness-gap-{count + 1}", run_id=directory.name, actor_id="sol",
+                session_id=directory.name, task=text.render("replies/team.gap_structure_task",
+                                                             labels="; ".join(gap["labels"])),
+                open_child=open_child, scope="island", creator="harness")
+        if not receipt.get("ok"):
+            continue
+        reply.mark_gap_acted(directory.name, gap["kind"])
+        campaign._append(directory, {"kind": "gap_start", "gap": gap["kind"], "ideas": gap["ideas"],
+                                     "sol_requests": requests, "job_id": receipt.get("job_id")})
+        return receipt
+    return None
+
+
+def harness_islands(directory: Path) -> list[dict]:
+    """Islands the harness started for a structure gap: `job_id` and `label`."""
+    labels = job_labels(directory)
+    return [{"job_id": job, "label": labels.get(job)} for job, row in _first_delegations(directory).items()
+            if row.get("creator") == "harness" and row.get("scope") == "island"]
 
 
 def token_short(directory: Path) -> list[dict]:
