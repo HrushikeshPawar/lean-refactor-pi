@@ -9,7 +9,7 @@ license: MIT
 Replace the proof of one theorem with a proof that scores more points and compiles on every listed Lean version.
 The packet states the scoring rule and this theorem's rates.
 The tools are `compile`, `goal`, `search`, `read` and `scratch`; each description states its inputs and replies.
-The harness files every compiled proof as a node of a graph. A compile of drafts names with `from` the node or nodes the drafts were built from, or `["new"]` for a fresh structure.
+The harness files every compiled proof as a node of a graph. A compile of drafts and a scratch with code name with `from` the node or nodes they were built from or test a piece of, or `["new"]` for a fresh structure or a free-standing probe.
 Ids: node nN, top-level step sK, open hole nN.hK.
 A node's outcome is one of three phrases: "compiles" (the node compiles with no open hole), "compiles with N open holes" (it compiles; its holes are open), or "does not compile".
 Spend counts only your own tokens, reasoning included; Lean checks are free, so a scratch test is cheaper than long reasoning.

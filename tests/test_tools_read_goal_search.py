@@ -46,7 +46,7 @@ class ScratchResultTests(ToolCase):
             patch.object(tools, "_history", return_value=[]),
             patch.object(campaign, "run_dir", return_value=self.directory),
         ):
-            result = tools.scratch_tool("T", "logic", {"code": code})
+            result = tools.scratch_tool("T", "logic", {"from": ["new"], "code": code})
         return (result.get("details") or result)["items"][0]["lines"]
 
     def test_read_handle_example_is_neutral(self):
@@ -71,7 +71,7 @@ class ScratchResultTests(ToolCase):
             patch.object(tools.engine, "run_versions", return_value=[("v", "c")]),
             patch.object(tools.engine, "candidate_file", side_effect=RuntimeError("fixture context unavailable")),
         ):
-            result = tools.scratch_tool("T", "logic", {"code": code})
+            result = tools.scratch_tool("T", "logic", {"from": ["new"], "code": code})
         self.assertFalse(result["ok"])
         self.assertEqual(result["items"][0]["outcome"], "construction_error")
         saved = [row for row in campaign.events(self.directory) if row["kind"] == "scratch"][-1]
@@ -86,7 +86,7 @@ class ScratchResultTests(ToolCase):
             patch.object(tools.engine, "candidate_file", side_effect=RuntimeError("fixture context unavailable")),
             lean,
         ):
-            result = tools.scratch_tool("T", "logic", {"code": code})
+            result = tools.scratch_tool("T", "logic", {"from": ["new"], "code": code})
         self.assertFalse(result["ok"])
         self.assertEqual(result["items"][0]["outcome"], "construction_error")
         saved = next(row for row in campaign.events(self.directory) if row.get("experiment_id"))
@@ -111,21 +111,21 @@ class ScratchResultTests(ToolCase):
             patch.object(tools.engine, "candidate_file", return_value=built) as build,
             patch.object(tools.engine, "run_lean", return_value=(1, "process failed without a Lean diagnostic")) as run,
         ):
-            failed = tools.scratch_tool("T", "logic", {"code": "#check Nat"})["items"][0]
+            failed = tools.scratch_tool("T", "logic", {"from": ["new"], "code": "#check Nat"})["items"][0]
             self.assertEqual(failed["outcome"], "failure")
-            repeated = tools.scratch_tool("T", "logic", {"code": "#check Nat"})
+            repeated = tools.scratch_tool("T", "logic", {"from": ["new"], "code": "#check Nat"})
             self.assertTrue(any("seen 2 times" in fact for fact in repeated["facts"]))
             with patch.object(tools.engine, "run_lean", side_effect=OSError("transport unavailable")):
-                execution = tools.scratch_tool("T", "logic", {"code": "#check Bool"})["items"][0]
+                execution = tools.scratch_tool("T", "logic", {"from": ["new"], "code": "#check Bool"})["items"][0]
             self.assertEqual(execution["outcome"], "execution_error")
             with patch.object(tools, "_scratch_messages", side_effect=RuntimeError("renderer unavailable")):
-                processing = tools.scratch_tool("T", "logic", {"code": "#check Int"})["items"][0]
+                processing = tools.scratch_tool("T", "logic", {"from": ["new"], "code": "#check Int"})["items"][0]
             self.assertEqual(processing["outcome"], "processing_error")
             self.assertEqual(processing["raw"], "process failed without a Lean diagnostic")
             helper = tools.experiments.accept("logic", "def scratch_helper : Nat := 1", [])
-            tools.scratch_tool("T", "logic", {"code": "#check scratch_helper", "helpers": [helper["experiment_id"]]})
+            tools.scratch_tool("T", "logic", {"from": ["new"], "code": "#check scratch_helper", "helpers": [helper["experiment_id"]]})
             self.assertIn("def scratch_helper", build.call_args.args[1])
-            missing = tools.scratch_tool("T", "logic", {"code": "#check Nat", "helpers": ["missing"]})["items"][0]
+            missing = tools.scratch_tool("T", "logic", {"from": ["new"], "code": "#check Nat", "helpers": ["missing"]})["items"][0]
             self.assertEqual(missing["outcome"], "dependency_missing")
             self.assertEqual(missing["validity"], "not_a_target_candidate")
             self.assertIn("experiment_id", missing)
@@ -137,11 +137,11 @@ class ScratchResultTests(ToolCase):
                     return_value={"jobs": [{"activations": [{"activation_id": "a1", "state": "cancelling"}]}]},
                 ),
             ):
-                cancelled = tools.scratch_tool("T", "logic", {"code": "#check Unit"})["items"][0]
+                cancelled = tools.scratch_tool("T", "logic", {"from": ["new"], "code": "#check Unit"})["items"][0]
             self.assertEqual(cancelled["outcome"], "cancelled")
             self.assertEqual(run.call_count, count)
             with patch.object(tools, "_scratch_cancelled", side_effect=[False, True]):
-                during_build = tools.scratch_tool("T", "logic", {"code": "#check String"})["items"][0]
+                during_build = tools.scratch_tool("T", "logic", {"from": ["new"], "code": "#check String"})["items"][0]
             self.assertEqual(during_build["outcome"], "cancelled")
             self.assertEqual(run.call_count, count)
 
@@ -189,7 +189,7 @@ class ScratchResultTests(ToolCase):
         saved = tools.experiments.retrieve("logic", item["experiment_id"])
         self.assertEqual(saved["promotion"]["node"], child.id)
         self.assertEqual(saved["context"]["anchor"]["node"], parent)
-        mixed = tools.scratch_tool("T", "logic", {"code": "#check Nat", "replacement": "trivial"})
+        mixed = tools.scratch_tool("T", "logic", {"from": ["new"], "code": "#check Nat", "replacement": "trivial"})
         self.assertFalse(mixed["ok"])
         self.assertEqual(mixed["error"]["code"], "mixed_form")
         built = {"path": "p", "text": "", "head": 0, "offset": 0, "start_line": 1}
@@ -199,9 +199,9 @@ class ScratchResultTests(ToolCase):
             patch.object(tools.engine, "candidate_file", return_value=built),
             patch.object(tools.engine, "run_lean", return_value=(0, "")),
         ):
-            check = tools.scratch_tool("T", "logic", {"code": "#check Nat"})["items"][0]
-            example = tools.scratch_tool("T", "logic", {"code": "example : True := trivial"})["items"][0]
-            snippet = tools.scratch_tool("T", "logic", {"code": "exact ?_"})["items"][0]
+            check = tools.scratch_tool("T", "logic", {"from": ["new"], "code": "#check Nat"})["items"][0]
+            example = tools.scratch_tool("T", "logic", {"from": ["new"], "code": "example : True := trivial"})["items"][0]
+            snippet = tools.scratch_tool("T", "logic", {"from": ["new"], "code": "exact ?_"})["items"][0]
         self.assertEqual(check["promotion"]["reason"], "general_check")
         self.assertEqual(example["promotion"]["reason"], "unrelated_example")
         self.assertEqual(snippet["promotion"]["reason"], "ambiguous_snippet")
@@ -226,7 +226,7 @@ class ScratchResultTests(ToolCase):
         row = {**ROW, "header": "import Mathlib\n\nopen Set Function\n\n"}
         code = "open Set Function\n\ntheorem t : True := by\n  trivial"
         with patch.object(campaign, "problem", return_value=row):
-            item = tools.scratch_tool("T", "logic", {"code": code})["items"][0]
+            item = tools.scratch_tool("T", "logic", {"from": ["new"], "code": code})["items"][0]
         self.assertEqual(item["promotion"]["state"], "promoted")
 
 
@@ -729,7 +729,7 @@ class ScratchRealLeanTests(ToolCase):
             patch.object(tools, "_history", return_value=[]),
             patch.object(campaign, "run_dir", return_value=self.directory),
         ):
-            result = tools.scratch_tool("T", "logic", {"code": code})
+            result = tools.scratch_tool("T", "logic", {"from": ["new"], "code": code})
         return (result.get("details") or result)["items"][0]["lines"]
 
     def test_check_under_a_doc_comment_is_not_a_failure(self):

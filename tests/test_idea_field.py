@@ -41,7 +41,7 @@ class CompileIdeaTests(CascadeCase):
 class ScratchIdeaTests(CascadeCase):
     def test_scratch_rows_and_promotion_carry_the_idea(self):
         parent = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  sorry"]})["items"][0]["node"]
-        tools.scratch_tool("T", "logic", {"code": "#check Nat", "idea": "I4"})
+        tools.scratch_tool("T", "logic", {"from": ["new"], "code": "#check Nat", "idea": "I4"})
         scratch = [e for e in campaign.events(self.directory) if e.get("kind") == "scratch"]
         self.assertTrue(scratch and all(e.get("idea") == "I4" for e in scratch if e["phase"] in ("accepted", "outcome")))
         tools.scratch_tool("T", "logic", {"replacement": "trivial", "at": {"node": parent, "steps": [1, 1]},
@@ -52,7 +52,7 @@ class ScratchIdeaTests(CascadeCase):
         self.assertTrue(_rows(self.directory, "candidate", idea="new label"))
 
     def test_scratch_without_idea_has_no_field(self):
-        tools.scratch_tool("T", "logic", {"code": "#check Nat"})
+        tools.scratch_tool("T", "logic", {"from": ["new"], "code": "#check Nat"})
         self.assertTrue(all("idea" not in e for e in campaign.events(self.directory)))
 
 

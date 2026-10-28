@@ -2507,11 +2507,12 @@ def compile_operation(
 
     kind = operation.get("type")
     if kind == "draft":
-        base_id = resolve_node_ref(history, operation.get("base", ""))
         proof = operation.get("text")
         if not isinstance(proof, str):
             raise ValueError(text.render("messages/errors.draft_operation_text"))
-        edge_operation = {"type": "edited_from", "from": [base_id]}
+        # `filing` is the edge the caller's named parents give; without it the draft edits `base`.
+        edge_operation = dict(operation["filing"]) if "filing" in operation else {
+            "type": "edited_from", "from": [resolve_node_ref(history, operation.get("base", ""))]}
     elif kind == "splice":
         base_id = resolve_node_ref(history, operation.get("base", ""))
         base = proof_for(operation.get("base", ""))

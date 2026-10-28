@@ -15,7 +15,7 @@ class ScratchPromotionBoundaryTests(ToolCase):
         with self.subTest("target detection failures retain the exact input"):
             code = "-- exact λ\r\n#check Nat\r\n"
             with patch.object(campaign, "problem", side_effect=RuntimeError("target context unavailable")):
-                failed = tools.scratch_tool("T", "logic", {"code": code})["items"][0]
+                failed = tools.scratch_tool("T", "logic", {"from": ["new"], "code": code})["items"][0]
             retained = tools.experiments.retrieve("logic", failed["experiment_id"])
             self.assertEqual(retained["code"], code)
             self.assertEqual(retained["outcome"], "construction_error")
@@ -70,13 +70,13 @@ class ScratchPromotionBoundaryTests(ToolCase):
                 patch.object(campaign, "compile_operation", wraps=campaign.compile_operation) as compile_call,
                 patch.object(tools.engine, "run_lean", side_effect=AssertionError("no scratch compile")),
             ):
-                complete = tools.scratch_tool("T", "logic", {"code": original})["items"][0]
+                complete = tools.scratch_tool("T", "logic", {"from": ["new"], "code": original})["items"][0]
             self.assertEqual(compile_call.call_count, 1)
             self.assertEqual(complete["code"], original)
             self.assertEqual(complete["promotion"]["state"], "promoted")
             self.assertEqual(complete["context"]["form"], "full_target")
         with self.subTest("replay keeps the first full-target parent after focus moves"):
-            request = {"code": "theorem t : True := by\n  exact True.intro"}
+            request = {"from": ["new"], "code": "theorem t : True := by\n  exact True.intro"}
             with patch.dict(os.environ, {"ARENA_TOOL_CALL_ID": "scratch-full-replay"}):
                 first = tools.scratch_tool("T", "logic", request)["items"][0]
                 tools.reply.set_actor_focus("logic", parent_proof)

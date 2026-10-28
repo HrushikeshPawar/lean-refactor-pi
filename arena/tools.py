@@ -821,19 +821,23 @@ def _idea_label(request: object) -> str:
     return " ".join(idea.split()) if isinstance(idea, str) else ""
 
 
-def _named_parents(run_id: str, request: dict) -> list[str] | dict:
-    """The compile call's `from`: node ids, or ["new"], each resolved to a saved node; a rejected-call reply when it
-    is missing where drafts need it, malformed or unknown."""
+def _named_parents(run_id: str, request: dict, tool: str = "compile", required: bool | None = None) -> list[str] | dict:
+    """A call's `from`: node ids, or ["new"], each resolved to a saved node; a rejected-call reply when it is
+    missing where the call needs it (compile drafts without a base; `required` says so for scratch), malformed or
+    unknown."""
+    forms = TOOL_FORMS[tool]
     given = request.get("from")
     if given is None:
-        if "drafts" in request and not request.get("base"):
-            return _invalid("from_needed", "missing", ['from: ["n7"] or ["new"]'], TOOL_FORMS["compile"])
+        if required is None:
+            required = "drafts" in request and not request.get("base")
+        if required:
+            return _invalid("from_needed", "missing", ['from: ["n7"] or ["new"]'], forms)
         return []
     if not isinstance(given, list) or not given or not all(isinstance(item, str) and item.strip() for item in given):
-        return _invalid("bad_from", given, ['["n7"]', '["n7","n12"]', '["new"]'], TOOL_FORMS["compile"])
+        return _invalid("bad_from", given, ['["n7"]', '["n7","n12"]', '["new"]'], forms)
     if "new" in given:
         if len(given) > 1:
-            return _invalid("bad_from", given, ['["new"] alone'], TOOL_FORMS["compile"])
+            return _invalid("bad_from", given, ['["new"] alone'], forms)
         return ["new"]
     history = _nodes(run_id)[0]
     resolved = []
@@ -841,7 +845,7 @@ def _named_parents(run_id: str, request: dict) -> list[str] | dict:
         try:
             resolved.append(campaign.resolve_node_ref(history, reference.strip()))
         except ValueError:
-            return _invalid("unknown_parent", reference, ["a saved node id"], TOOL_FORMS["compile"])
+            return _invalid("unknown_parent", reference, ["a saved node id"], forms)
     return resolved
 
 
@@ -2281,7 +2285,7 @@ def _promotion_item(experiment_id: str, code: str, outcome: str, lines: list[str
 
 def _scratch_promote(
     theorem: str, run_id: str, request: dict, helpers: list[str], *, source_code: str | None = None,
-    body_offset: int | None = None, original_request: dict | None = None,
+    body_offset: int | None = None, original_request: dict | None = None, parents: list[str] | None = None,
 ) -> dict:
     limit = int(text.numbers().get("scratch_max_chars", 4000))
     replacement = request.get("replacement")
@@ -2296,16 +2300,30 @@ def _scratch_promote(
     label = official_filter()(re.sub(r"\bsorry\b", "trivial", replacement))
     if label:
         return _invalid("forbidden", label, ["no forbidden constructs"], TOOL_FORMS["scratch"])
-    anchor = _scratch_anchor(run_id, request, full_target=source_code is not None)
-    if isinstance(anchor, str):
-        return _invalid("bad_anchor", anchor, [_render("scratch_anchor_form")], TOOL_FORMS["scratch"])
+    if source_code is None:
+        # The anchor fixes the parent; a named `from` may only repeat it.
+        anchor = _scratch_anchor(run_id, request)
+        if isinstance(anchor, str):
+            return _invalid("bad_anchor", anchor, [_render("scratch_anchor_form")], TOOL_FORMS["scratch"])
+        parents = _named_parents(run_id, request, "scratch", required=False)
+        if isinstance(parents, dict):
+            return parents
+        if parents and parents != [anchor["proof_id"]]:
+            return _invalid("from_mismatch", request["from"], [anchor["node"]], TOOL_FORMS["scratch"])
+        parents = [anchor["proof_id"]]
+        parent = anchor["proof_id"]
+    else:
+        # A whole proof is filed under the parents the call names; no anchor takes part.
+        anchor = None
+        parent = parents[0] if parents[0] != "new" else None
     submitted_code = replacement if source_code is None else source_code
-    context = {"form": "anchored" if source_code is None else "full_target", "anchor": anchor}
+    context = {"form": "anchored" if source_code is None else "full_target",
+               **({"anchor": anchor} if anchor else {})}
     if body_offset is not None:
         context["body_range"] = {"start": body_offset, "end": len(submitted_code)}
     accepted = experiments.accept(
         run_id, submitted_code, helpers, context=context,
-        request=request if original_request is None else original_request,
+        request=request if original_request is None else original_request, parents=parents,
     )
     experiment_id = accepted["experiment_id"]
     if accepted.get("replayed"):
@@ -2378,7 +2396,7 @@ def _scratch_promote(
                              [_render("scratch_not_promoted", reason=reason)], ok=False)
             body = prefix + textwrap.dedent(body[2:]).lstrip("\r\n")
             proof = submitted_code[:body_offset] + "by\n" + textwrap.indent(body, "  ")
-        operation = {"type": "draft", "base": anchor["node"], "text": proof}
+        operation = {"type": "draft", "text": proof, "filing": _draft_filing(run_id, parents)}
     elif "hole" in anchor:
         operation = {"type": "fill", "hole": anchor["hole"], "text": embedded}
     else:
@@ -2396,7 +2414,7 @@ def _scratch_promote(
                      [_render("scratch_not_promoted", reason=reason)], ok=False, diagnostic=reason)
     try:
         with campaign.compile_authorization():
-            result = campaign.compile_operation(theorem, run_id, operation, named_parent=anchor["proof_id"])
+            result = campaign.compile_operation(theorem, run_id, operation, named_parent=parent)
     except Exception as error:
         reason = "run_stopped" if read_state(campaign.run_dir(run_id)).get("stopped") else "invalid_operation"
         evidence = getattr(error, "operation_evidence", {})
@@ -2410,7 +2428,7 @@ def _scratch_promote(
         status = campaign._verification_outcome(raw_result)
         complete = result.get("complete", not bool(raw_result.get("contains_sorry")))
         passed = status == "passed" and complete
-        parent_result = _node_result(run_id, anchor["proof_id"])
+        parent_result = _node_result(run_id, parent) if parent else {}
         parent_tokens = parent_result.get("tokens")
         deltas = {}
         if isinstance(parent_tokens, int) and isinstance(result.get("tokens"), int):
@@ -2519,7 +2537,7 @@ def _scratch_tool(theorem: str, run_id: str, request: dict) -> dict:
     """Retain isolated experiments and submit exact target proofs through normal compile."""
     if _is_empty(request, "scratch"):
         return _empty_error("scratch")
-    valid = ["code", "replacement", "at", "helpers", "note", "idea"]
+    valid = ["code", "replacement", "at", "from", "helpers", "note", "idea"]
     unknown = sorted(set(request) - set(valid))
     if unknown:
         return _invalid("unknown_argument", unknown[0], valid, TOOL_FORMS["scratch"])
@@ -2536,6 +2554,9 @@ def _scratch_tool(theorem: str, run_id: str, request: dict) -> dict:
     helpers = request.get("helpers", [])
     if not isinstance(helpers, list) or any(not isinstance(item, str) or not item for item in helpers):
         return _invalid("bad_helpers", helpers, ["experiment ids"], TOOL_FORMS["scratch"])
+    parents = _named_parents(run_id, request, "scratch", required=True)
+    if isinstance(parents, dict):
+        return parents
     limit = int(text.numbers().get("scratch_max_chars", 4000))
     code = request.get("code")
     if not isinstance(code, str) or not code.strip():
@@ -2575,7 +2596,7 @@ def _scratch_tool(theorem: str, run_id: str, request: dict) -> dict:
                 if body.strip() and _embeddable_scratch(body):
                     return _scratch_promote(
                         theorem, run_id, {"replacement": body}, helpers,
-                        source_code=code, body_offset=body_offset, original_request=request,
+                        source_code=code, body_offset=body_offset, original_request=request, parents=parents,
                     )
     digest = hashlib.sha256(code.encode()).hexdigest()
     earlier = sum(
@@ -2586,7 +2607,7 @@ def _scratch_tool(theorem: str, run_id: str, request: dict) -> dict:
         and event.get("phase") in {None, "accepted"}
     )
     # Retain the exact input before context construction or Lean can fail; instrumentation is not the source.
-    accepted = experiments.accept(run_id, code, helpers, request=request)
+    accepted = experiments.accept(run_id, code, helpers, request=request, parents=parents)
     experiment_id = accepted["experiment_id"]
     if accepted.get("replayed"):
         return _read_experiment(run_id, experiment_id)

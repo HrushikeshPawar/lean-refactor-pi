@@ -47,7 +47,8 @@ memory_recovery_entries: 8
 budget:
   # 920: the compile tool takes move and when (each says it is written for an actor who cannot see the proof).
   # 977: 2026-10-28 a compile of drafts names with `from` the node or nodes they were built from (schema, skill line).
-  static_words: 977
+  # 1038: 2026-10-28 scratch takes `from` too (schema, skill line).
+  static_words: 1038
   # 870: the team paragraph adds Sol's default stance (keep hill climbing) and a per-role guide (r12b analysis).
   # 920: keep every slot busy, refill ended islands, no best is final, combine axis extremes (r14 stall analysis).
   # 1040: the plan paragraph (ordered steps, one reshape and one merge step, re-plan after each best) and merge jobs.
@@ -64,14 +65,17 @@ budget:
   # 1411: 2026-10-28 the board paragraph (lines of work, portfolio and gaps, the harness starting an unanswered gap's job).
   # 1440: 2026-10-28 the packet states what a token is worth in heartbeats; the trim job brief names branch-body tightening.
   # 1452: 2026-10-28 the orchestrator packet says to name with `from` the node or nodes each draft was built from.
-  packet_words: 1452
+  # 1466: 2026-10-28 the orchestrator packet names `from` for every scratch with code as well.
+  # 1508: 2026-10-28 Sol: branch tokens follow distinct branch bodies (compression); merge and trim name `from`.
+  packet_words: 1508
   # 215: the worker packet explains the card (what to write, what arrives in replies).
   # 240: read a definition's source before using it instead of reconstructing it (GLM trace analysis 2026-10-23).
   # 260: short card fields, only what is new or still true.
   # 290: the worker packet names the ideas tool and the attempt log the harness shares (idea log).
   # 317: 2026-10-28 the board of lines of work and its optional label on a compile or scratch.
   # 336: 2026-10-28 the worker packet says to name with `from` the node or nodes each draft was built from.
-  worker_words: 336
+  # 350: 2026-10-28 the worker packet names `from` for every scratch with code as well.
+  worker_words: 350
   reply_words: 60
   # Continuation nudges are sent only after a turn with no tool call, a few times a run.
   nudge_words: 60

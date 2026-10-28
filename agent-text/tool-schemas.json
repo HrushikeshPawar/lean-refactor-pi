@@ -299,6 +299,13 @@
           ],
           "requireOne": true
         },
+        "from": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "from"
+        },
         "helpers": {
           "type": "array",
           "items": {

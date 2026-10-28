@@ -138,14 +138,14 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `messages/trim.result_stub` | 9 | Agent messages and notices | when a repeat is shortened |
 | `packet/cards-team` | 33 | Initial theorem packet | once per run |
 | `packet/cards-worker` | 40 | Initial theorem packet | once per run |
-| `packet/code-mode.ideas` | 258 | Initial theorem packet | once per run |
+| `packet/code-mode.ideas` | 285 | Initial theorem packet | once per run |
 | `packet/code-mode.sol` | 19 | Initial theorem packet | once per run |
 | `packet/code-mode.sol_and_workers` | 18 | Initial theorem packet | once per run |
 | `packet/code-mode.worker` | 13 | Initial theorem packet | once per run |
 | `packet/island` | 110 | Initial theorem packet | once per run |
 | `packet/island_heartbeats` | 114 | Initial theorem packet | once per run |
-| `packet/island_tokens` | 218 | Initial theorem packet | once per run |
-| `packet/merge` | 72 | Initial theorem packet | once per run |
+| `packet/island_tokens` | 234 | Initial theorem packet | once per run |
+| `packet/merge` | 84 | Initial theorem packet | once per run |
 | `packet/price-table` | 12 | Prices action replies | when the table is requested |
 | `packet/price-table.clipped` | 2 | Prices action replies | when the table is requested |
 | `packet/price-table.coordinates` | 19 | Prices action replies | when the table is requested |
@@ -243,10 +243,10 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/sections.titles.worker` | 1 | Initial theorem packet | once per run |
 | `packet/sections.titles.worker_goals` | 6 | Initial theorem packet | once per run |
 | `packet/task` | 10 | Initial theorem packet | once per run |
-| `packet/team` | 1032 | Initial theorem packet | once per run |
+| `packet/team` | 1088 | Initial theorem packet | once per run |
 | `packet/team-cost` | 10 | Initial theorem packet | once per run |
-| `packet/trim` | 116 | Initial theorem packet | once per run |
-| `packet/worker` | 270 | Initial theorem packet | once per run |
+| `packet/trim` | 118 | Initial theorem packet | once per run |
+| `packet/worker` | 284 | Initial theorem packet | once per run |
 | `replies/await_results.cursor` | 13 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.identity` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.job_ids` | 17 | Tool replies | when the matching tool result occurs |
@@ -634,7 +634,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.try_open` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/tools.try_replaces` | 29 | Tool replies | when the matching tool result occurs |
 | `replies/tools.try_timeout` | 2 | Tool replies | when the matching tool result occurs |
-| `skill/SKILL` | 177 | Agent skill instructions | once per run |
+| `skill/SKILL` | 190 | Agent skill instructions | once per run |
 | `skill/lean-facts` | 137 | Agent skill instructions | once per run |
 | `tools/await_results.description` | 29 | Model tool definitions | every request |
 | `tools/await_results.params.cursor` | 9 | Model tool definitions | every request |
@@ -708,6 +708,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/scratch.params.at` | 40 | Model tool definitions | every request |
 | `tools/scratch.params.at_hole` | 12 | Model tool definitions | every request |
 | `tools/scratch.params.code` | 22 | Model tool definitions | every request |
+| `tools/scratch.params.from` | 48 | Model tool definitions | every request |
 | `tools/scratch.params.helpers` | 25 | Model tool definitions | every request |
 | `tools/scratch.params.idea` | 9 | Model tool definitions | every request |
 | `tools/scratch.params.note` | 3 | Model tool definitions | every request |
