@@ -764,54 +764,6 @@ def _identified(stored: dict, reading: dict | None) -> bool:
     )
 
 
-def note_worker_event(directory: Path, *, activation_id: str, generation: str, evidence: dict | None = None) -> dict:
-    """Retain validated late evidence without changing process or activation ownership."""
-    from arena.campaign import _verification_outcome
-
-    with run_control.control_lock(directory):
-        delegation = next((row for row in _delegations(directory) if row["activation_id"] == activation_id), None)
-        if delegation is None:
-            return {"ok": False, "category": "not_found", "evidence": False, "state_changed": False}
-        snapshot = _activation_view(directory, delegation)
-        owned_generation = next(
-            (row.get("generation") for row in reversed(_ownership_rows(directory, activation_id)) if row.get("generation")),
-            None,
-        )
-        stale = (
-            generation != owned_generation or generation != _control_generation(directory)
-            or snapshot["state"] in ("cancelled", "cancelling", "recovering")
-        )
-        history = _history(directory)
-        attempt = next((row for row in history if row.get("kind") == "attempt"
-                        and row.get("event_id") == (evidence or {}).get("attempt_id")
-                        and row.get("actor_id") == delegation["worker_actor_id"]
-                        and row.get("session_id") == delegation["worker_session_id"]
-                        and row.get("activation_id") == activation_id
-                        and row.get("generation") == generation), None)
-        proof_id = None if attempt is None else attempt.get("proof_id") or attempt.get("candidate_id")
-        passing = proof_id and proof_id == (evidence or {}).get("proof_id") and any(
-            row.get("kind") == "evaluation" and row.get("candidate_id") == proof_id
-            and row.get("key") == (evidence or {}).get("evaluation_id")
-            and _verification_outcome(row.get("result") or {}) == "passed" for row in history
-        )
-        valid = bool(stale and passing)
-        duplicate = any(row.get("type") == "worker_finding" and row.get("activation_id") == activation_id
-                        and row.get("attempt_id") == (evidence or {}).get("attempt_id")
-                        and row.get("evaluation_id") == (evidence or {}).get("evaluation_id") for row in history)
-        if valid and not duplicate:
-            _append(directory, {
-                "schema_version": run_control.SCHEMA_VERSION, "event_id": uuid.uuid4().hex,
-                "type": "worker_finding", "operation_id": delegation["operation_id"],
-                "run_id": delegation["run_id"], "actor_id": delegation["worker_actor_id"],
-                "session_id": delegation["worker_session_id"], "job_id": delegation["job_id"],
-                "activation_id": activation_id, "generation": generation,
-                "attempt_id": attempt["event_id"], "proof_id": proof_id,
-                "evaluation_id": evidence["evaluation_id"], "request_id": attempt.get("request_id"), "late": True,
-            })
-            _wake()
-        return {"ok": True, "evidence": valid, "state_changed": False}
-
-
 def _reconcile_owned(directory: Path, delegation: dict, inspect, signal) -> bool:
     rows = _ownership_rows(directory, delegation["activation_id"])
     owned = _live_ownership(rows)
@@ -909,30 +861,6 @@ def reconcile(directory: Path, *, inspect, signal, open_child) -> dict:
         return {"ok": True, "status": "recovering" if held else "running",
                 "generation": _control_generation(directory), "replacements": replacements, "blocked": bool(held),
                 "receipts": receipts}
-
-
-def deliver(directory: Path, actor_id: str) -> dict:
-    """Findings already published for this actor, including those from an active assignment."""
-    view = jobs(directory)
-    results = []
-    owned = [job for job in view["jobs"] if job.get("actor_id") == actor_id]
-    for job in owned:
-        original = job["activations"][0]["activation_id"]
-        results.extend({
-            **finding,
-            "job_id": job["job_id"],
-            "session_id": job["session_id"],
-            "resumed": finding.get("activation_id") != original,
-        } for finding in job["findings"])
-    spend = run_control.read_state(directory)
-    return {
-        "ok": True,
-        "results": results,
-        "jobs": owned,
-        "accounting": view["accounting"],
-        "total": view["total"],
-        "stopped": spend["stopped"],
-    }
 
 
 def _io_lock(activation_id: str):
@@ -1985,11 +1913,6 @@ def within_limit(node, limit: float | None) -> bool:
     return limit is None or (node.heartbeats is not None and node.heartbeats <= limit)
 
 
-def best_author(directory: Path, node) -> str:
-    """`jobN` for a node a worker first saved, else the orchestrator."""
-    return job_labels(directory).get(node_author_job(node)) or text.render("replies/team.author_sol")
-
-
 def card_comparison(directory: Path, row: dict) -> str | None:
     """One line setting a worker's own best node beside the run best; None when the worker has no scored node.
 
@@ -2715,16 +2638,6 @@ def _await_results(directory, actor_id, cursor, job_ids, cancel_event, blocked) 
                 _interest.wait(max(0.0, deadline - time.monotonic()))
 
 
-def _journal_charges(journals: list[dict], sessions: list[dict]) -> list[dict]:
-    from arena.recovery_usage import journal_charges
-    return journal_charges(journals, sessions)
-
-
-def _jsonl_rows(path: Path) -> list[dict]:
-    from arena.recovery_usage import jsonl_rows
-    return jsonl_rows(path)
-
-
 def _retained_evidence(directory: Path) -> tuple[list[dict], list[dict]]:
     from arena.recovery_usage import retained_evidence
     return retained_evidence(directory)
@@ -2769,15 +2682,6 @@ def recover_receipts(
         "unsent": unsent,
         "resent": False,
     }
-
-
-def awaits_settlement(directory: Path, activation_id: str) -> bool:
-    """True only while this activation can still settle. A handled prompt is not a run."""
-    for row in _delegations(directory):
-        if row.get("activation_id") != activation_id:
-            continue
-        return _activation_view(directory, row)["state"] in _active_states
-    return False
 
 
 def join_activation(activation_id: str, timeout: float = 5) -> None:

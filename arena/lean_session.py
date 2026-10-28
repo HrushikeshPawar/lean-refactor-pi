@@ -81,8 +81,7 @@ SOCKET_LIMIT = 100  # sun_path is 108 bytes
 # the session must not receive them: `lake env` supplies LEAN_PATH, and pointing LAKE at nothing
 # makes the server treat the file as having no lakefile.
 NO_LAKE = "/nonexistent/arena-no-lake"
-WAITING_NAME = "lean-session.waiting"  # touched when a request was refused a worker for memory; see memory_pressure()
-WAITING_SECONDS = 120.0
+WAITING_NAME = "lean-session.waiting"  # touched when a request was refused a worker for memory
 PSS_LOG_S = 60
 PSS_LOG_MAX_BYTES = 5 * 1024 * 1024
 
@@ -133,15 +132,6 @@ def _log(message: str) -> None:
     a probe went cold (worker refused, evicted, timed out) once the run is over."""
     with suppress(OSError, ValueError):
         print(f"{time.strftime('%H:%M:%S')} {message}", file=sys.stderr, flush=True)
-
-
-def memory_pressure(within: float = WAITING_SECONDS) -> bool:
-    """True when this run's session refused a worker for memory in the last `within` seconds. Background work of the
-    same run (route extraction) yields to it: its cold Lean process is what the session was short of."""
-    try:
-        return time.time() - (service_dir() / WAITING_NAME).stat().st_mtime < within
-    except OSError:
-        return False
 
 
 # -- machine-wide worker budget ---------------------------------------------------------------
@@ -911,23 +901,8 @@ class Session:
             name in hold["projects"] for hold in self.holds.values()
         )
 
-    def _referenced(self, project: Path | str) -> bool:
-        name = self._name(project)
-        with self.lock:
-            return self._referenced_locked(name)
-
-    def _is_primary(self, project: Path | str) -> bool:
-        name = self._name(project)
-        with self.lock:
-            return any(name == lease["primary"] for lease in self.leases.values())
-
     def _is_adhoc(self, entry: _Entry) -> bool:
         return not entry.was_referenced
-
-    def _is_held(self, project: Path | str) -> bool:
-        name = self._name(project)
-        with self.lock:
-            return any(name in hold["projects"] for hold in self.holds.values())
 
     def _lane(self, project: Path, entry: _Entry, requested: str) -> str:
         if requested == "background":
@@ -1123,9 +1098,6 @@ class Session:
 
     def _workers(self) -> int:
         return sum(len([s for s in e.slots if s.text is not None]) for e in self.entries.values())
-
-    def _slots_total(self) -> int:
-        return sum(len(e.slots) for e in self.entries.values())
 
     def _may_open(self, entry: _Entry, lane: str = "model", reserve: bool = False) -> str | None:
         """None when another worker fits; otherwise why not."""

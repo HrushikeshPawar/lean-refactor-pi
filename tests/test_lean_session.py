@@ -942,8 +942,7 @@ class SessionLogTests(unittest.TestCase):
         with patch.object(lean_session, "_log", lines.append):
             with patch.object(lean_session, "_available_gb", return_value=100.0):
                 self.session._acquire(self.entry, 1)
-            self.assertFalse(lean_session.memory_pressure())
-            other = lean_session._Entry(self.directory / "other", {}, self.FakeServer())
+            other =lean_session._Entry(self.directory / "other", {}, self.FakeServer())
             self.session.entries[str(other.project)] = other
             with (
                 patch.object(lean_session, "_available_gb", return_value=4.0),
@@ -952,8 +951,7 @@ class SessionLogTests(unittest.TestCase):
                 self.session._acquire(other, 1)
         self.assertTrue(any(line.startswith("worker open proj") for line in lines), lines)
         self.assertTrue(any("no room for a Lean worker: memory (4.0 GB available)" in line for line in lines), lines)
-        self.assertTrue(lean_session.memory_pressure())
-        self.assertFalse(lean_session.memory_pressure(within=0))
+        self.assertTrue((self.directory / lean_session.WAITING_NAME).exists())
         self.assertIn(lean_session.WAITING_NAME, lean_session.SESSION_FILES)
 
 

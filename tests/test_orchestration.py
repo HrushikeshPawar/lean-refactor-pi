@@ -620,7 +620,6 @@ class V8WorkerSmokeTests(unittest.TestCase):
             self.assertIn(receipt["anchor"]["proof_sha256"], prompt["message"])
             self.assertEqual(receipt["tools"], ["compile", "goal", "search", "read", "scratch", "card", "ideas"])
             self.assertNotEqual(receipt["job_id"], receipt["activation_id"])
-            self.assertTrue(orchestration.awaits_settlement(directory, receipt["activation_id"]))
             again = orchestration.delegate(directory, **call)
             self.assertEqual(opened["count"], 1)
             self.assertTrue(again["reused"])
@@ -646,7 +645,6 @@ class V8WorkerSmokeTests(unittest.TestCase):
             orchestration.join_activation(receipt["activation_id"])
             settled = orchestration.jobs(directory, [receipt["job_id"]])["jobs"][0]
             self.assertEqual(settled["state"], "handled")
-            self.assertFalse(orchestration.awaits_settlement(directory, receipt["activation_id"]))
 
         # A child may answer before write returns. Exercise both event orders,
         # including a rejected prompt that never has an agent_settled event.
@@ -697,7 +695,6 @@ class V8WorkerSmokeTests(unittest.TestCase):
                 })
                 orchestration.join_activation(result["activation_id"])
                 self.assertEqual(result["state"], expected)
-                self.assertFalse(orchestration.awaits_settlement(directory, result["activation_id"]))
                 retry = orchestration.delegate(directory, **{
                     **call,
                     "anchor": {"node": "n1", "steps": [1, 2]},
@@ -719,7 +716,6 @@ class V8WorkerSmokeTests(unittest.TestCase):
                 "open_child": broken_child,
             })
             self.assertEqual(result["state"], "failed")
-            self.assertFalse(orchestration.awaits_settlement(directory, result["activation_id"]))
 
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
@@ -861,11 +857,6 @@ class V8WorkerSmokeTests(unittest.TestCase):
             self.assertEqual(finding["attempt_id"], "attempt-1")
             self.assertEqual(finding["proof_id"], "proof-1")
             self.assertEqual(finding["evaluation_id"], "eval-1")
-            delivered = orchestration.deliver(directory, "sol")
-            self.assertEqual(delivered["results"][0]["proof_id"], "proof-1")
-            self.assertFalse(delivered["results"][0]["resumed"])
-            self.assertEqual(delivered["results"][0]["session_id"], fresh["session_id"])
-            self.assertFalse(delivered["stopped"])
 
             report = {"type": "message_end", "message": {"role": "assistant", "content": [
                 {"type": "thinking", "thinking": "hidden"}, {"type": "text", "text": "Held: step 2 closes by simp."}]}}
@@ -886,7 +877,6 @@ class V8WorkerSmokeTests(unittest.TestCase):
             self.assertEqual(orchestration.resolve_job(directory, "job1"), fresh["job_id"])
             self.assertEqual(released["session_id"], fresh["session_id"])
             self.assertEqual(released["findings"][0]["attempt_id"], "attempt-1")
-            self.assertFalse(orchestration.awaits_settlement(directory, fresh["activation_id"]))
             self.assertFalse(run_control.read_state(directory)["stopped"])
 
             follow = orchestration.delegate(
@@ -967,9 +957,12 @@ class V8WorkerSmokeTests(unittest.TestCase):
             )
             resumed_finding = None
             for _ in range(20000):
-                delivered = orchestration.deliver(directory, "sol")
-                match = [item for item in delivered["results"] if item["attempt_id"] == "attempt-2"]
-                if match and match[0]["resumed"]:
+                match = [
+                    {**item, "session_id": job["session_id"]}
+                    for job in orchestration.jobs(directory)["jobs"] for item in job["findings"]
+                    if item["attempt_id"] == "attempt-2" and item["activation_id"] == follow["activation_id"]
+                ]
+                if match:
                     resumed_finding = match[0]
                     break
             self.assertIsNotNone(resumed_finding)
@@ -1296,7 +1289,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
             finding_id = None
             for _ in range(20000):
                 match = [
-                    item for item in orchestration.deliver(directory, "sol")["results"]
+                    item for job in orchestration.jobs(directory)["jobs"] for item in job["findings"]
                     if item["attempt_id"] == attempt_id
                 ]
                 if match:
@@ -1719,49 +1712,16 @@ class V8RecoverySmokeTests(unittest.TestCase):
             self.assertFalse(fenced["admitted"])
             self.assertEqual(fenced["reason"], "recovering")
 
-            unknown = orchestration.note_worker_event(
-                directory,
-                activation_id=activation_a,
-                generation="stale-generation",
-                evidence={"attempt_id": "late-attempt", "proof_id": "late-proof", "evaluation_id": "late-eval"},
-            )
-            self.assertFalse(unknown["evidence"])
-
-            def record_late(writer):
-                writer.append_ledger({"kind": "attempt", "event_id": "late-attempt", "proof_id": "late-proof",
-                                      "generation": generation})
-                writer.append_ledger({
-                    "kind": "evaluation", "candidate_id": "late-proof", "key": "late-eval",
-                    "result": {"ok": True, "compat": {"v1": {"passed": True}}},
-                })
-
-            run_control.apply_operation(directory, {
-                "operation_id": "late-compile", "kind": "compile", "arguments": {"proof": "late-proof"},
-                "run_id": "run-1", "actor_id": launches[0][0]["env"]["ARENA_ACTOR_ID"],
-                "session_id": launches[0][0]["env"]["ARENA_SESSION_ID"],
-                "activation_id": activation_a,
-            }, record_late)
-            late = orchestration.note_worker_event(
-                directory, activation_id=activation_a, generation=generation,
-                evidence={"attempt_id": "late-attempt", "proof_id": "late-proof", "evaluation_id": "late-eval"},
-            )
-            self.assertTrue(late["evidence"])
-            self.assertFalse(orchestration.note_worker_event(
-                directory, activation_id=activation_a, generation="another-generation",
-                evidence={"attempt_id": "late-attempt", "proof_id": "late-proof", "evaluation_id": "late-eval"},
-            )["evidence"])
-            self.assertFalse(late["state_changed"])
-            after_late = orchestration.jobs(directory)
+            view = orchestration.jobs(directory)
             cancelled_row = next(
-                item for job in after_late["jobs"] for item in job["activations"] if item["activation_id"] == activation_a
+                item for job in view["jobs"] for item in job["activations"] if item["activation_id"] == activation_a
             )
             other_row = next(
-                item for job in after_late["jobs"] for item in job["activations"] if item["activation_id"] == activation_b
+                item for job in view["jobs"] for item in job["activations"] if item["activation_id"] == activation_b
             )
             self.assertEqual(cancelled_row["state"], "cancelled")
             self.assertFalse(cancelled_row["occupies_slot"])
             self.assertTrue(other_row["occupies_slot"])
-            self.assertTrue(any(item["attempt_id"] == "late-attempt" for job in after_late["jobs"] for item in job["findings"]))
 
             probed[second_id["pid"]] = {
                 "alive": False, "group_alive": False, "start_id": second_id["start_id"], "run_id": "run-1",
