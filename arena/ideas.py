@@ -321,7 +321,7 @@ def _statuses(rows: list[dict], nodes: dict, parents: dict[str, list[str]]) -> N
         if row["win"] or row["kept"]:
             wins[sig] = wins.get(sig, 0) + 1
         elif row["win"] is False and row["settled"]:
-            call = row.get("call") or ""
+            call = re.sub(r"-c\d+$", "", row.get("call") or "")
             calls = seen.setdefault(sig, set())
             if call and call in calls:
                 continue
@@ -664,7 +664,8 @@ def board_lines(entries: list[dict], node) -> list[str]:
 
 
 def _structure_lines(rows: list[dict], state: dict) -> list[str]:
-    """One line per whole-proof structure whose best score or attempt count changed: `structure <label>: best <score>, <n> attempts`."""
+    """One line per whole-proof structure that is new or whose best score changed, at most `idea_digest_lines` per
+    digest (the rest wait): `structure <label>: best <score>, <n> attempts`."""
     groups: dict[str, list[dict]] = {}
     order: list[str] = []
     for row in rows:
@@ -678,13 +679,17 @@ def _structure_lines(rows: list[dict], state: dict) -> list[str]:
             groups[label] = []
         groups[label].append(row)
     remembered = state.setdefault("structures", {})
+    limit = text.numbers()["idea_digest_lines"]
     lines = []
     for label in order:
         group = groups[label]
         scored = [row["score"] for row in group if row.get("closed") and row.get("score") is not None]
         score = round(max(scored), 2) if scored else "-"
         mark = [None if score == "-" else score, len(group)]
-        if remembered.get(label) == mark:
+        if label in remembered and remembered[label][0] == mark[0]:
+            remembered[label] = mark
+            continue
+        if len(lines) >= limit:
             continue
         remembered[label] = mark
         lines.append(_render("structure", label=label, score=score, count=len(group)))
@@ -748,21 +753,19 @@ def _silent_lines(rows: list[dict], jobs: dict[str, dict], state: dict) -> list[
 
 
 def _structure_gap_line(rows: list[dict], jobs: dict[str, dict], state: dict) -> list[str]:
-    """One line when a verified best has no open structure hypothesis and no structure on another node, said once."""
-    if state.get("structure_gap"):
-        return []
+    """One line when a verified best has no open structure hypothesis and no structure on another node: said when the
+    gap appears, quiet while it lasts, said again if it clears and returns."""
     scored = [row for row in rows if row.get("verified") and row.get("closed") and row.get("score") is not None
               and not row.get("harness")]
     best = max(scored, key=lambda row: row["score"], default=None)
-    if best is None:
-        return []
     structure_ids = {row["hyp"] for row in rows if row.get("kind") == "structure" and row.get("hyp")}
-    if any(item["verdict"] == "open" and item["id"] in structure_ids for item in outcomes(rows, jobs)):
-        return []
-    if any(row.get("kind") == "structure" and row.get("closed") and row.get("node") != best["node"] for row in rows):
-        return []
-    state["structure_gap"] = True
-    return [_render("structure_gap")]
+    gap = best is not None \
+        and not any(item["verdict"] == "open" and item["id"] in structure_ids for item in outcomes(rows, jobs)) \
+        and not any(row.get("kind") == "structure" and row.get("closed") and row.get("node") != best["node"]
+                    for row in rows)
+    told = bool(state.get("structure_gap"))
+    state["structure_gap"] = gap
+    return [_render("structure_gap")] if gap and not told else []
 
 
 def digest(rows: list[dict], jobs: dict[str, dict], state: dict, costs=None, best_of=None) -> list[str]:

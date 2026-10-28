@@ -43,7 +43,7 @@ The harness ends an island when it stops improving, after a number of consecutiv
 
 ## What the harness shares
 
-Workers do not relay results. The harness writes an idea log of every attempt with its measured effect. New bests reach trim and merge jobs, wins reach the islands, and dead ends reach everyone. Sol reads a digest with one line per hypothesis whose measurements changed, and `ideas` with no argument returns a board of the best proof's steps ordered by cost.
+Workers do not relay results. The harness writes an idea log of every attempt with its measured effect. New bests, wins and dead ends reach trim and merge jobs. Token, heartbeat and family islands hear only the structure labels already tried, so trunk edits do not pull them back to the trunk. Sol reads a digest with one line per hypothesis whose measurements changed. It also has a line for a hypothesis with no compiled attempt, a line for each structure that is new or has a better score, and a line when the best has no structure challenger. `ideas` with no argument returns a board of the best proof's steps ordered by cost.
 
 Run state arrives as context, not as text pasted into tool replies. The extension flushes one hidden `arena-context` message per turn with updates, notices and the spend line. Tool replies then stay short.
 

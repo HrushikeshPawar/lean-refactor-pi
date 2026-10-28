@@ -36,6 +36,17 @@ class DigestGapTests(unittest.TestCase):
                       win=False, closed=False, status="failed", d_tokens=None, d_hb=None, step_hb=None, score=None)
         self.assertNotIn("no structure challenger", " ".join(ideas.digest([best, attempt], hyp_jobs(HYP, open_hyp), {})))
 
+    def test_the_gap_line_returns_after_the_gap_clears(self):
+        best = row(1, score=80.0, node="n1")
+        challenger = row(2, sig=None, kind="structure", move="other shape", node="n2", score=10.0)
+        state: dict = {}
+        says = lambda rows: "no structure challenger" in " ".join(ideas.digest(rows, {}, state))
+        self.assertTrue(says([best]))
+        self.assertFalse(says([best]))
+        self.assertFalse(says([best, challenger]))
+        self.assertTrue(says([best]))
+        self.assertFalse(says([best]))
+
 
 if __name__ == "__main__":
     unittest.main()

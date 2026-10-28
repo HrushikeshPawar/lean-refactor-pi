@@ -27,7 +27,20 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(ideas.digest(rows, {}, state), ["structure close the branches: best 48.6, 2 attempts"])
         self.assertEqual(ideas.digest(rows, {}, state), [])
         grown = [*rows, row(4, sig=None, kind="structure", move="close the branches", score=10.0)]
-        self.assertEqual(ideas.digest(grown, {}, state), ["structure close the branches: best 48.6, 3 attempts"])
+        self.assertEqual(ideas.digest(grown, {}, state), [])
+        better = [*grown, row(5, sig=None, kind="structure", move="close the branches", score=60.0)]
+        self.assertEqual(ideas.digest(better, {}, state), ["structure close the branches: best 60.0, 4 attempts"])
+
+    def test_structures_beyond_the_line_cap_wait_for_the_next_digest(self):
+        cap = text.numbers()["idea_digest_lines"]
+        rows = [row(n, sig=None, kind="structure", move=f"shape {n}", score=float(n)) for n in range(1, cap + 3)]
+        state: dict = {}
+        first = ideas.digest(rows, {}, state)
+        self.assertEqual(len(first), cap)
+        second = ideas.digest(rows, {}, state)
+        self.assertEqual(len(second), 2)
+        self.assertEqual(len({*first, *second}), cap + 2)
+        self.assertEqual(ideas.digest(rows, {}, state), [])
 
     def test_structure_rows_are_excluded_from_a_step_streak(self):
         limit = text.numbers()["stall_same_step"]

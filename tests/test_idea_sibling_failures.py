@@ -28,6 +28,15 @@ class SiblingFailureTests(unittest.TestCase):
         self.assertEqual([item["status"] for item in separate], ["dead", "dead", "dead"])
         self.assertEqual([item["dead_trigger"] for item in separate], [False, False, True])
 
+    def test_inner_calls_of_one_run_are_one_call_but_separate_runs_are_not(self):
+        same = [failed(n, f"t1-c{n}") for n in range(1, 4)]
+        ideas._statuses(same, self.nodes(), {})
+        self.assertEqual([item["dead_trigger"] for item in same], [False, False, False])
+        split = [failed(1, "t1-c0"), failed(2, "t1-c1"), failed(3, "t2-c0"), failed(4, "t3-c0")]
+        nodes = {**self.nodes(), "p4": SimpleNamespace(id="n4", proof_id="p4", verified=False, score=None)}
+        ideas._statuses(split, nodes, {})
+        self.assertEqual([item["dead_trigger"] for item in split], [False, False, False, True])
+
 
 if __name__ == "__main__":
     unittest.main()
