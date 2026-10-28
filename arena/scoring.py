@@ -44,7 +44,7 @@ def exchange_rates(name: str, total_versions: int) -> dict:
         "points_per_token": round(per_token, 3),
         "points_per_100_heartbeats": round(per_heartbeat * 100, 3),
         "points_per_lost_version": round(per_version, 2),
-        "heartbeats_per_token": round(per_token / per_heartbeat),
+        "heartbeats_per_token": round(per_token / per_heartbeat, 1),
         "tokens_per_lost_version": round(per_version / per_token),
         "reference_tokens": tokens,
         "reference_heartbeats": heartbeats,

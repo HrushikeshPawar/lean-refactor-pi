@@ -959,6 +959,7 @@ def _scoring_lines(rates: dict) -> list[str]:
             points_per_lost_version=rates["points_per_lost_version"],
             reference_tokens=rates["reference_tokens"],
             reference_heartbeats=rates["reference_heartbeats"],
+            heartbeats_per_token=rates["heartbeats_per_token"],
             example_short=snippet_tokens("exact foo"),
             example_pair=snippet_tokens("⟨a, b⟩"),
         )

@@ -577,6 +577,9 @@ def _line_cost_lines(data: dict, compact: bool = False) -> list[str]:
             )
             for row in costs["repeated"]
         )
+    count, distinct = costs.get("case_bodies") or (0, 0)
+    if count > distinct:
+        lines.append(text.render("replies/tools.map_case_bodies", node=node, count=count, distinct=distinct))
     if not compact and (costs.get("tactic") or costs.get("quiet")):
         lines.append(text.render("replies/tools.map_lines_note"))
     return lines
@@ -800,9 +803,8 @@ def _best_note(run_id: str, actor: str, bucket: dict, changed: bool) -> list[str
             if first_sight:
                 bucket["best_seen"]["route"] = best.route
             return []
-        if _island_job(run_id, actor) is not None:
-            if best.route == bucket["best_seen"]["route"]:
-                return []
+        if _island_job(run_id, actor) is not None and best.route == bucket["best_seen"]["route"]:
+            return []
         bucket["best_seen"]["route"] = best.route
         return [text.render("replies/team.steer_best", node=best.id, score=round(best.score, 2), author=author)]
     except (OSError, ValueError, KeyError):

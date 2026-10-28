@@ -50,6 +50,7 @@ from arena.graph import (
     stall_target,
 )
 from arena.graph import map_view as graph_map_view
+from arena.case_bodies import case_bodies
 from arena.prices import changed_steps, fmt_hb, fmt_signed, rates, snippet_tokens, step_table
 from arena.prices import price_row as build_price_row
 from arena.profile import profile
@@ -2985,6 +2986,7 @@ def map_view_from(history: list[dict], directory: Path, focus: str | None = None
         view["line_costs"] = {
             **_line_costs(best.proof_text, profiles.get(best.proof_id)),
             "repeated": repeated_text(best.proof_text, price_rates["points_per_token"]),
+            "case_bodies": case_bodies(best.proof_text),
         }
     return view
 
