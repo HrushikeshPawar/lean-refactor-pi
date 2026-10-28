@@ -119,7 +119,6 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `messages/notices.block_shell` | 7 | Agent messages and notices | when the matching event occurs |
 | `messages/notices.block_workspace` | 4 | Agent messages and notices | when the matching event occurs |
 | `messages/notices.closest_tool` | 4 | Agent messages and notices | when the matching event occurs |
-| `messages/open-track.read_description` | 51 | Agent messages and notices | when the matching event occurs |
 | `messages/phase.stall_focus` | 14 | Agent messages and notices | when the matching event occurs |
 | `messages/run.preflight` | 9 | Agent messages and notices | when the matching event occurs |
 | `messages/run.resume` | 10 | Agent messages and notices | when the matching event occurs |
@@ -426,9 +425,6 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/team.nodes_none` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/team.nodes_summary` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/team.open_ask_line` | 3 | Tool replies | when the matching tool result occurs |
-| `replies/team.open_track_idle` | 16 | Tool replies | when the matching tool result occurs |
-| `replies/team.open_track_island_task` | 7 | Tool replies | when the matching tool result occurs |
-| `replies/team.open_track_step_task` | 8 | Tool replies | when the matching tool result occurs |
 | `replies/team.recipe_axis` | 5 | Tool replies | when the matching tool result occurs |
 | `replies/team.recipe_head` | 17 | Tool replies | when the matching tool result occurs |
 | `replies/team.recipe_node` | 9 | Tool replies | when the matching tool result occurs |

@@ -785,7 +785,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
 
   const readParams = await parametersFor("read", toolSchemas.tools.read, sharedNumbers);
   await registerTool({ name: "read", label: "Read pinned context",
-    description: await renderText(process.env.ARENA_OPEN_TRACK === "1" ? "messages/open-track.read_description" : "tools/read.description"), parameters: readParams,
+    description: await renderText("tools/read.description"), parameters: readParams,
     async execute(_id: string, params: Record<string, unknown>) {
       return invokeTool("read", params, Object.keys(readParams.properties));
     },

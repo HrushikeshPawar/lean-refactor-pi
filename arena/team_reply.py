@@ -103,15 +103,6 @@ def notices(directory: Path, bucket: dict, action: str | None) -> tuple[list[str
             lines.append(_render("token_short", node=item["node"], saved=item["saved"], best=item["best"],
                                  tokens=item["tokens"], heartbeats=item["heartbeats"],
                                  steps=_costly_steps(directory, item["proof_id"])))
-    numbers = text.numbers()
-    if (
-        calls >= numbers["open_track_idle_first_call"]
-        and (calls - numbers["open_track_idle_first_call"]) % numbers["open_track_idle_every"] == 0
-        and orchestration.is_open_track(directory)
-        and (idle := orchestration.open_track_idle(directory))
-    ):
-        kinds.append("open_track_idle")
-        lines.append(_render("open_track_idle", idle=idle, slots=orchestration._MODEL_SLOTS))
     return kinds, lines
 
 

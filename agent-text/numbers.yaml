@@ -160,11 +160,6 @@ merge_recipe_steps: 6
 # percent of the run best's heartbeats.
 merge_recipe_min_tokens: 2
 merge_recipe_min_hb_pct: 0.5
-# --open-track: the orchestrator is told of idle worker slots after this many of its tool calls, then every open_track_idle_every calls, until a job has been delegated.
-open_track_idle_first_call: 2
-open_track_idle_every: 3
-# --open-track: when the orchestrator has delegated nothing this many seconds into the run, the harness starts worker jobs itself (arena/orchestration.py start_open_track).
-open_track_auto_after_seconds: 90
 # --code-mode: the run tool. At most this many inner tool calls per snippet; the next call fails with the call_cap text.
 code_mode_max_calls: 24
 # Inner calls in flight at once; extra calls wait in order.

@@ -553,8 +553,6 @@ class RunOptions:
     plain: bool = False
     # Run in OpenCode Go peak hours (2x pricing) anyway. Without it a run refuses to start in a peak, and stops when one begins.
     allow_peak: Annotated[bool, Parameter(negative="")] = False
-    # Open-model track: an idle-worker notice for the orchestrator and a clearer `read` description. Off by default.
-    open_track: Annotated[bool, Parameter(negative="")] = False
     # Code mode: the `run` tool (a JavaScript snippet that calls the Lean tools) for sol, workers, or all. Off by default.
     code_mode: str = "off"
     # With --code-mode: the program runs on a sandboxed machine of its own (shell, files, network), not the tools alone.
@@ -666,7 +664,6 @@ def run(options: RunOptions) -> int:
             print("error: resume cards setting differs from the original run", file=sys.stderr)
             return 2
         args.cards = bool(config.get("cards"))
-        args.open_track = bool(config.get("open_track"))
         args.code_mode = config.get("code_mode") or "off"
         args.code_open = bool(config.get("code_open"))
         prompt = text.render("messages/run.resume")
@@ -746,7 +743,6 @@ def run(options: RunOptions) -> int:
                     "thinking": args.thinking,
                     **({"worker_model": args.worker_model} if args.worker_model is not None else {}),
                     **({"cards": True} if args.cards else {}),
-                    **({"open_track": True} if args.open_track else {}),
                     **({"code_mode": args.code_mode} if args.code_mode != "off" else {}),
                     **({"code_open": True} if args.code_open else {}),
                     "skill": {"name": "arena-lean", "sha256": skill_hash()},
@@ -767,8 +763,6 @@ def run(options: RunOptions) -> int:
     env["ARENA_RUN_ID"] = args.run_id
     if args.cards:
         env["ARENA_CARDS"] = "1"
-    if args.open_track:
-        env["ARENA_OPEN_TRACK"] = "1"
     if args.code_mode in ("sol", "all"):
         env["ARENA_CODE_MODE"] = "1"
     if args.code_open:

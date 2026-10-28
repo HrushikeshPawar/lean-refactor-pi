@@ -49,10 +49,6 @@ def worker_model(directory: Path) -> str:
     return _run_config(directory).get("worker_model") or WORKER_MODEL
 
 
-def is_open_track(directory: Path) -> bool:
-    return bool(_run_config(directory).get("open_track"))
-
-
 def is_cards(directory: Path) -> bool:
     return bool(_run_config(directory).get("cards"))
 
@@ -2339,63 +2335,6 @@ def start_merge(directory: Path, open_child) -> dict | None:
     )
 
 
-def _open_track_jobs(directory: Path) -> tuple[set[str], bool]:
-    """Operation ids of the harness's open-track jobs, and whether the orchestrator has delegated on its own."""
-    ours = {row.get("operation_id") for row in _first_delegations(directory).values() if row.get("creator") == "harness"}
-    own = any(row.get("creator") != "harness" for row in _delegations(directory))
-    return ours, own
-
-
-def start_open_track(directory: Path, open_child) -> list[dict]:
-    """Under --open-track, fill the free worker slots itself once the orchestrator has delegated nothing for
-    `open_track_auto_after_seconds`: a tokens island, a heartbeats island, then one step job on each of the run
-    best's costliest steps. Each job starts at most once per run (`harness-open-<kind>` operation ids). Receipts."""
-    if not is_open_track(directory) or _run_status(directory) != "running":
-        return []
-    first = next(iter(events(directory)), None)
-    started = (first or {}).get("ts")
-    if not isinstance(started, (int, float)) or time.time() - started < text.numbers()["open_track_auto_after_seconds"]:
-        return []
-    ours, own = _open_track_jobs(directory)
-    if own:
-        return []
-    receipts: list[dict] = []
-
-    def start(kind: str, task: str, **extra) -> bool:
-        if f"harness-open-{kind}" in ours:
-            return True
-        if not _slot_open(directory, extra.get("scope")):
-            return False
-        receipts.append(delegate(
-            directory, operation_id=f"harness-open-{kind}", run_id=directory.name, actor_id="sol",
-            session_id=directory.name, task=task, open_child=open_child, creator="harness", **extra))
-        ours.add(f"harness-open-{kind}")
-        return True
-
-    island = text.render("replies/team.open_track_island_task")
-    for objective in ("tokens", "heartbeats"):
-        if not start(objective, island, scope="island", objective=objective):
-            return receipts
-    best = run_best(directory)
-    if best is None:
-        return receipts
-    from arena import campaign
-
-    try:
-        rows = campaign.step_costs(directory, best.proof_id)
-    except (OSError, ValueError, KeyError):
-        return receipts
-    index = {step.id: number for number, step in enumerate(best.steps, 1)}
-    for row in rows:
-        number = index.get(row["step"])
-        if number is None:
-            continue
-        task = text.render("replies/team.open_track_step_task", step=row["step"], node=best.id)
-        if not start(f"step-{best.id}-{number}", task, scope="step", anchor={"node": best.id, "steps": [number, number]}):
-            break
-    return receipts
-
-
 def token_short(directory: Path) -> list[dict]:
     """Token island nodes that compile (the primary version is enough), have at least `token_short_min_saved` fewer tokens
     than the run best and heartbeats
@@ -2460,13 +2399,6 @@ def idle_slots(directory: Path) -> int:
     first = next(iter(events(directory)), None)
     started = (first or {}).get("ts")
     if not isinstance(started, (int, float)) or time.time() - started < text.numbers()["idle_note_after_minutes"] * 60:
-        return 0
-    return max(0, _MODEL_SLOTS - _slot_count(directory))
-
-
-def open_track_idle(directory: Path) -> int:
-    """Free worker slots while no delegate job has ever been started in this run, else 0 (see team_reply.notices)."""
-    if _delegations(directory):
         return 0
     return max(0, _MODEL_SLOTS - _slot_count(directory))
 
