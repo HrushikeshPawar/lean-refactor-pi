@@ -21,7 +21,7 @@ class SignatureTests(unittest.TestCase):
     SAME = "theorem t : P := by\n  have k : R := by\n    omega\n  rcases k with a | b\n  · exact x\n  · exact y\n  exact bar"
     OTHER = "theorem t : P := by\n  have h : Q := by\n    simp\n  rcases h with h | h\n  · simp\n  · ring\n  · ring\n  exact foo"
 
-    def test_same_heads_and_case_counts_are_one_structure_whatever_the_terms(self):
+    def test_same_top_level_heads_are_one_structure_whatever_the_terms(self):
         self.assertEqual(ideas.shape_of(steps.split_steps(self.A))[1], "have>rcases>·>·>exact")
         self.assertEqual(shape(self.A), shape(self.SAME))
         self.assertNotEqual(shape(self.A), shape(self.OTHER))

@@ -58,21 +58,14 @@ def _heads(steps: list) -> set[str]:
     return {word for step in steps for word in _TACTICS.findall(step.text)}
 
 
-_BULLET = re.compile(r"^\s*(?:·|case\b|next\b|\|)")  # log: matches Lean case-block openers
 
 
 def shape_of(steps: list) -> tuple[str, str]:
-    """A whole proof's structure signature, (hash, text), computed by the harness from its top-level steps alone: each
-    step contributes its head word (`have`, `rcases`, `simp`, `calc`, ...) followed by the number of case blocks
-    (`·`, `case`, `next`, `|`) written inside it, steps joined by `>`. Two proofs with the same head words and case
-    counts in the same order share a signature whatever their lemma names, terms or the labels agents gave them; a
-    changed head word, an added or removed step, or another case count makes a different structure."""
-    parts = []
-    for step in steps:
-        words = step.text.split(None, 1)
-        bullets = sum(1 for line in step.text.splitlines()[1:] if _BULLET.match(line))
-        parts.append(f"{words[0] if words else ''}{bullets or ''}")
-    shape = ">".join(parts)
+    """A whole proof's structure signature, (hash, text), computed by the harness from its top-level statements alone:
+    each top-level step contributes its head word (`have`, `rcases`, `simp`, `calc`, ...), joined by `>`. Two proofs
+    with the same head words in the same order share a signature whatever their terms, names, inner blocks or the
+    labels agents gave them; a changed head word or an added, removed or reordered step makes a different structure."""
+    shape = ">".join((step.text.split(None, 1) or [""])[0] for step in steps)
     return hashlib.sha1(shape.encode()).hexdigest()[:8], shape
 
 
