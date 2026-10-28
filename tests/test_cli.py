@@ -32,31 +32,21 @@ class CommandTreeTests(unittest.TestCase):
         lock.start()
         self.addCleanup(lock.stop)
 
-    def test_required_eval_arguments_are_enforced(self):
-        with patch("sys.stderr"), self.assertRaises(SystemExit) as result:
-            app(["eval"])
-        self.assertNotEqual(result.exception.code, 0)
-
     def test_every_public_command_has_help(self):
         commands = [
             [name, "--help"]
             for name in (
                 "run",
                 "campaign",
-                "certify",
-                "check",
-                "eval",
                 "merge",
                 "submit",
-                "preflight",
                 "serve",
                 "provision",
                 "experiment",
                 "doctor",
-                "smoke",
             )
         ] + [["graph", "export", "--help"]]
-        commands.extend([["lean", name, "--help"] for name in ("serve", "health", "load-test")])
+        commands.extend([["lean", name, "--help"] for name in ("serve", "health")])
         commands.extend([["index", name, "--help"] for name in ("build", "status")])
         commands.append(["protocol", "--help"])
         for command in commands:

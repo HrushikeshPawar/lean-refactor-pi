@@ -40,8 +40,6 @@ class FailedLeaseTests(unittest.TestCase):
                 mock.patch.object(run_cli, "cost_report_from_ledger", return_value={"spent_usd": 0}),
                 mock.patch.object(run_cli, "write_summary", return_value={}),
                 mock.patch.object(run_cli, "render_text", return_value=""),
-                mock.patch.object(run_cli, "langfuse_extension", return_value=None),
-                mock.patch.object(run_cli, "plugin_problems", return_value=[]),
                 mock.patch.object(run_cli.model_config, "catalog_price_problems", return_value=[]),
                 mock.patch.object(run_cli, "start_lean_session", return_value="Lean session unavailable (down)"),
                 mock.patch.object(run_cli, "lean_gate", side_effect=AssertionError("gate must not run")),

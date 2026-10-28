@@ -577,9 +577,8 @@ class CoreSessionTests(SessionHarness, unittest.TestCase):
         self.assertTrue(ok["passed"])
 
     def test_timeout_returns_partial_output_and_reuses_the_worker(self):
-        from arena.cli.lean_load import make_proof
-
-        proof = make_proof("slow", self.row, 1, 1.0)
+        # The slow proof the load test builds: its check sleeps past the 1 s timeout.
+        proof = self.row["statement"] + f" := by\n  run_tac do IO.sleep {int((1.0 + 30 + 1 % 7) * 1000)}\n  sorry"
         with patch.dict(os.environ, {"ARENA_LEAN_TIMEOUT": "1"}):
             timed_out = compile_version(self.row, proof, self.version, self.commit)
         self.assertFalse(timed_out["passed"])

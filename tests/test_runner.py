@@ -6,7 +6,6 @@ import re
 import shutil
 import tempfile
 import unittest
-from datetime import UTC
 from pathlib import Path
 
 from arena import models
@@ -15,7 +14,6 @@ from arena.index import index_path
 from arena.scoring import exchange_rates
 from arena.skill import skill_hash, skill_prompt
 from tests.pi_support import (
-    LIVE_LANGFUSE,
     NAME,
     ORCHESTRATOR,
     PI_AVAILABLE,
@@ -644,11 +642,8 @@ class AnthropicWireTests(unittest.TestCase):
         # No key is schema-required: an empty call reaches the handler, which names the valid keys.
         self.assertEqual({name: schema.get("required") for name, schema in tools.items() if schema.get("required")}, {})
 
-    def test_wire_bytes_retries_and_langfuse_keep_the_post_hook_request(self):
+    def test_wire_bytes_and_retries_keep_the_post_hook_request(self):
         import hashlib
-        from datetime import datetime
-
-        from arena.traces import judge
 
         pad = "P" * 20001
         text = "Z" * 20001
@@ -663,13 +658,11 @@ class AnthropicWireTests(unittest.TestCase):
             fail_first=1,
         )
         self.addCleanup(wire.close)
-        started = datetime.now(UTC)
         run = FakeRun(
             [],
             "--thinking",
             "high",
             timeout=300,
-            langfuse=LIVE_LANGFUSE,
             env={"ARENA_FAKE_WIRE_URL": wire.url, "ARENA_TRACE_PAD": "20001"},
         )
         self.addCleanup(run.cleanup)
@@ -718,51 +711,6 @@ class AnthropicWireTests(unittest.TestCase):
         journal_text = (run.directory / "trace-journal.jsonl").read_text().lower()
         for marker in ("offline-test", "x-api-key", "authorization"):
             self.assertNotIn(marker, journal_text, f"trace journal contains {marker}; {detail}")
-        if not LIVE_LANGFUSE:
-            return
-
-        observations = _wait_for_trace(run.run_id, started, pad, text)
-        generations = [row for row in observations if row.get("name") == "LLM Call"]
-        detail += (
-            f" generations={len(generations)} tools={sum(row.get('type') == 'TOOL' for row in observations)} "
-            f"traces={sorted(str(row.get('traceId')) for row in observations)}"
-        )
-        for marker in ("offline-test", "x-api-key", "authorization"):
-            for generation in generations:
-                self.assertNotIn(
-                    marker, str(generation.get("input") or "").lower(), f"Langfuse input contains {marker}; {detail}"
-                )
-        for generation in generations:
-            output = generation.get("output")
-            self.assertNotIn("opaque-signature-1", str(output), detail)
-            parsed = json.loads(output) if isinstance(output, str) else output
-            if isinstance(parsed, dict):
-                self.assertTrue(set(parsed) <= {"role", "content", "tool_calls"}, detail)
-        self.assertIn(
-            pad, "".join(str(row.get("output") or "") for row in observations if row.get("type") == "TOOL"), detail
-        )
-        self.assertIn(text, "".join(str(row.get("output") or "") for row in generations), detail)
-        self.assertEqual(judge(journal, observations), [], detail)
-
-
-def _wait_for_trace(session_id: str, started, pad: str, text: str) -> list[dict]:
-    import time
-
-    from arena.traces import list_observations
-
-    deadline = time.monotonic() + 30
-    rows: list[dict] = []
-    while time.monotonic() < deadline:
-        try:
-            rows = list_observations(session_id, started)
-        except RuntimeError:
-            time.sleep(2)
-            continue
-        outputs = "".join(str(row.get("output") or "") for row in rows)
-        if pad in outputs and text in outputs:
-            return rows
-        time.sleep(2)
-    return rows
 
 
 @slow

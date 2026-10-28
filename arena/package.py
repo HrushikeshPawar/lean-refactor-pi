@@ -8,10 +8,8 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import os
 import subprocess
 import tarfile
-from datetime import UTC, datetime
 from pathlib import Path
 from string import Template
 
@@ -120,17 +118,12 @@ def attempts(directory: Path) -> dict:
 
 
 def trace_ids(directory: Path, config: dict) -> list[str]:
-    """Langfuse trace IDs recorded locally; the live lookup only runs under ARENA_LIVE_LANGFUSE=1."""
+    """Trace IDs recorded locally in the run config and the trace journal."""
     found = set(config.get("trace_ids") or [])
     for row in _jsonl(directory / "trace-journal.jsonl"):
         for key in ("trace_id", "traceId"):
             if row.get(key):
                 found.add(row[key])
-    if os.environ.get("ARENA_LIVE_LANGFUSE") == "1":  # pragma: no cover - needs the network
-        from arena.traces import list_observations
-
-        started = datetime.fromtimestamp((_jsonl(directory / "ledger.jsonl") or [{"ts": 0}])[0]["ts"], UTC)
-        found |= {row["traceId"] for row in list_observations(directory.name, started) if row.get("traceId")}
     return sorted(found)
 
 

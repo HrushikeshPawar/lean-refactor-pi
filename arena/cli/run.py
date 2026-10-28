@@ -35,7 +35,6 @@ from arena.run_control import run_threshold
 from arena.run_dir import RunSchemaError, open_run
 from arena.skill import skill_hash, skill_prompt
 from arena.summary import cost_report_from_ledger, render_text, write_summary
-from arena.traces import langfuse_environment, langfuse_extension, plugin_problems
 
 SYSTEM_PROMPT = text.render("messages/run.system_prompt")
 
@@ -489,6 +488,12 @@ def code_mode_packet(mode: str) -> str:
     return "\n" + intro + "\n" + text.render("packet/code-mode.ideas") + "\n"
 
 
+def _extension_file(path: Path) -> Path:
+    """A `--pi-extension` directory loads through its index.ts."""
+    path = path.resolve()
+    return path / "index.ts" if path.is_dir() else path
+
+
 @dataclass(frozen=True, kw_only=True)
 class RunSettings:
     """Options `arena run` and `arena campaign` share (a campaign forwards them to every run)."""
@@ -498,6 +503,8 @@ class RunSettings:
     cards: Annotated[bool, Parameter(negative="")] = False
     # Code mode: the `run` tool (a JavaScript snippet that calls the Lean tools) for sol, workers, or all. Off by default.
     code_mode: str = "off"
+    # Extra Pi extensions (repeatable), loaded after arena.ts: an addon's tracing hook, for one. None loads nothing.
+    pi_extension: list[Path] = field(default_factory=list)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -508,7 +515,6 @@ class RunOptions(RunSettings):
     limit_usd: float = CONFIG["spend_limit_usd"]
     no_lean_session: Annotated[bool, Parameter(negative="")] = False
     preflight: bool = False
-    no_langfuse: Annotated[bool, Parameter(negative="")] = False
     test_extension: list[Path] = field(default_factory=list)
     resume_run: bool = False
     dry_run: bool = False
@@ -615,10 +621,10 @@ def run(options: RunOptions) -> int:
             + ("\n" + text.render("packet/cards-team") + "\n" if args.cards else "")
             + (code_mode_packet(args.code_mode) if args.code_mode in ("sol", "all") else "")
         )
-    if args.no_langfuse and not args.test_extension:
-        print("error: --no-langfuse is only for offline runs with --test-extension", file=sys.stderr)
+    missing = [path for path in args.pi_extension if not _extension_file(path).is_file()]
+    if missing:
+        print(f"error: --pi-extension path not found: {', '.join(map(str, missing))}", file=sys.stderr)
         return 2
-    plugin = None if args.no_langfuse else langfuse_extension()
     command = [
         "pi",
         "--offline",
@@ -633,7 +639,7 @@ def run(options: RunOptions) -> int:
         *[item for path in args.test_extension for item in ("--extension", str(path.resolve()))],
         "--extension",
         str(ROOT / "packages/arena-pi/extensions/arena.ts"),
-        *([] if plugin is None else ["--extension", str(plugin)]),
+        *[item for path in args.pi_extension for item in ("--extension", str(_extension_file(path)))],
         "--system-prompt",
         SYSTEM_PROMPT,
         "--append-system-prompt",
@@ -656,15 +662,6 @@ def run(options: RunOptions) -> int:
         print(f"Validated {args.theorem} with {args.model}; session {args.run_id}; limit ${args.limit_usd:g}")
         print("Pi will write packet, candidate ledger, events, cost, and session under", directory)
         return 0
-    if plugin is not None:
-        if not plugin.is_file():
-            print(f"Langfuse plugin is not installed at {plugin}", file=sys.stderr)
-            return 1
-        problems = plugin_problems()
-        if problems:
-            print("\n".join(problems), file=sys.stderr)
-            return 1
-
     price_problems = [] if args.test_extension else model_config.catalog_price_problems(CONFIG)
     if price_problems:
         print("Pi's catalog prices differ from models.yaml; the spend stop would be wrong:", file=sys.stderr)
@@ -718,13 +715,6 @@ def run(options: RunOptions) -> int:
     env["ARENA_STREAM_IDLE_S"] = str(CONFIG["stream_idle_s"])
     env["ARENA_RETRY_BASE_MS"] = str(CONFIG["retry"]["base_delay_ms"])
     env["ARENA_BUDGET_REPORT_PATH"] = str(directory / "cost.json")
-    if plugin is not None:
-        try:
-            env.update(langfuse_environment())
-        except RuntimeError as error:
-            _BACKGROUND["stop"].set()
-            print(error, file=sys.stderr)
-            return 1
     print(
         f"Pi session={args.run_id}; model={args.model}; limit=${args.limit_usd:g}; resume={args.resume_run}",
         flush=True,

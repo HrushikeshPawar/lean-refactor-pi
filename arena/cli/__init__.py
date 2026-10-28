@@ -7,7 +7,7 @@ import os
 import sys
 import time
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
 from cyclopts import App, Parameter
 from rich.console import Console
@@ -15,19 +15,15 @@ from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn, TimeEl
 
 from arena import engine
 from arena.cli.campaigns import CampaignOptions
-from arena.cli.check import CheckOptions
 from arena.cli.doctor import DoctorOptions
-from arena.cli.lean_load import LeanLoadOptions
 from arena.cli.protocol import ProtocolOptions
 from arena.cli.provision import ProvisionOptions
 from arena.cli.run import RunOptions
-from arena.cli.text import app as text_app
 
 ROOT = Path(__file__).resolve().parents[2]
 app = App(name="arena", help="Lean Refactor Arena harness.", result_action="return_value")
 _DEFAULT_DOCTOR_OPTIONS = DoctorOptions()
 _DEFAULT_PROVISION_OPTIONS = ProvisionOptions()
-_DEFAULT_LEAN_LOAD_OPTIONS = LeanLoadOptions()
 
 
 def load_env(path: Path = ROOT / ".env") -> list[str]:
@@ -68,46 +64,11 @@ def campaign(options: Annotated[CampaignOptions, Parameter(name="*")]) -> int:
 
 
 @app.command()
-def certify(
-    rows: str | None = None,
-    tolerance: float = 0.05,
-    output: Path | None = None,
-    json_output: Annotated[bool, Parameter(name="json")] = False,
-    require_all: bool = False,
-) -> int:
-    from arena.cli.certify import execute
-
-    return execute(rows, tolerance, output, json_output, require_all)
-
-
-@app.command()
-def check(options: Annotated[CheckOptions, Parameter(name="*")]) -> int:
-    from arena.cli.check import execute
-
-    return execute(options)
-
-
-@app.command(name="eval")
-def eval_(
-    name: str,
-    proof_file: Path,
-    mode: Literal["fast", "full"] = "fast",
-    json_output: Annotated[bool, Parameter(name="json")] = False,
-) -> int:
-    from arena.cli.evaluate import execute
-
-    return execute(name, proof_file, mode, json_output)
-
-
-@app.command()
 def submit(
     *,
     name: str,
     runs: Annotated[list[str], Parameter(name="runs", consume_multiple=True, negative=())],
-    previous: str | None = None,
     max_cold: int = 5,
-    hybrids: bool = True,
-    max_hybrids: int = 20,
     ceiling_usd: float = 3.0,
     discover: bool = False,
     archive: bool = False,
@@ -130,8 +91,8 @@ def submit(
     4. Upload the code archive when Submit → Code opens on November 1, 2026, and submit the
        technical report to OpenReview by November 8, 2026.
 
-    Cross-run step hybrids are enabled by default. Use --no-hybrids for single-run selection,
-    or --max-hybrids to limit cold-checked hybrids per row (default 20).
+    Each row comes from one run. Cross-run hybrids and the diff against an earlier submission
+    are in `arena-hybrids submit`.
     """
     from rich.console import Console
 
@@ -151,10 +112,7 @@ def submit(
         result = build_submission(
             name,
             runs,
-            previous=previous,
             max_cold=max_cold,
-            hybrids=hybrids,
-            max_hybrids=max_hybrids,
             ceiling_usd=ceiling_usd,
             discover=discover,
             archive=archive,
@@ -170,7 +128,6 @@ def submit(
                 {
                     "code": result.code,
                     "directory": str(result.directory),
-                    "worse": result.worse,
                     "missing": result.missing,
                     "blocked": result.blocked,
                 },
@@ -179,24 +136,9 @@ def submit(
         )
     elif result.code == 0:
         print(result.directory)
-        if previous is not None:
-            for row in result.worse:
-                console.print(f"[red]{row} got worse[/red]")
-            print(f"{len(result.worse)} row(s) got worse")
     else:
         print(f"blocked: {result.directory / 'blocked.json'}", file=sys.stderr)
     return result.code
-
-
-@app.command()
-def preflight(
-    theorem: str = "Core.InitsUpdatesComm",
-    profiles: str | None = None,
-    json_output: Annotated[bool, Parameter(name="json")] = False,
-) -> int:
-    from arena.cli.preflight import execute
-
-    return execute(theorem, profiles, json_output)
 
 
 @app.command()
@@ -239,13 +181,6 @@ def fetch_official(revision: str | None = None) -> int:
     from arena.cli.fetch_official import execute
 
     return execute(revision)
-
-
-@app.command()
-def smoke(*rows: str) -> int:
-    from arena.cli.smoke import execute
-
-    return execute(list(rows))
 
 
 graph_app = App(name="graph", help="Export graph data.")
@@ -333,8 +268,6 @@ def graph_export(run_id: str, output: Path | None = None) -> int:
 lean_app = App(name="lean", help="Manage Lean sessions.")
 app.command(lean_app)
 
-app.command(text_app)
-
 
 @lean_app.command(name="serve")
 def serve_lean(service_dir: Path | None = None) -> int:
@@ -362,137 +295,6 @@ def health(run: str, json_output: Annotated[bool, Parameter(name="json")] = Fals
     from arena.cli.lean import health as show_health
 
     return show_health(run, json_output)
-
-
-@lean_app.command(name="load-test")
-def load_test(
-    options: Annotated[LeanLoadOptions, Parameter(name="*")] = _DEFAULT_LEAN_LOAD_OPTIONS,
-) -> int:
-    from arena.cli.lean_load import cli_execute
-
-    return cli_execute(options)
-
-
-@lean_app.command()
-def bench(
-    rows: Annotated[list[str] | None, Parameter(name="rows", consume_multiple=True)] = None,
-    versions: str = "first",
-    repeats: int = 5,
-    timeout: float = 180,
-    out: Path | None = None,
-    record: Path | None = None,
-    compare: Path | None = None,
-    tolerance_p50: float = 0.10,
-    tolerance_p95: float = 0.20,
-    force: bool = False,
-    full: bool = False,
-    json_output: Annotated[bool, Parameter(name="json")] = False,
-) -> int:
-    """Measure Lean speed and compare it with a recorded baseline.
-
-    The quick gate (`--compare` alone: Core, Putnam and CSLib on their first toolchain, about 6 minutes) runs at the end
-    of every Lean ticket. The full gate (`--full --compare`: every row and toolchain the baseline holds, ArkLib's four
-    included, about 25 minutes) runs after 08d and 12, and whenever the quick gate fails.
-
-    Run once at the end of every ticket that touches Lean machinery: 08a, 08b, 08c, 08d, 10b, 12. Never in the fast suite. If it fails right after other large Lean work (another workspace, a campaign, a reboot), run it once more: the first run refills the page cache. A figure that fails both runs is a regression. The table shows each row's CPU clock and temperature while its checks ran: a hot laptop runs every long check slower by about as much as its clock fell.
-    """
-    from datetime import datetime
-
-    from arena.cli import lean_bench
-
-    chosen: str | dict[str, list[str]] = versions
-    if full:
-        if compare is None:
-            print("--full measures the toolchains the baseline holds: pass --compare <baseline>")
-            return 2
-        try:
-            chosen = lean_bench.baseline_versions(lean_bench.load_baseline(compare))
-        except ValueError as error:
-            print(error)
-            return 2
-    requested_rows = rows is not None
-    selected_rows = rows or list(chosen if isinstance(chosen, dict) else lean_bench.QUICK_ROWS)
-    selected_out = out or engine.RUNS_ROOT / "analysis/bench" / datetime.now().strftime("%Y%m%d-%H%M%S")
-    if not requested_rows:
-        available = []
-        for name in selected_rows:
-            try:
-                row = engine.problem(name)
-                toolchains = engine.versions(row)
-                if isinstance(chosen, dict):
-                    selected = [pair for pair in toolchains if pair[0] in chosen.get(name, [])]
-                else:
-                    selected = toolchains if versions == "all" else toolchains[:1]
-                if any(engine.workspace(row, v, c).is_dir() for v, c in selected):
-                    available.append(name)
-                else:
-                    print(f"skip {name}: no requested workspace is provisioned")
-            except (KeyError, ValueError):
-                print(f"skip {name}: benchmark row is unavailable")
-        selected_rows = available
-    if not selected_rows:
-        print("No benchmark rows have provisioned workspaces; skipped.")
-        return 0
-    try:
-        if record is not None and record.exists() and not force:
-            raise FileExistsError(f"refusing to overwrite {record}; pass --force")
-        baseline = lean_bench.load_baseline(compare) if compare is not None else None
-        if baseline is not None and baseline["settings"]["repeats"] != repeats:
-            raise ValueError(
-                f"baseline repeats ({baseline['settings']['repeats']}) differ from requested repeats ({repeats})"
-            )
-        measured = lean_bench.measure(selected_rows, chosen, repeats, timeout, selected_out)
-        old_record = None
-        if record is not None:
-            old_record = lean_bench.write_baseline(record, measured, force)
-        if json_output:
-            print(json.dumps(measured, indent=2))
-        else:
-            print(measured["measurement_note"])
-            lean_bench.print_table(measured)
-        if old_record is not None:
-            _print_bench_comparison(old_record, {**old_record, **measured})
-        for warning in lean_bench.cold_cache_warnings(measured):
-            print(warning)
-        if baseline is not None:
-            for warning in lean_bench.cpu_speed_warnings(baseline, measured):
-                print(warning)
-            regressions = lean_bench.compare(baseline, measured, tolerance_p50, tolerance_p95)
-            print(lean_bench.format_report(regressions))
-            return 1 if regressions else 0
-    except FileNotFoundError as error:
-        print(error)
-        return 2
-    except (OSError, ValueError, RuntimeError) as error:
-        print(error)
-        return 2
-    return 0
-
-
-def _print_bench_comparison(old: dict, new: dict) -> None:
-    from rich.console import Console
-    from rich.table import Table
-
-    from arena.cli.lean_bench import _figure_values
-
-    table = Table(title="Recorded baseline compared with new figures")
-    for heading in ("Row", "Toolchain", "Figure", "Old", "New"):
-        table.add_column(heading)
-    for row, toolchains in new.get("rows", {}).items():
-        for toolchain, result in toolchains.items():
-            prior = old.get("rows", {}).get(row, {}).get(toolchain)
-            old_values = {} if prior is None else _figure_values(prior)
-            new_values = _figure_values(result)
-            for figure in sorted(set(old_values) | set(new_values)):
-                before, after = old_values.get(figure), new_values.get(figure)
-                table.add_row(
-                    row,
-                    toolchain,
-                    figure,
-                    str(before) if before is not None else "-",
-                    str(after) if after is not None else "-",
-                )
-    Console().print(table)
 
 
 @app.command()

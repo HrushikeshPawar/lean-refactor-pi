@@ -1,11 +1,11 @@
-"""Pure parts of arena/cli/lean_load.py: workload generation, statistics, criteria, report."""
+"""Pure parts of addons/lean-bench/arena_lean_bench/lean_load.py: workload generation, statistics, criteria, report."""
 
 import importlib
 import random
 import unittest
 from typing import ClassVar
 
-llt = importlib.import_module("arena.cli.lean_load")
+llt = importlib.import_module("arena_lean_bench.lean_load")
 
 
 ROW = {"statement": "theorem t\n(x : Nat)\n: x = x", "src": "theorem t\n(x : Nat)\n: x = x := by\n  rfl"}

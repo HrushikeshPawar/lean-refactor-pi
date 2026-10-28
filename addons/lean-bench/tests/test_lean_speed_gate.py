@@ -8,8 +8,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from arena_lean_bench import lean_bench
+
 from arena import engine
-from arena.cli import lean_bench
 from tests.slow import slow
 
 

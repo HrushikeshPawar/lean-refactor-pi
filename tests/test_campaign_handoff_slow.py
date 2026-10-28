@@ -66,7 +66,6 @@ class CampaignHandoffTests(unittest.TestCase):
             "0.1",
             "--jobs",
             "1",
-            "--skip-preflight",
             "--plain",
         ]
         cls.status_after = None

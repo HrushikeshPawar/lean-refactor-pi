@@ -53,10 +53,6 @@ def usd_output_tokens(usd: float) -> int:
     return round(usd / models.load()["models"][ORCHESTRATOR]["price"]["output"] * 1e6)
 
 
-# Live Langfuse checks need the patched plugin, ~/.pi/agent/langfuse.json and a running server.
-LIVE_LANGFUSE = os.environ.get("ARENA_LIVE_LANGFUSE") == "1"
-
-
 class FakeRun:
     """One scripted run. `steps` are provider responses; see tests/fake_provider.ts."""
 
@@ -69,7 +65,6 @@ class FakeRun:
         run_id: str | None = None,
         timeout: int = 240,
         profile: str = PROFILE,
-        langfuse: bool = False,
         session: bool = False,
         theorem: str = NAME,
         allow_internal_error: bool = False,
@@ -105,7 +100,6 @@ class FakeRun:
             limit,
             "--test-extension",
             str(FAKE),
-            *([] if langfuse else ["--no-langfuse"]),
             *([] if session else ["--no-lean-session"]),
             *extra,
         ]

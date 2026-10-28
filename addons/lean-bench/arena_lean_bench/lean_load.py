@@ -11,9 +11,9 @@ It goes through the real client path (lean_session.ensure_service / request / re
 engine.candidate_file), sampling memory, Lean process counts and mount.ntfs CPU every 5 s.
 It exits 0 on PASS and 1 on FAIL; see the criteria in `evaluate`.
 
-    uv run arena lean load-test --rows Core.InitsUpdatesComm --runs 1 --concurrency 1 \
+    uv run arena-lean-bench load-test --rows Core.InitsUpdatesComm --runs 1 --concurrency 1 \
         --background 0 --minutes 2 --max-checks 2 --weights slow=1 --timeout 20      # smoke
-    uv run arena lean load-test                                                 # full stress
+    uv run arena-lean-bench load-test                                                 # full stress
 
 Session API assumed beyond the current one (guarded; the report says which parts were missing):
   * op "warm": the check payload plus "slots" (as engine.warm_session sends it); ok true means the

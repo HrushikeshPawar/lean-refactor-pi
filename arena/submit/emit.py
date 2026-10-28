@@ -128,42 +128,16 @@ def _markdown(document: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def write(
-    directory: Path,
-    rows: list[dict],
-    manifest: dict,
-    provenance: dict,
-    diff: dict,
-    no_hybrids: list[dict] | None = None,
-) -> None:
+def write(directory: Path, rows: list[dict], manifest: dict, provenance: dict) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     proofs = [
         json.dumps({"name": row["name"], "proof": row["proof"]}, ensure_ascii=False)
         for row in sorted(rows, key=lambda row: row["name"])
     ]
     (directory / "proofs.jsonl").write_text(("\n".join(proofs) + "\n") if proofs else "", encoding="utf-8")
-    if no_hybrids is not None:
-        baseline = [
-            json.dumps({"name": row["name"], "proof": row["proof"]}, ensure_ascii=False)
-            for row in sorted(no_hybrids, key=lambda row: row["name"])
-        ]
-        (directory / "proofs-no-hybrids.jsonl").write_text(
-            ("\n".join(baseline) + "\n") if baseline else "", encoding="utf-8"
-        )
-    for row in rows:
-        if row.get("origin") == "submit_merge":
-            hybrids = directory / "hybrids"
-            hybrids.mkdir(exist_ok=True)
-            accepted = row.get("accepted_hybrids") or [
-                {"hybrid_id": row.get("hybrid_id") or row["name"], "proof": row["proof"]}
-            ]
-            for hybrid in accepted:
-                (hybrids / f"{hybrid['hybrid_id']}.lean").write_text(hybrid["proof"], encoding="utf-8")
     for line in (directory / "proofs.jsonl").read_text(encoding="utf-8").splitlines():
         row = json.loads(line)
         provenance["problems"][row["name"]]["proof_sha256"] = sha256_text(row["proof"])
     _dump(directory / "manifest.json", manifest)
     (directory / "MANIFEST.md").write_text(_markdown(manifest), encoding="utf-8")
     _dump(directory / "provenance.json", provenance)
-    _dump(directory / "diff.json", {key: value for key, value in diff.items() if key != "text"})
-    (directory / "diff.md").write_text(diff["text"], encoding="utf-8")

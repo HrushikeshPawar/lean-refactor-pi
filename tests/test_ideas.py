@@ -6,7 +6,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from arena import campaign, ideas, team_reply, text, tool_schema, tools
+from arena_check import tool_schema
+
+from arena import campaign, ideas, team_reply, text, tools
 from arena.run_control import committed_operation_ids
 from tests.test_tools_compile import CascadeCase
 

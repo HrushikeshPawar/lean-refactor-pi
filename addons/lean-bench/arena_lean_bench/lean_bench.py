@@ -15,7 +15,7 @@ from datetime import date
 from pathlib import Path
 
 from arena import engine, lean_session, provenance
-from arena.cli import lean_load
+from arena_lean_bench import lean_load
 
 NOISE_FLOOR_S = 0.25
 # The first open of a session measures how much of the library the page cache holds, not Lean: after other

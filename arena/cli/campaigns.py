@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Run a paid comparison campaign: theorem rows x models x N replicates, `--jobs` at a time.
 
-Each row gets one certified kickoff packet shared by all its runs. Nothing is spent unless a
-passing Langfuse preflight receipt covers every model (run here, or a fresh one) and every row's
+Each row gets one certified kickoff packet shared by all its runs. Nothing is spent unless every row's
 packet certifies with its mandatory sections. `--dry-run` prints the plan and worst-case cost.
 
     python arena campaign --prefix v6c1 --rows Core.InitsUpdatesComm,fundamental_theorem_of_variational_calculus' \\
@@ -10,7 +9,7 @@ packet certifies with its mandatory sections. `--dry-run` prints the plan and wo
 
 `--profile` (models.yaml `profiles`) names the orchestrator and worker model every run uses.
 
-`--thinking`, `--cards` and `--code-mode` are the run options every run gets (declared once, in `arena.cli.run.RunSettings`).
+`--thinking`, `--cards`, `--code-mode` and `--pi-extension` are the run options every run gets (declared once, in `arena.cli.run.RunSettings`).
 """
 
 from __future__ import annotations
@@ -46,7 +45,6 @@ from arena.cli.run import CONFIG, PROFILES, RunSettings
 from arena.engine import ROOT, RUNS_ROOT
 
 RUNS = RUNS_ROOT / "pi-budget"
-RECEIPT_MAX_AGE_HOURS = 12.0
 HELPER_DECL = re.compile(r"(?m)^\s*(?:private\s+|protected\s+)?(?:theorem|lemma)\s+\S+")
 
 
@@ -301,82 +299,6 @@ def check_indexes(rows: list[str], path_fn=None) -> None:
             f"declaration index missing for {', '.join(missing)}; build it with: "
             + "; ".join(f"uv run arena index build {row}" for row in missing)
         )
-
-
-def check_preflight(
-    profile: str,
-    skip: bool,
-    block_fn=None,
-    receipt_fn=None,
-    run_fn=None,
-    max_age_hours: float = RECEIPT_MAX_AGE_HOURS,
-    now_fn=time.time,
-    progress: Progress | None = None,
-) -> str:
-    """Return how the gate was satisfied: 'skipped', 'fresh receipt' or 'ran preflight'. The receipt must cover the
-    profile's orchestrator model. With a live view each model is a check step and the preflight's own output is
-    captured into the view's log."""
-    progress = progress or Progress()
-    models = [model_config.profile_models(profile, CONFIG)[0]]
-    for model in models:
-        progress.step_begin(
-            f"preflight:{model}",
-            f"preflight {model}",
-            "receipt or one cheap traced request",
-            None,
-            status="preflight",
-            model=model,
-        )
-    try:
-        how = _preflight_gate(profile, models, skip, block_fn, receipt_fn, run_fn, max_age_hours, now_fn, progress)
-    except CampaignAbort as error:
-        for model in models:
-            progress.step_end(f"preflight:{model}", False, str(error), None)
-        raise
-    for model in models:
-        progress.step_end(f"preflight:{model}", True, how, None)
-    return how
-
-
-def _preflight_gate(profile, models, skip, block_fn, receipt_fn, run_fn, max_age_hours, now_fn, progress: Progress) -> str:
-    if skip:
-        return "skipped"
-    if block_fn is None or receipt_fn is None:
-        from arena.traces import preflight_block, receipt_path
-
-        block_fn, receipt_fn = block_fn or preflight_block, receipt_fn or receipt_path
-
-    def fresh() -> bool:
-        path = Path(receipt_fn())
-        return path.is_file() and now_fn() - path.stat().st_mtime <= max_age_hours * 3600
-
-    if block_fn(models) is None and fresh():
-        return "fresh receipt"
-    if run_fn is None:
-
-        def run_fn(models: list[str]) -> int:
-            preflight = [sys.executable, "-m", "arena.cli", "preflight", "--profiles", profile]
-            if not progress.showing:
-                return subprocess.run(preflight, cwd=ROOT).returncode
-            # A child writing to the terminal would tear the live view: its lines go through the view instead.
-            with subprocess.Popen(
-                preflight,
-                cwd=ROOT,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-            ) as process:
-                assert process.stdout is not None
-                for line in process.stdout:
-                    progress.note(line.rstrip("\n"))
-                return process.wait()
-
-    code = run_fn(models)
-    reason = block_fn(models)
-    if code != 0 or reason is not None:
-        raise CampaignAbort(f"preflight failed: {reason or 'arena_preflight exited ' + str(code)}")
-    return "ran preflight"
 
 
 def helper_discovery(directory: Path, best_candidate: str | None) -> dict:
@@ -848,7 +770,6 @@ class CampaignOptions(RunSettings):  # thinking, cards, code_mode: forwarded to 
     min_free_gb: float = MIN_FREE_GB
     cleanup_wait: float = CLEANUP_WAIT_S
     prewarm_minutes: float = 0  # >0 opens the next row's Lean early; off: only live runs hold memory
-    skip_preflight: bool = False
     dry_run: bool = False
     json: bool = False
     plain: bool = False
@@ -860,7 +781,11 @@ def cli_execute(options: CampaignOptions) -> int:
     if callable(reconfigure):
         reconfigure(line_buffering=True)
     args = SimpleNamespace(**asdict(options))
-    run_flags = [*("--cards",) * options.cards, *("--code-mode", options.code_mode) * (options.code_mode != "off")]
+    run_flags = [
+        *("--cards",) * options.cards,
+        *("--code-mode", options.code_mode) * (options.code_mode != "off"),
+        *[item for path in options.pi_extension for item in ("--pi-extension", str(path))],
+    ]
     for name, default in (("replicates", 3), ("limit_usd", CONFIG["spend_limit_usd"]), ("jobs", 1)):
         if getattr(args, name) is None:
             setattr(args, name, default)
@@ -990,7 +915,6 @@ def _campaign_body(
     try:
         check_indexes(rows)
         expected = check_packets(rows, progress=progress, team=model_config.profile_models(args.profile, CONFIG))
-        progress.plain(f"preflight: {check_preflight(args.profile, args.skip_preflight, progress=progress)}")
     except CampaignAbort as error:
         progress.close()
         print(f"aborted before any paid run: {error}", file=sys.stderr)

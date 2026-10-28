@@ -1,0 +1,299 @@
+"""Join an Arena trace journal to Langfuse observations.
+
+Byte-for-byte equality belongs to the journal wire row and the fake provider's socket
+body. Langfuse generation input is the post-hook object after the plugin's key redaction,
+not those bytes: the plugin redacts key-like strings and the provider SDK adds stream
+flags after the hook.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from arena.traces import JournalError, expand_journal
+
+REDACTION_MARK = "[redacted-langfuse-secret]"
+_KEY_RE = re.compile(r"\b[sp]k-lf-[\w-]+\b")
+_EXPAND = "assistant_text_meta,args_meta,output_meta,user_text_meta,arena_delta,summary_meta"
+_FIELDS = "core,basic,io,usage,metadata,model"
+_FORBIDDEN_KEYS = {"authorization", "x-api-key", "apikey", "api_key", "headers"}
+
+
+def redact(value):
+    """Same Langfuse-key redaction the patched plugin applies to a generation input."""
+    if isinstance(value, str):
+        return _KEY_RE.sub(REDACTION_MARK, value)
+    if isinstance(value, list):
+        return [redact(item) for item in value]
+    if isinstance(value, dict):
+        return {key: redact(item) for key, item in value.items()}
+    return value
+
+
+
+def langfuse_environment() -> dict[str, str]:
+    """Keys from the local Langfuse config. Callers must not print or persist the result."""
+    path = Path.home() / ".pi" / "agent" / "langfuse.json"
+    try:
+        config = json.loads(path.read_text())
+        public = str(config["publicKey"])
+        secret = str(config["secretKey"])
+        host = str(config["baseUrl"]).rstrip("/")
+    except (OSError, KeyError, TypeError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"Langfuse config at {path} is unusable ({type(error).__name__})") from None
+    return {
+        "LANGFUSE_PUBLIC_KEY": public,
+        "LANGFUSE_SECRET_KEY": secret,
+        "LANGFUSE_HOST": host,
+        "LANGFUSE_BASE_URL": host,
+        "PI_LANGFUSE_MAX_CHARS": "100000000",
+        "LANGFUSE_TIMEOUT": "60",
+    }
+
+
+def list_observations(session_id: str, started: datetime) -> list[dict]:
+    """Every observation for one Arena run, read back through Observations API v2."""
+    env = langfuse_environment()
+    token = base64.b64encode(f"{env['LANGFUSE_PUBLIC_KEY']}:{env['LANGFUSE_SECRET_KEY']}".encode()).decode()
+    start = (started.astimezone(UTC) - timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    end = (datetime.now(UTC) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rows: list[dict] = []
+    cursor = None
+    while True:
+        query = {
+            "sessionId": session_id,
+            "fromStartTime": start,
+            "toStartTime": end,
+            "fields": _FIELDS,
+            "expandMetadata": _EXPAND,
+            "limit": "1000",
+        }
+        if cursor:
+            query["cursor"] = cursor
+        url = f"{env['LANGFUSE_HOST']}/api/public/v2/observations?{urllib.parse.urlencode(query)}"
+        request = urllib.request.Request(url, headers={"Authorization": f"Basic {token}"})
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                payload = json.loads(response.read().decode())
+        except urllib.error.HTTPError as error:
+            raise RuntimeError(f"Langfuse observations request failed with HTTP {error.code}") from None
+        rows.extend(payload.get("data") or [])
+        cursor = (payload.get("meta") or {}).get("cursor")
+        if not cursor:
+            return rows
+
+
+def _parsed(value):
+    if not isinstance(value, str):
+        return value
+    try:
+        return json.loads(value)
+    except json.JSONDecodeError:
+        return value
+
+
+def _truncated(value) -> bool:
+    if isinstance(value, dict):
+        if value.get("truncated") is True:
+            return True
+        return any(_truncated(item) for item in value.values())
+    if isinstance(value, list):
+        return any(_truncated(item) for item in value)
+    if isinstance(value, str):
+        compact = value.replace(" ", "")
+        return '"truncated":true' in compact
+    return False
+
+
+def _credential_keys(value, path: str = "") -> list[str]:
+    if isinstance(value, dict):
+        found = []
+        for key, item in value.items():
+            here = f"{path}.{key}" if path else str(key)
+            if str(key).lower() in _FORBIDDEN_KEYS:
+                found.append(here)
+            else:
+                found.extend(_credential_keys(item, here))
+        return found
+    if isinstance(value, list):
+        found = []
+        for index, item in enumerate(value):
+            found.extend(_credential_keys(item, f"{path}[{index}]"))
+        return found
+    return []
+
+
+def _output_text(observation: dict) -> str:
+    raw = observation.get("output")
+    if not isinstance(raw, str):
+        return "" if raw is None else str(raw)
+    parsed = _parsed(raw)
+    if isinstance(parsed, dict):
+        # A generation output is {role, content?, tool_calls?}; a tool-call-only turn has no content.
+        return parsed["content"] if isinstance(parsed.get("content"), str) else ""
+    # Tool output is a string. The v2 API returns I/O as a JSON string, so a pad of
+    # P's comes back quoted; a value that is not JSON is already the text.
+    if isinstance(parsed, str):
+        return parsed
+    return raw
+
+
+def _output_tool_calls(observation: dict) -> list[tuple]:
+    """(id, name) of each tool call in a generation output. The plugin records no arguments there."""
+    parsed = _parsed(observation.get("output"))
+    calls = parsed.get("tool_calls") if isinstance(parsed, dict) else None
+    return [(call.get("id"), call.get("name")) for call in calls or [] if isinstance(call, dict)]
+
+
+def _usage_count(details: dict | None, key: str) -> int:
+    if not isinstance(details, dict) or details.get(key) is None:
+        return 0
+    return int(details[key])
+
+
+
+def judge(journal: list[dict], observations: list[dict]) -> list[str]:
+    """Problems that mean the Langfuse export is missing, clipped, or cannot join the journal.
+
+    Generations pair with requests in time order. A retry resends the same payload, so a
+    single generation must not satisfy two requests. A journal that has wire rows needs one
+    for every request. The ledger's settled cost is Pi's own cost for the call, so Langfuse
+    totalCost must match it. Tool spans join their journal rows by tool call ID.
+    """
+    try:
+        journal = expand_journal(journal)
+    except JournalError as error:
+        return [str(error)]
+    problems = [f"truncated observation {item.get('id')}" for item in observations if _truncated(item)]
+    for row in journal:
+        problems.extend(
+            f"credential field {field} on {row.get('kind')} {row.get('id')}" for field in _credential_keys(row)
+        )
+        if row.get("kind") == "wire" and isinstance(row.get("body"), str):
+            try:
+                problems.extend(
+                    f"credential field {field} in wire {row.get('id')}"
+                    for field in _credential_keys(json.loads(row["body"]))
+                )
+            except json.JSONDecodeError:
+                problems.append(f"wire {row.get('id')} is not utf-8 json")
+
+    requests = sorted((row for row in journal if row.get("kind") == "request"), key=lambda row: row.get("ts") or 0)
+    wires: dict[str, list[int]] = {}
+    for row in journal:
+        if row.get("kind") == "wire":
+            wires.setdefault(row.get("id"), []).append(row.get("retry_index"))
+    # Wire rows exist only in journals written before the arena-guard provider went away; newer ones journal the
+    # post-hook payload (the `request` row) and have none, so a journal without any wire row is not faulted.
+    for request in requests if wires else []:
+        indexes = wires.get(request.get("id"))
+        if not indexes:
+            problems.append(f"missing wire body for request {request.get('id')}")
+        elif sorted(indexes) != list(range(len(indexes))):
+            problems.append(f"wire retry indexes {indexes} are not 0..n for request {request.get('id')}")
+
+    generations = sorted(
+        (row for row in observations if row.get("type") == "GENERATION" and row.get("name") == "LLM Call"),
+        key=lambda row: row.get("startTime") or "",
+    )
+    if len(generations) != len(requests):
+        problems.append(f"unjoinable generations: {len(requests)} requests and {len(generations)} Langfuse generations")
+    responses = {row.get("id"): row for row in journal if row.get("kind") == "response"}
+    for request, generation in zip(requests, generations, strict=False):
+        if redact(request.get("post_hook")) != _parsed(generation.get("input")):
+            problems.append(f"generation input does not match request {request.get('id')}")
+        response = responses.get(request.get("id"))
+        if response is None:
+            problems.append(f"missing response for request {request.get('id')}")
+            continue
+        expected = response.get("text") or ""
+        seen = _output_text(generation)
+        if len(seen) < len(expected):
+            problems.append(f"generation output shorter than journal for {request.get('id')}")
+        elif seen != expected:
+            problems.append(f"generation output does not match journal text for {request.get('id')}")
+        calls = [
+            (block.get("id"), block.get("name"))
+            for block in response.get("content") or []
+            if isinstance(block, dict) and block.get("type") == "toolCall"
+        ]
+        if calls != _output_tool_calls(generation):
+            problems.append(f"generation tool calls do not match journal for {request.get('id')}")
+        usage = response.get("usage")
+        if not usage:
+            continue
+        settled = response.get("settled_usd")
+        if settled is None:
+            problems.append(f"settled cost missing for {request.get('id')}")
+        details = generation.get("usageDetails") if isinstance(generation.get("usageDetails"), dict) else {}
+        # Pi's output count includes reasoning. Langfuse splits that subset into its own bucket.
+        seen = {
+            "input": _usage_count(details, "input"),
+            "output": _usage_count(details, "output") + _usage_count(details, "output_reasoning_tokens"),
+            "cache_read_input_tokens": _usage_count(details, "cache_read_input_tokens"),
+            "cache_creation_input_tokens": _usage_count(details, "cache_creation_input_tokens"),
+        }
+        expected_usage = {
+            "input": usage.get("input", 0),
+            "output": usage.get("output", 0),
+            "cache_read_input_tokens": usage.get("cache_read", 0),
+            "cache_creation_input_tokens": usage.get("cache_write", 0),
+        }
+        if seen != expected_usage:
+            problems.append(f"usage does not join attempt {request.get('id')}")
+        total = generation.get("totalCost")
+        if (
+            settled is not None
+            and response.get("price_tier") != "high"
+            and (total is None or abs(float(total) - float(settled)) > 1e-6)
+        ):
+            problems.append(f"Langfuse cost {total} does not equal settled ${settled} for {request.get('id')}")
+
+    calls = {row.get("tool_call_id"): row for row in journal if row.get("kind") == "tool_call"}
+    tools = [row for row in journal if row.get("kind") == "tool_result"]
+    spans = {}
+    for row in observations:
+        if row.get("type") == "TOOL":
+            metadata = _parsed(row.get("metadata")) if row.get("metadata") is not None else {}
+            spans[(metadata or {}).get("tool_id")] = row
+    if len([key for key in spans if key is not None]) != len(tools):
+        problems.append(f"unjoinable tools: {len(tools)} results and {len(spans)} Langfuse tool spans")
+    for result in tools:
+        span = spans.get(result.get("tool_call_id"))
+        if span is None:
+            problems.append(f"no Langfuse tool span for call {result.get('tool_call_id')}")
+            continue
+        if span.get("name") != f"Tool: {result.get('name')}":
+            problems.append(f"tool span {span.get('name')} does not match {result.get('name')}")
+            continue
+        call = calls.get(result.get("tool_call_id"))
+        if call is None:
+            problems.append(f"missing tool_call row for {result.get('tool_call_id')}")
+        elif redact(call.get("args")) != _parsed(span.get("input")):
+            problems.append(f"tool span input does not match arguments for {result.get('tool_call_id')}")
+        expected = result.get("text") or ""
+        seen = _output_text(span)
+        if len(seen) < len(expected):
+            problems.append(f"tool output shorter than journal for {result.get('name')}")
+        elif expected and seen != expected:
+            problems.append(f"tool output does not match journal for {result.get('name')}")
+    return problems
+
+
+def preflight_problems(journal: list[dict], observations: list[dict]) -> list[str]:
+    """Judge, and also fail a run that never invoked a tool.
+
+    A text-only exchange has nothing to join, so `judge` accepts it. Preflight must
+    read a tool span back from Langfuse.
+    """
+    problems = judge(journal, observations)
+    if not any(row.get("type") == "TOOL" for row in observations):
+        problems.append("missing tool span")
+    return problems

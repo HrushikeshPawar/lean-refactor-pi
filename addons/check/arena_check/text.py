@@ -13,7 +13,7 @@ from rich.table import Table
 
 from arena import text
 from arena.engine import ROOT
-from arena.tool_schema import registered_tools, render_tool_sections
+from arena_check.tool_schema import registered_tools, render_tool_sections
 
 app = App(name="text", help="Inspect agent-facing text templates.")
 _MARKERS = ("<!-- budget:start -->", "<!-- budget:end -->")

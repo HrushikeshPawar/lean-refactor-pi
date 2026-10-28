@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from arena.cli import lean_bench
+from arena_lean_bench import lean_bench
 
 
 def row(source: str = "theorem sample : True := by\n  trivial\n  exact True.intro") -> dict:
@@ -208,8 +208,9 @@ class GateTierTests(unittest.TestCase):
         from io import StringIO
         from unittest.mock import patch
 
+        from arena_lean_bench.cli import app
+
         from arena import engine
-        from arena.cli import app
 
         listed = {"A": [("v1", "c1"), ("v2", "c2"), ("v3", "c3")], "B": [("v2", "c2")]}
         calls = []
@@ -229,7 +230,7 @@ class GateTierTests(unittest.TestCase):
                 patch.object(engine, "workspace", lambda row, version, commit: Path(directory)),
                 patch.object(lean_bench, "measure", measure),
             ):
-                status = app(["lean", "bench", *arguments, "--out", directory])
+                status = app(["bench", *arguments, "--out", directory])
         return status, calls
 
     def test_full_measures_each_baseline_toolchain_once_and_nothing_else(self):

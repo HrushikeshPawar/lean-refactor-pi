@@ -1,4 +1,4 @@
-"""Trace judge, plugin patch check, and the paid-matrix preflight gate."""
+"""Langfuse trace judge, plugin patch check, and the preflight receipt."""
 
 import json
 import os
@@ -8,19 +8,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from arena.traces import (
-    ORIG_PLUGIN,
-    PATCH_SHA256,
-    expand_journal,
-    judge,
-    plugin_problems,
-    preflight_block,
-    preflight_problems,
-    post_hook_bytes,
-    redact,
-    write_receipt,
-)
-from tests.pi_support import LIVE_LANGFUSE
+from arena_langfuse.join import judge, preflight_problems, redact
+from arena_langfuse.plugin import ORIG_PLUGIN, PATCH_SHA256, plugin_problems
+from arena_langfuse.receipt import preflight_block, write_receipt
+
+LIVE_LANGFUSE = os.environ.get("ARENA_LIVE_LANGFUSE") == "1"
 
 
 def _request(identifier: str, payload: dict, ts: int, retry_of: str | None = None) -> dict:
@@ -118,34 +110,6 @@ def _joined(payload: dict | None = None, text: str = "done") -> tuple[list[dict]
         _generation(payload, text, "2026-10-07T00:00:03Z"),
     ]
     return journal, observations
-
-
-class JournalTests(unittest.TestCase):
-    def test_interleaved_sessions_each_restore_against_their_own_previous_payload(self):
-        import hashlib
-
-        def row(identifier: str, text: str, base: str | None = None) -> dict:
-            fields = {"kind": "request", "id": identifier, "post_hook_sha256": hashlib.sha256(text.encode()).hexdigest()}
-            if base is None:
-                return fields | {"post_hook_encoding": "text", "post_hook": text}
-            prefix = len(base) - 1  # keeps the session's previous payload up to its closing brace
-            text_end = text[prefix:]
-            return fields | {
-                "post_hook_encoding": "delta",
-                "post_hook_prefix": prefix,
-                "post_hook_suffix": 0,
-                "post_hook": text_end,
-            }
-
-        orchestrator, worker = '{"s":"orch"', '{"s":"worker"'
-        stored = [
-            row("a1", orchestrator + "}"),
-            row("w1", worker + "}"),
-            row("a2", orchestrator + ',"n":2}', orchestrator + "}"),
-            row("w2", worker + ',"n":2}', worker + "}"),
-        ]
-        self.assertEqual([item["post_hook"] for item in expand_journal(stored)][2:], [{"s": "orch", "n": 2}, {"s": "worker", "n": 2}])
-        self.assertEqual(post_hook_bytes(stored)["w2"], (worker + ',"n":2}').encode())
 
 
 class JudgeTests(unittest.TestCase):
@@ -266,7 +230,7 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(plugin_problems(), [])
 
     def test_apply_repairs_an_unpatched_copy(self):
-        from arena.traces import PATCH_PATH, apply_plugin
+        from arena_langfuse.plugin import PATCH_PATH, apply_plugin
 
         work = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, work, True)

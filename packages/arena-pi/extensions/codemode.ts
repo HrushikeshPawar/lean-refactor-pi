@@ -19,7 +19,7 @@ type ChildMessage =
   | { type: "fail"; message: string };
 
 const TOOL_NAMES = ["compile", "goal", "search", "read", "scratch"];
-const SECRET_ENV = /KEY|TOKEN|SECRET|PASSW|AUTH|CRED|LANGFUSE/i;
+const SECRET_ENV = /KEY|TOKEN|SECRET|PASSW|AUTH|CRED/i;
 
 // The snippet is a plain Node program (`tools`, `print`, `require`) in a child Node with the permission model on and
 // nothing allowed: no files, processes, network or workers. The first message carries the program; every tool call

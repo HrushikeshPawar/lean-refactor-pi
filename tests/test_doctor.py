@@ -90,26 +90,11 @@ class DoctorChecks(unittest.TestCase):
         self.assertEqual((name, status), ("Official token counter", "fail"))
         self.assertIn("row-a", detail)
 
-    def test_price_problem_fails_and_missing_optional_plugin_warns(self):
+    def test_price_problem_fails(self):
         with patch.object(doctor.models, "catalog_price_problems", return_value=["price differs", "another mismatch"]):
             name, status, detail = doctor._check_prices()
             self.assertEqual((name, status), ("Model price table", "fail"))
             self.assertEqual(detail.splitlines(), ["price differs", "another mismatch"])
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            patch.object(doctor.traces, "INSTALLED_PLUGIN", Path(tmp) / "missing"),
-        ):
-            self.assertEqual(doctor._check_plugin()[1], "warn")
-
-    def test_unpatched_installed_langfuse_plugin_warns_not_fails(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            installed = Path(tmp) / "plugin.ts"
-            installed.write_text("")
-            with (
-                patch.object(doctor.traces, "INSTALLED_PLUGIN", installed),
-                patch.object(doctor.traces, "plugin_problems", return_value=["plugin differs from patch"]),
-            ):
-                self.assertEqual(doctor._check_plugin()[1], "warn")
 
     def test_measure_override_must_be_listed(self):
         with tempfile.TemporaryDirectory() as tmp:

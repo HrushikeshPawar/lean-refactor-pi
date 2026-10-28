@@ -250,7 +250,6 @@ class CampaignRecordTests(unittest.TestCase):
                 min_free_gb=8.0,
                 cleanup_wait=1.0,
                 prewarm_minutes=0,
-                skip_preflight=True,
                 json=True,
             )
             inspected = []
@@ -268,7 +267,6 @@ class CampaignRecordTests(unittest.TestCase):
                 mock.patch.object(campaigns, "RUNS", root),
                 mock.patch.object(campaigns, "check_indexes"),
                 mock.patch.object(campaigns, "check_packets", return_value={"A": "hash"}),
-                mock.patch.object(campaigns, "check_preflight", return_value="skipped"),
                 mock.patch.object(campaigns, "Housekeeping", FakeHousekeeping),
                 mock.patch.object(scheduler, "ResourceSampler", FakeSampler),
                 mock.patch.object(scheduler, "mem_total_default", return_value=16.0),

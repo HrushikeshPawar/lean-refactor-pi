@@ -279,32 +279,6 @@ class GateTests(unittest.TestCase):
             rc.check_packets(["ok", "bad"], packet)
         self.assertEqual(set(rc.check_packets(["ok"], packet)), {"ok"})
 
-    def test_preflight_failure_aborts_and_skip_is_explicit(self):
-        with self.assertRaisesRegex(rc.CampaignAbort, "no receipt"):
-            rc.check_preflight(
-                "openrouter", False, block_fn=lambda m: "no receipt", receipt_fn=lambda: "/nope", run_fn=lambda m: 1
-            )
-        self.assertEqual(rc.check_preflight("openrouter", True), "skipped")
-
-    def test_fresh_receipt_accepted_stale_reruns(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            receipt = Path(tmp) / "r.json"
-            receipt.write_text("{}")
-            calls = []
-            got = rc.check_preflight(
-                "openrouter", False, block_fn=lambda m: None, receipt_fn=lambda: receipt, run_fn=lambda m: calls.append(m) or 0
-            )
-            self.assertEqual((got, calls), ("fresh receipt", []))
-            got = rc.check_preflight(
-                "openrouter",
-                False,
-                block_fn=lambda m: None,
-                receipt_fn=lambda: receipt,
-                run_fn=lambda m: calls.append(m) or 0,
-                now_fn=lambda: 10**10,
-            )
-            self.assertEqual((got, len(calls)), ("ran preflight", 1))
-
     def test_main_aborts_without_creating_runs_when_gate_fails(self):
         err = io.StringIO()
         with tempfile.TemporaryDirectory() as tmp:
@@ -458,7 +432,6 @@ PLAIN_FAKE_RUN = (
     "packet 1/2 A: certified in 0s (1,234 chars)\n"
     "packet 2/2 B: building (Lean context; cached rows are quick, new rows take minutes)\n"
     "packet 2/2 B: certified in 0s (1,234 chars)\n"
-    "preflight: skipped\n"
     "12:00:00 start  fake-A-gpt-6.1-sol-or-r1\n"
     "12:00:00 cleanup fake-A-gpt-6.1-sol-or-r1: reaped 0, MemAvailable 16.4 GB\n"
     "12:00:00 done   fake-A-gpt-6.1-sol-or-r1 (exit 0)\n"
@@ -517,7 +490,6 @@ def campaign_args(prefix: str) -> SimpleNamespace:
         min_free_gb=8.0,
         cleanup_wait=1.0,
         prewarm_minutes=0,
-        skip_preflight=True,
         json=False,
         plain=False,
     )

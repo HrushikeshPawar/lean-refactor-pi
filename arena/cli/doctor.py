@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from rich.console import Console
 from rich.table import Table
 
-from arena import models, traces
+from arena import models
 from arena.cli import fetch_official
 from arena.engine import BENCHMARK, ROOT, problem, validate_proof, versions
 
@@ -42,10 +42,6 @@ def _check_pins() -> Status:
         return "Pins", "warn", f"Pi is not installed (pinned {pinned})"
     status = "ok" if actual == pinned else "fail"
     return "Pins", status, f"Pi {actual} (pinned {pinned})"
-
-
-def _check_langfuse_pin() -> Status:
-    return "Langfuse plugin version", "ok", traces.PLUGIN_VERSION
 
 
 def _check_vendors() -> Status:
@@ -100,16 +96,6 @@ def _check_prices() -> Status:
     return "Model price table", "fail" if problems else "ok", "\n".join(problems) or "Pi catalog prices match"
 
 
-def _check_plugin() -> Status:
-    if not traces.INSTALLED_PLUGIN.exists():
-        return "Langfuse plugin", "warn", "Langfuse plugin not installed (optional)"
-    try:
-        problems = traces.plugin_problems()
-    except Exception as error:
-        return "Langfuse plugin", "warn", str(error)
-    return "Langfuse plugin", "warn" if problems else "ok", "; ".join(problems) or "patched plugin matches"
-
-
 def _check_measure_versions() -> Status:
     path = ROOT / "benchmark/derived/measure-versions.json"
     if not path.exists():
@@ -127,16 +113,14 @@ def _check_measure_versions() -> Status:
 
 
 def checks() -> list[Status]:
-    """Return the seven health checks; machine-dependent helpers remain replaceable in tests."""
+    """Return the health checks; machine-dependent helpers remain replaceable in tests."""
     result = []
     for check in (
         _check_pins,
-        _check_langfuse_pin,
         _check_vendors,
         _check_benchmark_hash,
         _check_token_counter,
         _check_prices,
-        _check_plugin,
         _check_measure_versions,
     ):
         try:
@@ -151,20 +135,10 @@ class DoctorOptions:
     """Options for local health checks."""
 
     json: bool = False
-    apply_langfuse_plugin: bool = False
 
 
 def execute(options: DoctorOptions) -> int:
-    if options.apply_langfuse_plugin:
-        try:
-            traces.apply_plugin()
-        except Exception as error:
-            results = [("Langfuse plugin", "warn", f"patch not applied: {error}")]
-            results.extend(checks())
-        else:
-            results = checks()
-    else:
-        results = checks()
+    results = checks()
     ok = all(status != "fail" for _, status, _ in results)
     if options.json:
         print(

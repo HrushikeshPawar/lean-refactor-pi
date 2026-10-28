@@ -1,17 +1,18 @@
 import ast
 import io
 import json
-from dataclasses import replace
 import os
 import re
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
+from arena_check.text import _budget_markdown, _budget_rows, _shown_for, render_template
+
 from arena import text
-from arena.cli.text import _budget_markdown, _budget_rows, _shown_for, render_template
 
 LINT_PYTHON = (
     "arena/context.py",
@@ -304,8 +305,9 @@ class TextRendererTests(unittest.TestCase):
                 text._load.cache_clear()
 
     def test_v8_inspection_matches_actor_schema(self):
+        from arena_check.tool_schema import registered_tools, render_tool_sections
+
         from arena import tools
-        from arena.tool_schema import registered_tools, render_tool_sections
 
         injected = {
             "roles": {"sol": ["compile"], "worker": ["compile"]},

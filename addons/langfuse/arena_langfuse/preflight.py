@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Cheap live proof that one Arena run is readable in Langfuse before a paid matrix.
 
 One real request per selected model, plus a read of the initial node.
@@ -12,19 +11,18 @@ import sys
 import time
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 
 from arena import models as model_config
 from arena.campaign import run_dir
 from arena.cli.run import PROFILES
 from arena.engine import ROOT
-from arena.traces import (
-    PATCH_SHA256,
-    list_observations,
-    plugin_problems,
-    preflight_problems,
-    read_journal,
-    write_receipt,
-)
+from arena.traces import read_journal
+from arena_langfuse.join import list_observations, preflight_problems
+from arena_langfuse.plugin import PATCH_SHA256, plugin_problems
+from arena_langfuse.receipt import write_receipt
+
+EXTENSION = Path(__file__).resolve().parents[1] / "extension"
 
 
 def execute(theorem: str = "Core.InitsUpdatesComm", profiles_csv: str | None = None, json_output: bool = False) -> int:
@@ -57,6 +55,8 @@ def execute(theorem: str = "Core.InitsUpdatesComm", profiles_csv: str | None = N
                 theorem,
                 "--run-id",
                 run_id,
+                "--pi-extension",
+                str(EXTENSION),
                 "--limit-usd",
                 "0.10",
                 "--thinking",
