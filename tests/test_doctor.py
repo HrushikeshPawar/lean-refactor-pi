@@ -78,14 +78,14 @@ class DoctorChecks(unittest.TestCase):
             target.parent.mkdir(parents=True)
             target.write_text("warmup\n")
             (root / "benchmark/SHA256SUMS").write_text("0" * 64 + "  benchmark/original/warmup.jsonl\n")
-            with patch.object(doctor, "ROOT", root):
+            with patch.object(doctor, "ROOT", root), patch.object(doctor, "benchmark_path", return_value=target):
                 self.assertEqual(doctor._check_benchmark_hash()[1], "fail")
 
     def test_token_counter_mismatch_names_the_row(self):
         with tempfile.TemporaryDirectory() as tmp:
             fixture = Path(tmp) / "warmup.jsonl"
             fixture.write_text(json.dumps({"name": "row-a", "src": "proof", "proof_length": 4}) + "\n")
-            with patch.object(doctor, "BENCHMARK", fixture), patch.object(doctor, "validate_proof", return_value=5):
+            with patch.object(doctor, "benchmark_path", return_value=fixture), patch.object(doctor, "validate_proof", return_value=5):
                 name, status, detail = doctor._check_token_counter()
         self.assertEqual((name, status), ("Official token counter", "fail"))
         self.assertIn("row-a", detail)

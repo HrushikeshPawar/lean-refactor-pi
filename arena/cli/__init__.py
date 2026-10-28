@@ -170,6 +170,18 @@ def fetch_official(revision: str | None = None) -> int:
     return execute(revision)
 
 
+bench_app = App(name="bench", help="Benchmark file tools.")
+app.command(bench_app)
+
+
+@bench_app.command(name="check")
+def bench_check_command() -> int:
+    """Day-one check of the benchmark file: statements, lengths, heartbeats, missing workspaces, disk."""
+    from arena.cli.bench_check import execute
+
+    return execute()
+
+
 index_app = App(name="index", help="Build and inspect offline declaration indexes.")
 app.command(index_app)
 
@@ -216,7 +228,7 @@ def index_status(
 ) -> int:
     from arena import index
 
-    rows = [engine.problem(row)] if row else [json.loads(line) for line in engine.BENCHMARK.read_text().splitlines()]
+    rows = [engine.problem(row)] if row else [json.loads(line) for line in engine.benchmark_path().read_text().splitlines()]
     items = []
     for item in rows:
         for version, _commit in engine.versions(item):

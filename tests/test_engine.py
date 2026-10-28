@@ -78,7 +78,7 @@ class NewestMeasurementVersionTests(unittest.TestCase):
             "putnam_1964_b2": "v4.26.0",
             "putnam_1995_a3": "v4.27.0",
         }
-        rows = [json.loads(line) for line in engine.BENCHMARK.read_text().splitlines()]
+        rows = [json.loads(line) for line in engine.benchmark_path().read_text().splitlines()]
         self.assertEqual({row["name"]: measure_version(row)[0] for row in rows}, expected)
 
     def test_toolchain_order_handles_releases_rcs_and_unparseable_names(self):

@@ -12,7 +12,6 @@ from pathlib import Path
 from arena.engine import ROOT, RUNS_ROOT
 from arena.package import (
     CEILING_USD,
-    MANIFEST,
     RUNS,
     _git,
     build_archive,
@@ -67,7 +66,7 @@ def build_submission(
     memory_reader=None,
     runs_root: Path = RUNS,
     output_root: Path | None = None,
-    manifest_path: Path = MANIFEST,
+    manifest_path: Path | None = None,
     repo: Path = ROOT,
     progress: Callable[[dict], None] | None = None,
     refine: Refine | None = None,

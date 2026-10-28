@@ -13,11 +13,10 @@ import tarfile
 from pathlib import Path
 from string import Template
 
-from arena.engine import ROOT, RUNS_ROOT
+from arena.engine import RUNS_ROOT, benchmark_path
 from arena.spend import ledger_spend, session_spend
 
 CEILING_USD = 3.0  # closed-track per-problem ceiling over every call of every run of that problem
-MANIFEST = ROOT / "benchmark" / "original" / "warmup.jsonl"
 RUNS = RUNS_ROOT / "pi-budget"
 DEPENDENCY_FILES = (
     "pyproject.toml",
@@ -63,7 +62,8 @@ def _json(path: Path) -> dict:
     return value if isinstance(value, dict) else {}
 
 
-def load_manifest(path: Path = MANIFEST) -> dict[str, dict]:
+def load_manifest(path: Path | None = None) -> dict[str, dict]:
+    path = path or benchmark_path()
     rows = _jsonl(path)
     if not rows:
         raise PackageError(f"manifest {path} is missing or empty")

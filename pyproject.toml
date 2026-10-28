@@ -20,6 +20,9 @@ build-backend = "uv_build"
 module-name = "arena"
 module-root = ""
 
+[tool.arena]
+benchmark = "benchmark/original/warmup.jsonl"
+
 [tool.arena.pins]
 pi_version = "1.4.0"
 

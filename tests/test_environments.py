@@ -110,7 +110,7 @@ class StandaloneTests(unittest.TestCase):
         self.assertFalse(engine.is_standalone(row))
 
     def test_standalone_rows_in_the_benchmark_have_headers(self):
-        names = [json.loads(line) for line in engine.BENCHMARK.read_text().splitlines()]
+        names = [json.loads(line) for line in engine.benchmark_path().read_text().splitlines()]
         standalone = [row for row in names if engine.is_standalone(row)]
         self.assertTrue(standalone)
         self.assertTrue(all(row["header"].strip() for row in standalone))

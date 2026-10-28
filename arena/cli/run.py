@@ -23,7 +23,7 @@ from typing import Annotated, Literal, TypedDict
 
 from cyclopts import Parameter
 
-from arena import campaign, lean_health, lean_session, orchestration, run_control, text
+from arena import campaign, engine, lean_health, lean_session, orchestration, run_control, text
 from arena import models as model_config
 from arena.campaign import _runtime_event, autocheck, init, packet, run_dir, submission
 from arena.coordinator import Coordinator
@@ -436,7 +436,7 @@ def run(options: RunOptions) -> int:
     if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?", args.run_id):
         print("error: --run-id must be a Pi-compatible session ID", file=sys.stderr)
         return 2
-    rows = [json.loads(line) for line in (ROOT / "benchmark/original/warmup.jsonl").read_text().splitlines()]
+    rows = [json.loads(line) for line in engine.benchmark_path().read_text().splitlines()]
     row = next((row for row in rows if row["name"] == args.theorem), None)
     if row is None:
         print(f"error: unknown warm-up theorem: {args.theorem}", file=sys.stderr)

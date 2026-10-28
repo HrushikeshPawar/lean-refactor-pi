@@ -35,7 +35,7 @@ MATHLIB = "https://github.com/leanprover-community/mathlib4"
 
 
 def row_for(name: str) -> dict:
-    for line in (ROOT / "benchmark/original/warmup.jsonl").read_text().splitlines():
+    for line in engine.benchmark_path().read_text().splitlines():
         row = json.loads(line)
         if row["name"] == name:
             return row
@@ -233,6 +233,8 @@ class ProvisionOptions:
     full_cache: bool = False
     allow_full_fallback: bool = False
     version: list[str] = field(default_factory=list)
+    primary: bool = False  # only the version the heartbeats are measured on
+    rest: bool = False  # only the other versions
     dry_run: bool = False
     progress: bool = False
     watch: bool = False
@@ -315,6 +317,9 @@ def _execute(options: ProvisionOptions) -> int:
         return 2
     row = row_for(options.row)
     steps = [step for step in plan(row) if not options.version or step["version"] in options.version]
+    if options.primary != options.rest:
+        primary = engine.measure_version(row)[0]
+        steps = [step for step in steps if (step["version"] == primary) == options.primary]
     for step in steps:
         print(
             f"{row['source']} {step['version']} {step['commit'][:12]} -> {step['worktree'].relative_to(ROOT)}"

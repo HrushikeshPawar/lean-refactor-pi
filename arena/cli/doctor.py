@@ -12,7 +12,7 @@ from rich.table import Table
 
 from arena import models
 from arena.cli import fetch_official
-from arena.engine import BENCHMARK, ROOT, problem, validate_proof, versions
+from arena.engine import ROOT, benchmark_path, problem, validate_proof, versions
 
 Status = tuple[str, str, str]
 
@@ -57,15 +57,15 @@ def _check_vendors() -> Status:
 
 def _check_benchmark_hash() -> Status:
     sums = ROOT / "benchmark/SHA256SUMS"
-    target = ROOT / "benchmark/original/warmup.jsonl"
     try:
+        target = benchmark_path()
         expected = next(
             line.split()[0]
             for line in sums.read_text().splitlines()
-            if line.strip().endswith("benchmark/original/warmup.jsonl")
+            if line.strip().endswith(target.relative_to(ROOT).as_posix())
         )
         actual = hashlib.sha256(target.read_bytes()).hexdigest()
-    except (OSError, StopIteration, IndexError) as error:
+    except (OSError, StopIteration, IndexError, RuntimeError) as error:
         return "Benchmark hash", "fail", f"missing hash entry or benchmark file: {error}"
     ok = actual == expected
     return "Benchmark hash", "ok" if ok else "fail", f"{actual} (expected {expected})"
@@ -74,7 +74,7 @@ def _check_benchmark_hash() -> Status:
 def _check_token_counter() -> Status:
     mismatches = []
     try:
-        rows = [json.loads(line) for line in BENCHMARK.read_text().splitlines() if line.strip()]
+        rows = [json.loads(line) for line in benchmark_path().read_text().splitlines() if line.strip()]
         for row in rows:
             try:
                 actual = validate_proof(row, row["src"])

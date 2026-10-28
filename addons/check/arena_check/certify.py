@@ -20,12 +20,12 @@ from rich.table import Table
 
 from arena import environments
 from arena.context import render_packet
-from arena.engine import BENCHMARK, evaluate, problem
+from arena.engine import benchmark_path, evaluate, problem
 from arena.scoring import reference
 
 
 def all_rows() -> list[str]:
-    return [json.loads(line)["name"] for line in BENCHMARK.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return [json.loads(line)["name"] for line in benchmark_path().read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
 def certify(name: str, tolerance: float = 0.05) -> dict:

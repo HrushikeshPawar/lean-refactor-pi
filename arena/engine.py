@@ -16,6 +16,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import tomllib
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from functools import lru_cache
@@ -27,7 +28,15 @@ from arena.run_dir import Identity
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNS_ROOT = Path(os.environ.get("ARENA_RUNS_ROOT") or ROOT / "runs")  # where runs, caches and evaluations live; tests point it at a temp dir
-BENCHMARK = ROOT / "benchmark/original/warmup.jsonl"
+
+
+def benchmark_path() -> Path:
+    """The benchmark file, from `[tool.arena] benchmark` in pyproject.toml (relative to the repo root)."""
+    with (ROOT / "pyproject.toml").open("rb") as handle:
+        value = tomllib.load(handle).get("tool", {}).get("arena", {}).get("benchmark")
+    if not value:
+        raise RuntimeError("pyproject.toml is missing the required setting [tool.arena] benchmark")  # not-model-facing
+    return ROOT / value
 # not-model-facing: Lean code injected for heartbeat measurement.
 HEARTBEAT_WRAPPER = """open Lean Elab Command in
 elab "arena_measure_heartbeats " cmd:command : command => do
@@ -65,7 +74,7 @@ def _proof_length(proof: str, statement: str | None = None) -> int:
 
 
 def problem(name: str) -> dict:
-    for line in BENCHMARK.read_text(encoding="utf-8").splitlines():
+    for line in benchmark_path().read_text(encoding="utf-8").splitlines():
         row = json.loads(line)
         if row["name"] == name:
             return row
