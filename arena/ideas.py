@@ -277,7 +277,15 @@ def build_rows(history: list[dict], read_text, committed, jobs: dict[str, dict])
                            else _render("harness_assembly", sources=sources) if len(row["sources"]) > 1
                            else _render("harness_other", source=sources))
     _statuses(rows, nodes, {proof_id: row["from"] for proof_id, row in by_proof.items()})
+    _mark_structures(rows)
     return rows
+
+
+def _mark_structures(rows: list[dict]) -> None:
+    """A whole-proof draft (no step signature, and not a harness assembly) is a structure, labelled by its move."""
+    for row in rows:
+        if row["sig"] is None and not row["harness"]:
+            row["kind"] = "structure"
 
 
 def snapshot(history: list[dict], read_text, committed) -> tuple[list[dict], dict[str, dict]]:
@@ -455,7 +463,8 @@ def stall(rows: list[dict], job: str) -> dict | None:
     """The job's trailing run of settled attempts that all changed one step with no win or kept row, once it holds
     `stall_same_step` of them: {key, step, count, dead, node, proof}; `key` is fixed for the streak's life."""
     streak: list[dict] = []
-    for row in reversed([r for r in rows if r["job"] == job and not r["harness"] and r["settled"] and r["pstep"]]):
+    for row in reversed([r for r in rows if r["job"] == job and not r["harness"] and r["settled"] and r["pstep"]
+                         and r.get("kind") != "structure"]):
         if row["status"] in ("win", "kept") or (streak and row["pstep"] != streak[0]["pstep"]):
             break
         streak.append(row)
@@ -639,6 +648,34 @@ def board_lines(entries: list[dict], node) -> list[str]:
     return lines
 
 
+def _structure_lines(rows: list[dict], state: dict) -> list[str]:
+    """One line per whole-proof structure whose best score or attempt count changed: `structure <label>: best <score>, <n> attempts`."""
+    groups: dict[str, list[dict]] = {}
+    order: list[str] = []
+    for row in rows:
+        if row.get("kind") != "structure":
+            continue
+        label = row.get("move") or ""
+        if not label:
+            continue
+        if label not in groups:
+            order.append(label)
+            groups[label] = []
+        groups[label].append(row)
+    remembered = state.setdefault("structures", {})
+    lines = []
+    for label in order:
+        group = groups[label]
+        scored = [row["score"] for row in group if row.get("closed") and row.get("score") is not None]
+        score = round(max(scored), 2) if scored else "-"
+        mark = [None if score == "-" else score, len(group)]
+        if remembered.get(label) == mark:
+            continue
+        remembered[label] = mark
+        lines.append(_render("structure", label=label, score=score, count=len(group)))
+    return lines
+
+
 def _shown(value) -> str:
     return "-" if value is None else str(value)
 
@@ -729,6 +766,7 @@ def digest(rows: list[dict], jobs: dict[str, dict], state: dict, costs=None, bes
             lines.append(_line(_render("stall_sol", job=job["label"], count=found["count"], step=found["step"],
                                        node=found["node"]), _render("stall_sol_next", steps=steps) if steps else ""))
     state["stalled"] = sorted(told)
+    lines += _structure_lines(rows, state)
     state["sent"] = sorted({*sent, *(key for key, _ in dead)})
     state["cursor"] = max(cursor, _reached(rows, state))
     # The board costs a graph build: only when the log changed.

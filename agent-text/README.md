@@ -335,6 +335,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/ideas.status_kept` | 1 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.status_pending` | 1 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.status_win` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/ideas.structure` | 6 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.technique_head` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.verdict_confirmed` | 1 | Tool replies | when the matching tool result occurs |
 | `replies/ideas.verdict_open` | 1 | Tool replies | when the matching tool result occurs |
