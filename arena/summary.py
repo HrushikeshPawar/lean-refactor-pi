@@ -14,7 +14,6 @@ from collections import Counter
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from arena.merges import merge_report, merge_text
 from arena.routes import progress as route_progress
 from arena.routes import route_table, routes_detail_text
 
@@ -631,7 +630,6 @@ def build_summary(directory: Path) -> dict:
         },
         "routes": route_rows,
         "route_progress": route_progress(route_rows),
-        "merge_report": merge_report(ledger, directory),
         "submission": submission_result,
     }
 
@@ -763,7 +761,6 @@ def render_text(summary: dict) -> str:
                 f"post-best spend ${cost['spent_after_best_usd']:.4f} over {cost['requests_after_best']} requests; "  # log: operator run summary
                 "routes tried: " + routes_detail_text(summary.get("routes") or []),
                 route_depth_text(summary.get("route_progress")),
-                "harness merge check: " + merge_text(summary.get("merge_report") or []),
                 f"tool errors {summary['tools']['error_total']} (orchestrator) / {summary['tools'].get('worker_error_total', 0)} (workers): "
                 f"{summary['tools']['errors']} / {summary['tools'].get('worker_errors', {})}",  # log: operator run summary
                 f"submission: {(summary.get('submission') or {}).get('candidate') or 'none'}",

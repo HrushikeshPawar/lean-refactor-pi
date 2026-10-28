@@ -205,8 +205,6 @@ def graph_payload(run_id: str) -> dict:
     ledger = read_jsonl(directory / "ledger.jsonl")
     payload["probes"] = slim_probes(payload, ledger)
     recorded_lineage(payload, directory, ledger)
-    status = directory / "merge-worker.json"
-    payload["worker"] = json.loads(status.read_text()) if status.exists() else None
     payload["cards"] = card_payload(directory)
     charged = 0.0
     pi_embedded = 0.0

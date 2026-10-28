@@ -257,12 +257,11 @@ class RunView:
         model: str | None = None,
         limit_usd: float | None = None,
         lean: str = "off",
-        merge_worker=None,
         clock: Callable[[], float] = time.monotonic,
     ):
         self.run_id, self.directory = run_id, Path(directory)
         self.clock, self.started = clock, clock()
-        self.lean, self.merge_worker = lean, merge_worker
+        self.lean = lean
         self.poller = RunDirPoller(self.directory)
         self.figures = RunFigures(theorem, model, limit_usd)
         self.lines: deque[str] = deque(maxlen=RECENT_EVENTS)
@@ -313,15 +312,6 @@ class RunView:
 
     # -- rendering
 
-    def _merge_state(self) -> Text:
-        worker = self.merge_worker
-        if worker is None:
-            return Text("off", style="dim")
-        code = worker.poll()
-        if code is None:
-            return Text(f"pid {worker.pid} running", style="green")
-        return Text(f"exited ({code})", style="red")
-
     def _header(self) -> RenderableType:
         figures = self.figures
         grid = Table.grid(padding=(0, 2))
@@ -333,7 +323,6 @@ class RunView:
         grid.add_row("elapsed", Text(_clock(self.clock() - self.started)))
         lean = Text("breaker tripped", style="bold red") if self.tripped else Text(self.lean)
         grid.add_row("Lean", lean)
-        grid.add_row("merge worker", self._merge_state())
         return Panel(grid, title="arena run", title_align="left", border_style="blue")
 
     def _spend(self) -> RenderableType:
@@ -569,7 +558,6 @@ def start_run(
     model: str | None = None,
     limit_usd: float | None = None,
     lean: str = "off",
-    merge_worker=None,
     console: Console | None = None,
     clear: bool = False,
 ) -> RunDisplay | None:
@@ -580,7 +568,7 @@ def start_run(
     if clear:
         (console or Console()).clear()
     try:
-        view = RunView(run_id, directory, theorem, model, limit_usd, lean, merge_worker)
+        view = RunView(run_id, directory, theorem, model, limit_usd, lean)
         display = RunDisplay(view, console)
     except Exception:
         return None

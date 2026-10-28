@@ -294,7 +294,7 @@ def log_event(event: dict) -> None:
 
 
 @contextlib.contextmanager
-def live_view(args, directory: Path, health: dict | None, worker: subprocess.Popen | None):
+def live_view(args, directory: Path, health: dict | None):
     """Show the live view while Pi runs; always gives the terminal back before the summary is printed."""
     global _LIVE, _SETUP
     setup, _SETUP = _SETUP, None
@@ -313,7 +313,6 @@ def live_view(args, directory: Path, health: dict | None, worker: subprocess.Pop
         model=args.model,
         limit_usd=args.limit_usd,
         lean=lean,
-        merge_worker=worker,
         clear=bool(lines),
     )
     global _LIVE_STREAMS
@@ -542,7 +541,6 @@ class RunOptions:
     run_id: str
     limit_usd: float = DEFAULT_LIMIT_USD
     thinking: str = CONFIG["thinking"]["default"]
-    merge_worker: bool = False
     no_lean_session: bool = False
     preflight: bool = False
     no_langfuse: bool = False
@@ -751,7 +749,6 @@ def run(options: RunOptions) -> int:
                     **({"open_track": True} if args.open_track else {}),
                     **({"code_mode": args.code_mode} if args.code_mode != "off" else {}),
                     **({"code_open": True} if args.code_open else {}),
-                    "merge_worker": args.merge_worker,
                     "skill": {"name": "arena-lean", "sha256": skill_hash()},
                     "code": code_version(),
                 },
@@ -792,46 +789,10 @@ def run(options: RunOptions) -> int:
             _BACKGROUND["stop"].set()
             print(error, file=sys.stderr)
             return 1
-    worker = None
-    if args.merge_worker:
-        worker_command = [
-            sys.executable,
-            "-m",
-            "arena.cli.merge",
-            args.run_id,
-            "--parent-pid",
-            str(os.getpid()),
-        ]
-        worker_log = (directory / "merge-worker.log").open("a")
-        worker = subprocess.Popen(
-            worker_command,
-            cwd=ROOT,
-            env=env,
-            stdin=subprocess.DEVNULL,
-            stdout=worker_log,
-            stderr=subprocess.STDOUT,
-            start_new_session=True,
-        )
-        worker_log.close()
-        print(f"Merge worker pid={worker.pid}; log={directory / 'merge-worker.log'}", flush=True)
     print(
         f"Pi session={args.run_id}; model={args.model}; limit=${args.limit_usd:g}; resume={args.resume_run}",
         flush=True,
     )
-    status_path = directory / "merge-worker.json"
-    for _ in range(30 if worker else 0):
-        if worker is not None and worker.poll() is not None:
-            print("Merge worker exited before Pi started; inspect merge-worker.log", file=sys.stderr)
-            _BACKGROUND["stop"].set()
-            return 1
-        if worker is not None and status_path.exists() and json.loads(status_path.read_text()).get("pid") == worker.pid:
-            break
-        time.sleep(0.1)
-    else:
-        if worker:
-            print("Merge worker did not become ready; inspect merge-worker.log", file=sys.stderr)
-            _BACKGROUND["stop"].set()
-            return 1
     # Pi reads the project's .pi/settings.json. Compaction is the only thing allowed to rewrite
     # history, and only once the context passes the model's compaction.at_tokens.
     (shadow / ".pi").mkdir(exist_ok=True)
@@ -899,7 +860,7 @@ def run(options: RunOptions) -> int:
     with (
         Coordinator(directory) as coordinator,
         event_log.open("a") as output,
-        live_view(args, directory, health, worker),
+        live_view(args, directory, health),
     ):
         env["ARENA_GENERATION"] = coordinator.generation
         model_phase_id = f"model:{os.getpid()}:{time.monotonic_ns()}"
@@ -972,8 +933,6 @@ def run(options: RunOptions) -> int:
         state["timer"].cancel()
     # Lean servers and evaluations Pi started share its process group.
     kill_group(process, signal.SIGTERM)
-    if worker is not None and worker.poll() is None:
-        worker.terminate()
     _BACKGROUND["stop"].set()
     return finish(
         args,

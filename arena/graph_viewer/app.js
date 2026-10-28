@@ -806,14 +806,11 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
       .map(([k,v,t])=>`<span class="metric" title="${esc(t)}">${esc(k)} <b>${typeof v==='object'?v.html:esc(v)}</b></span>`).join('');
         $('frontier').innerHTML=(data.frontier||[]).slice(0,8).map(r=>`<div class="frontier-row"><button data-go="${r.candidate_id}">${esc(numberForId(r.candidate_id))}</button><span>${esc(r.status)} · priority ${esc(r.priority_total)} · ${esc(r.tokens ?? '?')} tokens</span></div>`).join('')||'<p class="muted">No eligible seeds yet.</p>';
     $('frontier').querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>select(el.dataset.go));
-    $('worker').innerHTML=`<span class="tag">${esc(data.worker?.state ?? 'not running')}</span> <span class="muted">${data.worker?.updated_at ? esc(new Date(data.worker.updated_at*1000).toLocaleTimeString()) : ''}</span>${data.worker?.detail?.candidate_id ? `<span>${esc(numberForId(data.worker.detail.candidate_id))}</span>` : ''}${data.worker?.detail?.error ? `<pre>${esc(data.worker.detail.error)}</pre>` : ''}`;
     // Ledger and Pi now price requests identically; only a real disagreement is worth showing.
     const ledger=data.cost?.spent_usd||0,pi=data.cost?.pi_embedded_usd||0;
     const drift=pi>0&&Math.abs(ledger-pi)>Math.max(1e-6,0.01*ledger);
     $('cost-note').hidden=!drift;
     if(drift) $('cost-note').innerHTML=`<span class="warning">Pricing drift:</span> ledger <strong>${esc(money(ledger))}</strong> vs Pi's own estimate <strong>${esc(money(pi))}</strong>. The two should agree; check the model prices in Pi's catalog.`;
-    $('merge-feed').innerHTML=data.merge_checks.slice(-25).reverse().map(c=>`<div class="feed-row">${c.candidate_id?`<button data-go="${esc(c.candidate_id)}">merge ${esc(numberForId(c.candidate_id))}</button>`:`<span class="muted">skip</span>`}<span>${esc(c.parents?.map(numberForId).join(' + '))}</span><span class="muted">${esc(c.reason || (c.full_passed?'3/3 valid':c.fast_passed?'primary valid':'Lean failed'))}</span></div>`).join('')||'<p class="muted">No pair checks yet.</p>';
-    $('merge-feed').querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>select(el.dataset.go));
   }
   // Scratch experiments become canvas nodes. Anchor rule: `at.node` (label, id or #n; a ".step" suffix is dropped);
   // else the node it was promoted into (its first parent); else the current best verified proof; else the root.
@@ -901,7 +898,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
     try {
       const response=window.GRAPH_SNAPSHOT ? {ok:true,json:async()=>window.GRAPH_SNAPSHOT} : await fetch('graph.json',{cache:'no-store'});
       if(!response.ok)throw new Error(`HTTP ${response.status}`);
-      const next=await response.json(),revision=`${next.ledger_events}:${next.cost_timeline?.length}:${next.worker?.updated_at}:${(next.cards?.actors||[]).map(c=>c.versions.length).join('.')}`;
+      const next=await response.json(),revision=`${next.ledger_events}:${next.cost_timeline?.length}:${(next.cards?.actors||[]).map(c=>c.versions.length).join('.')}`;
       $('live').textContent=window.GRAPH_SNAPSHOT?'Saved snapshot':`Live · ${new Date().toLocaleTimeString()}`;$('live').classList.add('ok');
       if(revision===lastRevision)return;
       lastRevision=revision;data=next;byId=new Map(data.nodes.map(n=>[n.id,n]));prepare();

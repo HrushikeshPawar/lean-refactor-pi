@@ -103,13 +103,6 @@ def eval_(
 
 
 @app.command()
-def merge(run_id: str, parent_pid: int | None = None, once: bool = False) -> int:
-    from arena.cli.merge import execute
-
-    return execute(run_id, parent_pid, once)
-
-
-@app.command()
 def submit(
     *,
     name: str,

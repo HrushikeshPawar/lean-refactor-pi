@@ -15,7 +15,6 @@ PYTHON_FILES = (
     "arena/engine.py",
     "arena/routes.py",
     "arena/profile.py",
-    "arena/merges.py",
     "arena/goalstate.py",
     "arena/skill.py",
 )
