@@ -1,6 +1,6 @@
 """Fail if cards.yaml contains benchmark-specific identifiers or 25+ char substrings of benchmark proofs.
 
-Run: uv run --no-sync python research/strategy-bank/leak_check.py
+Run: uv run --no-sync python experiments/strategy-bank/leak_check.py
 """
 import json, re, sys
 from pathlib import Path

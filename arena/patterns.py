@@ -1,6 +1,6 @@
 """Reference cards for proof steps: feature extraction, ranking, position-aware rendering, per-actor memory.
 
-The cards are data (research/strategy-bank/cards.json); every model-facing sentence comes from agent-text.
+The cards are data (agent-text/cards.json); every model-facing sentence comes from agent-text.
 
 Ranking: a card is scored by what its move replaces. `replaces` holds regexes for the code the move rewrites (for
 example `obtain ... rfl` for the substitution card, `<;>` for the goal-scheduling cards); the number of a card's patterns
@@ -30,7 +30,7 @@ from pathlib import Path
 from arena import text
 from arena.steps import split_steps
 
-CARDS_PATH = Path(__file__).resolve().parents[1] / "research/strategy-bank/cards.json"
+CARDS_PATH = Path(__file__).resolve().parents[1] / "agent-text/cards.json"
 POSITIONS = ("opening", "middle", "closing")
 _CONFIDENCE = {"high": 2, "medium": 1, "low": 0}
 # Tags that occur in almost every step carry no signal.
@@ -75,7 +75,7 @@ def features(step_text: str) -> set[str]:
 
 
 def position(index: int, count: int) -> str:
-    """Bucket of the step at `index` among `count` steps; the same rule as research/strategy-bank/mine_moves.py."""
+    """Bucket of the step at `index` among `count` steps; the same rule as experiments/strategy-bank/mine_moves.py."""
     relative = (index + 0.5) / max(count, 1)
     if index == 0 or relative < 0.2:
         return "opening"

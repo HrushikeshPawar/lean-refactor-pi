@@ -1,13 +1,13 @@
 """Compile every card's before/after in a PutnamBench workspace (Mathlib) per toolchain; write verify.json.
 
 One file per toolchain holds every example (each example is self-contained); errors are mapped to cards by line.
-Run: uv run --no-sync python research/strategy-bank/verify_cards.py [toolchain ...]  (default 4.27.0 4.26.0 4.25.0)
+Run: uv run --no-sync python experiments/strategy-bank/verify_cards.py [toolchain ...]  (default 4.27.0 4.26.0 4.25.0)
 """
 import json, re, subprocess, sys, tempfile
 from pathlib import Path
 HERE = Path(__file__).parent
 WS = HERE.parent.parent / "workspaces"
-cards = json.loads((HERE / "cards.json").read_text())["cards"]
+cards = json.loads((HERE.parents[1] / "agent-text" / "cards.json").read_text())["cards"]
 
 def check(tc):
     text, spans, line = "import Mathlib\n", [], 2

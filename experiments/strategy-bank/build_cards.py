@@ -518,4 +518,4 @@ def scalar(x, ind):
     return json.dumps(x)
 open(D/"cards.yaml","w").write("# Generic Lean 4 proof-golfing strategy bank. See README.md.\ncards:\n" + "\n".join(emit([c], 2) for c in pool) + "\n")
 print(len(pool))
-open(D/"cards.json","w").write(json.dumps({"cards":pool},ensure_ascii=False,indent=1))
+open(D.parents[1]/"agent-text"/"cards.json","w").write(json.dumps({"cards":pool},ensure_ascii=False,indent=1))

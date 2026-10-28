@@ -119,7 +119,7 @@ def main():
         return {"n":len(xs),"down":sum(x<0 for x in xs),"up":sum(x>0 for x in xs),"mean":round(st.mean(xs)) if xs else None}
     for c,e in agg.items():
         out["moves"][c]["positions"]={b:{"tokens":sg(v["tok"]),"heartbeats":sg(v["hb"])} for b,v in sorted(e["pos"].items())}
-    json.dump(out,open("research/strategy-bank/move-stats.json","w"),indent=1)
+    json.dump(out,open("experiments/strategy-bank/move-stats.json","w"),indent=1)
     print(npairs,improving)
     for c,v in out["moves"].items(): print(c,v["count"],v["mean_step_token_delta"],v["share_token_reducing"],v["n_hb_single"],v["mean_hb_delta_single_step_pairs"])
 main()
