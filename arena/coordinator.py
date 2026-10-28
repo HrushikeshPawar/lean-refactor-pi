@@ -206,6 +206,7 @@ class Coordinator:
             job_id=request.get("job_id"),
             objective=request.get("objective"),
             expect=request.get("expect"),
+            idea=request.get("idea"),
         )
 
     def _cancel(self, request: dict) -> dict:

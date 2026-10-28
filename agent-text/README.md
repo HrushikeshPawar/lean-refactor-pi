@@ -650,6 +650,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/compile.params.fill_hole` | 6 | Model tool definitions | every request |
 | `tools/compile.params.fill_text` | 5 | Model tool definitions | every request |
 | `tools/compile.params.from` | 6 | Model tool definitions | every request |
+| `tools/compile.params.idea` | 9 | Model tool definitions | every request |
 | `tools/compile.params.merge` | 6 | Model tool definitions | every request |
 | `tools/compile.params.merge_base` | 8 | Model tool definitions | every request |
 | `tools/compile.params.merge_from` | 5 | Model tool definitions | every request |
@@ -669,6 +670,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/delegate.params.at_nodes` | 17 | Model tool definitions | every request |
 | `tools/delegate.params.at_steps` | 13 | Model tool definitions | every request |
 | `tools/delegate.params.expect` | 31 | Model tool definitions | every request |
+| `tools/delegate.params.idea` | 20 | Model tool definitions | every request |
 | `tools/delegate.params.job_id` | 15 | Model tool definitions | every request |
 | `tools/delegate.params.objective` | 29 | Model tool definitions | every request |
 | `tools/delegate.params.scope` | 142 | Model tool definitions | every request |
@@ -705,6 +707,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/scratch.params.at_hole` | 12 | Model tool definitions | every request |
 | `tools/scratch.params.code` | 22 | Model tool definitions | every request |
 | `tools/scratch.params.helpers` | 25 | Model tool definitions | every request |
+| `tools/scratch.params.idea` | 9 | Model tool definitions | every request |
 | `tools/scratch.params.note` | 3 | Model tool definitions | every request |
 | `tools/scratch.params.replacement` | 13 | Model tool definitions | every request |
 | `tools/search.description` | 12 | Model tool definitions | every request |

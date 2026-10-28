@@ -82,6 +82,7 @@ def accept(
                 "code": code,
                 "helpers": list(helpers),
                 **({"request": request} if request is not None else {}),
+                **({"idea": campaign._IDEA.get()} if campaign._IDEA.get() else {}),
                 "context": submitted_context,
             }
         )
@@ -167,6 +168,7 @@ def finish(
                     "experiment_id": experiment_id,
                     "code_sha256": digest,
                     "code": code,
+                    **({"idea": accepted["idea"]} if accepted.get("idea") else {}),
                     **data,
                 }
             )

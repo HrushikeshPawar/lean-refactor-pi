@@ -1086,7 +1086,8 @@ def _steer(directory: Path, activation_id: str, command_id: str, message: str) -
         _write_prompt(transport, steer_line(command_id, message))
 
 
-def _steer_job(directory: Path, current: dict, arguments: dict, operation_id: str, task: str, expect: str = "") -> dict:
+def _steer_job(directory: Path, current: dict, arguments: dict, operation_id: str, task: str, expect: str = "",
+               idea: str = "") -> dict:
     """The orchestrator's message to a running job. Caller holds the control lock."""
     activation_id = current["activation_id"]
 
@@ -1094,7 +1095,8 @@ def _steer_job(directory: Path, current: dict, arguments: dict, operation_id: st
         message = text.render("replies/team.steer_task", task=task)
         _steer(directory, activation_id, f"{operation_id}:steer", message)
         writer.append_ledger({"type": "job_message", "job_id": current["job_id"], "text": task,
-                              "disposition": "sent", **({"expect": expect} if expect else {})})
+                              "disposition": "sent", **({"expect": expect} if expect else {}),
+                              **({"idea": idea} if idea else {})})
         return []
 
     try:
@@ -1127,6 +1129,7 @@ def _follow_up(
     job_id: str,
     open_child,
     expect: str = "",
+    idea: str = "",
 ) -> dict:
     activation_id = uuid.uuid4().hex
 
@@ -1163,7 +1166,7 @@ def _follow_up(
                 return {"ok": True, "operation_id": operation_id, "job_id": job_id, "state": current["state"],
                         "messaged": True, "reused": True}
             if existing is None and current["state"] == "active":
-                return _steer_job(directory, current, arguments, operation_id, task, expect)
+                return _steer_job(directory, current, arguments, operation_id, task, expect, idea)
             if existing is None and (current["state"] in _active_states | {"cancelling"}):
                 return _reject(operation_id, "active", "busy", "replies/delegate.active")
             delegation = {
@@ -1178,6 +1181,7 @@ def _follow_up(
                 "task": task,
                 "hypothesis": source.get("hypothesis", source["task"]),
                 **({"expect": expect} if expect else {}),
+                **({"idea": idea} if idea else {}),
                 "scope": source["scope"],
                 "anchor": source["anchor"],
                 "objective": source.get("objective"),
@@ -1238,6 +1242,7 @@ def delegate(
     objective: str | None = None,
     creator: str | None = None,
     expect: str | None = None,
+    idea: str | None = None,
 ) -> dict:
     """Accept one hypothesis, or resume its saved session, and return before the worker settles. `creator` names the
     harness when it started the job itself; the orchestrator still owns the job (messages, cancel). `expect` is the
@@ -1247,6 +1252,7 @@ def delegate(
     if objective is not None and (job_id or scope != "island" or objective not in _OBJECTIVES):
         return _reject(operation_id, "objective", hint="replies/delegate.objective")
     expect = " ".join(expect.split())[: text.numbers()["hyp_expect_chars"]] if isinstance(expect, str) else ""
+    idea = " ".join(idea.split())[: text.numbers()["idea_label_chars"]] if isinstance(idea, str) else ""
     if job_id:
         return _follow_up(
             directory,
@@ -1260,6 +1266,7 @@ def delegate(
             job_id=job_id,
             open_child=open_child,
             expect=expect,
+            idea=idea,
         )
     if scope == "trim" and anchor is not None:
         return _reject(operation_id, "anchor", hint="replies/delegate.anchor_trim")

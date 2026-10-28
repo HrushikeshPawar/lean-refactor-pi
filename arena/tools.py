@@ -93,7 +93,7 @@ def _focus_ref(run_id: str) -> str:
 
 def _empty_error(tool: str) -> dict:
     valid = {
-        "compile": ["drafts", "splice", "fill", "merge", "steps", "text", "base", "from", "move", "when", "note", "check"],
+        "compile": ["drafts", "splice", "fill", "merge", "steps", "text", "base", "from", "move", "when", "idea", "note", "check"],
         "goal": ["node", "hole", "line", "try"],
         "search": ["queries", "kind", "after"],
         "read": ["handle", "node", "hole", "experiment", "ref", "view", "against", "step"],
@@ -106,7 +106,7 @@ def _is_empty(request: object, tool: str) -> bool:
     if not isinstance(request, dict):
         return True
     keys = {
-        "compile": ("drafts", "splice", "fill", "merge", "base", "from", "move", "when", "note", "check"),
+        "compile": ("drafts", "splice", "fill", "merge", "base", "from", "move", "when", "idea", "note", "check"),
         "goal": ("node", "hole", "line", "try"),
         "search": ("queries", "kind", "after"),
         "read": ("handle", "node", "hole", "experiment", "ref", "view", "against", "step"),
@@ -808,23 +808,30 @@ def _flat_splice(request: object) -> object:
     return {**rest, "splice": splice}
 
 
-def _idea_field(value: object) -> str:
-    """A move or when field: one line, cut to `idea_field_chars`; "" when absent."""
-    return " ".join(value.split())[: text.numbers()["idea_field_chars"]] if isinstance(value, str) else ""
+def _idea_field(value: object, limit_key: str = "idea_field_chars") -> str:
+    """A move, when or idea field: one line, cut to the numbers.yaml limit; "" when absent."""
+    return " ".join(value.split())[: text.numbers()[limit_key]] if isinstance(value, str) else ""
+
+
+def _idea_label(request: object) -> str:
+    """The call's `idea`: an existing id or a new label, accepted as given (never checked against the board)."""
+    return _idea_field(request.get("idea"), "idea_label_chars") if isinstance(request, dict) else ""
 
 
 @_ledgered("compile")
 def compile_tool(theorem: str, run_id: str, request: dict) -> dict:
     token = campaign._IDEA_WHEN.set(_idea_field(request.get("when")) if isinstance(request, dict) else "")
+    idea_token = campaign._IDEA.set(_idea_label(request))
     try:
         with campaign.compile_authorization():
             return _compile_tool(theorem, run_id, request)
     finally:
+        campaign._IDEA.reset(idea_token)
         campaign._IDEA_WHEN.reset(token)
 
 
 def _compile_tool(theorem: str, run_id: str, request: dict) -> dict:
-    valid = ["drafts", "splice", "fill", "merge", "base", "node", "from", "move", "when", "note", "check"]
+    valid = ["drafts", "splice", "fill", "merge", "base", "node", "from", "move", "when", "idea", "note", "check"]
     shown = [*valid[:4], "steps", "text", *valid[4:]]
     if isinstance(request, dict) and "node" in request:
         # `node` is an alias of `base`; both given and different is a conflict.
@@ -2445,10 +2452,18 @@ def _scratch_promote(
 
 @_ledgered("scratch")
 def scratch_tool(theorem: str, run_id: str, request: dict) -> dict:
+    token = campaign._IDEA.set(_idea_label(request))
+    try:
+        return _scratch_tool(theorem, run_id, request)
+    finally:
+        campaign._IDEA.reset(token)
+
+
+def _scratch_tool(theorem: str, run_id: str, request: dict) -> dict:
     """Retain isolated experiments and submit exact target proofs through normal compile."""
     if _is_empty(request, "scratch"):
         return _empty_error("scratch")
-    valid = ["code", "replacement", "at", "helpers", "note"]
+    valid = ["code", "replacement", "at", "helpers", "note", "idea"]
     unknown = sorted(set(request) - set(valid))
     if unknown:
         return _invalid("unknown_argument", unknown[0], valid, TOOL_FORMS["scratch"])

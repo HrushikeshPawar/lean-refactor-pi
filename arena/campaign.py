@@ -86,6 +86,7 @@ _SALVAGE_DIRECTORY: ContextVar[Path | None] = ContextVar("arena_salvage_director
 _SUBMISSION_ADMISSIONS: ContextVar[dict | None] = ContextVar("arena_submission_admissions", default=None)
 _SELECT_COMPILED: ContextVar[bool] = ContextVar("arena_select_compiled", default=False)
 _IDEA_WHEN: ContextVar[str] = ContextVar("arena_idea_when", default="")  # the compile call's `when`, filed with its nodes
+_IDEA: ContextVar[str] = ContextVar("arena_idea", default="")  # the call's `idea` (id or new label), filed with its rows
 
 
 @contextmanager
@@ -1899,6 +1900,7 @@ def record_evaluation(
                 "hypothesis": hypothesis,
                 "hypothesis_ref": hypothesis_ref,
                 **({"when": _IDEA_WHEN.get()} if _IDEA_WHEN.get() else {}),
+                **({"idea": _IDEA.get()} if _IDEA.get() else {}),
                 "origin": origin,
                 "merge": merge,
                 "source_versions": versions(row),
@@ -2350,6 +2352,7 @@ def probe(
                 "named_parent": None if named_parent is _NAMED_PARENT_UNSET else named_parent,
                 "note": note,
                 **({"when": _IDEA_WHEN.get()} if _IDEA_WHEN.get() else {}),
+                **({"idea": _IDEA.get()} if _IDEA.get() else {}),
                 "result": result,
             },
         )

@@ -147,6 +147,10 @@
           ],
           "description": "check",
           "default": "lean"
+        },
+        "idea": {
+          "type": "string",
+          "description": "idea"
         }
       }
     },
@@ -302,6 +306,10 @@
         "note": {
           "type": "string",
           "description": "note"
+        },
+        "idea": {
+          "type": "string",
+          "description": "idea"
         }
       }
     },
@@ -373,6 +381,10 @@
             "steps",
             "hole"
           ]
+        },
+        "idea": {
+          "type": "string",
+          "description": "idea"
         }
       }
     },

@@ -46,7 +46,7 @@ memory_read_entries: 30
 memory_recovery_entries: 8
 budget:
   # 920: the compile tool takes move and when (each says it is written for an actor who cannot see the proof).
-  static_words: 920
+  static_words: 935
   # 870: the team paragraph adds Sol's default stance (keep hill climbing) and a per-role guide (r12b analysis).
   # 920: keep every slot busy, refill ended islands, no best is final, combine axis extremes (r14 stall analysis).
   # 1040: the plan paragraph (ordered steps, one reshape and one merge step, re-plan after each best) and merge jobs.
@@ -113,6 +113,8 @@ token_short_min_saved: 10
 token_short_steps: 3
 # The attempt log (arena/ideas.py): a move or when field is cut to this many characters.
 idea_field_chars: 80
+# An idea field (an id such as I3 or a new short label) on compile, scratch or a delegate message is cut to this many characters.
+idea_label_chars: 60
 # A changed step's before and after snippet is shown only when both sides are at most this many characters.
 idea_snippet_chars: 48
 # An island is sent another actor's win when it saves at least this many tokens or this many heartbeats.
