@@ -942,7 +942,7 @@ class SessionLogTests(unittest.TestCase):
         self.entry = lean_session._Entry(self.directory / "proj", {}, self.FakeServer())
         self.session.entries[str(self.entry.project)] = self.entry
 
-    def test_a_worker_open_and_a_memory_refusal_are_logged_and_marked(self):
+    def test_a_worker_open_and_a_memory_refusal_are_logged(self):
         lines = []
         with patch.object(lean_session, "_log", lines.append):
             with patch.object(lean_session, "_available_gb", return_value=100.0):
@@ -956,8 +956,6 @@ class SessionLogTests(unittest.TestCase):
                 self.session._acquire(other, 1)
         self.assertTrue(any(line.startswith("worker open proj") for line in lines), lines)
         self.assertTrue(any("no room for a Lean worker: memory (4.0 GB available)" in line for line in lines), lines)
-        self.assertTrue((self.directory / lean_session.WAITING_NAME).exists())
-        self.assertIn(lean_session.WAITING_NAME, lean_session.SESSION_FILES)
 
 
 class OrphanExitTests(unittest.TestCase):

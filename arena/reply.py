@@ -127,11 +127,6 @@ def _load(run_id: str) -> dict:
         if data["cursor"] < bucket.get("delivered_seq", -1):
             continue
         bucket["delivered_seq"] = data["cursor"]
-        bucket["last_delivery"] = {
-            "operation_id": event["operation_id"],
-            "event_ids": data["event_ids"],
-            "arguments": {"actor_id": actor, "seqs": data["seqs"], "event_ids": data["event_ids"]},
-        }
     return state
 
 
@@ -713,31 +708,6 @@ def _commit_delivery(run_id: str, actor: str, fresh: list[dict]) -> dict:
     return {**receipt, "event_ids": identities, "operation_id": operation_id}
 
 
-def redeliver(run_id: str, actor: str | None = None) -> dict:
-    """Repeat the last committed delivery for this actor. Does not append another reply."""
-    actor = actor or current_actor()
-    bucket = _bucket(_load(run_id), actor)
-    last = bucket.get("last_delivery")
-    if not isinstance(last, dict):
-        return {"ok": True, "event_ids": [], "repeated": False}
-    from arena.run_control import apply_operation
-
-    directory = campaign.run_dir(run_id)
-    receipt = apply_operation(
-        directory,
-        {
-            "operation_id": last["operation_id"],
-            "kind": "delivered_reply",
-            "arguments": last["arguments"],
-            "run_id": run_id,
-            "actor_id": actor,
-            "session_id": os.environ.get("ARENA_SESSION_ID") or run_id,
-        },
-        lambda ctx: [],
-    )
-    return {"ok": True, "event_ids": last.get("event_ids") or [], "repeated": True, "receipt": receipt}
-
-
 def _idle_note(run_id: str, actor: str, bucket: dict) -> list[str]:
     """The orchestrator's note of idle worker slots: on each change in the idle count, and again every
     `idle_note_repeat_minutes` while slots stay idle (r14 left three slots idle for 17 minutes after one note).
@@ -1133,15 +1103,6 @@ def attach_context(
     if fresh:
         receipt = _commit_delivery(run_id, actor, fresh)
         bucket["delivered_seq"] = max(int(item.get("seq", -1)) for item in fresh)
-        bucket["last_delivery"] = {
-            "operation_id": receipt["operation_id"],
-            "event_ids": receipt["event_ids"],
-            "arguments": {
-                "actor_id": actor,
-                "seqs": [int(item.get("seq", -1)) for item in fresh],
-                "event_ids": receipt["event_ids"],
-            },
-        }
         result["delivery"] = {"actor_id": actor, "event_ids": receipt["event_ids"], "cursor": bucket["delivered_seq"]}
     result_head = text.render("replies/tools.section_result")
     first = next((item for item in result.get("items", []) if item.get("lines")), None)

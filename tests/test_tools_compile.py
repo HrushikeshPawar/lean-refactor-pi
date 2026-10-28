@@ -448,9 +448,7 @@ class CompileToolTests(CascadeCase):
         self.assertIn("n2 by orchestrator compiles", worker_updates[1])
         with patch.dict(os.environ, {"ARENA_ACTOR_ID": "sol"}):
             again = reply.attach_context(run_id, reply.reply())
-            repeated = reply.redeliver(run_id)
         self.assertFalse(again["context"]["sections"])
-        self.assertTrue(repeated["event_ids"])
         replies = [event for event in campaign.events(self.directory) if event.get("kind") == "delivered_reply"]
         self.assertEqual(sum(1 for event in replies if event.get("actor_id") == "sol"), 1)
 
@@ -460,9 +458,6 @@ class CompileToolTests(CascadeCase):
                 self.assertRaisesRegex(RuntimeError, "cache write interrupted"),
             ):
                 reply.attach_context(run_id, reply.reply())
-            recovered = reply.redeliver(run_id)
-            self.assertTrue(recovered["event_ids"])
-            self.assertEqual(recovered["receipt"]["status"], "committed")
             self.assertFalse(reply.attach_context(run_id, reply.reply())["context"]["sections"])
 
         child_id = "harness-child"

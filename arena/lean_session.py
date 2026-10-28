@@ -48,7 +48,7 @@ LOG_NAME = "service.log"
 LOCK_NAME = "start.lock"
 SERVICE_DIR_ENV = "ARENA_LEAN_SERVICE_DIR"
 RUN_ID_ENV = "ARENA_LEAN_RUN_ID"
-SESSION_FILES = ("lean-session.sock", "lean-session.json", "lean-session", "lean-session.waiting")
+SESSION_FILES = ("lean-session.sock", "lean-session.json", "lean-session")
 PRIMARY_MIN_WORKERS = 2
 PRIMARY_MAX_WORKERS = 3
 OTHER_WORKERS = 1
@@ -81,7 +81,6 @@ SOCKET_LIMIT = 100  # sun_path is 108 bytes
 # the session must not receive them: `lake env` supplies LEAN_PATH, and pointing LAKE at nothing
 # makes the server treat the file as having no lakefile.
 NO_LAKE = "/nonexistent/arena-no-lake"
-WAITING_NAME = "lean-session.waiting"  # touched when a request was refused a worker for memory
 PSS_LOG_S = 60
 PSS_LOG_MAX_BYTES = 5 * 1024 * 1024
 
@@ -1260,9 +1259,6 @@ class Session:
 
     def _refused(self, entry: _Entry, blocked: str) -> None:
         _log(f"refused {entry.project.name}: no room for a Lean worker: {blocked}; {self._workers()} workers open")
-        if blocked.startswith("memory"):
-            with suppress(OSError):
-                (self.directory / WAITING_NAME).touch()  # this session's own directory, never another's
 
     def _evict_background(self, keep: _Entry) -> bool:
         """Close the longest-idle background worker of another project, never a busy or model worker."""

@@ -478,9 +478,6 @@ class BackgroundWorkerTests(Base):
                 )
         self.assertEqual(self.events("didClose"), [])
         self.assertEqual(len(session.entries[primary].lane_slots("model")), 2)
-        # The refusals mark this session's own directory, not the machine-wide one.
-        self.assertTrue((self.dir / "run" / lean_session.WAITING_NAME).exists())
-        self.assertFalse((self.dir / "machine" / lean_session.WAITING_NAME).exists())
 
     def test_background_is_guaranteed_even_when_model_workers_hold_every_machine_token(self):
         session = self.session(limit=2)
