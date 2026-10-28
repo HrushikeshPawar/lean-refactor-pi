@@ -5,12 +5,14 @@ import unittest
 from pathlib import Path
 
 from tests.pi_support import PI_AVAILABLE, FakeRun, usd_output_tokens
+from tests.slow import slow
 
 READ = {"tool_calls": [{"name": "read", "arguments": {"node": "n1"}}]}
 # Under the usage-limit stop, and high enough that the resumed call is what crosses it.
 LIMIT = "0.01"
 
 
+@slow
 @unittest.skipUnless(PI_AVAILABLE, "pi and the Strata fixture are required")
 class UsageLimitResumeTests(unittest.TestCase):
     def test_a_refused_request_is_known_zero_and_resumes_on_another_agent_dir(self):
