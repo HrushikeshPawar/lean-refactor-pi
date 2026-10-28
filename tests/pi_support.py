@@ -17,7 +17,7 @@ from arena.campaign import run_dir
 from arena.engine import ROOT
 
 NAME = "Core.InitsUpdatesComm"
-FAKE = ROOT / "tests/fake_opencode.ts"
+FAKE = ROOT / "tests/fake_provider.ts"
 CONFIG_ENTRY = """
 import json, os
 from arena import models
@@ -58,7 +58,7 @@ LIVE_LANGFUSE = os.environ.get("ARENA_LIVE_LANGFUSE") == "1"
 
 
 class FakeRun:
-    """One scripted run. `steps` are provider responses; see tests/fake_opencode.ts."""
+    """One scripted run. `steps` are provider responses; see tests/fake_provider.ts."""
 
     def __init__(
         self,

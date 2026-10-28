@@ -72,7 +72,7 @@ function chatBody(modelId: string, messages: any[], maxTokens: number) {
   return { model: modelId, messages: chat, stream: true, max_tokens: maxTokens, ...(tools.length ? { tools } : {}) };
 }
 
-export default function fakeOpenCode(pi: ExtensionAPI) {
+export default function fakeProvider(pi: ExtensionAPI) {
   let request = 0;
   const script: Step[] = process.env.ARENA_FAKE_SCRIPT
     ? JSON.parse(readFileSync(process.env.ARENA_FAKE_SCRIPT, "utf8")) : [];
