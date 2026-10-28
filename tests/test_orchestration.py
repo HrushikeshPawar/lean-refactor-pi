@@ -64,6 +64,13 @@ def _wait_until(check, what: str, seconds: float = 5.0):
     return found
 
 
+@contextlib.contextmanager
+def _run_dir():
+    """A temp dir whose removal tolerates a child-reader thread still writing its last record into it."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        yield tmp
+
+
 def _wait_for_job(directory: Path, job_id: str, states=_ENDED_STATES) -> dict:
     def reached():
         job = orchestration.jobs(directory, [job_id])["jobs"][0]
@@ -74,7 +81,7 @@ def _wait_for_job(directory: Path, job_id: str, states=_ENDED_STATES) -> dict:
 
 class V8ControlSmokeTests(unittest.TestCase):
     def test_v8_shared_settlement(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             identity = {"request_id": "body-check", "run_id": "run-1", "actor_id": "sol", "session_id": "sol-session"}
             prepared = {**identity, "body": {"prompt": "first"}}
@@ -382,7 +389,7 @@ class _HeldChild:
 
 class AwaitTimeoutTests(unittest.TestCase):
     def test_await_returns_a_timeout_with_quiet_job_info_and_a_wait_end_row(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             child = _HeldChild()
@@ -426,7 +433,7 @@ class StreamDeltaTests(unittest.TestCase):
 
 class V8OrphanSettlementTests(unittest.TestCase):
     def test_absent_worker_open_request_settles_unknown_once(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             child = _HeldChild()
@@ -475,7 +482,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
         self.assertEqual(reader.feed(crlf[:5]), [])
         self.assertEqual(reader.feed(crlf[5:]), [{"type": "agent_settled", "id": "session-event"}])
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             child = _HeldChild()
@@ -605,7 +612,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
             ("rejected", False, "failed"),
         )
         for disposition, settle_first, expected in scenarios:
-            with self.subTest(disposition=disposition), tempfile.TemporaryDirectory() as tmp:
+            with self.subTest(disposition=disposition), _run_dir() as tmp:
                 directory = Path(tmp)
                 _seed_parent(directory)
                 child = _HeldChild()
@@ -651,7 +658,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
                 })
                 self.assertEqual(retry["state"], expected)
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
 
@@ -666,7 +673,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
             })
             self.assertEqual(result["state"], "failed")
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             child = _HeldChild()
@@ -699,7 +706,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
 
     def test_v8_early_result_followup(self):
         """A passing compile is visible before settlement, then the same session resumes."""
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             children = []
@@ -955,7 +962,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
     @patch.object(orchestration, "_MODEL_SLOTS", 2)  # the queue behaviour under test needs a small pool
     def test_v8_cancel_releases_after_exit(self):
         """Two live workers hold the slots. Cancel keeps its slot until that child exits."""
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             children = []
@@ -1178,7 +1185,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
 
     def test_v8_wait_registration_and_no_work(self):
         """A retained finding is delivered once to each actor. A finished producer yields no_pending_work."""
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             children = []
@@ -1468,7 +1475,7 @@ class _OwnedChild:
 
 class V8RecoverySmokeTests(unittest.TestCase):
     def test_unknown_settlement_ends_request_uncertainty(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             _request(directory, "req-u", "sol", "job-1")
@@ -1489,7 +1496,7 @@ class V8RecoverySmokeTests(unittest.TestCase):
 
     @patch.object(orchestration, "_MODEL_SLOTS", 2)  # the queue behaviour under test needs a small pool
     def test_v8_owned_child_reconciliation(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             ambiguous = Path(tmp)
             _seed_parent(ambiguous)
 
@@ -1510,7 +1517,7 @@ class V8RecoverySmokeTests(unittest.TestCase):
             self.assertEqual(retained["status"], "recovering")
             self.assertEqual(retained["replacements"], 0)
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             launches = []
@@ -1707,7 +1714,7 @@ class V8RecoverySmokeTests(unittest.TestCase):
             self.assertEqual(completed["state"], "completed")
             self.assertFalse(completed["occupies_slot"])
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             queued_run = Path(tmp)
             _seed_parent(queued_run)
             children = []
@@ -1740,7 +1747,7 @@ class V8RecoverySmokeTests(unittest.TestCase):
             self.assertTrue(queued_job["occupies_slot"])
 
     def test_v8_receipt_replay_after_crash(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             from arena import campaign
@@ -1930,7 +1937,7 @@ class TeamReplyAwaitTests(unittest.TestCase):
 
 class SettledJobTests(unittest.TestCase):
     def test_provider_error_fails_job_and_settled_job_accepts_queued_followup(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             children = []
@@ -2032,7 +2039,7 @@ class V8AdmissionSmokeTests(unittest.TestCase):
     def test_v8_request_class_dispatch(self):
         from arena import lean_session
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             project = directory / "proj"
             project.mkdir()
@@ -2185,7 +2192,7 @@ class SteerAndNoteTests(unittest.TestCase):
         return [json.loads(line) for line in bytes(child.written).splitlines() if b'"steer"' in line]
 
     def test_follow_up_to_a_running_job_is_steered_and_recorded_once(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             started, child = self._active_job(directory, "op-steer-start")
@@ -2203,7 +2210,7 @@ class SteerAndNoteTests(unittest.TestCase):
             self.assertIn("will read this after its current step", team_reply.render("delegate", reply, directory))
 
     def test_expect_is_kept_with_the_message_and_the_reply_names_the_hypothesis(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             started, _child = self._active_job(directory, "op-expect-start")
@@ -2222,7 +2229,7 @@ class SteerAndNoteTests(unittest.TestCase):
                                        session_id="session", fields=fields)
 
     def test_card_save_merges_versions_clears_and_wakes_await_results(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             started, _child = self._active_job(directory, "op-card-start")
@@ -2246,7 +2253,7 @@ class SteerAndNoteTests(unittest.TestCase):
                           team_reply.render("jobs", orchestration.jobs(directory), directory))
 
     def test_card_from_another_job_wakes_an_await_filtered_to_other_jobs(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             card_job, _child = self._active_job(directory, "op-card-wake-a")
@@ -2265,7 +2272,7 @@ class SteerAndNoteTests(unittest.TestCase):
     def test_cards_are_pushed_once_and_a_worker_never_sees_its_own(self):
         from arena import campaign
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             started, _child = self._active_job(directory, "op-card-push")
@@ -2290,7 +2297,7 @@ class SteerAndNoteTests(unittest.TestCase):
     def test_run_best_fact_is_said_once_per_actor_and_never_to_its_author(self):
         from arena import campaign
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             best = {"score": 75.5}
 
@@ -2347,7 +2354,7 @@ class IslandTests(unittest.TestCase):
             return orchestration.island_turn(directory, started["job_id"], started["activation_id"])
 
     def test_island_scope_defaults_to_the_original_proof_and_lists_existing_families(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             started, _child = self._island(directory)
@@ -2363,7 +2370,7 @@ class IslandTests(unittest.TestCase):
 
     def test_island_worker_continues_after_a_turn_and_settles_after_stale_turns(self):
         stale = text.numbers()["island_stale_turns"]
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             started, child = self._island(directory)
@@ -2378,7 +2385,7 @@ class IslandTests(unittest.TestCase):
             self.assertTrue(child.written)
 
     def test_island_turn_ignores_its_own_spend_and_stops_on_run_stop(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             started, _child = self._island(directory)
@@ -2389,7 +2396,7 @@ class IslandTests(unittest.TestCase):
                 self.assertEqual(self._turn(directory, started, 61.0)["reason"], "run_stopped")
 
     def test_island_status_credits_only_the_job_that_first_saved_a_node(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             started, _child = self._island(directory)
@@ -2402,7 +2409,7 @@ class IslandTests(unittest.TestCase):
                                  {"route": "r4", "node": "n57", "score": 68.21, "closed": 1})
 
     def test_island_status_credits_the_jobs_own_best_across_routes(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             started, _child = self._island(directory)
@@ -2416,7 +2423,7 @@ class IslandTests(unittest.TestCase):
                                  {"route": "r1", "node": "n58", "score": 71.0, "closed": 2})
 
     def test_a_token_islands_best_counts_only_proofs_within_the_heartbeat_ceiling(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             started, child = self._island(directory, objective="tokens")
@@ -2446,7 +2453,7 @@ class IslandTests(unittest.TestCase):
             self.assertEqual(len(proof_reply._best_note("run-1", "w", bucket, True)), 1)
 
     def test_island_status_is_rendered_in_jobs_and_await(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             started, child = self._island(directory)
@@ -2467,7 +2474,7 @@ class IslandTests(unittest.TestCase):
 
     def test_axis_island_keeps_the_fewest_tokens_and_stops_only_when_tokens_stop_dropping(self):
         stale = text.numbers()["island_stale_turns"]
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             started, child = self._island(directory, objective="tokens")
@@ -2498,7 +2505,7 @@ class IslandTests(unittest.TestCase):
             self.assertTrue(turn(800, 60.0, activation="again")["continue"])
 
     def test_trim_job_delegates_without_an_anchor_and_continues_on_the_run_best(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             with patch.object(orchestration, "proof_nodes", lambda _d: {"p1": _closed_node("n1", "r1", 70.0)}):
@@ -2516,7 +2523,7 @@ class IslandTests(unittest.TestCase):
             self.assertIn("The trim job continues: the run best is now n3 80.0.", turn["text"])
 
     def test_axis_island_is_told_when_the_run_best_moves_to_a_new_route(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
 
@@ -2547,7 +2554,7 @@ class IslandTests(unittest.TestCase):
 
     def test_trim_job_is_not_stale_while_the_run_best_keeps_improving(self):
         stale = text.numbers()["island_stale_turns"]
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             with patch.object(orchestration, "proof_nodes", lambda _d: {"p1": _closed_node("n1", "r1", 70.0)}):
@@ -2563,7 +2570,7 @@ class IslandTests(unittest.TestCase):
 
     def test_trim_job_is_never_stale_and_ended_islands_are_named(self):
         stale = text.numbers()["island_stale_turns"]
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             flat = {"p1": _closed_node("n1", "r1", 70.0)}
@@ -2577,7 +2584,7 @@ class IslandTests(unittest.TestCase):
             self.assertEqual(orchestration.ended_islands(directory), [f"{labels[family['job_id']]} (family island)"])
 
     def test_objective_is_rejected_outside_a_fresh_island(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             for scope, anchor, reason in (("proof", {"node": "n1"}, "objective"), ("trim", None, "objective"),
@@ -2593,7 +2600,7 @@ class IslandTests(unittest.TestCase):
     def test_idle_slots_are_noted_once_per_change_after_the_first_minutes(self):
         from arena import campaign
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             ledger = directory / "ledger.jsonl"
@@ -2712,7 +2719,7 @@ class MergeSlotTests(unittest.TestCase):
 
 class TokenIslandAnchorTests(unittest.TestCase):
     def test_token_island_starts_from_the_run_best_and_other_islands_from_the_original(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
             (directory / "proofs" / "child.lean").write_text(_PROOF)

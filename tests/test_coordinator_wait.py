@@ -13,7 +13,7 @@ from unittest.mock import patch
 import pytest
 
 from arena import coordinator, orchestration
-from tests.test_orchestration import _HeldChild, _seed_parent, _wait_for_job
+from tests.test_orchestration import _HeldChild, _run_dir, _seed_parent, _wait_for_job
 
 
 @pytest.fixture(autouse=True)
@@ -24,7 +24,7 @@ def _stub_worker_packet():
 
 
 def test_protocol_process_waits_for_owned_worker():
-    with tempfile.TemporaryDirectory() as tmp:
+    with _run_dir() as tmp:
         directory = Path(tmp)
         _seed_parent(directory)
         child = _HeldChild()
@@ -127,7 +127,7 @@ def test_v8_management_bridge():
         opens.append(child)
         return child
 
-    with tempfile.TemporaryDirectory() as tmp:
+    with _run_dir() as tmp:
         directory = Path(tmp)
         _seed_parent(directory)
         request = directory / "request.json"
