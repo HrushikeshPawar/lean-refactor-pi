@@ -131,7 +131,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `messages/trim.result_stub` | 9 | Agent messages and notices | when a repeat is shortened |
 | `packet/cards-team` | 33 | Initial theorem packet | once per run |
 | `packet/cards-worker` | 40 | Initial theorem packet | once per run |
-| `packet/code-mode.ideas` | 241 | Initial theorem packet | once per run |
+| `packet/code-mode.ideas` | 254 | Initial theorem packet | once per run |
 | `packet/code-mode.sol` | 19 | Initial theorem packet | once per run |
 | `packet/code-mode.sol_and_workers` | 18 | Initial theorem packet | once per run |
 | `packet/code-mode.worker` | 13 | Initial theorem packet | once per run |
