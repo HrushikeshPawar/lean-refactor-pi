@@ -139,8 +139,8 @@ class MergeTests(unittest.TestCase):
 
     def test_the_merge_view_is_per_goal_with_one_take_line_and_no_trivial_list(self):
         lines = self.merge_lines(COMPLEMENTARY)
-        self.assertEqual(lines[0], "Base trunk nA; take s1 from alt nB (saves 20 tok / 400 HB)")
-        self.assertEqual(lines[1], "Goal of s1 in nA: alt nB closes it as s1 (saves 20 tok / 400 HB)")
+        self.assertEqual(lines[0], "Base trunk (nA); take s1 from nB (saves 20 tok / 400 HB)")
+        self.assertEqual(lines[1], "Goal of s1 in nA: nB closes it as s1 (saves 20 tok / 400 HB)")
         self.assertEqual(len(lines), 2)
         self.assertFalse(any("cheapest steps" in line for line in lines))
 
@@ -148,7 +148,7 @@ class MergeTests(unittest.TestCase):
         published, rows, costs = _pair({"s1": (10, 900), "s2": (5, 100)})
         rows[1]["goals"] = {"s1": "g2", "s2": "g1"}  # the other node closes goal 1 as its s2
         lines = ideas.lines_from(board_of(published, rows), rows, ideas.job_table(published), "actor-jm", {}, costs)[1]
-        self.assertIn("Base trunk nA; take s1 from alt nB (saves 25 tok / 800 HB)", lines)
+        self.assertIn("Base trunk (nA); take s1 from nB (saves 25 tok / 800 HB)", lines)
 
     def test_a_difference_below_the_margin_is_not_listed(self):
         small = {"s1": (28, 880), "s2": (10, 300)}

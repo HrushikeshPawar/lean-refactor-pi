@@ -573,9 +573,10 @@ def derive(published: list[dict], rows: list[dict], jobs: dict[str, dict]) -> di
                  row.get("idea_ref") or "", row["sig"] is None or row["whole"], [row], len(published) + number)
     stream += [(call["ts"], 1, call["order"], "call", call) for call in calls.values()]
 
-    def new(kind: str, label: str, owner: str, measure: str, ts: float, unlabelled: bool = False) -> str:
+    def new(kind: str, label: str, owner: str, measure: str, ts: float, unlabelled: bool = False,
+            given: bool = True) -> str:
         idea = {"id": f"I{len(ideas) + 1}", "kind": kind, "label": label, "owner": owner, "measure": measure, "ts": ts,
-                "calls": [], "unlabelled": unlabelled}
+                "calls": [], "unlabelled": unlabelled, "given": given}
         ideas[idea["id"]] = idea
         labels.setdefault((owner, label.casefold()), idea["id"])
         return idea["id"]
@@ -586,7 +587,8 @@ def derive(published: list[dict], rows: list[dict], jobs: dict[str, dict]) -> di
             return raw
         label = _clean(fallback) if raw.casefold() == "new" else _NEW.sub("", raw)
         label = label or raw
-        return labels.get((owner, label.casefold())) or new(kind, label, owner, measure, ts)
+        return labels.get((owner, label.casefold())) or new(kind, label, owner, measure, ts,
+                                                            given=raw.casefold() != "new")
 
     sol_last: list[str] = []
     for ts, _rank, _order, kind, item in sorted(stream, key=lambda entry: entry[:3]):
@@ -595,7 +597,7 @@ def derive(published: list[dict], rows: list[dict], jobs: dict[str, dict]) -> di
             owner = job["label"]
             if owner not in current:
                 current[owner] = new(_KINDS.get(job["role"], "step"), _clean(item.get("task") or item.get("text")), owner,
-                                     _measure(job["role"]), ts)
+                                     _measure(job["role"]), ts, given=False)
             elif item.get("idea"):
                 held = ideas[current[owner]]
                 current[owner] = named(_clean(item["idea"]), owner, held["kind"], held["measure"], ts,
@@ -614,7 +616,7 @@ def derive(published: list[dict], rows: list[dict], jobs: dict[str, dict]) -> di
             elif sol_last:
                 chosen = sol_last[0]
             else:
-                chosen = new(shape, _render("unlabelled"), "sol", "score", ts, unlabelled=True)
+                chosen = new(shape, _render("unlabelled"), "sol", "score", ts, unlabelled=True, given=False)
             sol_last[:] = [chosen]
         item["idea"] = chosen
         ideas[chosen]["calls"].append(item)
@@ -648,8 +650,8 @@ def _compiled(row: dict) -> bool:
 def _structure_lines(rows: list[dict], ideas: dict[str, dict]) -> dict[str, dict]:
     """The structures of the run by signature (see shape_of), oldest first: {shape: {shape, text, gloss, idea, rows,
     compiled, best_row}}. A structure exists once a whole-proof attempt carries its signature; every model attempt with
-    that signature belongs to it, whatever label or idea it was filed under. `gloss` is the first label given to it and
-    only a gloss; `compiled` are the attempts that compiled; `best_row` is its best verified closed node by score."""
+    that signature belongs to it, whatever label or idea it was filed under. `gloss` is the first label a model gave
+    one of its attempts (a delegation's task is not a name), else None, and only a gloss; `compiled` are the attempts that compiled; `best_row` is its best verified closed node by score."""
     groups: dict[str, list[dict]] = {}
     for row in rows:
         if not row["harness"]:
@@ -660,7 +662,8 @@ def _structure_lines(rows: list[dict], ideas: dict[str, dict]) -> dict[str, dict
         if first is None:
             continue
         verified = [row for row in group if row["closed"] and row["verified"] and row["score"] is not None]
-        found[shape] = {"shape": shape, "text": first["shape_text"], "gloss": ideas[first["idea"]]["label"],
+        named = next((ideas[row["idea"]]["label"] for row in group if row["idea"] and ideas[row["idea"]]["given"]), None)
+        found[shape] = {"shape": shape, "text": first["shape_text"], "gloss": named,
                         "idea": first["idea"], "rows": group, "compiled": [row for row in group if _compiled(row)],
                         "best_row": max(verified, key=lambda row: row["score"], default=None)}
     return found
@@ -914,9 +917,9 @@ def _trim_items(board: dict, rows: list[dict], job: str | None, since: float) ->
 
 
 def _line_name(board: dict, row: dict) -> str:
-    """The gloss of the structure a node belongs to (by signature), else the node's own id."""
+    """A node with the gloss of the structure it belongs to (by signature) when that structure has one, else its id."""
     line = board["lines"].get(row["shape"])
-    return line["gloss"] if line else row["node"]
+    return _render("named_node", label=line["gloss"], node=row["node"]) if line and line["gloss"] else row["node"]
 
 
 def _merge_items(board: dict, costs) -> list[tuple]:
@@ -943,12 +946,12 @@ def _merge_items(board: dict, costs) -> list[tuple]:
     for number, item in enumerate(ordered):
         take, row = item["take"], item["row"]
         saving = _render("saves", tokens=take["tokens"], heartbeats=take["heartbeats"])
-        parts.append(_render("merge_take_part", step=take["step"], line=_line_name(board, row), node=row["node"], saving=saving))
+        parts.append(_render("merge_take_part", step=take["step"], line=_line_name(board, row), saving=saving))
         if number < text.numbers()["board_merge_goals"]:
             items.append(_item(1, number, f"m:{take['goal']}", [row["node"], take["other_step"], take["tokens"], take["heartbeats"]],
                                _render("merge_goal", step=take["step"], base=base["node"], other=take["other_step"],
-                                       line=_line_name(board, row), node=row["node"], saving=saving)))
-    items.append(_item(0, 0, "m:take", parts, _render("merge_take", line=_line_name(board, base), node=base["node"],
+                                       line=_line_name(board, row), saving=saving)))
+    items.append(_item(0, 0, "m:take", parts, _render("merge_take", line=_line_name(board, base),
                                                       takes="; ".join(parts))))
     return items
 
@@ -981,11 +984,12 @@ def _island_items(board: dict, role: str, job: str | None) -> list[tuple]:
         limit = text.numbers()["island_exhausted_attempts"]
         if stale >= limit and lead is not None:
             winning = _standing_text(lead, measure)
+            gloss = (board["lines"].get(lead["shape"]) or {}).get("gloss")
             items.append(_item(0, 1, "x", [lead["node"], stale // limit],
-                               _render("exhausted", count=stale, line=_render("line_of", label=_line_name(board, lead), standing=winning)
-                                       if board["lines"].get(lead["shape"]) else winning)))
+                               _render("exhausted", count=stale,
+                                       line=_render("line_of", label=gloss, standing=winning) if gloss else winning)))
     seen = [line for line in board["lines"].values() if any(row["job"] != job for row in line["compiled"])]
-    covered = [_render("covered_item", label=line["gloss"], node=(line["best_row"] or line["compiled"][0])["node"]) for line in seen]
+    covered = [_line_name(board, line["best_row"] or line["compiled"][0]) for line in seen]
     if covered:
         items.append(_item(1, 0, "c", [line["shape"] for line in seen], _render("covered", ideas=", ".join(covered))))
     return items

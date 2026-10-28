@@ -197,9 +197,9 @@ class ViewTests(unittest.TestCase):
         self.assertIn("I4 trunk shape: best 60.0, in the best", sol)
         self.assertEqual(trim, [])  # its own best is not news to it, and the older bests are in its packet
         self.assertEqual(tokens, ["Your line: n2 250 tok; run best on that measure: n2 250 tok",
-                                  "Structures already compiled: trunk shape (n1), another family (n3)"])
+                                  "Structures already compiled: trunk shape (n1), n3"])
         self.assertEqual(family, ["Your line: n3 35.0; run best on that measure: n4 62.0",
-                                  "Structures already compiled: trunk shape (n1), fewer branches (n2)"])
+                                  "Structures already compiled: trunk shape (n1), n2"])
         self.assertEqual(len({tuple(sol), tuple(trim), tuple(tokens), tuple(family)}), 4)
 
     def test_trim_hears_another_actors_new_best_not_its_own_and_a_new_trim_skips_old_ones(self):

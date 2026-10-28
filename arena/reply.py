@@ -577,9 +577,9 @@ def _line_cost_lines(data: dict, compact: bool = False) -> list[str]:
             )
             for row in costs["repeated"]
         )
-    count, distinct = costs.get("case_bodies") or (0, 0)
-    if count > distinct:
-        lines.append(text.render("replies/tools.map_case_bodies", node=node, count=count, distinct=distinct))
+    count, distinct, kinds = costs.get("case_bodies") or (0, 0, 0)
+    if count > min(distinct, kinds):
+        lines.append(text.render("replies/tools.map_case_bodies", node=node, count=count, distinct=distinct, kinds=kinds))
     if not compact and (costs.get("tactic") or costs.get("quiet")):
         lines.append(text.render("replies/tools.map_lines_note"))
     return lines

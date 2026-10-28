@@ -1,4 +1,5 @@
-"""Pure measurement of a proof's case branches: how many, and how many differ once names are ignored."""
+"""Pure measurement of a proof's case branches: how many, how many differ once names are ignored, and how many differ
+in what they do: their tactics and the named facts they use, at any nesting and in any order."""
 
 from __future__ import annotations
 
@@ -8,6 +9,10 @@ _START = re.compile(r"^(?:·|\.(?=\s)|case\b|next\b|\|)")
 _CASE_HEAD = re.compile(r"^(?:case\s+\S+|next)((?:\s+[^\s=]+)*)\s*=>")
 _BINDER = re.compile(r"\b(?:obtain|rcases|rintro|intro|have|rename_i|fun)\b([^:\n]*?)(?::=|:|=>|\bwith\b|$)")
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_'.]*")
+_FACT = re.compile(r"\.?[A-Za-z_][A-Za-z0-9_'.]*")
+# A branch's lead-in: a bullet, or `|` with the match pattern before `=>` when there is one (a `first | tactic`
+# alternative has none, and an `=>` after `fun` or inside parentheses belongs to the body).
+_PATTERN = re.compile(r"^(?:[·.]|\|(?:(?:(?!\bfun\b)[^=()\n])*=>)?)\s*")
 _KEEP = {"rfl", "_", "fun", "with", "obtain", "rcases", "rintro", "intro", "have", "rename_i"}
 
 
@@ -64,12 +69,29 @@ def _normal(block: list[str]) -> str:
     return _IDENT.sub(lambda m: names.get(m.group(0), m.group(0)), text)
 
 
-def case_bodies(proof: str) -> tuple[int, int]:
-    """(count, distinct): case branches in runs of 2+ siblings, and how many differ after whitespace and
-    hypothesis names (names bound inside the branch) are normalised."""
+def _does(block: list[str]) -> tuple:
+    """What a branch does: its tactic and number of words per line, in order, and the named facts it uses (constants, `.constructor`
+    shorthands, dotted names), as a multiset. Hypothesis names and argument order drop out, so two branches written for
+    mirrored orientations of one case match."""
+    body = [line.strip() for line in block[1:]]
+    head = block[0].lstrip()
+    match = _CASE_HEAD.match(head)
+    first = head[match.end():] if match else _PATTERN.sub("", head)
+    lines = [line for line in (first.strip(), *body) if line]
+    facts = sorted(word for line in lines for word in _FACT.findall(line)
+                   if word.strip("._") and (word.startswith(".") or "." in word or "_" in word or word[:1].isupper()))
+    return tuple((line.split()[0], len(_FACT.findall(line))) for line in lines), tuple(facts)
+
+
+def case_bodies(proof: str) -> tuple[int, int, int]:
+    """(count, distinct, kinds): case branches in runs of 2+ siblings; how many differ after whitespace and hypothesis
+    names (names bound inside the branch) are normalised, per run; and how many differ in what they do (see _does)
+    across the whole proof, whichever run or nesting level they sit in."""
     total = 0
     distinct = 0
+    kinds = set()
     for run in _blocks(proof.splitlines()):
         total += len(run)
         distinct += len({_normal(block) for block in run})
-    return total, distinct
+        kinds |= {_does(block) for block in run}
+    return total, distinct, len(kinds)
