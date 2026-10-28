@@ -4,25 +4,17 @@ from __future__ import annotations
 
 import hashlib
 import json
-import subprocess
 import tomllib
 from dataclasses import dataclass
-from pathlib import Path
 
 from rich.console import Console
 from rich.table import Table
 
 from arena import models, traces
+from arena.cli import fetch_official
 from arena.engine import BENCHMARK, ROOT, problem, validate_proof, versions
 
 Status = tuple[str, str, str]
-
-
-def _git(*args: str, cwd: Path = ROOT) -> str:
-    result = subprocess.run(["git", *args], cwd=cwd, text=True, capture_output=True, check=False, timeout=10)
-    if result.returncode:
-        raise RuntimeError(result.stderr.strip() or f"git {' '.join(args)} failed")
-    return result.stdout.strip()
 
 
 def _pin_pi_version() -> str:
@@ -30,20 +22,15 @@ def _pin_pi_version() -> str:
     return str(config["tool"]["arena"]["pins"]["pi_version"])
 
 
-def _vendor_details(name: str) -> tuple[str, bool]:
-    path = ROOT / "vendor" / name
-    if not path.is_dir():
-        raise RuntimeError("submodule directory is missing")
-    actual = _git("-C", str(path), "rev-parse", "HEAD")
-    tree = _git("ls-tree", "HEAD", f"vendor/{name}")
-    expected = tree.split()[2] if tree else ""
-    dirty = bool(_git("-C", str(path), "status", "--porcelain"))
-    detail = f"{actual[:7]} (recorded {expected[:7] or 'missing'})"
-    if actual != expected:
-        detail += "; checkout differs from recorded gitlink"
-    if dirty:
-        detail += "; working tree is dirty"
-    return detail, actual == expected and not dirty
+def _vendor_problems(name: str, table: dict) -> list[str]:
+    problems = []
+    for path, expected in table["files"].items():
+        target = ROOT / "vendor" / name / path
+        if not target.is_file():
+            problems.append(f"{path} is missing; run `{fetch_official.FETCH_COMMAND}`")
+        elif hashlib.sha256(target.read_bytes()).hexdigest() != expected:
+            problems.append(f"{path} differs from its pinned sha256")
+    return problems
 
 
 def _check_pins() -> Status:
@@ -63,15 +50,13 @@ def _check_langfuse_pin() -> Status:
 
 def _check_vendors() -> Status:
     details, ok = [], True
-    for name in ("arena-space", "lean-refactor"):
-        try:
-            detail, clean = _vendor_details(name)
-            details.append(f"{name}: {detail}")
-            ok &= clean
-        except Exception as error:
-            details.append(f"{name}: {error}")
-            ok = False
-    return "Vendor submodules", "ok" if ok else "fail", "; ".join(details)
+    for name, table in fetch_official.load_pins(ROOT).items():
+        problems = _vendor_problems(name, table)
+        ok &= not problems
+        details.append(
+            f"{name}: " + ("; ".join(problems) or f"{len(table['files'])} files match {table['revision'][:7]}")
+        )
+    return "Vendor files", "ok" if ok else "fail", "; ".join(details)
 
 
 def _check_benchmark_hash() -> Status:

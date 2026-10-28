@@ -9,6 +9,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
+from arena.vendor import require
+
 _APP = Path(__file__).resolve().parents[1] / "vendor" / "arena-space" / "app.py"
 _WANTED = ("_MAX_PROOF_BYTES", "_FORBIDDEN_PATTERNS", "_strip_lean_comments", "_check_forbidden")
 
@@ -104,6 +106,7 @@ def _assigned_name(node: ast.AST) -> str | None:
 
 
 def _load_official(path: Path) -> Callable[[str], str | None]:
+    require(path)
     source = path.read_text(encoding="utf-8")
     tree = ast.parse(source, filename=str(path))
     defined: dict[str, ast.AST] = {}

@@ -1,5 +1,6 @@
 """Arena doctor reports injected machine readings without consulting the host."""
 
+import hashlib
 import json
 import tempfile
 import unittest
@@ -10,8 +11,6 @@ from unittest.mock import patch
 doctor = import_module("arena.cli.doctor")
 
 VENDORS = ("arena-space", "lean-refactor")
-PINNED = "1" * 40
-OTHER = "2" * 40
 
 
 class DoctorChecks(unittest.TestCase):
@@ -40,49 +39,37 @@ class DoctorChecks(unittest.TestCase):
         ):
             self.assertEqual(doctor._check_pins()[1], "warn")
 
-    def _vendor_check(self, heads, dirty=(), present=VENDORS):
-        """Run _check_vendors against a fake git and a temporary vendor tree."""
-        recorded = {"arena-space": PINNED, "lean-refactor": PINNED}
-
-        def fake_git(*args, **_):
-            if args[0] == "ls-tree":
-                name = args[2].removeprefix("vendor/")
-                return f"160000 commit {recorded[name]}\t{args[2]}"
-            _, path, *command = args
-            name = Path(path).name
-            if command == ["rev-parse", "HEAD"]:
-                return heads[name]
-            if command == ["status", "--porcelain"]:
-                return " M file.lean" if name in dirty else ""
-            raise AssertionError(f"unexpected git call: {args}")
-
+    def _vendor_check(self, tamper=None, present=VENDORS):
+        """Run _check_vendors against a temporary root holding pins and fetched files."""
+        contents = {"arena-space": {"app.py": b"app"}, "lean-refactor": {"tools/check_proof.py": b"check"}}
+        pins = ""
+        for name, files in contents.items():
+            pins += f'[tool.arena.pins.{name}]\nrepo = "r"\nrevision = "{"1" * 40}"\n[tool.arena.pins.{name}.files]\n'
+            pins += "".join(f'"{path}" = "{hashlib.sha256(data).hexdigest()}"\n' for path, data in files.items())
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            (root / "pyproject.toml").write_text(pins)
             for name in present:
-                (root / "vendor" / name).mkdir(parents=True)
-            with (
-                patch.object(doctor, "ROOT", root),
-                patch.object(doctor, "_git", side_effect=fake_git),
-            ):
+                for path, data in contents[name].items():
+                    (root / "vendor" / name / path).parent.mkdir(parents=True, exist_ok=True)
+                    (root / "vendor" / name / path).write_bytes(data)
+            if tamper:
+                (root / "vendor" / tamper[0] / tamper[1]).write_bytes(b"tampered")
+            with patch.object(doctor, "ROOT", root):
                 return doctor._check_vendors()
 
-    def test_vendor_commit_or_dirty_checkout_fails(self):
-        clean = {"arena-space": PINNED, "lean-refactor": PINNED}
-        with self.subTest("both at recorded commit and clean"):
-            name, status, _ = self._vendor_check(clean)
-            self.assertEqual((name, status), ("Vendor submodules", "ok"))
-        with self.subTest("lean-refactor HEAD differs from its gitlink"):
-            name, status, detail = self._vendor_check({**clean, "lean-refactor": OTHER})
+    def test_vendor_files_must_be_fetched_and_match_pins(self):
+        with self.subTest("all files present and matching"):
+            name, status, _ = self._vendor_check()
+            self.assertEqual((name, status), ("Vendor files", "ok"))
+        with self.subTest("missing vendor folder names the fetch command"):
+            _, status, detail = self._vendor_check(present=("arena-space",))
             self.assertEqual(status, "fail")
-            self.assertIn("differs", detail)
-        with self.subTest("lean-refactor matches its gitlink but is dirty"):
-            name, status, detail = self._vendor_check(clean, dirty={"lean-refactor"})
+            self.assertIn("uv run arena fetch-official", detail)
+        with self.subTest("tampered file is named"):
+            _, status, detail = self._vendor_check(tamper=("lean-refactor", "tools/check_proof.py"))
             self.assertEqual(status, "fail")
-            self.assertIn("dirty", detail)
-        with self.subTest("lean-refactor directory is missing"):
-            name, status, detail = self._vendor_check(clean, present=("arena-space",))
-            self.assertEqual(status, "fail")
-            self.assertIn("missing", detail)
+            self.assertIn("tools/check_proof.py differs", detail)
 
     def test_benchmark_digest_must_match_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:

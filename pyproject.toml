@@ -23,6 +23,25 @@ module-root = ""
 [tool.arena.pins]
 pi_version = "1.2.0"
 
+[tool.arena.pins.arena-space]
+repo = "https://huggingface.co/spaces/delta-lab-ai/lean-refactor-arena"
+revision = "56aa7b8f738d1d6a0a24a55e03cdea1a84007b6c"
+
+[tool.arena.pins.arena-space.files]
+"app.py" = "e75c63bfb1f3c97254d2b0fcdc59f92a4d583c70394a472ab3cfa9429204681b"
+"benchmark.py" = "3374ad5dc51e72c54b0d7629a3506d3750e2780df594eb635359a087d39c2bdc"
+"leaderboard.py" = "04475298b1058d74f945d07706f33c889926c40442eb388a828f5a30394f8e84"
+"benchmark_data_warmup.jsonl" = "6209680cf00cde0765b77b24834cd72c64dd585b2f7e3f2a58209980ab59a804"
+"benchmark_heartbeats.jsonl" = "f342873a128281f858b9514ca4f3079dac8703515ff8a5510d5edffeecc0b6cb"
+
+[tool.arena.pins.lean-refactor]
+repo = "https://github.com/delta-lab-ai/lean-refactor"
+revision = "a2372caad69ab61a42a0e997106b87e00d9d7d65"
+
+[tool.arena.pins.lean-refactor.files]
+"lean_refactor/cc_agent/tools/check_proof.py" = "6cc3f27a64fda5847b8a8101ae071ee11f6388ba9762bc9732ef849015f2d60c"
+"lean_refactor/cc_agent/tools/heartbeat.py" = "2a0bd3e501f4626e18072aa66d75c1c0c8bdc5f36bfff73eca725452ff09a263"
+
 [dependency-groups]
 dev = [
     "pytest>=8",

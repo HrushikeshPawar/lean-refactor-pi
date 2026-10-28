@@ -234,6 +234,14 @@ def doctor(options: Annotated[DoctorOptions, Parameter(name="*")] = _DEFAULT_DOC
 
 
 @app.command()
+def fetch_official(revision: str | None = None) -> int:
+    """Download the pinned organizer files into vendor/; --revision fetches another arena-space revision, unverified."""
+    from arena.cli.fetch_official import execute
+
+    return execute(revision)
+
+
+@app.command()
 def smoke(*rows: str) -> int:
     from arena.cli.smoke import execute
 
