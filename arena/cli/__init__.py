@@ -17,7 +17,6 @@ from arena import engine
 from arena.cli.campaigns import CampaignOptions
 from arena.cli.check import CheckOptions
 from arena.cli.doctor import DoctorOptions
-from arena.cli.experiment import ExperimentOptions
 from arena.cli.lean_load import LeanLoadOptions
 from arena.cli.protocol import ProtocolOptions
 from arena.cli.provision import ProvisionOptions
@@ -200,14 +199,6 @@ def submit(
 
 
 @app.command()
-def submission(baseline: Path, out: Path, cold: bool = False) -> int:
-    """Build a submission directory: baseline rows replaced by better cold-verified runs."""
-    from arena.submission import cli_execute
-
-    return cli_execute(baseline, out, cold)
-
-
-@app.command()
 def preflight(
     theorem: str = "Core.InitsUpdatesComm",
     models: str | None = None,
@@ -236,16 +227,6 @@ def provision(options: Annotated[ProvisionOptions, Parameter(name="*")] = _DEFAU
     from arena.cli.provision import cli_execute
 
     return cli_execute(options)
-
-
-@app.command()
-def experiment(
-    options: Annotated[ExperimentOptions, Parameter(name="*")],
-    *passthrough: Annotated[str, Parameter(allow_leading_hyphen=True)],
-) -> int:
-    from arena.cli.experiment import cli_execute
-
-    return cli_execute(options, passthrough)
 
 
 @app.command(show=False)

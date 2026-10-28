@@ -4,14 +4,10 @@ import json
 import os
 import shutil
 import stat
-import subprocess
-import sys
 import tempfile
 import unittest
-import uuid
 from pathlib import Path
 
-from arena.engine import ROOT
 from arena.traces import (
     ORIG_PLUGIN,
     PATCH_SHA256,
@@ -24,7 +20,7 @@ from arena.traces import (
     redact,
     write_receipt,
 )
-from tests.pi_support import LIVE_LANGFUSE, NAME
+from tests.pi_support import LIVE_LANGFUSE
 
 
 def _request(identifier: str, payload: dict, ts: int, retry_of: str | None = None) -> dict:
@@ -308,66 +304,3 @@ class ReceiptTests(unittest.TestCase):
         else:
             os.environ["ARENA_PREFLIGHT_RECEIPT"] = previous
 
-
-class MatrixGateTests(unittest.TestCase):
-    def test_a_paid_matrix_refuses_without_a_passing_receipt(self):
-        prefix = f"gate-{uuid.uuid4().hex[:8]}"
-        missing = Path(tempfile.mkdtemp()) / "missing.json"
-        self.addCleanup(shutil.rmtree, missing.parent, True)
-        env = {**os.environ, "ARENA_PREFLIGHT_RECEIPT": str(missing)}
-        proc = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "arena.cli",
-                "experiment",
-                "--theorem",
-                NAME,
-                "--prefix",
-                prefix,
-                "--factor",
-                "thinking",
-                "--values",
-                "low,high",
-                "--limit-usd",
-                "0.1",
-            ],
-            cwd=ROOT,
-            env=env,
-            text=True,
-            capture_output=True,
-            timeout=30,
-        )
-        self.assertNotEqual(proc.returncode, 0, proc.stdout)
-        self.assertIn("preflight", proc.stderr.lower())
-        self.assertFalse((ROOT / "runs" / "pi-budget" / f"{prefix}-matrix").exists())
-
-    def test_a_dry_run_does_not_need_a_receipt(self):
-        prefix = f"gate-{uuid.uuid4().hex[:8]}"
-        missing = Path(tempfile.mkdtemp()) / "missing.json"
-        self.addCleanup(shutil.rmtree, missing.parent, True)
-        env = {**os.environ, "ARENA_PREFLIGHT_RECEIPT": str(missing)}
-        proc = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "arena.cli",
-                "experiment",
-                "--theorem",
-                NAME,
-                "--prefix",
-                prefix,
-                "--factor",
-                "thinking",
-                "--values",
-                "low,high",
-                "--dry-run",
-            ],
-            cwd=ROOT,
-            env=env,
-            text=True,
-            capture_output=True,
-            timeout=30,
-        )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn(prefix, proc.stdout)
