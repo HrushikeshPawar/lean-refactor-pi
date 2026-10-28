@@ -282,7 +282,7 @@ class CacheDisciplineTests(unittest.TestCase):
         self.assertGreater(healthy.json("summary.json")["cache"]["reuse_pct"], 90)
 
 
-FIXTURE = Path(__file__).resolve().parents[1] / "runs/baseline/Core_InitsUpdatesComm/arena-candidate-126.txt"
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "arena-candidate-126.txt"
 # What the fixture measures on every listed version: (tokens, heartbeats, proxy).
 FIXTURE_SCORE = (126, 578, 76.72)
 AGENT_TEXT = ROOT / "agent-text"
@@ -331,7 +331,7 @@ def schema_keys(request: dict, tool: str) -> list[str]:
 
 
 @slow
-@unittest.skipUnless(PI_AVAILABLE and FIXTURE.exists(), "pi and the Strata fixture are required")
+@unittest.skipUnless(PI_AVAILABLE, "pi and the Strata fixture are required")
 class AutomaticChecksTests(unittest.TestCase):
     """The compile action checks drafts and exposes measured results."""
 
@@ -516,7 +516,7 @@ class SkillToolNamesTests(unittest.TestCase):
 
 
 @slow
-@unittest.skipUnless(PI_AVAILABLE and FIXTURE.exists(), "pi and the Strata fixture are required")
+@unittest.skipUnless(PI_AVAILABLE, "pi and the Strata fixture are required")
 class ToolArgumentUxTests(unittest.TestCase):
     def fake(self, steps) -> FakeRun:
         run = FakeRun(steps)
@@ -1097,7 +1097,7 @@ class TruncationTests(unittest.TestCase):
 
 
 @slow
-@unittest.skipUnless(PI_AVAILABLE and FIXTURE.exists(), "pi and the Strata fixture are required")
+@unittest.skipUnless(PI_AVAILABLE, "pi and the Strata fixture are required")
 class FinishReplayTests(unittest.TestCase):
     def test_one_finishing_turn_submits_the_candidate_verified_before_it(self):
         # A text-only turn in the final tenth continues; the run ends at the limit, and the submission is the

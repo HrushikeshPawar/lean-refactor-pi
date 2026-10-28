@@ -25,9 +25,9 @@ from arena.engine import (
 from tests.slow import slow
 
 NAME = "Core.InitsUpdatesComm"
-FIXTURE = ROOT / "runs/baseline/Core_InitsUpdatesComm/arena-candidate-126.txt"
+FIXTURE = ROOT / "tests/fixtures/arena-candidate-126.txt"
 LEAN = unittest.skipUnless(
-    (ROOT / "workspaces/strata-v4.29.1").is_dir() and FIXTURE.exists(), "Strata fixture environment is not provisioned"
+    (ROOT / "workspaces/strata-v4.29.1").is_dir(), "Strata fixture environment is not provisioned"
 )
 
 

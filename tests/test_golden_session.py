@@ -58,7 +58,7 @@ def script() -> tuple[list[tuple[str, dict, str | None]], int]:
 
 
 @slow
-@unittest.skipUnless(PI_AVAILABLE and FIXTURE.exists(), "pi and the Strata fixture are required")
+@unittest.skipUnless(PI_AVAILABLE, "pi and the Strata fixture are required")
 class GoldenSessionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
