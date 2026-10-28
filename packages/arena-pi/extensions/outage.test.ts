@@ -9,6 +9,10 @@ test("classifies transport failures separately from billed model failures", () =
   assert.equal(classifyFailure({ role: "assistant", content: [], stopReason: "stop" } as any), undefined);
   assert.equal(classifyFailure({ role: "assistant", content: [], stopReason: "error", usage: { totalTokens: 0 },
     errorMessage: "You have hit your ChatGPT usage limit (plus plan). Try again in ~42 min." } as any), "usage_limit");
+  assert.equal(classifyFailure({ role: "assistant", content: [], stopReason: "error", usage: { totalTokens: 0 },
+    errorMessage: '402 {"error":{"code":402,"message":"Insufficient credits. Add more using https://openrouter.ai/settings/credits"}}' } as any), "usage_limit");
+  assert.equal(classifyFailure({ role: "assistant", content: [], stopReason: "error", usage: { totalTokens: 0 },
+    errorMessage: "stream ended after 402 events" } as any), "transport");
 });
 
 test("backs off exponentially and caps the wait at the outage deadline", () => {

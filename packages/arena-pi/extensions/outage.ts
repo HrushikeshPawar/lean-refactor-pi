@@ -2,8 +2,9 @@ import type { AssistantMessage } from "@earendil-works/pi-ai";
 
 export type FailureKind = "transport" | "model" | "usage_limit";
 
-// A subscription's usage window is spent (Pi: "You have hit your ChatGPT usage limit ..."): retrying cannot help.
-const USAGE_LIMIT = /usage limit|usage_limit_reached/i;
+// A subscription's usage window or prepaid credit is spent (Pi: "You have hit your ChatGPT usage limit ...",
+// OpenRouter: "402 Insufficient credits ..."): retrying cannot help.
+const USAGE_LIMIT = /usage limit|usage_limit_reached|"code":\s*402\b|insufficient credits/i;
 
 export function classifyFailure(message: AssistantMessage | undefined): FailureKind | undefined {
   if (!message || message.stopReason !== "error") return undefined;
