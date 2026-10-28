@@ -46,7 +46,8 @@ class FakeRunCase(unittest.TestCase):
         (self.directory / "run-config.json").write_text(json.dumps({"run_schema": "v10", "theorem": "T", "limit_usd": 2.5}))
         campaign._append(self.directory, {"kind": "init", "theorem": "T", "versions": [["v1", "a"], ["v2", "b"]]})
         reference = campaign.record_evaluation(
-            "T", "logic", "theorem t := by\n  ref", "fast", origin="reference", materialize_live=False
+            "T", "logic", "theorem t := by\n  ref", "fast", origin="reference", materialize_live=False,
+            operation={"type": "root", "from": []},
         )
         campaign._append(self.directory, {"kind": "current", "proof_id": reference["proof_id"]})
 
@@ -104,4 +105,5 @@ class FakeRunCase(unittest.TestCase):
         return result
 
     def evaluate(self, text, **kwargs):
+        kwargs.setdefault("operation", {"type": "root", "from": []})
         return campaign.evaluate_request("T", "logic", text, kwargs.pop("mode", "fast"), **kwargs)

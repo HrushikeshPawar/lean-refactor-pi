@@ -90,8 +90,8 @@ class AttachmentTests(unittest.TestCase):
             delegation("ja", "step", "rework s2", 1.0),
             {"kind": "scratch", "phase": "accepted", "tool_call_id": "c1", "actor_id": "actor-ja", "job_id": "ja", "ts": 2.0},
             {"kind": "scratch", "phase": "accepted", "tool_call_id": "c2", "actor_id": "sol", "idea": "probe", "ts": 3.0},
-            {"kind": "rejected", "tool": "compile", "actor": "sol", "arguments": {"drafts": ["x"], "idea": "probe"}, "ts": 4.0},
-            {"kind": "rejected", "tool": "compile", "actor": "sol", "arguments": {"drafts": ["x"], "idea": "probe", "move_ok": 1},
+            {"kind": "rejected", "tool": "compile", "actor": "sol", "arguments": {"from": ["new"], "drafts": ["x"], "idea": "probe"}, "ts": 4.0},
+            {"kind": "rejected", "tool": "compile", "actor": "sol", "arguments": {"from": ["new"], "drafts": ["x"], "idea": "probe", "move_ok": 1},
              "ts": 5.0},
         ]
         board = board_of(published, [])
@@ -321,8 +321,8 @@ class RunTests(CascadeCase):
             self.assertGreater(found["since_ts"], 0)
 
     def test_the_tool_gives_the_callers_view_and_looks_up_an_idea(self):
-        tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  ring"], "idea": "first shape"})
-        tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  ring\n  exact foo"], "idea": "first shape", "from": "n2"})
+        tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  simp\n  ring"], "idea": "first shape"})
+        tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  ring\n  exact foo"], "idea": "first shape", "from": ["n2"]})
         whole = ideas.ideas_tool("logic", {})
         self.assertTrue(whole["ok"])
         found = ideas.ideas_tool("logic", {"idea": "I1"})
@@ -331,8 +331,8 @@ class RunTests(CascadeCase):
         self.assertFalse(ideas.ideas_tool("logic", {"idea": "I1", "step": "s1"})["ok"])
 
     def test_a_real_whole_proof_compile_files_one_structure_attempt(self):
-        tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  ring"], "idea": "shapes"})
-        tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  ring\n  exact foo", "by\n  simp\n  bad"], "idea": "shapes", "from": "n2"})
+        tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  simp\n  ring"], "idea": "shapes"})
+        tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  ring\n  exact foo", "by\n  simp\n  bad"], "idea": "shapes", "from": ["n2"]})
         rows, _jobs, board = ideas._snapshot(self.directory)
         idea = board["by_id"]["I1"]
         self.assertEqual((idea["label"], idea["kind"], len(idea["rows"])), ("shapes", "structure", 3))

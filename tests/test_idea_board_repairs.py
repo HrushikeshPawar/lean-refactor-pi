@@ -19,11 +19,13 @@ def shape(proof: str) -> str:
 class SignatureTests(unittest.TestCase):
     A = "theorem t : P := by\n  have h : Q := by\n    simp\n  rcases h with h | h\n  · simp\n  · ring\n  exact foo"
     SAME = "theorem t : P := by\n  have k : R := by\n    omega\n  rcases k with a | b\n  · exact x\n  · exact y\n  exact bar"
-    OTHER = "theorem t : P := by\n  have h : Q := by\n    simp\n  rcases h with h | h\n  · simp\n  · ring\n  · ring\n  exact foo"
+    MORE_BRANCHES = "theorem t : P := by\n  have h : Q := by\n    simp\n  rcases h with h | h\n  · simp\n  · ring\n  · ring\n  exact foo"
+    OTHER = "theorem t : P := by\n  have h : Q := by\n    simp\n  calc P = P := rfl\n    _ = P := rfl"
 
-    def test_same_top_level_heads_are_one_structure_whatever_the_terms(self):
-        self.assertEqual(ideas.shape_of(steps.split_steps(self.A))[1], "have>rcases>·>·>exact")
+    def test_structural_heads_make_the_structure_and_detail_does_not(self):
+        self.assertEqual(ideas.shape_of(steps.split_steps(self.A))[1], "claim")
         self.assertEqual(shape(self.A), shape(self.SAME))
+        self.assertEqual(shape(self.A), shape(self.MORE_BRANCHES))  # branch count and closers are detail
         self.assertNotEqual(shape(self.A), shape(self.OTHER))
 
 
@@ -31,11 +33,11 @@ class BuiltRowTests(CascadeCase):
     def test_a_built_row_carries_the_signature_of_its_proof_and_equal_proofs_share_it(self):
         from arena.run_control import committed_operation_ids
 
-        tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  ring", "by\n  simp\n  omega", "by\n  trivial"], "idea": "A"})
+        tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  simp\n  ring", "by\n  simp\n  omega", "by\n  constructor\n  trivial"], "idea": "A"})
         events = campaign.events(self.directory)
         rows, _jobs = ideas.snapshot(events, campaign._proof_reader(self.directory), committed_operation_ids(self.directory))
-        self.assertEqual({row["shape_text"] for row in rows}, {"simp>ring", "simp>omega", "trivial"})
-        self.assertEqual(len({row["shape"] for row in rows}), 3)
+        self.assertEqual({row["shape_text"] for row in rows}, {"", "constructor"})  # the two simp drafts share one
+        self.assertEqual(len({row["shape"] for row in rows}), 2)
         self.assertTrue(all(isinstance(row["goals"], dict) for row in rows))
 
 

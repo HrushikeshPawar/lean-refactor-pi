@@ -2016,7 +2016,7 @@ class V8VerificationSmokeTests(FakeRunCase):
         with patch.dict("os.environ", {"ARENA_JOB_ID": "job-check"}), patch.object(
             campaign, "_evaluate", return_value=outcome,
         ):
-            campaign.record_evaluation("T", "logic", proof, "full", materialize_live=False)
+            campaign.record_evaluation("T", "logic", proof, "full", materialize_live=False, operation={"type": "root", "from": []})
         history = campaign.events(self.directory)
         completed = next(row for row in history if row.get("type") == "verification" and row["state"] != "running")
         self.assertEqual(completed["state"], "proof_error")
@@ -2026,14 +2026,14 @@ class V8VerificationSmokeTests(FakeRunCase):
         with patch.dict("os.environ", {"ARENA_JOB_ID": "job-auto"}), patch.object(
             campaign, "_evaluate", return_value=outcome,
         ):
-            campaign.record_evaluation("T", "logic", proof + " ", "full", materialize_live=False, trigger="auto")
+            campaign.record_evaluation("T", "logic", proof + " ", "full", materialize_live=False, trigger="auto", operation={"type": "root", "from": []})
         self.assertFalse([row for row in campaign.events(self.directory) if row.get("type") == "verification" and row.get("job_id") == "job-auto"])
 
         other = "theorem t : True := by\n  exact (True.intro)"
         with patch.dict("os.environ", {"ARENA_JOB_ID": "job-transport"}), patch.object(
             campaign, "_evaluate", side_effect=RuntimeError("transport lost"),
         ), self.assertRaisesRegex(RuntimeError, "transport lost"):
-            campaign.record_evaluation("T", "logic", other, "full", materialize_live=False)
+            campaign.record_evaluation("T", "logic", other, "full", materialize_live=False, operation={"type": "root", "from": []})
         states = [row["state"] for row in campaign.events(self.directory)
                   if row.get("type") == "verification" and row.get("job_id") == "job-transport"]
         self.assertEqual(states, ["running", "inconclusive"])

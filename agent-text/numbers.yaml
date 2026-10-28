@@ -46,7 +46,8 @@ memory_read_entries: 30
 memory_recovery_entries: 8
 budget:
   # 920: the compile tool takes move and when (each says it is written for an actor who cannot see the proof).
-  static_words: 935
+  # 977: 2026-10-28 a compile of drafts names with `from` the node or nodes they were built from (schema, skill line).
+  static_words: 977
   # 870: the team paragraph adds Sol's default stance (keep hill climbing) and a per-role guide (r12b analysis).
   # 920: keep every slot busy, refill ended islands, no best is final, combine axis extremes (r14 stall analysis).
   # 1040: the plan paragraph (ordered steps, one reshape and one merge step, re-plan after each best) and merge jobs.
@@ -62,13 +63,15 @@ budget:
   # islands hear which structures were tried, and wins and dead ends reach trim and merge.
   # 1411: 2026-10-28 the board paragraph (lines of work, portfolio and gaps, the harness starting an unanswered gap's job).
   # 1440: 2026-10-28 the packet states what a token is worth in heartbeats; the trim job brief names branch-body tightening.
-  packet_words: 1440
+  # 1452: 2026-10-28 the orchestrator packet says to name with `from` the node or nodes each draft was built from.
+  packet_words: 1452
   # 215: the worker packet explains the card (what to write, what arrives in replies).
   # 240: read a definition's source before using it instead of reconstructing it (GLM trace analysis 2026-10-23).
   # 260: short card fields, only what is new or still true.
   # 290: the worker packet names the ideas tool and the attempt log the harness shares (idea log).
   # 317: 2026-10-28 the board of lines of work and its optional label on a compile or scratch.
-  worker_words: 317
+  # 336: 2026-10-28 the worker packet says to name with `from` the node or nodes each draft was built from.
+  worker_words: 336
   reply_words: 60
   # Continuation nudges are sent only after a turn with no tool call, a few times a run.
   nudge_words: 60
@@ -147,6 +150,8 @@ merge_auto_poll_seconds: 15
 # The harness acts on a portfolio gap when Sol has not answered it within this many of its own model requests after the line was shown.
 gap_sol_turns: 5
 # An island is told its line is exhausted after this many attempt calls in a row without a gain on its measure.
+# A structure is the first this many structural heads of a proof (claims folded; see arena/ideas.py shape_of).
+structure_heads: 4
 island_exhausted_attempts: 6
 # The harness starts no gap job once the spend reaches this fraction of the run limit (not named in agent text).
 gap_quiet_fraction: 0.9

@@ -377,7 +377,7 @@ class GraphCampaignTests(FakeRunCase):
             if json.loads(line).get("kind") == "route"
         )
         reference = campaign._proof_ids(campaign.events(self.directory))[0]
-        self.evaluate("theorem t := by\n  ref2")
+        self.evaluate("theorem t := by\n  ref2", operation={"type": "edited_from", "from": [reference]})
         history = campaign.events(self.directory)
         routes = [event for event in history if event.get("kind") == "route"]
         route_lines = [
@@ -632,7 +632,7 @@ class StallCampaignTests(FakeRunCase):
         evaluations = [item for item in campaign.events(self.directory) if item.get("kind") == "evaluation"]
         self.assertEqual(evaluations[-1]["mode"], "full")
 
-    def test_probe_batch_files_all_drafts_under_original_focus_then_settles_once(self):
+    def test_probe_batch_files_all_drafts_from_the_named_parent_then_settles_once(self):
         reference = campaign._proof_ids(campaign.events(self.directory))[0]
         compiled = {"ok": True, "tokens": 1, "heartbeat": 1, "compat": {"v1": {"passed": True}}}
         with (
@@ -649,6 +649,7 @@ class StallCampaignTests(FakeRunCase):
                     "theorem t := by\n  gamma",
                     "theorem t := by\n  delta",
                 ],
+                operation={"type": "edited_from", "from": [reference]},
             )
         edges = [item for item in campaign.events(self.directory) if item.get("kind") == "edge"]
         self.assertEqual([edge["from"] for edge in edges[1:]], [[reference]] * 4)
@@ -659,13 +660,14 @@ class StallCampaignTests(FakeRunCase):
         settled = campaign._settle_focus(self.directory, [winner])
         self.assertEqual(settled.focus, winner)
 
-    def test_named_parent_does_not_control_filing(self):
+    def test_named_parent_is_recorded_apart_from_the_edge_parent(self):
         first = self.evaluate("theorem t := by\n  ref2")
-        result = campaign.record_evaluation(
-            "T", "logic", "theorem t := by\n  ref3", "fast", parents=["#1"], materialize_live=False
-        )
         reference_id = campaign._proof_ids(campaign.events(self.directory))[0]
         first_id = campaign._proof_ids(campaign.events(self.directory))[1]
+        result = campaign.record_evaluation(
+            "T", "logic", "theorem t := by\n  ref3", "fast", parents=["#1"], materialize_live=False,
+            operation={"type": "edited_from", "from": [first_id]},
+        )
         event = next(
             item
             for item in campaign.events(self.directory)
@@ -675,13 +677,18 @@ class StallCampaignTests(FakeRunCase):
         self.assertEqual(event["from"], [first_id])
         self.assertEqual(first["candidate"], "#2")
 
-    def test_dissimilar_free_text_is_filed_once_as_a_root(self):
-        proof = "theorem t := by\n  entirely different approach\n  another distinct line\n  third separate tactic\n  fourth unrelated statement"
+    def test_a_new_node_without_named_parents_is_refused_and_a_filed_one_is_not_refiled(self):
+        proof = "theorem t := by\n  entirely different approach"
         proof_id = "f" * 64
         campaign._snapshot(self.directory, proof_id, proof)
-        edge, created = campaign._file_node(self.directory, campaign.events(self.directory), proof_id, proof)
+        with self.assertRaises(ValueError):
+            campaign._file_node(self.directory, campaign.events(self.directory), proof_id, proof)
+        operation = {"type": "root", "from": []}
+        edge, created = campaign._file_node(
+            self.directory, campaign.events(self.directory), proof_id, proof, operation=operation
+        )
         self.assertTrue(created)
-        self.assertEqual((edge["type"], edge["from"], edge["exact"]), ("root", [], False))
+        self.assertEqual((edge["type"], edge["from"], edge["exact"]), ("root", [], True))
         duplicate, created = campaign._file_node(self.directory, campaign.events(self.directory), proof_id, proof)
         self.assertFalse(created)
         self.assertEqual(duplicate["proof_id"], edge["proof_id"])
@@ -816,7 +823,7 @@ class WorkerTests(unittest.TestCase):
         ):
             stamp_run(campaign.run_dir("repair"))
             campaign._append(campaign.run_dir("repair"), {"kind": "init", "theorem": "T"})
-            result = campaign.record_evaluation("T", "repair", "theorem t := by\n  bad", "fast")
+            result = campaign.record_evaluation("T", "repair", "theorem t := by\n  bad", "fast", operation={"type": "root", "from": []})
             self.assertEqual(result["candidate_path"], "scratch.lean")
             live.assert_called_once()
 

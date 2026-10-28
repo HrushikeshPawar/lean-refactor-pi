@@ -123,12 +123,12 @@ class ErrorGroupTests(unittest.TestCase):
 
 class CompileCase(CascadeCase):
     def test_compile_reply_groups_repeated_errors(self):
-        result = tools.compile_tool("T", "logic", {"drafts": ["by\n  bad\n  bad"]})
+        result = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  bad\n  bad"]})
         self.assertTrue(result["ok"])
 
     def test_top_level_base_is_the_splice_base(self):
-        a = tools.compile_tool("T", "logic", {"drafts": ["by\n  trivial"]})["items"][0]["node"]
-        b = tools.compile_tool("T", "logic", {"drafts": ["by\n  trivial\n  trivial"]})["items"][0]["node"]
+        a = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  trivial"]})["items"][0]["node"]
+        b = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  trivial\n  trivial"]})["items"][0]["node"]
         result = tools.compile_tool("T", "logic", {"base": b, "splice": {"steps": "s1", "text": "bad"}})
         node = tools._node("logic", result["items"][0]["node"])
         edge = next(
@@ -140,16 +140,16 @@ class CompileCase(CascadeCase):
         self.assertTrue(flat["ok"])
 
     def test_conflicting_bases_are_rejected(self):
-        a = tools.compile_tool("T", "logic", {"drafts": ["by\n  trivial"]})["items"][0]["node"]
-        b = tools.compile_tool("T", "logic", {"drafts": ["by\n  trivial\n  trivial"]})["items"][0]["node"]
+        a = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  trivial"]})["items"][0]["node"]
+        b = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  trivial\n  trivial"]})["items"][0]["node"]
         result = tools.compile_tool("T", "logic", {"base": a, "splice": {"base": b, "steps": "s1", "text": "bad"}})
         self.assertEqual(result["error"]["code"], "base_conflict")
         same = tools.compile_tool("T", "logic", {"base": a, "splice": {"base": a, "steps": "s1", "text": "bad"}})
         self.assertTrue(same["ok"])
 
     def test_node_is_an_alias_of_base(self):
-        a = tools.compile_tool("T", "logic", {"drafts": ["by\n  trivial"]})["items"][0]["node"]
-        b = tools.compile_tool("T", "logic", {"drafts": ["by\n  trivial\n  trivial"]})["items"][0]["node"]
+        a = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  trivial"]})["items"][0]["node"]
+        b = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  trivial\n  trivial"]})["items"][0]["node"]
         self.assertTrue(tools.compile_tool("T", "logic", {"node": a, "steps": "s1", "text": "bad"})["ok"])
         self.assertTrue(tools.compile_tool("T", "logic", {"node": a, "base": a, "steps": "s1", "text": "bad"})["ok"])
         result = tools.compile_tool("T", "logic", {"node": a, "base": b, "steps": "s1", "text": "bad"})

@@ -15,17 +15,19 @@ from tests.graph_support import FakeRunCase
 
 
 class GraphStateTests(FakeRunCase):
-    def test_free_text_uses_focus_and_failed_compile_still_has_node(self):
-        result = self.evaluate("theorem t := by\n  ref2")
+    def test_a_draft_is_filed_from_its_named_parent_and_a_failed_compile_still_has_node(self):
+        reference = campaign._proof_ids(campaign.events(self.directory))[0]
+        operation = {"type": "edited_from", "from": [reference]}
+        result = self.evaluate("theorem t := by\n  ref2", operation=operation)
         graph = graph_state("logic")
         edge = graph["nodes"][-1]["edge"]
-        self.assertEqual(edge["type"], "filed_under_focus")
-        self.assertEqual(edge["from"], [campaign._proof_ids(campaign.events(self.directory))[0]])
+        self.assertEqual(edge["type"], "edited_from")
+        self.assertEqual(edge["from"], [reference])
         self.assertEqual(result["candidate"], "#2")
 
-        failed = self.evaluate("theorem t := by\n  bad")
+        failed = self.evaluate("theorem t := by\n  bad", operation=operation)
         graph = graph_state("logic")
-        self.assertEqual(graph["nodes"][-1]["edge"]["type"], "filed_under_focus")
+        self.assertEqual(graph["nodes"][-1]["edge"]["type"], "edited_from")
         self.assertEqual(failed["candidate"], "#3")
 
 

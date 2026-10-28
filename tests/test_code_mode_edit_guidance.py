@@ -13,7 +13,7 @@ class CodeModeEditGuidanceTests(unittest.TestCase):
             ideas,
         )
         self.assertIn('const r = await tools.read({node: "n7", view: "source"})', ideas)
-        self.assertIn("Without `base`, drafts are filed under the last node the program read.", ideas)
+        self.assertIn("compile the result with `from: [\"n7\"]`", ideas)
         self.assertNotIn("- Edit instead of retyping:", ideas)
 
 

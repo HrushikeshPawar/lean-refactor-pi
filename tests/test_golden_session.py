@@ -35,10 +35,10 @@ def script() -> tuple[list[tuple[str, dict, str | None]], int]:
         ("read", {"view": "map"}, None),
         ("read", {"node": "n1", "view": "source"}, None),
         ("search", {"queries": ["InitStatesUpdated", "UpdateStates"], "kind": "name"}, None),
-        ("compile", {"drafts": [fixture], "check": "lean"}, "n2"),
+        ("compile", {"from": ["new"], "drafts": [fixture], "check": "lean"}, "n2"),
         ("compile", {"base": "n2", "drafts": [variant], "check": "lean"}, "n3"),
         ("compile", {"splice": {"base": "n2", "steps": "s1", "text": "rintro Hup Hinit"}}, "n4"),
-        ("compile", {"drafts": [sketch]}, "n5"),
+        ("compile", {"from": ["new"], "drafts": [sketch]}, "n5"),
         ("compile", {"fill": {"hole": "n5.h1", "text": FILLED}}, "n6"),
         ("compile", {"merge": {"base": "n6", "take": [{"from": "n4", "step": "s1"}]}}, "n7"),
         # Last filing compile: the background salvage of a broken draft files its own node whenever it finishes,
@@ -51,7 +51,7 @@ def script() -> tuple[list[tuple[str, dict, str | None]], int]:
         ("read", {"handle": "decl:InitStatesUpdated"}, None),
         ("read", {"node": "n3", "view": "diff", "against": "n2"}, None),
         ("read", {"node": "n7", "view": "prices"}, None),
-        ("compile", {"drafts": [tokens_only], "check": "tokens"}, None),
+        ("compile", {"from": ["new"], "drafts": [tokens_only], "check": "tokens"}, None),
         ("read", {"node": "n2", "view": "outline"}, None),  # this turn's output spends 90% of the limit
     ]
     return turns, len(turns) - 1

@@ -170,7 +170,7 @@ class ScratchResultTests(ToolCase):
         self.assertFalse([line for line in lines if "line ?" in line])
 
     def test_v8_scratch_promotes_exact_replacement(self):
-        filed = tools.compile_tool("T", "logic", {"drafts": ["by\n  sorry"]})
+        filed = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  sorry"]})
         parent = filed["items"][0]["node"]
         parent_node = next(node for node in tools._nodes("logic")[1].nodes if node.id == parent)
         expected = parent_node.proof_text.replace("sorry", "trivial")
@@ -234,7 +234,7 @@ class CascadeToolCase(ToolCase):
     cascade_errors = True
 
     def sketch(self):
-        return tools.compile_tool("T", "logic", {"drafts": ["by\n  sorry"]})["items"][0]["node"]
+        return tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  sorry"]})["items"][0]["node"]
 
 
 class ReadGoalSearchTests(CascadeToolCase):
@@ -269,7 +269,7 @@ class ReadGoalSearchTests(CascadeToolCase):
         self.assertEqual(result["items"][1].get("status", "closed"), "closed")
 
     def test_goal_at_error_line_is_blocked_until_error_is_replaced(self):
-        node = tools.compile_tool("T", "logic", {"drafts": ["by\n  bad\n  bad"]})["items"][0]["node"]
+        node = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  bad\n  bad"]})["items"][0]["node"]
         with patch(
             "arena.tools._node_result",
             return_value={
@@ -280,7 +280,7 @@ class ReadGoalSearchTests(CascadeToolCase):
         self.assertEqual(result["items"][0]["error"]["code"], "goal_blocked")
 
     def test_goal_try_at_the_failing_line_runs_in_place_of_that_line(self):
-        node = tools.compile_tool("T", "logic", {"drafts": ["by\n  bad\n  bad"]})["items"][0]["node"]
+        node = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  bad\n  bad"]})["items"][0]["node"]
         failing = {"compat": {"v1": {"diagnostics": [{"severity": "error", "proof_line": 2, "message": "bad"}]}}}
         with (
             patch("arena.tools._node_result", return_value=failing),
@@ -521,7 +521,7 @@ class ToolReplyTextTests(CascadeToolCase):
         self.assertTrue(result["error"]["valid"])
 
     def test_outline_is_a_step_table_and_a_requested_step_shows_its_goals(self):
-        node = tools.compile_tool("T", "logic", {"drafts": ["by\n  skip\n  trivial"]})["items"][0]["node"]
+        node = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  skip\n  trivial"]})["items"][0]["node"]
         bare = tools.read_tool("T", "logic", {"node": node, "view": "outline"})["items"][0]["lines"]
         self.assertEqual(bare[0], RESULT)
         self.assertTrue(bare[1].startswith("| step |"))

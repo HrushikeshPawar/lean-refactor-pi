@@ -37,7 +37,7 @@ class StopSubmissionTests(FakeRunCase):
         proof = "theorem t := by\n  bad"
         proof_id = hashlib.sha256(("T\0" + proof).encode()).hexdigest()
         with patch.object(campaign, "evaluate") as lean, self.assertRaises(run_control.SubmissionRefused):
-            campaign.probe("T", "logic", proof)
+            campaign.probe("T", "logic", proof, operation={"type": "root", "from": []})
         lean.assert_not_called()
         self.assertNotIn(proof_id, [node.proof_id for node in self.projection().nodes])
         self.assertFalse(
@@ -57,7 +57,7 @@ class StopSubmissionTests(FakeRunCase):
         )
         self.stop()
         with patch.object(campaign, "evaluate") as lean, self.assertRaises(run_control.SubmissionRefused):
-            campaign.record_evaluation("T", "logic", proof, "full")
+            campaign.record_evaluation("T", "logic", proof, "full", operation={"type": "root", "from": []})
         lean.assert_not_called()
         self.assertNotIn(proof_id, [node.proof_id for node in self.projection().nodes])
 
@@ -69,7 +69,7 @@ class StopSubmissionTests(FakeRunCase):
             return self.fake_eval(name, submitted, mode)
 
         with patch.object(campaign, "evaluate", side_effect=lean) as checks:
-            campaign.probe("T", "logic", proof)
+            campaign.probe("T", "logic", proof, operation={"type": "root", "from": []})
         self.assertEqual(checks.call_count, 1)
         node = next(node for node in self.projection().nodes if node.proof_text == proof)
         self.assertEqual(node.status, "broken")
@@ -77,7 +77,7 @@ class StopSubmissionTests(FakeRunCase):
         attempts = [row for row in history if row.get("kind") == "attempt" and row.get("proof_id") == node.proof_id]
         self.assertEqual(len(attempts), 1)
         with patch.object(campaign, "evaluate") as checks:
-            campaign.probe("T", "logic", proof)
+            campaign.probe("T", "logic", proof, operation={"type": "root", "from": []})
         checks.assert_not_called()
         self.assertEqual(
             len(
@@ -105,7 +105,7 @@ class StopSubmissionTests(FakeRunCase):
             return self.fake_eval(name, proof, mode)
 
         with patch.object(campaign, "evaluate", side_effect=lean) as checks:
-            outcome = campaign.probe_batch("T", "logic", drafts)
+            outcome = campaign.probe_batch("T", "logic", drafts, operation={"type": "root", "from": []})
         self.assertEqual(checks.call_count, 2)
         self.assertTrue(all(not item.get("error") for item in outcome["drafts"]))
         self.assertTrue(expected <= {node.proof_id for node in self.projection().nodes})
@@ -133,7 +133,7 @@ class StopSubmissionTests(FakeRunCase):
 
     def test_known_harness_proof_adoption_commits_before_its_check(self):
         proof = "theorem t := by\n  existing"
-        result = campaign.record_evaluation("T", "logic", proof, "fast", origin="assembly")
+        result = campaign.record_evaluation("T", "logic", proof, "fast", origin="assembly", operation={"type": "root", "from": []})
         proof_id = result["proof_id"]
         self.assertEqual(campaign.proof_eligibility(campaign.events(self.directory), proof_id), "ineligible")
 
@@ -142,5 +142,5 @@ class StopSubmissionTests(FakeRunCase):
             return self.fake_eval(name, submitted, mode, known=known)
 
         with campaign.compile_authorization(), patch.object(campaign, "evaluate", side_effect=lean):
-            campaign.record_evaluation("T", "logic", proof, "full")
+            campaign.record_evaluation("T", "logic", proof, "full", operation={"type": "root", "from": []})
         self.assertEqual(campaign.proof_eligibility(campaign.events(self.directory), proof_id), "eligible")

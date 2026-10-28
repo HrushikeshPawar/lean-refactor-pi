@@ -93,10 +93,6 @@ def measured_parent(texts: list[tuple[str, str]], text: str) -> tuple[str | None
     return best_id, best_score
 
 
-# Fixed by decision 8; must not be tuned.
-FILING_MIN_SIMILARITY = 0.50
-
-
 def _missing_fields(event: dict, keys: tuple[str, ...]) -> list[str]:
     data = event.get("data") if isinstance(event.get("data"), dict) else {}
     missing = list(data.get("missing") or [])

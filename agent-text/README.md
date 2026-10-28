@@ -20,7 +20,6 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | --- | ---: | --- | --- |
 | `messages/assembly.assembled` | 13 | Agent messages and notices | when the matching event occurs |
 | `messages/assembly.assembly_failed` | 8 | Agent messages and notices | when the matching event occurs |
-| `messages/code-mode.base_needed` | 30 | Agent messages and notices | when the matching event occurs |
 | `messages/code-mode.call_cap` | 10 | Agent messages and notices | when the matching event occurs |
 | `messages/code-mode.call_line` | 4 | Agent messages and notices | when the matching event occurs |
 | `messages/code-mode.call_line_id` | 5 | Agent messages and notices | when the matching event occurs |
@@ -139,7 +138,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `messages/trim.result_stub` | 9 | Agent messages and notices | when a repeat is shortened |
 | `packet/cards-team` | 33 | Initial theorem packet | once per run |
 | `packet/cards-worker` | 40 | Initial theorem packet | once per run |
-| `packet/code-mode.ideas` | 254 | Initial theorem packet | once per run |
+| `packet/code-mode.ideas` | 258 | Initial theorem packet | once per run |
 | `packet/code-mode.sol` | 19 | Initial theorem packet | once per run |
 | `packet/code-mode.sol_and_workers` | 18 | Initial theorem packet | once per run |
 | `packet/code-mode.worker` | 13 | Initial theorem packet | once per run |
@@ -244,10 +243,10 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/sections.titles.worker` | 1 | Initial theorem packet | once per run |
 | `packet/sections.titles.worker_goals` | 6 | Initial theorem packet | once per run |
 | `packet/task` | 10 | Initial theorem packet | once per run |
-| `packet/team` | 1013 | Initial theorem packet | once per run |
+| `packet/team` | 1032 | Initial theorem packet | once per run |
 | `packet/team-cost` | 10 | Initial theorem packet | once per run |
 | `packet/trim` | 116 | Initial theorem packet | once per run |
-| `packet/worker` | 251 | Initial theorem packet | once per run |
+| `packet/worker` | 270 | Initial theorem packet | once per run |
 | `replies/await_results.cursor` | 13 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.identity` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.job_ids` | 17 | Tool replies | when the matching tool result occurs |
@@ -460,10 +459,10 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/team.token_short_step` | 5 | Tool replies | when the matching tool result occurs |
 | `replies/team.trim_continue` | 12 | Tool replies | when the matching tool result occurs |
 | `replies/team.trim_line` | 9 | Tool replies | when the matching tool result occurs |
-| `replies/tools.base_defaulted` | 6 | Tool replies | when the matching tool result occurs |
 | `replies/tools.best_all_pin` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/tools.best_provisional` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/tools.by_author` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/tools.closest_saved` | 20 | Tool replies | when the matching tool result occurs |
 | `replies/tools.compile_best` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/tools.compile_delta` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/tools.compile_filed` | 4 | Tool replies | when the matching tool result occurs |
@@ -482,6 +481,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.error_main_goal_open` | 11 | Tool replies | when the matching tool result occurs |
 | `replies/tools.error_same` | 8 | Tool replies | when the matching tool result occurs |
 | `replies/tools.errors_incomplete` | 13 | Tool replies | when the matching tool result occurs |
+| `replies/tools.filing_combined` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/tools.filing_draft` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/tools.filing_fill` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/tools.filing_focus` | 4 | Tool replies | when the matching tool result occurs |
@@ -634,7 +634,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.try_open` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/tools.try_replaces` | 29 | Tool replies | when the matching tool result occurs |
 | `replies/tools.try_timeout` | 2 | Tool replies | when the matching tool result occurs |
-| `skill/SKILL` | 155 | Agent skill instructions | once per run |
+| `skill/SKILL` | 177 | Agent skill instructions | once per run |
 | `skill/lean-facts` | 137 | Agent skill instructions | once per run |
 | `tools/await_results.description` | 29 | Model tool definitions | every request |
 | `tools/await_results.params.cursor` | 9 | Model tool definitions | every request |
@@ -645,13 +645,13 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/card.params.asks` | 9 | Model tool definitions | every request |
 | `tools/card.params.focus` | 15 | Model tool definitions | every request |
 | `tools/compile.description` | 45 | Model tool definitions | every request |
-| `tools/compile.params.base` | 13 | Model tool definitions | every request |
+| `tools/compile.params.base` | 16 | Model tool definitions | every request |
 | `tools/compile.params.check` | 11 | Model tool definitions | every request |
 | `tools/compile.params.drafts` | 16 | Model tool definitions | every request |
 | `tools/compile.params.fill` | 7 | Model tool definitions | every request |
 | `tools/compile.params.fill_hole` | 6 | Model tool definitions | every request |
 | `tools/compile.params.fill_text` | 5 | Model tool definitions | every request |
-| `tools/compile.params.from` | 6 | Model tool definitions | every request |
+| `tools/compile.params.from` | 25 | Model tool definitions | every request |
 | `tools/compile.params.idea` | 9 | Model tool definitions | every request |
 | `tools/compile.params.merge` | 6 | Model tool definitions | every request |
 | `tools/compile.params.merge_base` | 8 | Model tool definitions | every request |

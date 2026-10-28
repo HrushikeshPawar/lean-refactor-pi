@@ -36,7 +36,6 @@ from arena.engine import (
     workspace,
 )
 from arena.graph import (
-    FILING_MIN_SIMILARITY,
     Graph,
     Node,
     archive,
@@ -44,7 +43,6 @@ from arena.graph import (
     effort_table,
     measured_parent,
     merge_steps,
-    similarity,
     splice_text,
     stall_fires,
     stall_target,
@@ -1337,35 +1335,6 @@ def _record_construction(
         receipts.append(receipt)
 
 
-def _job_filing(
-    job: dict, graph: Graph, history: list[dict], focus_id: str | None, run_best_id: str | None,
-    named_parent: str | None,
-) -> tuple[str, list[str]]:
-    """Where a worker job's bare draft is filed, by role and with no similarity gate: a merge job's draft is made
-    from all its input nodes; a trim job's from the run best; any other job's from its own newest closed node, else
-    its anchor. A parent the agent named wins. Only a run with no node at all leaves a root."""
-    from arena.orchestration import node_author_job
-
-    anchor = job.get("anchor") or {}
-    if named_parent:
-        parents = [named_parent]
-    elif job["scope"] == "merge":
-        return "merged_from", [resolve_node_ref(history, reference) for reference in anchor["nodes"]]
-    elif job["scope"] == "trim":
-        parents = [run_best_id or focus_id]
-    else:
-        newly_filed = _BATCH_NEWLY_FILED.get() or set()  # a batch keeps one parent across its drafts
-        own = [
-            node.proof_id
-            for node in graph.nodes
-            if node.status == "closed" and node_author_job(node) == job["job_id"] and node.proof_id not in newly_filed
-        ]
-        anchored = resolve_node_ref(history, anchor["node"]) if anchor.get("node") else focus_id
-        parents = [own[-1] if own else anchored]
-    parents = [parent for parent in parents if parent]
-    return ("filed_under_focus", parents) if parents else ("root", [])
-
-
 def _file_node(
     directory: Path,
     history: list[dict],
@@ -1383,13 +1352,6 @@ def _file_node(
     from arena.run_control import control_lock
 
     directory.mkdir(parents=True, exist_ok=True)
-    job = _worker_job(directory) if operation is None else None
-    run_best_id = None
-    if job is not None and job["scope"] == "trim":
-        from arena.orchestration import run_best
-
-        best = run_best(directory)
-        run_best_id = best.proof_id if best else None
     with control_lock(directory), (directory / "graph.lock").open("a") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         history = _published_events(directory)
@@ -1424,37 +1386,23 @@ def _file_node(
         ][-20:]
         prior_texts = [(ident, read(ident)) for ident in recent]
         measured_id, measured_score = measured_parent(prior_texts, proof)
-        focus_similarity = None
-        if operation is not None:
-            edge_type = operation["type"]
-            sources = list(operation.get("from", []))
-            exact = True
-            operation_data = (
-                {"hole": operation["hole"], "text": operation["text"],
-                 **({"experiment_id": operation["experiment_id"]} if operation.get("experiment_id") else {})}
-                if edge_type == "filled_from"
-                else dict(operation)
-            )
-        else:
-            in_batch, batch_focus = _BATCH_FOCUS.get()
-            focus_id = batch_focus if in_batch else graph.focus
-            focus_proof = read(focus_id) if focus_id else None
-            focus_similarity = similarity(focus_proof, proof) if focus_proof is not None else None
-            if job is not None:
-                edge_type, sources = _job_filing(job, graph, history, focus_id, run_best_id, named_parent)
-                exact = False
-            elif focus_id and focus_similarity is not None and focus_similarity >= FILING_MIN_SIMILARITY:
-                edge_type, sources, exact = "filed_under_focus", [focus_id], False
-            else:
-                edge_type, sources, exact = "root", [], False
-            operation_data = None
+        if operation is None:
+            raise ValueError("a new node needs the parents its draft was built from")  # log: internal error # not-model-facing
+        edge_type = operation["type"]
+        sources = list(operation.get("from", []))
+        exact = True
+        operation_data = (
+            {"hole": operation["hole"], "text": operation["text"],
+             **({"experiment_id": operation["experiment_id"]} if operation.get("experiment_id") else {})}
+            if edge_type == "filled_from"
+            else dict(operation)
+        )
         event = {
             "kind": "edge",
             "proof_id": proof_id,
             "type": edge_type,
             "from": sources,
             "exact": exact,
-            "similarity": focus_similarity,
             "named_parent": named_parent,
             "measured_parent": measured_id,
             "measured_similarity": measured_score,
@@ -2268,7 +2216,7 @@ def _compile_probe(name: str, row: dict, proof: str) -> dict:
         }
 
 
-def _compile_probes(name: str, directory: Path, drafts: list[str]) -> dict[str, dict]:
+def _compile_probes(name: str, directory: Path, drafts: list[str], operation: dict | None) -> dict[str, dict]:
     """Compile the batch's new, distinct drafts concurrently under one hold of the model Lean lane.
 
     Nothing is recorded here. `probe` records outcomes in draft order afterwards, so IDs and
@@ -2292,7 +2240,7 @@ def _compile_probes(name: str, directory: Path, drafts: list[str]) -> dict[str, 
             try:
                 _snapshot(directory, proof_id, proof)
                 check_mode = "probe" if _has_hole(row, proof) else "fast"
-                _submit_proof(directory, proof_id, proof, None, evaluation={
+                _submit_proof(directory, proof_id, proof, operation, evaluation={
                     "mode": check_mode, "key": _evaluation_key(proof_id, check_mode, row), "state": "queued",
                 })
             except SubmissionRefused:
@@ -2480,8 +2428,10 @@ def probe_batch(
     parent: str | None = None,
     note: str | None = None,
     named_parent: str | object | None = _NAMED_PARENT_UNSET,
+    operation: dict | None = None,
 ) -> dict:
-    """Probe one to four drafts in order, keeping their parent fixed across promotions."""
+    """Probe one to four drafts in order, keeping their parent fixed across promotions. `operation` names the
+    edge every draft is filed with."""
     if not isinstance(drafts, list) or not 1 <= len(drafts) <= MAX_DRAFTS:
         raise ValueError(text.render("messages/errors.draft_limit"))
     history = events(run_dir(run_id))
@@ -2498,14 +2448,16 @@ def probe_batch(
     if actor_focus is None and starting_focus is not None:
         set_actor_focus(run_id, starting_focus)
     outcomes = []
-    token = _PRECOMPILED.set(_compile_probes(name, run_dir(run_id), drafts) if len(drafts) > 1 else {})
+    token = _PRECOMPILED.set(_compile_probes(name, run_dir(run_id), drafts, operation) if len(drafts) > 1 else {})
     focus_token = _BATCH_FOCUS.set((True, starting_focus))
     newly_filed: set[str] = set()
     filed_token = _BATCH_NEWLY_FILED.set(newly_filed)
     try:
         for index, draft in enumerate(drafts, 1):
             try:
-                outcome = probe(name, run_id, draft, fixed_parent, note=note, named_parent=named_parent)
+                outcome = probe(
+                    name, run_id, draft, fixed_parent, note=note, named_parent=named_parent, operation=operation
+                )
             except (OSError, ValueError, RuntimeError) as error:
                 outcome = {"ok": False, "mode": "probe", "error": " ".join(str(error).split())[:400]}
             outcomes.append({"index": index, **outcome})

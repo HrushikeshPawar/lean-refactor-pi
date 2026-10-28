@@ -18,7 +18,7 @@ class RootDraftTests(CascadeCase):
 
     def test_root_drafts_with_a_label_are_one_structure_attempt_and_set_the_trunk(self):
         with patch.dict("os.environ", {"ARENA_TOOL_CALL_ID": "fake-1-0"}):
-            tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  ring", "by\n  trivial"], "idea": "A"})
+            tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  simp\n  ring", "by\n  trivial"], "idea": "A"})
         rows, board = self.board()
         self.assertEqual(len(rows), 2)
         self.assertTrue(all(r["kind"] == "structure" and r["sig"] is None and r["from"] == [] for r in rows))
@@ -33,7 +33,7 @@ class RootDraftTests(CascadeCase):
         self.assertEqual(board["trunk"], "I1")
 
     def test_unlabelled_root_drafts_open_the_unlabelled_idea_and_the_nudge_fires(self):
-        tools.compile_tool("T", "logic", {"drafts": ["by\n  trivial"]})
+        tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  trivial"]})
         _rows, board = self.board()
         self.assertTrue(board["unlabelled"])
 

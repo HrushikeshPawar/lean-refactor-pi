@@ -29,8 +29,8 @@ def row(n: int, **fields) -> dict:
 
 class CaptureTests(CascadeCase):
     def test_move_and_when_reach_the_ledger_and_a_legacy_note_is_the_move(self):
-        tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  ring"], "move": "m" * 200, "when": "w1"})
-        tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  bad"], "note": "old note", "when": "w2"})
+        tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  simp\n  ring"], "move": "m" * 200, "when": "w1"})
+        tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  simp\n  bad"], "note": "old note", "when": "w2"})
         events = campaign.events(self.directory)
         candidate = next(e for e in events if e.get("kind") == "candidate" and e.get("when") == "w1")
         probe = next(e for e in events if e.get("kind") == "probe" and e.get("when") == "w2")
@@ -48,10 +48,10 @@ class CaptureTests(CascadeCase):
 
 class RowTests(CascadeCase):
     def test_rows_carry_the_change_its_effect_outcome_and_notes(self):
-        tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  ring\n  exact foo"], "move": "base"})
+        tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  simp\n  ring\n  exact foo"], "move": "base"})
         tools.compile_tool("T", "logic", {"drafts": ["by\n  simp only\n  ring\n  exact foo"], "move": "use simp only",
-                                          "when": "a sum goal", "from": "n2"})
-        tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  bad\n  exact foo"], "move": "break ring", "from": "n2"})
+                                          "when": "a sum goal", "from": ["n2"]})
+        tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  bad\n  exact foo"], "move": "break ring", "from": ["n2"]})
         rows, _ = ideas.snapshot(campaign.events(self.directory), campaign._proof_reader(self.directory),
                                  committed_operation_ids(self.directory))
         _root, first, second = rows

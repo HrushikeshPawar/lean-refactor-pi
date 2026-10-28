@@ -152,7 +152,10 @@ class ProfileLaneTests(unittest.TestCase):
 
 class CampaignPriceTests(FakeRunCase):
     def test_compiled_reply_carries_a_price_row_from_the_filing_parent(self):
-        result = self.evaluate("theorem t := by\n  exact True.intro")
+        reference = campaign._proof_ids(campaign.events(self.directory))[0]
+        result = self.evaluate(
+            "theorem t := by\n  exact True.intro", operation={"type": "edited_from", "from": [reference]}
+        )
         self.assertTrue(result["ok"])
         self.assertIn("price_row", result)
         self.assertIn("n2 from n1", result["price_row"])
@@ -194,8 +197,14 @@ class CampaignPriceTests(FakeRunCase):
             }
 
         with patch.object(campaign, "evaluate", side_effect=evaluate):
-            self.evaluate("theorem t := by\n  two", parents=["#1"])
-            third = self.evaluate("theorem t := by\n  two\n  three", parents=["#1"])
+            ids = campaign._proof_ids(campaign.events(self.directory))
+            self.evaluate(
+                "theorem t := by\n  two", parents=["#1"], operation={"type": "edited_from", "from": [ids[0]]}
+            )
+            third = self.evaluate(
+                "theorem t := by\n  two\n  three", parents=["#1"],
+                operation={"type": "edited_from", "from": [campaign._proof_ids(campaign.events(self.directory))[1]]},
+            )
             full = self.evaluate("theorem t := by\n  two\n  three", mode="full", parents=["#1"])
 
         self.assertEqual(third["candidate"], "#3")

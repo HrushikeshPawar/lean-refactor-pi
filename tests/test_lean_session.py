@@ -781,7 +781,7 @@ class RunnerSessionTests(unittest.TestCase):
         statement = problem(CORE)["statement"]
         call = {
             "tool_calls": [
-                {"name": "compile", "arguments": {"drafts": [statement + " := by\n  intros Hup Hinit\n  sorry"]}}
+                {"name": "compile", "arguments": {"from": ["new"], "drafts": [statement + " := by\n  intros Hup Hinit\n  sorry"]}}
             ],
             "usage": {"input": 300, "output": 40, "cacheRead": 4000, "cacheWrite": 100},
         }

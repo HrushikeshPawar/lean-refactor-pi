@@ -819,7 +819,6 @@ export default async function arenaExtension(pi: ExtensionAPI) {
         const lateTemplate = await renderText("messages/code-mode.stop_late", { count: countMark });
         const neverTemplate = await renderText("messages/code-mode.stop_never", { calls: toolsMark });
         const runningTemplate = await renderText("messages/code-mode.stop_running", { calls: toolsMark });
-        const baseNeeded = await renderText("messages/code-mode.base_needed");
         const texts = {
           callLine: (index: number, tool: string, ok: boolean, id?: string) => (id ? lineIdTemplate : lineTemplate)
             .replace(indexMark, () => String(index)).replace(nameMark, () => tool)
@@ -838,9 +837,6 @@ export default async function arenaExtension(pi: ExtensionAPI) {
           seconds: sharedNumbers.code_mode_seconds,
           outputChars: sharedNumbers.code_mode_output_chars, graceSeconds: sharedNumbers.code_mode_stop_grace_seconds,
         };
-        // A snippet edits the source it read: drafts compiled without a base are filed under the node it read, when
-        // it read exactly one; with several, the compile must say which.
-        const readNodes = new Set<string>();
         // Inner replies mark their context delivered in Python. The snippet sees only the tool body; those lines
         // are appended once, after the snippet, so the output cap cannot cut them and turn_end does not send them again.
         const delivered: ToolContext[] = [];
@@ -848,16 +844,6 @@ export default async function arenaExtension(pi: ExtensionAPI) {
           const id = `${store.toolCallId}-c${index}`;
           const schema = innerParams[tool];
           const input = normalizeToolArguments(args ?? {}, schema) as Record<string, unknown>;
-          if (tool === "read" && typeof input.node === "string") readNodes.add(input.node);
-          let baseSource = "given";
-          if (tool === "compile" && readNodes.size && input.drafts !== undefined && input.base === undefined && input.node === undefined) {
-            if (readNodes.size > 1) {
-              appendTrace({ kind: "code_mode_call", parent: store.toolCallId, id, tool, arguments: input, ok: false, text: baseNeeded, base_source: baseSource });
-              return { ok: false, text: baseNeeded, details: null };
-            }
-            input.base = [...readNodes][0];
-            baseSource = "autofill";
-          }
           const reply = await toolContext.run({ ...store, toolCallId: id },
             () => invokeTool(tool, input, Object.keys(schema.properties)));
           if (tool === "compile") kickAutocheck();
@@ -869,7 +855,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
             delivered.push(details.context as ToolContext);
             delete details.context;
           }
-          appendTrace({ kind: "code_mode_call", parent: store.toolCallId, id, tool, arguments: input, ok, text, base_source: baseSource });
+          appendTrace({ kind: "code_mode_call", parent: store.toolCallId, id, tool, arguments: input, ok, text });
           return { ok, text, details };
         };
         const result = await runSnippet(String(params.code ?? ""), call, limits, texts, signal);

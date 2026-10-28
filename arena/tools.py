@@ -196,6 +196,8 @@ def _filing_line(node, projection, result: dict) -> str:
         return _render("filing_draft", parent=node_id(sources[0]))
     if edge.get("type") == "merged_from" and sources:
         ids = [node_id(source) for source in sources]
+        if not (edge.get("operation") or {}).get("take"):
+            return _render("filing_combined", parents=", ".join(ids))
         return _render("filing_merge", base=ids[0], take=", ".join(ids[1:]) or "n?")
     if edge.get("type") == "filed_under_focus" and sources:
         return _render("filing_focus", focus=node_id(sources[0]))
@@ -819,6 +821,55 @@ def _idea_label(request: object) -> str:
     return " ".join(idea.split()) if isinstance(idea, str) else ""
 
 
+def _named_parents(run_id: str, request: dict) -> list[str] | dict:
+    """The compile call's `from`: node ids, or ["new"], each resolved to a saved node; a rejected-call reply when it
+    is missing where drafts need it, malformed or unknown."""
+    given = request.get("from")
+    if given is None:
+        if "drafts" in request and not request.get("base"):
+            return _invalid("from_needed", "missing", ['from: ["n7"] or ["new"]'], TOOL_FORMS["compile"])
+        return []
+    if not isinstance(given, list) or not given or not all(isinstance(item, str) and item.strip() for item in given):
+        return _invalid("bad_from", given, ['["n7"]', '["n7","n12"]', '["new"]'], TOOL_FORMS["compile"])
+    if "new" in given:
+        if len(given) > 1:
+            return _invalid("bad_from", given, ['["new"] alone'], TOOL_FORMS["compile"])
+        return ["new"]
+    history = _nodes(run_id)[0]
+    resolved = []
+    for reference in given:
+        try:
+            resolved.append(campaign.resolve_node_ref(history, reference.strip()))
+        except ValueError:
+            return _invalid("unknown_parent", reference, ["a saved node id"], TOOL_FORMS["compile"])
+    return resolved
+
+
+def _draft_filing(run_id: str, parents: list[str]) -> dict:
+    """The edge every draft of one call is filed with. One parent: `edited_from`, the type a draft with a base
+    already gets (a node built from that node). Several: `merged_from`. ["new"]: a root."""
+    if parents == ["new"]:
+        return {"type": "root", "from": []}
+    unique = list(dict.fromkeys(parents))
+    return {"type": "edited_from" if len(unique) == 1 else "merged_from", "from": unique}
+
+
+def _closest_lines(items: list[dict], projection) -> None:
+    """When a filed draft is closer to a saved node other than the ones it was filed from, say which."""
+    by_proof = {node.proof_id: node for node in projection.nodes}
+    for item in items:
+        node = next((candidate for candidate in projection.nodes if candidate.id == item.get("node")), None)
+        edge = (node.edge or {}) if node else {}
+        closest = by_proof.get(edge.get("measured_parent"))
+        if closest is None or closest is node or closest.proof_id in (edge.get("from") or []):
+            continue
+        filed = [by_proof[source].id for source in edge.get("from") or [] if source in by_proof]
+        item["lines"] = [
+            *(item.get("lines") or []),
+            _render("closest_saved", closest=closest.id, parents=", ".join(filed) or "new"),
+        ]
+
+
 @_ledgered("compile")
 def compile_tool(theorem: str, run_id: str, request: dict) -> dict:
     token = campaign._IDEA_WHEN.set(_idea_field(request.get("when")) if isinstance(request, dict) else "")
@@ -893,11 +944,14 @@ def _compile_tool(theorem: str, run_id: str, request: dict) -> dict:
                 TOOL_FORMS["compile"],
             )
 
+    parents = _named_parents(run_id, request)
+    if isinstance(parents, dict):
+        return parents
+    named = parents[0] if parents and parents[0] != "new" else None
     outcomes: list[tuple[str, dict, str]] = []
     evidence_by_ref = {}
-    defaulted_base = False
     if op is None and not request.get("base"):
-        defaulted_base = bool(Identity.from_env().job)
+        filing = _draft_filing(run_id, parents)
         raw_drafts = request["drafts"]
         good_drafts = []
         normalized_drafts = []
@@ -921,7 +975,8 @@ def _compile_tool(theorem: str, run_id: str, request: dict) -> dict:
                     run_id,
                     good_drafts,
                     note=_idea_field(request.get("move") or request.get("note")) or None,
-                    named_parent=request.get("from"),
+                    named_parent=named,
+                    operation=filing,
                 )
             finally:
                 campaign._OPERATION_RECEIPTS.reset(token)
@@ -1003,7 +1058,7 @@ def _compile_tool(theorem: str, run_id: str, request: dict) -> dict:
                     run_id,
                     operation,
                     note=_idea_field(request.get("move") or request.get("note")) or None,
-                    named_parent=request.get("from"),
+                    named_parent=named,
                 )
                 evidence_by_ref[ref] = result
                 node = _node(run_id, result["node"])
@@ -1055,15 +1110,8 @@ def _compile_tool(theorem: str, run_id: str, request: dict) -> dict:
     focus = next((node.id for node in projection.nodes if node.proof_id == projection.focus), None)
     lineage = _lineage(projection, handles or ([focus] if focus else []))
     result = reply.reply(facts=facts, items=items, handles=handles)
-    first = next((item for item in items if item.get("lines")), None)
-    if defaulted_base and first is not None:
-        filed = next((node for node in projection.nodes if node.id == first.get("node")), None)
-        parents = [
-            item.id for source in (filed.edge or {}).get("from", []) for item in projection.nodes
-            if item.proof_id == source
-        ] if filed else []
-        if parents:
-            first["lines"] = [_render("base_defaulted", base=", ".join(parents)), *first["lines"]]
+    if op is None:
+        _closest_lines(items, projection)
     return reply.attach_context(run_id, result, include_map=True, holes=_open_holes(projection, lineage))
 
 

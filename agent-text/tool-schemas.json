@@ -128,7 +128,10 @@
           "description": "node"
         },
         "from": {
-          "type": "string",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
           "description": "from"
         },
         "move": {

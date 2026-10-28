@@ -45,7 +45,7 @@ class CompileToolTests(CascadeCase):
         no_operation = tools.compile_tool("T", "logic", {"note": "audit"})
         self.assertEqual(no_operation["error"]["code"], "bad_operation")
         two_operations = tools.compile_tool(
-            "T", "logic", {"drafts": ["by trivial"], "fill": {"hole": "n999.h1", "text": "trivial"}}
+            "T", "logic", {"from": ["new"], "drafts": ["by trivial"], "fill": {"hole": "n999.h1", "text": "trivial"}}
         )
         self.assertEqual(two_operations["error"]["code"], "bad_operation")
         for request in (
@@ -62,7 +62,7 @@ class CompileToolTests(CascadeCase):
         result = tools.compile_tool(
             "T",
             "logic",
-            {"drafts": ["by\n  bad\n  bad\n  bad", "by\n  trivial"]},
+            {"from": ["new"], "drafts": ["by\n  bad\n  bad\n  bad", "by\n  trivial"]},
         )
         self.assertTrue(result["ok"])
         self.assertEqual(len(result["items"]), 2)
@@ -79,7 +79,7 @@ class CompileToolTests(CascadeCase):
         self.assertEqual(sum(event.get("kind") == "edge" for event in campaign.events(self.directory)), 3)
 
     def test_repeated_identical_fill_says_so_and_marks_the_item(self):
-        sketch = tools.compile_tool("T", "logic", {"drafts": ["by\n  sorry"]})["items"][0]["node"]
+        sketch = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  sorry"]})["items"][0]["node"]
         request = {"fill": {"hole": f"{sketch}.h1", "text": "bad\n  bad"}}
         first, second, third = (tools.compile_tool("T", "logic", request) for _ in range(3))
         self.assertFalse(first["items"][0]["repeat"])
@@ -103,7 +103,7 @@ class CompileToolTests(CascadeCase):
         self.assertEqual(len(campaign.events(self.directory)), before)
 
     def test_duplicate_text_is_filed_once(self):
-        result = tools.compile_tool("T", "logic", {"drafts": ["by\n  trivial", "by\n  trivial"]})
+        result = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  trivial", "by\n  trivial"]})
         self.assertEqual(len(result["items"]), 2)
         self.assertTrue(any("same text" in line.lower() for line in result["items"][1]["lines"]))
         self.assertEqual([item["ref"] for item in result["items"]], ["d1", "d2"])
@@ -123,8 +123,8 @@ class CompileToolTests(CascadeCase):
         self.assertIn("primary passed; full pending; cold not_checked", "\n".join(first["lines"]))
         for item in (first, repeated):
             self.assertNotIn(item["attempt_id"], "\n".join(item["lines"]))
-        base = tools.compile_tool("T", "logic", {"drafts": ["by\n  sorry"]})["items"][0]["node"]
-        replacement = tools.compile_tool("T", "logic", {"base": base, "drafts": ["by\n  trivial"], "from": "n1"})["items"][0]
+        base = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  sorry"]})["items"][0]["node"]
+        replacement = tools.compile_tool("T", "logic", {"base": base, "drafts": ["by\n  trivial"], "from": ["n1"]})["items"][0]
         self.assertEqual(replacement["node"], first["node"])
         self.assertEqual([(source["role"], source["node"]) for source in replacement["inputs"]],
                          [("base", base), ("named_parent", "n1")])
@@ -137,21 +137,22 @@ class CompileToolTests(CascadeCase):
         self.assertTrue(failed["attempt_id"])
         self.assertIsNone(failed["best"])
         self.assertNotIn("heartbeats", failed["comparisons"][0]["deltas"])
-        independent = tools.compile_tool("T", "logic", {"drafts": ["by\n  trivial"], "from": base})["items"][0]
-        self.assertEqual(independent["inputs"], [{"role": "named_parent", "proof_id": tools._node("logic", base).proof_id,
-                                                 "node": base}])
+        independent = tools.compile_tool("T", "logic", {"drafts": ["by\n  trivial"], "from": [base]})["items"][0]
+        proof_id = tools._node("logic", base).proof_id
+        self.assertEqual(independent["inputs"], [{"role": "base", "proof_id": proof_id, "node": base},
+                                                 {"role": "named_parent", "proof_id": proof_id, "node": base}])
         self.assertNotEqual(independent["attempt_id"], replacement["attempt_id"])
         self.assertNotEqual(independent["derivation_id"], replacement["derivation_id"])
         self.assertEqual(tools._node("logic", first["node"]).edge["type"], "root")
-        campaign.record_evaluation("T", "logic", tools._node("logic", first["node"]).proof_text, "full")
-        certified = tools.compile_tool("T", "logic", {"drafts": ["by\n  trivial"]})["items"][0]
+        campaign.record_evaluation("T", "logic", tools._node("logic", first["node"]).proof_text, "full", operation={"type": "root", "from": []})
+        certified = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  trivial"]})["items"][0]
         self.assertEqual(certified["verification"]["full"], "passed")
         self.assertEqual(certified["best"], "all-pin verified best")
-        worse = tools.compile_tool("T", "logic", {"drafts": ["by\n  trivial\n  trivial"]})["items"][0]
+        worse = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  trivial\n  trivial"]})["items"][0]
         self.assertIsNone(worse["best"])
 
     def test_more_errors_than_pass_limit_are_reported_as_incomplete(self):
-        result = tools.compile_tool("T", "logic", {"drafts": ["by\n" + "\n".join(["  bad"] * 5)]})
+        result = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n" + "\n".join(["  bad"] * 5)]})
         self.assertEqual(len(result["items"][0]["errors"]), 4)
         node = result["items"][0]["node"]
         # A note about a node this call filed sits in that node's result, not under Updates.
@@ -162,7 +163,7 @@ class CompileToolTests(CascadeCase):
         self.assertEqual(result["facts"], [])
 
     def test_splice_fill_and_merge_record_exact_graph_edges(self):
-        base = tools.compile_tool("T", "logic", {"drafts": ["by\n  trivial"]})["items"][0]["node"]
+        base = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  trivial"]})["items"][0]["node"]
         splice = tools.compile_tool("T", "logic", {"splice": {"base": base, "steps": "s1", "text": "bad"}})
         splice_id = tools._node("logic", splice["items"][0]["node"]).proof_id
         splice_edge = next(
@@ -171,7 +172,7 @@ class CompileToolTests(CascadeCase):
             if event.get("kind") == "edge" and event.get("proof_id") == splice_id
         )
         self.assertEqual((splice_edge["type"], splice_edge["operation"]["steps"]), ("edited_from", "s1"))
-        sketch = tools.compile_tool("T", "logic", {"drafts": ["by\n  sorry"]})["items"][0]["node"]
+        sketch = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  sorry"]})["items"][0]["node"]
         filled = tools.compile_tool("T", "logic", {"fill": {"hole": f"{sketch}.h1", "text": "bad\n  bad"}})
         fill_id = tools._node("logic", filled["items"][0]["node"]).proof_id
         fill_edge = next(
@@ -182,7 +183,7 @@ class CompileToolTests(CascadeCase):
         self.assertEqual(fill_edge["type"], "filled_from")
         nodes = tools._nodes("logic")[1].nodes
         donor = next(node for node in nodes if node.id == base)
-        merge_base = tools.compile_tool("T", "logic", {"drafts": ["by\n  bad\n  bad"]})["items"][0]["node"]
+        merge_base = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  bad\n  bad"]})["items"][0]["node"]
         merged = tools.compile_tool(
             "T", "logic", {"merge": {"base": merge_base, "take": [{"from": base, "step": "s1"}]}}
         )
@@ -229,7 +230,7 @@ class CompileToolTests(CascadeCase):
         self.assertEqual(conflict["status"], "operation_conflict")
         self.assertEqual(calls, ["mutate"])
 
-        filed = tools.compile_tool("T", "logic", {"drafts": ["by\n  trivial"], "from": "n1"})
+        filed = tools.compile_tool("T", "logic", {"drafts": ["by\n  trivial"], "from": ["n1"]})
         node_id = filed["items"][0]["node"]
         proof_id = tools._node("logic", node_id).proof_id
         ledger_path = directory / "ledger.jsonl"
@@ -246,10 +247,10 @@ class CompileToolTests(CascadeCase):
             for event in campaign.events(directory)
             if event.get("kind") == "edge" and event.get("proof_id") == proof_id
         )
-        self.assertNotEqual(edge["type"], "edited_from")
+        self.assertEqual((edge["type"], edge["from"]), ("edited_from", [tools._node("logic", "n1").proof_id]))
         self.assertTrue(edge["named_parent"])
 
-        base = tools.compile_tool("T", "logic", {"drafts": ["by\n  sorry"]})["items"][0]["node"]
+        base = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  sorry"]})["items"][0]["node"]
         second = tools.compile_tool("T", "logic", {"base": base, "drafts": ["by\n  trivial"]})
         self.assertEqual(second["items"][0]["node"], node_id)
         self.assertGreaterEqual(len(second["items"][0]["derivations"]), 2)
@@ -270,7 +271,6 @@ class CompileToolTests(CascadeCase):
         self.assertGreaterEqual(len(canonical[0].attempts), 2)
         relations = {item["relation"] for item in canonical[0].derivations}
         self.assertIn("exact", relations)
-        self.assertTrue(relations - {"exact"})
 
         def interrupted(ctx):
             for kind in ("attempt", "derivation"):
@@ -331,21 +331,21 @@ class CompileToolTests(CascadeCase):
             len(next(node for node in reloaded_graph.nodes if node.proof_id == proof_id).derivations), 2
         )
 
-    def test_worker_drafts_default_to_job_anchor_and_name_other_authors(self):
+    def test_worker_drafts_are_filed_from_the_node_they_name_and_name_other_authors(self):
         import os
 
         run_id = "logic"
-        first = tools.compile_tool("T", run_id, {"drafts": ["by\n  trivial"]})
+        first = tools.compile_tool("T", run_id, {"from": ["new"], "drafts": ["by\n  trivial"]})
         anchor = first["items"][0]["node"]
         anchor_proof = tools._node(run_id, anchor).proof_id
-        tools.compile_tool("T", run_id, {"drafts": ["by\n  sorry"]})  # the orchestrator's focus moves on
+        tools.compile_tool("T", run_id, {"from": ["new"], "drafts": ["by\n  sorry"]})  # the orchestrator's focus moves on
         env = {"ARENA_ACTOR_ID": "worker", "ARENA_JOB_ID": "job-x"}
         view = {"jobs": [{"job_id": "job-x", "scope": "island", "anchor": {"node": anchor}}]}
         with patch.dict(os.environ, env), patch("arena.orchestration.jobs", return_value=view):
-            made = tools.compile_tool("T", run_id, {"drafts": ["by\n  simp"]})
-            same = tools.compile_tool("T", run_id, {"drafts": ["by\n  trivial"]})
-        self.assertIn(anchor, made["items"][0]["lines"][1])
-        self.assertIn("No base given", made["items"][0]["lines"][1])
+            made = tools.compile_tool("T", run_id, {"from": [anchor], "drafts": ["by\n  simp"]})
+            same = tools.compile_tool("T", run_id, {"from": [anchor], "drafts": ["by\n  trivial"]})
+        self.assertIn(f"made from {anchor}", "\n".join(made["items"][0]["lines"]))
+        self.assertNotIn("No base given", "\n".join(made["items"][0]["lines"]))
         edge = next(e for e in campaign.events(self.directory) if e.get("kind") == "edge"
                     and e.get("proof_id") == tools._node(run_id, made["items"][0]["node"]).proof_id)
         self.assertIn(anchor_proof, edge.get("from") or [])
@@ -357,11 +357,11 @@ class CompileToolTests(CascadeCase):
         from arena import reply
 
         run_id = "logic"
-        parent = tools.compile_tool("T", run_id, {"drafts": ["by\n  trivial"]})
+        parent = tools.compile_tool("T", run_id, {"from": ["new"], "drafts": ["by\n  trivial"]})
         parent_id = parent["items"][0]["node"]
         parent_proof = tools._node(run_id, parent_id).proof_id
         self.assertEqual(reply.actor_focus_proof(run_id), parent_proof)
-        other = tools.compile_tool("T", run_id, {"drafts": ["by\n  sorry"]})
+        other = tools.compile_tool("T", run_id, {"from": ["new"], "drafts": ["by\n  sorry"]})
         other_id = other["items"][0]["node"]
         other_proof = tools._node(run_id, other_id).proof_id
         self.assertEqual(parent["items"][0]["eligibility"], "eligible")
@@ -387,10 +387,10 @@ class CompileToolTests(CascadeCase):
         self.assertIn(parent_proof, edge.get("from") or [])
         self.assertNotIn(other_proof, edge.get("from") or [])
 
-        plain = tools.compile_tool("T", run_id, {"drafts": ["by\n  native_decide"]})
+        plain = tools.compile_tool("T", run_id, {"from": ["new"], "drafts": ["by\n  native_decide"]})
         self.assertTrue(plain["ok"])
-        shared = tools.compile_tool("T", run_id, {"drafts": ["by\n  decide"], "note": "hyp:shared"})
-        again_note = tools.compile_tool("T", run_id, {"drafts": ["by\n  omega"], "note": "hyp:shared"})
+        shared = tools.compile_tool("T", run_id, {"from": ["new"], "drafts": ["by\n  decide"], "note": "hyp:shared"})
+        again_note = tools.compile_tool("T", run_id, {"from": ["new"], "drafts": ["by\n  omega"], "note": "hyp:shared"})
         self.assertTrue(shared["ok"] and again_note["ok"])
         refs = [
             event.get("hypothesis_ref")
@@ -467,11 +467,11 @@ class CompileToolTests(CascadeCase):
         self.assertEqual(campaign.proof_eligibility(campaign.events(self.directory), child_id), "eligible")
 
         harness_proof = campaign.normalize_draft("T", "by\n  exact True.intro")
-        evaluated = campaign.record_evaluation("T", run_id, harness_proof, "fast", origin="assembly")
+        evaluated = campaign.record_evaluation("T", run_id, harness_proof, "fast", origin="assembly", operation={"type": "root", "from": []})
         harness_id = evaluated["proof_id"]
         self.assertEqual(campaign.proof_eligibility(campaign.events(self.directory), harness_id), "ineligible")
         with patch.dict(os.environ, {"ARENA_ACTOR_ID": "worker"}):
-            adopted = tools.compile_tool("T", run_id, {"drafts": [harness_proof]})
+            adopted = tools.compile_tool("T", run_id, {"from": ["new"], "drafts": [harness_proof]})
         self.assertEqual(adopted["items"][0]["eligibility"], "eligible")
         self.assertEqual(campaign.proof_eligibility(campaign.events(self.directory), harness_id), "eligible")
 
@@ -490,11 +490,11 @@ class SessionPathProtocolTests(CascadeCase):
         return json.loads(output.getvalue().strip().splitlines()[-1])
 
     def test_every_form_after_a_model_node_files_a_node(self):
-        base = self.call({"drafts": ["by\n  trivial"]})["items"][0]["node"]
-        sketch = self.call({"drafts": ["by\n  sorry"]})["items"][0]["node"]
+        base = self.call({"from": ["new"], "drafts": ["by\n  trivial"]})["items"][0]["node"]
+        sketch = self.call({"from": ["new"], "drafts": ["by\n  sorry"]})["items"][0]["node"]
         requests = {
             "drafts on base": {"base": base, "drafts": ["by\n  bad"]},
-            "drafts": {"drafts": ["by\n  bad\n  trivial"]},
+            "drafts": {"from": ["new"], "drafts": ["by\n  bad\n  trivial"]},
             "splice": {"splice": {"base": base, "steps": "s1", "text": "bad"}},
             "fill": {"fill": {"hole": f"{sketch}.h1", "text": "bad\n  bad"}},
             "merge": {"merge": {"base": sketch, "take": [{"from": base, "step": "s1"}]}},
@@ -510,7 +510,7 @@ class SessionPathProtocolTests(CascadeCase):
 
     def test_internal_error_traceback_goes_to_the_run_directory_only(self):
         with patch.object(tools, "compile_tool", side_effect=AttributeError("boom")):
-            result = self.call({"drafts": ["by\n  trivial"]})
+            result = self.call({"from": ["new"], "drafts": ["by\n  trivial"]})
         self.assertEqual(result["error"]["code"], "internal_error")
         self.assertNotIn("Traceback", json.dumps(result))
         log = (campaign.run_dir("logic") / "tool-errors.log").read_text()
@@ -520,7 +520,7 @@ class SessionPathProtocolTests(CascadeCase):
 
 class MissingGoalTests(NoGoalCase):
     def test_error_without_goal_is_still_a_valid_item(self):
-        result = tools.compile_tool("T", "logic", {"drafts": ["by\n  bad"]})
+        result = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  bad"]})
         self.assertTrue(result["items"][0]["ok"])
         self.assertIsNone(result["items"][0]["errors"][0]["goal"])
 
@@ -556,7 +556,7 @@ class BranchErrorTests(CascadeCase):
         self.assertIsNone(tools.message_goal("unknown identifier 'x'"))
 
     def test_compile_item_shows_branch_count_and_first_branch_goal(self):
-        tools.compile_tool("T", "logic", {"drafts": ["by\n  trivial"]})
+        tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  trivial"]})
         node = tools._nodes("logic")[1].nodes[-1]
         errors = self.recorded_errors(3)
         for item in errors:
@@ -580,11 +580,11 @@ class CompileWaitTests(FakeRunCase):
             patch.object(campaign.lean_health, "tripped", return_value=False),
         ):
             with patch.object(campaign, "autocheck", return_value={"checked": []}):
-                tools.compile_tool("T", "logic", {"drafts": ["by\n  bad\n  exact True.intro"]})
+                tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  bad\n  exact True.intro"]})
             history = campaign.events(self.directory)
             self.assertTrue(campaign._salvage_jobs(history, self.directory, tools._nodes("logic")[1]))
             before = len(history)
-            result = tools.compile_tool("T", "logic", {"drafts": ["by\n  trivial"]})
+            result = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  trivial"]})
         self.assertEqual(result["items"][0]["status"], "closed")
         after = campaign.events(self.directory)[before:]
         self.assertFalse(any(item.get("kind") == "salvage" for item in after))

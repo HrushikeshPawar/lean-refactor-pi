@@ -17,30 +17,30 @@ def _rows(directory, kind, **match):
 
 class CompileIdeaTests(CascadeCase):
     def test_idea_reaches_candidate_and_probe_rows_unknown_ids_are_accepted(self):
-        tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  ring"], "idea": "I9"})
-        tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  bad"], "idea": "  two\nlines  "})
+        tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  simp\n  ring"], "idea": "I9"})
+        tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  simp\n  bad"], "idea": "  two\nlines  "})
         self.assertEqual(len(_rows(self.directory, "candidate", idea="I9")), 1)
         self.assertEqual(len(_rows(self.directory, "probe", idea="two lines")), 1)
 
     def test_idea_is_kept_whole_and_a_splice_carries_it(self):
-        tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  ring\n  exact foo"]})
+        tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  simp\n  ring\n  exact foo"]})
         done = tools.compile_tool("T", "logic", {"steps": "s1", "text": "simp only", "idea": "x" * 200})
         self.assertTrue(done["ok"])
         self.assertEqual(len(_rows(self.directory, "candidate", idea="x" * 200)), 1)
 
     def test_omitted_idea_leaves_no_field_and_is_not_rejected(self):
-        result = tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  ring"]})
+        result = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  simp\n  ring"]})
         self.assertTrue(result["ok"])
         self.assertTrue(all("idea" not in e for e in campaign.events(self.directory)))
 
     def test_drafts_are_plain_strings_so_the_idea_is_call_level_only(self):
-        result = tools.compile_tool("T", "logic", {"drafts": [{"text": "by simp", "idea": "I1"}]})
+        result = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": [{"text": "by simp", "idea": "I1"}]})
         self.assertEqual(result["items"][0]["error"]["code"], "invalid_draft")
 
 
 class ScratchIdeaTests(CascadeCase):
     def test_scratch_rows_and_promotion_carry_the_idea(self):
-        parent = tools.compile_tool("T", "logic", {"drafts": ["by\n  sorry"]})["items"][0]["node"]
+        parent = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  sorry"]})["items"][0]["node"]
         tools.scratch_tool("T", "logic", {"code": "#check Nat", "idea": "I4"})
         scratch = [e for e in campaign.events(self.directory) if e.get("kind") == "scratch"]
         self.assertTrue(scratch and all(e.get("idea") == "I4" for e in scratch if e["phase"] in ("accepted", "outcome")))

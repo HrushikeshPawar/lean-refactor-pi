@@ -167,13 +167,13 @@ class SalvageCampaignTests(FakeRunCase):
             patch.object(campaign.lean_health, "tripped", return_value=False),
             patch.object(campaign, "problem", return_value={"name": "T", "statement": "theorem t : True"}),
         ):
-            campaign.probe("T", "logic", "bad\nexact True.intro")
+            campaign.probe("T", "logic", "bad\nexact True.intro", operation={"type": "root", "from": []})
             salvage_calls = []
 
             def compile_salvage(_name, proof):
                 salvage_calls.append(proof)
                 if len(salvage_calls) == 1:
-                    campaign.probe("T", "logic", "exact True.intro")
+                    campaign.probe("T", "logic", "exact True.intro", operation={"type": "root", "from": []})
                     return diagnostics(2)
                 return {"clean": True, "error_lines": [], "unlocated": False, "result": {"compat": {"v1": {"passed": True}}}}
 
@@ -196,7 +196,7 @@ class SalvageCampaignTests(FakeRunCase):
         with (
             patch.object(campaign, "problem", return_value={"name": "T", "statement": "theorem t : True"}),
         ):
-            campaign.probe("T", "logic", "bad\nexact True.intro")
+            campaign.probe("T", "logic", "bad\nexact True.intro", operation={"type": "root", "from": []})
             node = campaign._salvage_jobs(campaign.events(self.directory), self.directory)[0]
             with (
                 patch.object(campaign, "_salvage_compile", return_value=diagnostics(2)) as compile_salvage,
@@ -228,7 +228,7 @@ class SalvageCampaignTests(FakeRunCase):
             patch.object(campaign, "problem", return_value={"name": "T", "statement": "theorem t : True"}),
             patch.object(campaign, "_step_goal_jobs", return_value=[]),
         ):
-            campaign.probe("T", "logic", "bad\nexact True.intro")
+            campaign.probe("T", "logic", "bad\nexact True.intro", operation={"type": "root", "from": []})
             proof_id = hashlib.sha256(
                 ("T\0" + "theorem t : True := by\n  bad\n  exact True.intro").encode()
             ).hexdigest()
@@ -256,7 +256,7 @@ class SalvageCampaignTests(FakeRunCase):
             patch.object(campaign.lean_health, "tripped", return_value=False),
             patch.object(campaign, "problem", return_value={"name": "T", "statement": "theorem t : True"}),
         ):
-            campaign.probe("T", "logic", "bad\nexact True.intro")
+            campaign.probe("T", "logic", "bad\nexact True.intro", operation={"type": "root", "from": []})
             self.evaluate("theorem t : True := by\n  a")
             outcome = campaign.autocheck("T", "logic", closing=closing, kinds=kinds)
         kinds = [
@@ -327,7 +327,7 @@ class SalvageCampaignTests(FakeRunCase):
             patch.object(campaign, "_autocheck_jobs", return_value=[]),
             patch.object(campaign, "_step_goal_jobs", return_value=[]),
         ):
-            campaign.probe("T", "logic", "bad\nexact True.intro")
+            campaign.probe("T", "logic", "bad\nexact True.intro", operation={"type": "root", "from": []})
             with (
                 patch.object(campaign, "_salvage_compile", side_effect=RuntimeError("interrupted")),
                 self.assertRaises(RuntimeError),

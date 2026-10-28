@@ -22,6 +22,7 @@ from __future__ import annotations
 import difflib
 import fcntl
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -60,12 +61,32 @@ def _heads(steps: list) -> set[str]:
 
 
 
+# Top-level tactics that shape a proof: they introduce goals or hypotheses, or split and organise the proof. Every
+# other head (rewriting, simplification, closing, goal bookkeeping such as case blocks, `all_goals` or `sorry`) is
+# detail of a structure, not a different one. Lean tactic classes only, nothing theorem-specific.
+_STRUCTURAL = frozenset({
+    "intro", "intros", "rintro", "have", "obtain", "rcases", "cases", "cases'", "induction", "induction'", "calc",
+    "refine", "constructor", "apply", "let", "letI", "haveI", "suffices", "show", "by_cases", "by_contra", "match",
+    "fun", "use", "exists", "generalize", "revert", "specialize", "set", "choose", "ext", "funext", "split", "left",
+    "right", "exfalso", "contrapose", "push_neg", "wlog", "trans", "symm",
+})
+
+
+# Structural heads that only add a local fact or name (an intermediate claim, an abbreviation, a destructuring) count
+# as one kind, "claim": how many claims a proof states is detail, where it states them is structure.
+_CLAIMS = frozenset({"have", "obtain", "rcases", "let", "letI", "haveI", "set", "specialize", "choose", "show"})
+
+
 def shape_of(steps: list) -> tuple[str, str]:
-    """A whole proof's structure signature, (hash, text), computed by the harness from its top-level statements alone:
-    each top-level step contributes its head word (`have`, `rcases`, `simp`, `calc`, ...), joined by `>`. Two proofs
-    with the same head words in the same order share a signature whatever their terms, names, inner blocks or the
-    labels agents gave them; a changed head word or an added, removed or reordered step makes a different structure."""
-    shape = ">".join((step.text.split(None, 1) or [""])[0] for step in steps)
+    """A whole proof's structure signature, (hash, text), computed by the harness from its top-level statements: the
+    head words of the structural ones (`_STRUCTURAL`, claims folded to one kind), repeats collapsed, the first
+    `structure_heads` kept, joined by `>`. Rewriting, closing and bookkeeping steps are detail, so polishing keeps a
+    structure; a different opening organisation makes a different one. Checked on the latest run of all 15 benchmark
+    theorems: 1 to 35 structures per run (most 2 to 14), against 1 to 166 when every top-level head counted."""
+    heads = ["claim" if head in _CLAIMS else head
+             for head in ((step.text.split(None, 1) or [""])[0] for step in steps) if head in _STRUCTURAL]
+    kept = [head for head, _ in itertools.groupby(heads)][: text.numbers()["structure_heads"]]
+    shape = ">".join(kept)
     return hashlib.sha1(shape.encode()).hexdigest()[:8], shape
 
 

@@ -9,7 +9,7 @@ from tests.test_tools_read_goal_search import ToolCase
 
 class ScratchPromotionBoundaryTests(ToolCase):
     def test_saved_parent_dependencies_and_verification(self):
-        parent = tools.compile_tool("T", "logic", {"drafts": ["by\n  sorry"]})["items"][0]["node"]
+        parent = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  sorry"]})["items"][0]["node"]
         anchor = {"node": parent, "steps": [1, 1]}
         parent_proof = tools._node("logic", parent).proof_id
         with self.subTest("target detection failures retain the exact input"):
@@ -51,7 +51,7 @@ class ScratchPromotionBoundaryTests(ToolCase):
         with self.subTest("a complete exact target uses one compile and its frozen parent"):
             original = "theorem t : True := by\r\n  trivial\r\n"
             # Current Sol focus is intentionally different from the named replacement parent.
-            tools.compile_tool("T", "logic", {"drafts": ["by\n  exact True.intro"]})
+            tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  exact True.intro"]})
             with patch.object(campaign, "compile_operation", wraps=campaign.compile_operation) as compile_call:
                 item = tools.scratch_tool("T", "logic", {
                     "replacement": "trivial", "at": anchor,
@@ -96,7 +96,7 @@ class ScratchPromotionBoundaryTests(ToolCase):
             child = tools._node("logic", promotion["node"])
             full = self.fake_eval("T", child.proof_text, "full")
             full["compat"]["v2"] = {"passed": False, "exit_code": 1}
-            campaign.record_evaluation("T", "logic", child.proof_text, "full", precomputed=full)
+            campaign.record_evaluation("T", "logic", child.proof_text, "full", precomputed=full, operation={"type": "root", "from": []})
             campaign._append(self.directory, {
                 "kind": "cold_verification", "proof_id": child.proof_id, "confirmed": False,
                 "compat": {"v1": {"passed": True}, "v2": {"passed": True}},

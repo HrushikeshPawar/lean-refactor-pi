@@ -226,7 +226,7 @@ class CacheDisciplineTests(unittest.TestCase):
                 cheap_tool("read", {"view": "map"}),
                 cheap_tool("search", {"queries": ["InitsUpdatesComm"], "kind": "name"}),
                 cheap_tool("read", {"node": "n1"}),
-                cheap_tool("compile", {"drafts": []}),
+                cheap_tool("compile", {"from": ["new"], "drafts": []}),
                 cheap_tool("read", {"node": "n1", "view": "source"}, output=SPEND_90_PCT),
                 {"text": "done"},
                 {"text": "done"},
@@ -350,7 +350,7 @@ class AutomaticChecksTests(unittest.TestCase):
         # (cross_version_wait_seconds), so the result is in its own reply, not on a later tool result.
         run = self.fake(
             [
-                cheap_tool("compile", {"drafts": [FIXTURE.read_text()], "check": "lean"}),
+                cheap_tool("compile", {"from": ["new"], "drafts": [FIXTURE.read_text()], "check": "lean"}),
                 cheap_tool("read", {"node": "n1"}),
                 {"text": "done"},
                 cheap_tool("read", {"view": "map"}, output=SPEND_90_PCT),
@@ -424,7 +424,7 @@ class AutomaticChecksTests(unittest.TestCase):
         )
         run = self.fake(
             [
-                cheap_tool("compile", {"drafts": [FIXTURE.read_text()], "check": "lean"}),
+                cheap_tool("compile", {"from": ["new"], "drafts": [FIXTURE.read_text()], "check": "lean"}),
                 {"text": "done"},
                 cheap_tool("read", {"view": "map"}, output=SPEND_90_PCT),
                 {"text": "done"},
@@ -450,7 +450,7 @@ class AutomaticChecksTests(unittest.TestCase):
         self.assertNotEqual(variant, fixture)
         run = self.fake(
             [
-                cheap_tool("compile", {"drafts": [fixture], "check": "lean"}),
+                cheap_tool("compile", {"from": ["new"], "drafts": [fixture], "check": "lean"}),
                 cheap_tool("compile", {"base": "n2", "drafts": [variant], "check": "lean"}),
                 {"text": "done"},
                 cheap_tool("read", {"view": "map"}, output=SPEND_90_PCT),
@@ -483,7 +483,7 @@ class AutomaticChecksTests(unittest.TestCase):
         )
         run = self.fake(
             [
-                cheap_tool("compile", {"drafts": [FIXTURE.read_text()], "check": "lean"}),
+                cheap_tool("compile", {"from": ["new"], "drafts": [FIXTURE.read_text()], "check": "lean"}),
                 {"text": "done", "delay_ms": 150_000},
                 cheap_tool("read", {"view": "map"}, output=SPEND_90_PCT),
                 {"text": "done"},
@@ -558,7 +558,7 @@ class ToolArgumentUxTests(unittest.TestCase):
         draft = FIXTURE.read_text()
         run = self.fake(
             [
-                {"tool_calls": [{"name": "compile", "arguments": {}, "raw_arguments": '{"drafts": ["' + draft[:40]}]},
+                {"tool_calls": [{"name": "compile", "arguments": {}, "raw_arguments": '{"from": ["new"], "drafts": ["' + draft[:40]}]},
                 {"text": "done"},
                 cheap_tool("read", {"view": "map"}, output=SPEND_90_PCT),
                 {"text": "done"},
@@ -572,7 +572,7 @@ class ToolArgumentUxTests(unittest.TestCase):
     def test_a_misnamed_tool_gets_the_nearest_registered_name(self):
         run = self.fake(
             [
-                cheap_tool("compil", {"drafts": [FIXTURE.read_text()]}),
+                cheap_tool("compil", {"from": ["new"], "drafts": [FIXTURE.read_text()]}),
                 {"text": "done"},
                 cheap_tool("read", {"view": "map"}, output=SPEND_90_PCT),
                 {"text": "done"},
@@ -757,7 +757,7 @@ class ErrorLoopAndContinuationTests(unittest.TestCase):
         # the failure continuation with a restart packet.
         run = self.fake(
             [
-                cheap_tool("compile", {"drafts": [FIXTURE.read_text()], "check": "lean"}, output=same_usd(10_000)),
+                cheap_tool("compile", {"from": ["new"], "drafts": [FIXTURE.read_text()], "check": "lean"}, output=same_usd(10_000)),
                 {"error": "brief outage"},
                 cheap_tool("read", {"node": "n1"}, output=same_usd(5_000)),
                 {"text": "finished"},
@@ -818,7 +818,7 @@ class ErrorLoopAndContinuationTests(unittest.TestCase):
 
         run = self.fake(
             [
-                cheap_tool("compile", {"drafts": [FIXTURE.read_text()], "check": "lean"}),
+                cheap_tool("compile", {"from": ["new"], "drafts": [FIXTURE.read_text()], "check": "lean"}),
                 {"text": "done"},
                 {"text": "still done"},
                 cheap_tool("read", {"view": "map"}, output=SPEND_90_PCT),
@@ -886,7 +886,7 @@ class ErrorLoopAndContinuationTests(unittest.TestCase):
         turns = []
         for index in range(3):
             drafts = [statement + f" := by\n  {'skip; ' * (index * 2 + k)}sorry" for k in range(2)]
-            turns += [cheap_tool("compile", {"drafts": drafts}), {"text": f"final {index}"}]
+            turns += [cheap_tool("compile", {"from": ["new"], "drafts": drafts}), {"text": f"final {index}"}]
         turns += [cheap_tool("read", {"node": "n1"}, output=SPEND_90_PCT), {"text": "final 3"}, {"text": "final 4"}]
         run = self.fake(turns, env={"ARENA_AUTOCONTINUE": "1"})
         controls = [row for row in run.jsonl("cost-ledger.jsonl") if row.get("kind") == "control"]
@@ -1055,7 +1055,7 @@ class FinishReplayTests(unittest.TestCase):
         # node the earlier compile verified.
         run = FakeRun(
             [
-                cheap_tool("compile", {"drafts": [FIXTURE.read_text()], "check": "lean"}, output=SPEND_90_PCT),
+                cheap_tool("compile", {"from": ["new"], "drafts": [FIXTURE.read_text()], "check": "lean"}, output=SPEND_90_PCT),
                 {"text": "done"},
                 cheap_tool("read", {"view": "map"}, output=same_usd(20_000)),
                 {"text": "must not be requested"},

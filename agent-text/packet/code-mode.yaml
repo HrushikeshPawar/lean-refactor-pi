@@ -3,7 +3,7 @@ sol_and_workers: "Programs: the `run` tool executes a short JavaScript program a
 worker: "Programs: the `run` tool executes a short JavaScript program against your Lean tools."
 ideas: |-
   Ways a program makes the work lighter:
-  - After the first compile of two or three complete proofs with different structures, edit instead of retyping: `const r = await tools.read({{node: "n7", view: "source"}})`; if `r.ok`, `r.details.items[0].source` is the whole theorem as one string; change it in code and compile the result with `base: "n7"`. Without `base`, drafts are filed under the last node the program read.
+  - After the first compile of two or three complete proofs with different structures, edit instead of retyping: `const r = await tools.read({{node: "n7", view: "source"}})`; if `r.ok`, `r.details.items[0].source` is the whole theorem as one string; change it in code and compile the result with `from: ["n7"]`; every compile of drafts names with `from` the node or nodes the drafts were built from.
   - Anchor every edit on text that occurs once, such as a whole line, and check `src.includes(old)` before replacing: a broad `replaceAll` also rewrites names and keywords that contain the pattern, and a function replacement (`src.replace(old, () => text)`) keeps any `$` in Lean text literal.
   - Several designed changes in one turn: when you have different changes in mind for the same spot, build one draft per change and compile them together with `Promise.all`.
   - Print only what you act on. Each compile item in `details.items` has `node`, `status` (closed or broken), `price` (one text line with tokens, heartbeats and score) and `errors` (each with `line`, `message`, `goal`); print those instead of whole replies.
