@@ -365,6 +365,8 @@ export default async function arenaExtension(pi: ExtensionAPI) {
     }
     appendTrace({ kind: "request", id, run_id: runId, retry_of: previousFailed ?? null,
       model: ctx.model?.id ?? process.env.ARENA_MODEL ?? null,
+      // The effort the provider receives (Pi maps the thinking level per provider), plain so it greps without expanding deltas.
+      effort: (payload as any)?.reasoning?.effort ?? (payload as any)?.reasoning_effort ?? null,
       ...(Object.keys(stored).length ? { blobs: stored } : {}), ...hookFields(payload) });
     return payload === event.payload ? undefined : payload;
   });
