@@ -301,15 +301,6 @@ def retrieve(run_id: str, reference: str) -> dict | None:
     }
 
 
-def unresolved_helpers(run_id: str, helpers: list[str]) -> list[str]:
-    missing = []
-    for reference in helpers:
-        found = retrieve(run_id, reference)
-        if found is None or found.get("code_status") != "retained":
-            missing.append(reference)
-    return missing
-
-
 def _joined(rows: list[dict]) -> dict:
     accepted = next(row for row in rows if "code" in row)
     outcome = next((row for row in reversed(rows) if row.get("outcome")), None)

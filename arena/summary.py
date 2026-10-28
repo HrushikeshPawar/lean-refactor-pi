@@ -44,7 +44,6 @@ def stop_reason_of(directory: Path, controls: list[dict]) -> str:
 
 COMPILE_TOOLS = {"compile"}
 LOCAL_EDIT_MAX_LINES = 2
-WARMUP_REQUESTS = 2
 
 
 # Each request logs its full payload twice (`post_hook` and the `wire` body): 99% of a trace journal, which reaches

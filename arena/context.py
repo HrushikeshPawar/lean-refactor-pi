@@ -924,10 +924,6 @@ def _fit_sections(parts: list[tuple[str, list[str]]], limit: int) -> list[tuple[
     return [(title, body) for title, body in sections if body]
 
 
-def _fit(parts: list[tuple[str, list[str]]], limit: int) -> str:
-    return _join_sections(_fit_sections(parts, limit))
-
-
 def _reference_price_table(table: dict, proof: str, profile: dict | None) -> list[str]:
     """Shared structural overview, nested hotspot, and full-detail pointer."""
     from arena.campaign import render_price_table

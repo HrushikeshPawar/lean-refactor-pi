@@ -4,7 +4,6 @@ import unittest
 from unittest.mock import patch
 
 from arena import campaign, prices, scoring
-from arena.engine import _proof_length
 from arena.graph import Graph, Node, changed_lines, effort_table
 from arena.steps import split_steps
 from tests.graph_support import FakeRunCase
@@ -151,36 +150,6 @@ class ProfileLaneTests(unittest.TestCase):
         self.assertEqual(instrumented.call_args.args[-1], "background")
 
 
-class QuoteTests(unittest.TestCase):
-    def test_quotes_drafts_and_snippets_per_item_without_lean(self):
-        statement = "theorem t : True"
-        complete = statement + " := by\n  trivial"
-        with (
-            patch.object(campaign, "problem", return_value={"name": "T", "statement": statement}),
-            patch("arena.engine.evaluate", side_effect=AssertionError("Lean path used")),
-            patch("arena.campaign.subprocess", side_effect=AssertionError("subprocess used")),
-        ):
-            reply = prices.quote_tokens("T", ["trivial", "by\n  trivial", 17, "exact True.intro"], statement=statement)
-            self.assertEqual(
-                reply["items"][0],
-                {"index": 0, "kind": "snippet", "tokens": _proof_length("theorem x : True := trivial"), "delta": None},
-            )
-            self.assertEqual(reply["items"][1]["kind"], "draft")
-            self.assertEqual(
-                reply["items"][1]["tokens"], _proof_length(campaign.normalize_draft("T", "by\n  trivial"), statement)
-            )
-            self.assertEqual(
-                _proof_length(complete, statement), _proof_length(campaign.normalize_draft("T", complete), statement)
-            )
-        self.assertEqual(reply["items"][2]["error"], "item 2 is not text (got int); pass a list of strings")
-        self.assertEqual(reply["items"][3]["kind"], "snippet")
-
-    def test_snippet_delta_compares_with_the_supplied_step_text(self):
-        against = "exact True.intro"
-        result = prices.quote_tokens("T", ["trivial"], {"text": against}, "theorem t : True")
-        self.assertEqual(result["items"][0]["delta"], prices.snippet_tokens("trivial") - prices.snippet_tokens(against))
-
-
 class CampaignPriceTests(FakeRunCase):
     def test_compiled_reply_carries_a_price_row_from_the_filing_parent(self):
         result = self.evaluate("theorem t := by\n  exact True.intro")
@@ -253,7 +222,7 @@ class CampaignPriceTests(FakeRunCase):
         self.assertIn("versions 2/2", full["price_row"])
         self.assertEqual(full["metrics"]["axes"]["compat"], {"passed": 2, "checked": 2, "total": 2})
 
-    def test_prices_reads_cached_data_and_quote_does_not_append_events(self):
+    def test_prices_reads_cached_data_without_lean_or_profile(self):
         self.evaluate("theorem t := by\n  exact True.intro")
         with (
             patch("arena.scoring.reference", return_value=(10, 10000)),
@@ -264,10 +233,6 @@ class CampaignPriceTests(FakeRunCase):
         self.assertFalse(table["profiled"])
         self.assertIn("total", table["text"])
         self.assertTrue(all(row["incl_hb"] is None for row in table["rows"]))
-        before = len(campaign.events(campaign.run_dir("logic")))
-        response = prices.quote_tokens("T", ["trivial"], statement="theorem t : True")
-        self.assertEqual(response["items"][0]["kind"], "snippet")
-        self.assertEqual(len(campaign.events(campaign.run_dir("logic"))), before)
 
     def test_map_contains_effort_rows_from_the_existing_graph_projection(self):
         self.evaluate("theorem t := by\n  x")

@@ -603,25 +603,6 @@ def _cpu_display(cpu: dict | None) -> str:
     return f"{clock} / {heat}"
 
 
-def render_table(result: dict) -> str:
-    lines = ["row | toolchain | cold | warm | checks (p50 / p95) | worker PSS idle / peak | min free | CPU MHz / C"]
-    for row, toolchains in result["rows"].items():
-        for toolchain, item in toolchains.items():
-            checks = ", ".join(
-                f"{name} {_display(summary.get('p50'))}/{_display(summary.get('p95'))}"
-                for name, summary in item["checks"].items()
-                if summary is not None
-            )
-            pss = item["pss_gb"]
-            idle = ",".join(f"{value:.2f}" for value in pss["workers_idle_gb"])
-            lines.append(
-                f"{row} | {toolchain} | {item['open_cold_s']:.2f} | {item['open_warm_s']:.2f} | {checks} | "
-                f"{idle} / {_display(pss['worker_peak_gb'])} | {_display(item['min_available_gb'])} | "
-                f"{_cpu_display(item.get('cpu'))}"
-            )
-    return "\n".join(lines)
-
-
 def print_table(result: dict) -> None:
     """Render the measured figures as an operator-facing Rich table."""
     from rich.console import Console

@@ -283,12 +283,6 @@ def candidate_file(row: dict, proof: str, version: str, commit: str, truncate: b
     }
 
 
-def reconstruct(row: dict, proof: str, version: str, commit: str, truncate: bool = False) -> tuple[Path, str]:
-    """Read the source object from Git, then replace only the benchmark lines."""
-    built = candidate_file(row, proof, version, commit, truncate)
-    return built["path"], built["text"]
-
-
 _HEADER = re.compile(
     r"^(?P<file>.*?):(?P<line>\d+):(?P<column>\d+): (?P<severity>error|warning|info)(?:: ?|:)?(?P<rest>.*)$"
 )

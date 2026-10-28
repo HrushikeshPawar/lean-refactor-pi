@@ -18,7 +18,6 @@ from typing import Any
 CODEX_HOME = Path.home() / ".codex"
 READ_TIMEOUT_S = 20.0
 TAIL_BYTES = 1 << 20
-FIVE_HOUR_MINUTES = 300
 
 
 @dataclass(frozen=True)

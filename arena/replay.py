@@ -150,14 +150,6 @@ def node_turn(run: Run, node: str) -> int:
     return enclosed[0][1]
 
 
-def created_nodes(run: Run, turn: int) -> list[str]:
-    """Graph ids of the nodes created in `turn`, earliest first."""
-    item = _turn(run, turn)
-    created = [event for event in _creators(run.ledger) if _created_in(event, item)]
-    created.sort(key=lambda event: event.get("ts") or 0)
-    return [_graph_id(run.ledger, _proof_id(event)) for event in created]
-
-
 def render_turn(run: Run, turn: int, raw: bool = False) -> list[tuple[str, str]]:
     """Operator view of one turn. `raw` is the exact post-hook payload and nothing else."""
     item = _turn(run, turn)
@@ -451,20 +443,6 @@ def _has_tool_call(item: Turn, tool_call: object) -> bool:
     return any(row.get("kind") in _TOOL_KINDS and row.get("tool_call_id") == tool_call for row in item.rows)
 
 
-def _created_in(event: dict, item: Turn) -> bool:
-    tool_call = event.get("tool_call_id")
-    if tool_call:
-        return _has_tool_call(item, tool_call)
-    window = _window(item)
-    ts = event.get("ts")
-    return bool(
-        window is not None
-        and isinstance(ts, (int, float))
-        and not isinstance(ts, bool)
-        and window[0] <= ts <= window[1]
-    )
-
-
 def _proof_id(event: dict) -> str:
     if event.get("kind") == "probe":
         return str(event.get("proof_id") or "")
@@ -499,15 +477,6 @@ def _resolve(history: list[dict], reference: str) -> str:
         return resolve_node_ref(history, reference)
     except ValueError:
         raise ReplayError(f"node {reference} is not in the ledger") from None
-
-
-def _graph_id(history: list[dict], proof_id: str) -> str:
-    from arena.campaign import _graph_node_id
-
-    try:
-        return _graph_node_id(history, proof_id)
-    except KeyError:
-        raise ReplayError(f"node {proof_id} is not in the ledger") from None
 
 
 def _history_before(run: Run, item: Turn) -> list[dict]:

@@ -642,7 +642,7 @@ class LibrarySectionTests(unittest.TestCase):
             (context.LIBRARY_TITLE, lines),
             (context.EARLIER_TITLE, ["e " * 100] * 10),
         ]
-        text = context._fit(parts, 3000)
+        text = context._join_sections(context._fit_sections(parts, 3000))
         self.assertLessEqual(len(text), 3000)
         self.assertIn("goal", text)
 
@@ -679,14 +679,15 @@ class PacketSheddingTests(unittest.TestCase):
 
     def test_under_budget_packet_is_untouched(self):
         parts = self.parts()
-        text = context._fit(parts, 10**7)
+        text = context._join_sections(context._fit_sections(parts, 10**7))
         self.assertEqual(self.count(text, "lib"), 30)
         self.assertEqual(self.count(text, "goal "), 12)
 
     def test_remaining_goals_shed_after_library(self):
         parts = self.parts(goals=context.GOALS_FLOOR)
         keep = [p for p in parts if p[0] != context.LIBRARY_TITLE]
-        text = context._fit(parts, len(context._fit(keep, 10**7)) - 600)
+        keep_text = context._join_sections(context._fit_sections(keep, 10**7))
+        text = context._join_sections(context._fit_sections(parts, len(keep_text) - 600))
         self.assertEqual(self.count(text, "lib"), 0)
         self.assertLess(self.count(text, "goal "), context.GOALS_FLOOR)
         self.assertGreaterEqual(self.count(text, "goal "), 1)
@@ -699,8 +700,9 @@ class PacketSheddingTests(unittest.TestCase):
             if p[0]
             in ("Head", "Reference proof", "Source-named declarations", "Elaborated proof dependencies", "Environment")
         ]
+        required_text = context._join_sections(context._fit_sections(required, 10**7))
         with self.assertRaisesRegex(ValueError, "Required kickoff inventory exceeds packet budget"):
-            context._fit(parts, len(context._fit(required, 10**7)) - 1)
+            context._fit_sections(parts, len(required_text) - 1)
 
 
 class LocalContextLeanTests(unittest.TestCase):
@@ -723,8 +725,8 @@ class TruncationTests(unittest.TestCase):
             ("Signatures of constants the reference proof mentions", big[:20]),
             (context.EARLIER_TITLE, big),
         ]
-        first = context._fit(parts, 6000)
-        second = context._fit(parts, 6000)
+        first = context._join_sections(context._fit_sections(parts, 6000))
+        second = context._join_sections(context._fit_sections(parts, 6000))
         self.assertEqual(first, second)
         self.assertLessEqual(len(first), 6000)
         self.assertIn("keep me", first)

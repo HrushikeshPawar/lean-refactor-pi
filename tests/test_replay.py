@@ -15,7 +15,6 @@ from arena.campaign import _append
 from arena.replay import (
     V7_SECTIONS,
     ReplayError,
-    created_nodes,
     load_run,
     node_turn,
     render_turn,
@@ -125,8 +124,6 @@ class ReplayTests(unittest.TestCase):
             self.assertEqual(node_turn(loaded, "#2"), 1)
             self.assertEqual(node_turn(loaded, "1234abcd"), 1)
             self.assertEqual(node_turn(loaded, "n4"), 2)
-            self.assertEqual(created_nodes(loaded, 1), ["n2", "n3"])
-            self.assertEqual(created_nodes(loaded, 2), ["n4"])
             with self.assertRaises(ReplayError) as caught:
                 node_turn(loaded, "n1")
             self.assertIn("n1", str(caught.exception))

@@ -412,7 +412,6 @@ class SimRun:
         self.budget = config["max_checks"]
         self.lock = threading.Lock()
         self.serial = 0
-        self.last_timeout_at = 0.0
         self.versions = [v for v, _ in engine.versions(row)]
         self.primary = engine.measure_version(row)
         self.commits = dict(engine.versions(row))

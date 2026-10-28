@@ -18,7 +18,6 @@ from arena.engine import (
     measure_version,
     parse_diagnostics,
     problem,
-    reconstruct,
     structure_diagnostics,
     toolchain_key,
     validate_proof,
@@ -35,11 +34,6 @@ LEAN = unittest.skipUnless(
 class EvaluatorBoundaryTests(unittest.TestCase):
     def setUp(self):
         self.row = problem("Core.InitsUpdatesComm")
-
-    def test_exact_reference_reconstructs_from_pinned_git(self):
-        path, source = reconstruct(self.row, self.row["src"], "v4.29.1", self.row["version_info"][0]["v4.29.1"])
-        self.assertIn(self.row["src"], source)
-        self.assertEqual(path.name, "strata-v4.29.1")
 
     def test_forbidden_and_statement_changes_fail_before_compile(self):
         with self.assertRaisesRegex(ValueError, "Forbidden construct: sorry"):

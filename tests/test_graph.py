@@ -85,8 +85,8 @@ class ArchiveTests(unittest.TestCase):
         specs = [("root", "r1", 60, "closed", None)]
         specs += [(f"n{i}", "r1", 60 - i, "closed", specs[-1][0]) for i in range(1, 13)]
         graph, history = self.project(specs)
-        self.assertEqual(graph_module.stall_fire(graph, 12), {"root": "root", "count": 12, "after": "n12"})
-        self.assertIsNone(graph_module.stall_fire(graph_module.Graph.from_history([], lambda _: None), 12))
+        self.assertEqual(graph_module.stall_fires(graph, 12), [{"root": "root", "count": 12, "after": "n12"}])
+        self.assertEqual(graph_module.stall_fires(graph_module.Graph.from_history([], lambda _: None), 12), [])
         after_fire = [
             *history,
             {"kind": "candidate", "candidate_id": "n13", "origin": "model"},
@@ -100,14 +100,14 @@ class ArchiveTests(unittest.TestCase):
             {"kind": "route", "proof_id": "n13", "route": "r1"},
         ]
         self.assertEqual(
-            graph_module.stall_fire(Graph.from_history(after_fire, lambda _: "proof"), 12),
-            {"root": "root", "count": 12, "after": "n12"},
+            graph_module.stall_fires(Graph.from_history(after_fire, lambda _: "proof"), 12),
+            [{"root": "root", "count": 12, "after": "n12"}],
         )
         after_fire.append(
             {"kind": "stall", "root": "root", "count": 12, "mode": "best_other_cell", "target": "elsewhere"}
         )
         replay = Graph.from_history(after_fire, lambda _: "proof")
-        self.assertEqual(graph_module.stall_fire(replay, 12), {"root": "root", "count": 12, "after": "n12"})
+        self.assertEqual(graph_module.stall_fires(replay, 12), [{"root": "root", "count": 12, "after": "n12"}])
         self.assertEqual(
             replay.stall_events,
             [{"root": "root", "count": 12, "mode": "best_other_cell", "target": "elsewhere"}],
@@ -116,11 +116,11 @@ class ArchiveTests(unittest.TestCase):
         branches = [("root", "r1", 60, "closed", None), ("sibling", "r1", 59, "closed", None)]
         branches += [(f"n{i}", "r1", 59 - i, "closed", branches[-1][0]) for i in range(1, 12)]
         graph, _ = self.project(branches)
-        self.assertIsNone(graph_module.stall_fire(graph, 12))
+        self.assertEqual(graph_module.stall_fires(graph, 12), [])
         short_chain = [("root", "r1", 60, "closed", None)]
         short_chain += [(f"n{i}", "r1", 60 - i, "closed", short_chain[-1][0]) for i in range(1, 12)]
         graph, _ = self.project(short_chain)
-        self.assertEqual(graph_module.stall_fire(graph, 11), {"root": "root", "count": 11, "after": "n11"})
+        self.assertEqual(graph_module.stall_fires(graph, 11), [{"root": "root", "count": 11, "after": "n11"}])
 
     def test_stall_target_modes_choose_archive_cells_and_validate_inputs(self):
         graph, _ = self.project(
@@ -179,11 +179,11 @@ class ArchiveTests(unittest.TestCase):
         specs = [("root", "r1", 100, "closed", None)]
         specs += [(f"n{i}", "r1", 100 - i, "closed", specs[-1][0]) for i in range(1, 13)]
         graph, history = self.project(specs)
-        self.assertEqual(graph_module.stall_fire(graph, 12), {"root": "root", "count": 12, "after": "n12"})
+        self.assertEqual(graph_module.stall_fires(graph, 12), [{"root": "root", "count": 12, "after": "n12"}])
         history.append({"kind": "focus", "proof_id": "elsewhere", "reason": "stall", "root": "root"})
         self.assertEqual(
-            graph_module.stall_fire(Graph.from_history(history, lambda _: "proof"), 12),
-            {"root": "root", "count": 12, "after": "n12"},
+            graph_module.stall_fires(Graph.from_history(history, lambda _: "proof"), 12),
+            [{"root": "root", "count": 12, "after": "n12"}],
         )
         history += [
             event
@@ -201,8 +201,11 @@ class ArchiveTests(unittest.TestCase):
             )
         ]
         self.assertEqual(
-            graph_module.stall_fire(Graph.from_history(history, lambda _: "proof"), 12),
-            {"root": "root", "count": 12, "after": "m12"},
+            graph_module.stall_fires(Graph.from_history(history, lambda _: "proof"), 12),
+            [
+                {"root": "root", "count": 12, "after": "n12"},
+                {"root": "root", "count": 12, "after": "m12"},
+            ],
         )
 
     def test_batch_replay_preserves_every_threshold_crossing(self):

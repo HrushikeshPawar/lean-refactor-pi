@@ -524,12 +524,6 @@ def stall_fires(graph: Graph, m: int) -> list[dict]:
     return [{"root": fire_root, "count": fire_count, "after": after} for fire_root, fire_count, after, _ in fires]
 
 
-def stall_fire(graph: Graph, m: int) -> dict | None:
-    """Return the most recent fire for callers expecting one threshold."""
-    fires = stall_fires(graph, m)
-    return fires[-1] if fires else None
-
-
 def stall_target(graph: Graph, fired: dict, mode: str) -> Cell | None:
     """Choose a different archive region, while excluding cells descended from the stalled root."""
     if mode not in ("best_other_cell", "least_visited", "map_only"):

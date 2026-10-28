@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from difflib import SequenceMatcher
 
 from arena.steps import Step, split_steps
@@ -118,36 +117,6 @@ def step_table(
         "total": {"tokens": total_tokens, "heartbeats": total_hb, "versions": versions, "proxy": None},
         "rates": rates,
     }
-
-
-def quote_tokens(name: str, items: list, against: dict | None = None, statement: str | None = None) -> dict:
-    from arena import campaign
-    from arena.engine import _proof_length
-
-    statement = statement or campaign.problem(name)["statement"]
-    results = []
-    for index, item in enumerate(items):
-        if not isinstance(item, str) or not item.strip():
-            results.append(
-                {
-                    "index": index,
-                    "error": f"item {index} is not text (got {type(item).__name__}); pass a list of strings",
-                }
-            )
-            continue
-        body = item.lstrip()
-        is_draft = body.startswith(statement) or body.startswith(":=") or re.match(r"by\b", body) is not None
-        if is_draft:
-            proof = campaign.normalize_draft(name, item)
-            tokens = _proof_length(proof, statement)
-            delta = None
-            kind = "draft"
-        else:
-            tokens = snippet_tokens(item)
-            delta = tokens - snippet_tokens(against["text"]) if against else None
-            kind = "snippet"
-        results.append({"index": index, "kind": kind, "tokens": tokens, "delta": delta})
-    return {"items": results}
 
 
 def changed_steps(
