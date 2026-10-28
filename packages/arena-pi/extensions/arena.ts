@@ -20,7 +20,7 @@ import { classifyFailure, nextWait, usageToSettle } from "./outage.ts";
 import { requestDetailedSummary } from "./thinking.ts";
 import { abortActiveStream, installDispatchGate, pythonDispatch, readSharedSpend, settleProviderUsage, type SharedSpend } from "./provider_gate.ts";
 import { renderReply } from "./reply.ts";
-import { turnContext, type ToolContext } from "./context.ts";
+import { appendDelivered, turnContext, type ToolContext } from "./context.ts";
 import { executableTools, loadToolSchemas, parametersFor } from "./tool_schema.ts";
 import { runSnippet } from "./codemode.ts";
 
@@ -824,6 +824,9 @@ export default async function arenaExtension(pi: ExtensionAPI) {
         };
         // A snippet edits the source it read: drafts compiled without a base are filed under the last node it read.
         let readNode: string | undefined;
+        // Inner replies mark their context delivered in Python. The snippet sees only the tool body; those lines
+        // are appended once, after the snippet, so the output cap cannot cut them and turn_end does not send them again.
+        const delivered: ToolContext[] = [];
         const call = async (tool: string, args: unknown, index: number) => {
           const id = `${store.toolCallId}-c${index}`;
           const schema = innerParams[tool];
@@ -836,11 +839,18 @@ export default async function arenaExtension(pi: ExtensionAPI) {
           if (tool === "compile") kickAutocheck();
           const ok = !reply.isError;
           const text = reply.content.map(part => part.text).join("\n");
+          const raw = reply.details;
+          const details = raw && typeof raw === "object" && !Array.isArray(raw) ? { ...raw } : raw;
+          if (details && typeof details === "object" && !Array.isArray(details) && details.context && typeof details.context === "object") {
+            delivered.push(details.context as ToolContext);
+            delete details.context;
+          }
           appendTrace({ kind: "code_mode_call", parent: store.toolCallId, id, tool, arguments: input, ok, text });
-          return { ok, text, details: reply.details };
+          return { ok, text, details };
         };
         const result = await runSnippet(String(params.code ?? ""), call, limits, texts, signal);
-        return { isError: result.isError, content: [{ type: "text" as const, text: result.text }], details: { calls: result.calls } };
+        const text = appendDelivered(result.text, delivered);
+        return { isError: result.isError, content: [{ type: "text" as const, text }], details: { calls: result.calls } };
       },
     });
   }

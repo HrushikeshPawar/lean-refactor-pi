@@ -31,3 +31,9 @@ export function turnContext(contexts: ToolContext[], spend?: string): { content:
   if (!content) return undefined;
   return { content, kinds: [...kinds] };
 }
+
+/** Snippet output, then the lines its inner tool calls delivered, once. An empty delivery leaves the snippet as it is. */
+export function appendDelivered(snippet: string, contexts: ToolContext[]): string {
+  const extra = turnContext(contexts);
+  return extra ? [snippet, extra.content].filter(Boolean).join("\n\n") : snippet;
+}
