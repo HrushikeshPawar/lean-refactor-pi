@@ -493,9 +493,9 @@ class RunOptions:
     run_id: str
     limit_usd: float = CONFIG["spend_limit_usd"]
     thinking: str = CONFIG["thinking"]["default"]
-    no_lean_session: bool = False
+    no_lean_session: Annotated[bool, Parameter(negative="")] = False
     preflight: bool = False
-    no_langfuse: bool = False
+    no_langfuse: Annotated[bool, Parameter(negative="")] = False
     test_extension: list[Path] = field(default_factory=list)
     resume_run: bool = False
     # Strategy cards: the `patterns` tool for every actor and cards in each worker's first packet. Off by default.
