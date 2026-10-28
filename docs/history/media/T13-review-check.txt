@@ -1,0 +1,28 @@
+# T13 review: arena bench check
+
+## Lane 2: 60 renamed rows, one without a heartbeat (export of 375a0062)
+
+benchmark: /tmp/t13-export/benchmark/original/hidden60.jsonl
+FAIL Cslib.SKI.parallelReduction_diamond_h2  [no heartbeat denominator]
+NO-GO: 60 rows, 15 versions needed, 0 missing, 0.0 GB needed vs 7.9 GB free
+(59 rows ok)
+
+## Lane 7: the real warm-up file
+
+benchmark: /tmp/t13-export/benchmark/original/warmup.jsonl
+ok   CallElimCorrect.substOldPostSubset
+ok   CallElimCorrect.extractedOldExprInVars
+ok   Core.InitsUpdatesComm
+ok   fundamental_theorem_of_variational_calculus'
+ok   Electromagnetism.ElectromagneticPotential.time_deriv_time_deriv_electricField_of_isExtrema
+ok   FieldSpecification.WickAlgebra.ι_timeOrderF_superCommuteF_eq_time
+ok   Cslib.LambdaCalculus.LocallyNameless.Fsub.Typing.progress
+ok   Cslib.SKI.parallelReduction_diamond
+ok   Cslib.CCS.bisimilarity_congr_choice
+ok   Binius.BinaryBasefold.fiberwise_dist_lt_imp_dist_lt_unique_decoding_radius
+ok   Binius.BinaryBasefold.fold_advances_evaluation_poly
+ok   interleaved_affine_gaps_imply_tensor_gaps
+ok   putnam_1964_a4
+ok   putnam_1964_b2
+ok   putnam_1995_a3
+GO: 15 rows, 15 versions needed, 0 missing, 0.0 GB needed vs 7.9 GB free
