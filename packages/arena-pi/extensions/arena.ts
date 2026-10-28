@@ -79,7 +79,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
   const runId = process.env.ARENA_RUN_ID;
   const runDirectory = process.env.ARENA_RUN_DIR
     ? resolve(process.env.ARENA_RUN_DIR)
-    : runId ? resolve(root, "runs", "pi-budget", runId) : undefined;
+    : runId ? resolve(process.env.ARENA_RUNS_ROOT || resolve(root, "runs"), "pi-budget", runId) : undefined;
   // The one read of the identity variables; the launcher sets them (arena/run_dir.py Identity.from_env is the Python side).
   const identity = {
     actor: process.env.ARENA_ACTOR_ID,

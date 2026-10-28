@@ -159,7 +159,9 @@ def _improves(child, parent, objective: str | None) -> bool | None:
 
 
 def build_rows(history: list[dict], read_text, committed, jobs: dict[str, dict]) -> list[dict]:
-    """Every idea row of a run, derived from its history: one per non-root edge, oldest first, statuses current."""
+    """Every idea row of a run, derived from its history: one per attempt node (a root draft included), oldest first,
+    statuses current. A root draft is a whole-proof structure measured against the pinned reference proof, so its
+    deltas say what the structure costs or gains over the original; with no reference it has no deltas."""
     published = committed_history(history, committed)
     graph = Graph.from_history(history, read_text, committed_operations=committed)
     nodes = {node.proof_id: node for node in graph.nodes}
@@ -211,13 +213,17 @@ def build_rows(history: list[dict], read_text, committed, jobs: dict[str, dict])
 
     rows: list[dict] = []
     by_proof: dict[str, dict] = {}
+    reference = next((node for node in graph.nodes if node.origin == "reference"), None)
     for proof_id, edge in edges.items():
         child = nodes.get(proof_id)
-        named = nodes.get((edge.get("from") or [None])[0])
-        if child is None or named is None:
+        root = edge.get("type") == "root"
+        if child is None or (root and child.origin != "model"):
+            continue
+        named = reference or child if root else nodes.get((edge.get("from") or [None])[0])
+        if named is None:
             continue
         # The filing parent is where the attempt was saved; the closest saved proof is what it actually changed.
-        closest = nodes.get(edge.get("measured_parent"))
+        closest = None if root else nodes.get(edge.get("measured_parent"))
         parent, change = named, _changed(named, child)
         if closest is not None and closest is not named:
             other = _changed(closest, child)
@@ -233,12 +239,14 @@ def build_rows(history: list[dict], read_text, committed, jobs: dict[str, dict])
         new_text = "\n".join(s.text for s in change["new"])
         fingerprint = hashlib.sha1(new_text.encode()).hexdigest()[:8]
         anchors = [anchor.lstrip("+") for anchor in change["anchors"]]
-        signature = None if harness or not change["anchors"] or proof_id in wholes \
+        signature = None if harness or root or not change["anchors"] or proof_id in wholes \
             else "+".join(change["anchors"]) + "|" + ",".join(removed) + "|" + ",".join(added)
         if signature is not None and not removed and not added:
             signature += "|" + fingerprint
         step_hb = _step_hb(parent, child, profiles, change) if closed else None
         d_hb = child.heartbeats - parent.heartbeats if closed and child.heartbeats and parent.heartbeats else None
+        if parent is child:
+            d_hb = step_hb = None
         row = {
             "id": f"i{len(rows) + 1}", "ts": edge["ts"], "actor": attempt.get("actor_id"), "job": job.get("label"),
             "proof": proof_id, "idea_ref": idea_names.get(proof_id, ""),
@@ -248,7 +256,8 @@ def build_rows(history: list[dict], read_text, committed, jobs: dict[str, dict])
             "pstep": (change["old"] or change["new"] or [None])[0].id if (change["old"] or change["new"]) else None,
             "change": _snippet(old_text, new_text) if len(change["old"]) <= 1 and len(change["new"]) <= 1 else None,
             "removed": removed, "added": added, "anchors": anchors, "sig": signature, "fp": fingerprint,
-            "d_tokens": child.tokens - parent.tokens if closed and child.tokens and parent.tokens else None,
+            "d_tokens": child.tokens - parent.tokens if closed and child.tokens and parent.tokens and parent is not child
+            else None,
             "d_hb": d_hb, "step_hb": step_hb, "tokens": child.tokens, "hb": child.heartbeats,
             "score": child.score, "verified": child.verified,
             "outcome": "closed" if closed else f"holes {len(child.holes)}" if child.status == "sketch"
@@ -257,10 +266,10 @@ def build_rows(history: list[dict], read_text, committed, jobs: dict[str, dict])
             "harness": harness,
             "sources": (edge.get("operation") or {}).get("from") or edge.get("from") if harness else [],
             "kind": edge["type"], "call": attempt.get("tool_call_id") or "",
-            "from": [parent.proof_id, *(edge.get("from") or [])],
+            "from": [] if root else [parent.proof_id, *(edge.get("from") or [])],
             "new_best": proof_id in best_ts, "best_ts": best_ts.get(proof_id),
             "settled": not closed or proof_id in full_at or now - edge["ts"] > 120,
-            "win": _improves(child, parent, job.get("objective")) if closed and not harness else False,
+            "win": _improves(child, parent, job.get("objective")) if closed and not harness and parent is not child else False,
         }
         rows.append(row)
         by_proof[proof_id] = row
@@ -688,8 +697,11 @@ def _sol_items(board: dict, rows: list[dict], state: dict, best_of, costs) -> li
     items = []
     for number, gap in enumerate(board_gaps(board, rows)):
         refs = ", ".join(_ref(board["by_id"][name]) for name in gap["ideas"])
+        key = f"gap_{gap['kind']}"
+        if gap["kind"] == "structure":
+            key += "" if board["trunk"] else "_open" if refs else "_none"
         items.append(_item(0, number, f"g:{gap['kind']}", gap["ideas"] if gap["kind"] == "merge" else True,
-                           _render(f"gap_{gap['kind']}", ideas=refs), gap["kind"]))
+                           _render(key, ideas=refs) if refs else _render(key), gap["kind"]))
     if board["unlabelled"]:
         items.append(_item(1, 0, "g:label", True, _render("label_compiles")))
     now = time.time()

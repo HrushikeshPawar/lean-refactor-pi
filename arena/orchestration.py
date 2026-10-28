@@ -2367,8 +2367,8 @@ def start_gap(directory: Path, open_child) -> dict | None:
                         and row.get("scope") == "island")
             receipt = delegate(
                 directory, operation_id=f"harness-gap-{count + 1}", run_id=directory.name, actor_id="sol",
-                session_id=directory.name, task=text.render("replies/team.gap_structure_task",
-                                                             labels="; ".join(gap["labels"])),
+                session_id=directory.name, task=text.render("replies/team.gap_structure_task", labels="; ".join(gap["labels"]))
+                if gap["labels"] else text.render("replies/team.gap_structure_task_none"),
                 open_child=open_child, scope="island", creator="harness")
         if not receipt.get("ok"):
             continue

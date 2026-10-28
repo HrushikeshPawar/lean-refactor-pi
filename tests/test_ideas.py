@@ -53,9 +53,9 @@ class RowTests(CascadeCase):
         tools.compile_tool("T", "logic", {"drafts": ["by\n  simp\n  bad\n  exact foo"], "move": "break ring", "from": "n2"})
         rows, _ = ideas.snapshot(campaign.events(self.directory), campaign._proof_reader(self.directory),
                                  committed_operation_ids(self.directory))
-        first, second = rows
+        _root, first, second = rows
         self.assertEqual((first["id"], first["parent"], first["steps"], first["change"]),
-                         ("i1", "n2", ["s1"], {"old": "simp", "new": "simp only"}))
+                         ("i2", "n2", ["s1"], {"old": "simp", "new": "simp only"}))
         self.assertEqual((first["move"], first["when"], first["d_tokens"], first["outcome"]),
                          ("use simp only", "a sum goal", 5, "closed"))
         self.assertEqual(first["removed"] + first["added"], ["simp", "simp only"])
