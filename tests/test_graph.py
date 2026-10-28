@@ -812,7 +812,7 @@ class WorkerTests(unittest.TestCase):
     def test_primary_compile_failure_is_materialized_for_lean_repair(self):
         with (
             tempfile.TemporaryDirectory() as temporary,
-            patch.object(campaign, "ROOT", Path(temporary)),
+            patch.object(campaign, "RUNS_ROOT", Path(temporary) / "runs"),
             patch.object(campaign, "problem", return_value={"name": "T"}),
             patch.object(campaign, "validate_proof"),
             patch.object(campaign, "versions", return_value=[("v1", "a")]),
@@ -846,7 +846,7 @@ class PacketTests(unittest.TestCase):
 
 class ViewerTests(unittest.TestCase):
     def test_static_snapshot_and_live_payload(self):
-        with tempfile.TemporaryDirectory() as temporary, patch.object(campaign, "ROOT", Path(temporary)):
+        with tempfile.TemporaryDirectory() as temporary, patch.object(campaign, "RUNS_ROOT", Path(temporary) / "runs"):
             directory = campaign.run_dir("viewer")
             campaign._append(directory, {"kind": "init", "theorem": "T"})
             with (

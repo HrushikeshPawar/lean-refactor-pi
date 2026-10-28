@@ -43,16 +43,16 @@ from arena import engine, lean_session, scheduler
 from arena import models as model_config
 from arena.cli import live
 from arena.cli.run import CONFIG, PROFILES, RunSettings
-from arena.engine import ROOT
+from arena.engine import ROOT, RUNS_ROOT
 
-RUNS = ROOT / "runs" / "pi-budget"
+RUNS = RUNS_ROOT / "pi-budget"
 RECEIPT_MAX_AGE_HOURS = 12.0
 HELPER_DECL = re.compile(r"(?m)^\s*(?:private\s+|protected\s+)?(?:theorem|lemma)\s+\S+")
 
 
 MIN_FREE_GB = 8.0  # MemAvailable needed before another run starts (nothing else in flight)
 CLEANUP_WAIT_S = 300.0  # longest wait for finished runs' Lean processes to go and memory to come back
-EVALUATIONS = ROOT / "runs" / "evaluations"
+EVALUATIONS = RUNS_ROOT / "evaluations"
 LEAN_UNHEALTHY_EXIT = 75  # keep equal to arena.lean_health.EXIT_CODE
 
 

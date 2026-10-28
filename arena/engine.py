@@ -25,6 +25,7 @@ from arena import text, vendor
 from arena import text as agent_text
 
 ROOT = Path(__file__).resolve().parents[1]
+RUNS_ROOT = Path(os.environ.get("ARENA_RUNS_ROOT") or ROOT / "runs")  # where runs, caches and evaluations live; tests point it at a temp dir
 BENCHMARK = ROOT / "benchmark/original/warmup.jsonl"
 # not-model-facing: Lean code injected for heartbeat measurement.
 HEARTBEAT_WRAPPER = """open Lean Elab Command in
@@ -565,7 +566,7 @@ def _lean_command(project: str) -> tuple[str, dict[str, str]] | None:
 
 
 def _run_cold(row: dict, project: Path, text: str, timeout: int) -> tuple[int, str] | None:
-    scratch = ROOT / "runs" / "evaluations"
+    scratch = RUNS_ROOT / "evaluations"
     scratch.mkdir(parents=True, exist_ok=True)
     direct = _lean_command(str(project))
     with tempfile.TemporaryDirectory(prefix="arena-", dir=scratch) as directory:

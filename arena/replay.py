@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TypedDict
 
+from arena.engine import RUNS_ROOT
 from arena.run_control import committed_operation_ids
 from arena.traces import expand_journal, post_hook_bytes
 
@@ -372,7 +373,7 @@ def _directory(run_id: str, runs_root: Path | None) -> Path:
         return direct
     if runs_root is not None and (runs_root / run_id).is_dir():
         return runs_root / run_id
-    for candidate in (ROOT / run_id, ROOT / "runs" / "pi-budget" / run_id):
+    for candidate in (ROOT / run_id, RUNS_ROOT / "pi-budget" / run_id):
         if candidate.is_dir():
             return candidate
     return direct

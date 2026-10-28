@@ -277,7 +277,7 @@ class SubmissionColdVerificationTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         patches = [
-            patch.object(campaign, "ROOT", Path(self.temporary.name)),
+            patch.object(campaign, "RUNS_ROOT", Path(self.temporary.name) / "runs"),
             patch.object(campaign, "problem", return_value={"name": "T"}),
             patch.object(campaign, "validate_proof"),
             patch.object(campaign, "versions", return_value=[("v1", "a"), ("v2", "b")]),

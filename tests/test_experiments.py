@@ -13,7 +13,7 @@ from arena.run_control import OperationRejected
 
 class ExperimentEvidenceTests(unittest.TestCase):
     def test_exact_committed_evidence_and_replay(self):
-        with tempfile.TemporaryDirectory() as root, patch.object(campaign, "ROOT", Path(root)):
+        with tempfile.TemporaryDirectory() as root, patch.object(campaign, "RUNS_ROOT", Path(root) / "runs"):
             code = "-- λ\u2028\u2029\r\n#check Nat  \r\n"
             env = {
                 "ARENA_ACTOR_ID": "ds1",

@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from arena.engine import ROOT
+from arena.engine import ROOT, RUNS_ROOT
 from arena.package import (
     CEILING_USD,
     MANIFEST,
@@ -81,7 +81,7 @@ def build_submission(
         raise SubmitError("max_cold must be at least 1")
     if max_hybrids < 0:
         raise SubmitError("max_hybrids cannot be negative")
-    destination_root = output_root or (ROOT / "runs" / "submission")
+    destination_root = output_root or (RUNS_ROOT / "submission")
     destination = destination_root / name
     if destination.exists() and not overwrite:
         raise SubmitError(f"{destination} already exists")

@@ -51,7 +51,7 @@ def _context(name: str, version: str | None = None) -> tuple[dict, str, str, str
     digest = hashlib.sha256((index_source + built["text"][: built["head"]] + SCHEMA_VERSION).encode()).hexdigest()[:12]
     safe_name = re.sub(r"[^A-Za-z0-9_.-]", "_", name)
     safe_version = re.sub(r"[^A-Za-z0-9_.-]", "_", version)
-    path = engine.ROOT / "runs" / "cache" / "index" / f"{safe_name}-{safe_version}-{commit[:12]}-{digest}.sqlite"
+    path = engine.RUNS_ROOT / "cache" / "index" / f"{safe_name}-{safe_version}-{commit[:12]}-{digest}.sqlite"
     return row, version, commit, str(path)
 
 

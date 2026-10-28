@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from arena.cli.serve import graph_payload
-from arena.engine import ROOT
+from arena.engine import RUNS_ROOT
 
 ASSETS = Path(__file__).resolve().parents[1] / "graph_viewer"
 
@@ -30,6 +30,6 @@ def build_snapshot(run_id: str, output: Path) -> Path:
 
 
 def execute(run_id: str, output: Path | None = None) -> int:
-    destination = output or ROOT / "runs" / "analysis" / f"{run_id}-graph.html"
+    destination = output or RUNS_ROOT / "analysis" / f"{run_id}-graph.html"
     print(build_snapshot(run_id, destination))
     return 0

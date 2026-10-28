@@ -65,7 +65,7 @@ class MapDeliveryTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
-        patcher = patch.object(campaign, "ROOT", Path(self.temporary.name))
+        patcher = patch.object(campaign, "RUNS_ROOT", Path(self.temporary.name) / "runs")
         patcher.start()
         self.addCleanup(patcher.stop)
         campaign.run_dir("m").mkdir(parents=True)

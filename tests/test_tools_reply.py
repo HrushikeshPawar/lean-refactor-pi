@@ -12,7 +12,7 @@ class ReplyTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.run_id = "reply-test"
-        self.patch_root = patch.object(campaign, "ROOT", self.root)
+        self.patch_root = patch.object(campaign, "RUNS_ROOT", self.root / "runs")
         self.patch_root.start()
         self.addCleanup(self.patch_root.stop)
         campaign.run_dir(self.run_id).mkdir(parents=True)

@@ -68,7 +68,7 @@ class CommandTreeTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
         output = io.StringIO()
-        with patch("arena.campaign.ROOT", root), redirect_stdout(output):
+        with patch("arena.campaign.RUNS_ROOT", root / "runs"), redirect_stdout(output):
             status = app(
                 [
                     "campaign",

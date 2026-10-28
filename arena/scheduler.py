@@ -14,9 +14,9 @@ from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
 
-from arena.engine import ROOT
+from arena.engine import ROOT, RUNS_ROOT
 
-LOCK_PATH = ROOT / "runs" / "campaign.lock"
+LOCK_PATH = RUNS_ROOT / "campaign.lock"
 PREWARM_LEAD_S = 720
 
 

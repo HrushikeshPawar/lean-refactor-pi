@@ -412,7 +412,7 @@ def bench(
             return 2
     requested_rows = rows is not None
     selected_rows = rows or list(chosen if isinstance(chosen, dict) else lean_bench.QUICK_ROWS)
-    selected_out = out or ROOT / "runs/analysis/bench" / datetime.now().strftime("%Y%m%d-%H%M%S")
+    selected_out = out or engine.RUNS_ROOT / "analysis/bench" / datetime.now().strftime("%Y%m%d-%H%M%S")
     if not requested_rows:
         available = []
         for name in selected_rows:

@@ -9,7 +9,7 @@ from rich.console import Console
 from rich.table import Table
 
 from arena import lean_health, lean_session
-from arena.engine import ROOT
+from arena.engine import RUNS_ROOT
 
 
 def serve(service_dir: Path | None = None) -> int:
@@ -70,7 +70,7 @@ def health(run: str, json_output: bool = False) -> int:
     """Show saved Lean health for a run id or run directory."""
     directory = Path(run)
     if not directory.is_dir():
-        directory = ROOT / "runs/pi-budget" / run
+        directory = RUNS_ROOT / "pi-budget" / run
     report = lean_health.read_health(directory)
     marker = lean_health.tripped(directory)
     ok = report is not None and marker is None

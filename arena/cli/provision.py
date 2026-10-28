@@ -27,10 +27,10 @@ from rich.console import Console
 from rich.table import Table
 
 from arena import engine, scheduler
-from arena.engine import ROOT
+from arena.engine import ROOT, RUNS_ROOT
 
 WORKSPACES = ROOT / "workspaces"
-LOGS = ROOT / "runs" / "provision"
+LOGS = RUNS_ROOT / "provision"
 MATHLIB = "https://github.com/leanprover-community/mathlib4"
 
 

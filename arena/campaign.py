@@ -23,7 +23,7 @@ from pathlib import Path
 from arena import goalstate, lean_health, lean_session, routes, text
 from arena import text as agent_text
 from arena.engine import (
-    ROOT,
+    RUNS_ROOT,
     actor_request_class,
     candidate_file,
     evaluate,
@@ -67,7 +67,7 @@ from arena.traces import call_context
 def run_dir(run_id: str) -> Path:
     if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?", run_id):
         raise ValueError(text.render("messages/errors.invalid_run_id"))
-    return ROOT / "runs" / "pi-budget" / run_id
+    return RUNS_ROOT / "pi-budget" / run_id
 
 
 class AmbiguousDeclaration(ValueError):

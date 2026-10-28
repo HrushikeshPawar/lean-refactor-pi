@@ -17,7 +17,7 @@ import re
 from pathlib import Path
 
 from arena.engine import (
-    ROOT,
+    RUNS_ROOT,
     LeanInconclusive,
     candidate_file,
     is_standalone,
@@ -71,7 +71,7 @@ REQUIRED_SECTIONS = (
 
 def _cache(kind: str, name: str, commit: str, salt: str) -> Path:
     digest = hashlib.sha256(salt.encode()).hexdigest()[:12]
-    return ROOT / "runs" / "cache" / kind / f"{re.sub(r'[^A-Za-z0-9_.-]', '_', name)}-{commit[:12]}-{digest}.json"
+    return RUNS_ROOT / "cache" / kind / f"{re.sub(r'[^A-Za-z0-9_.-]', '_', name)}-{commit[:12]}-{digest}.json"
 
 
 def _lean_name(name: str) -> str:

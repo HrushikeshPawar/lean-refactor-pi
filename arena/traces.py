@@ -21,6 +21,8 @@ import urllib.request
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from arena.engine import RUNS_ROOT
+
 ROOT = Path(__file__).resolve().parents[1]
 PATCH_PATH = ROOT / "packages/arena-pi/patches/langfuse-pi-observability-plugin-0.1.2-full-payload.patch"
 PATCH_SHA256 = "c6cd7f65e03dde13f1b25a33a2ca1e8cc69b3b6511a9aa3d6fc0136b8a7625af"
@@ -493,7 +495,7 @@ def receipt_path() -> Path:
     override = os.environ.get("ARENA_PREFLIGHT_RECEIPT")
     if override:
         return Path(override)
-    return ROOT / "runs" / "pi-budget" / "preflight.json"
+    return RUNS_ROOT / "pi-budget" / "preflight.json"
 
 
 def write_receipt(receipt: dict, path: Path | None = None) -> None:

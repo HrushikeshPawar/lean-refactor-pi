@@ -1038,7 +1038,7 @@ class ServerTests(unittest.TestCase):
                 ),
                 base_url="http://lf.local",
             )
-            with patch.object(campaign, "ROOT", root):
+            with patch.object(campaign, "RUNS_ROOT", root / "runs"):
                 httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.handler_for(server.Runs([], "v6x*"), lf))
                 thread = threading.Thread(target=httpd.serve_forever, daemon=True)
                 thread.start()
@@ -1086,7 +1086,7 @@ class ServerTests(unittest.TestCase):
                     _response("r1", ms(5)),
                 ],
             )
-            with patch.object(campaign, "ROOT", root):
+            with patch.object(campaign, "RUNS_ROOT", root / "runs"):
                 httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.handler_for(server.Runs([], "v6x*")))
                 thread = threading.Thread(target=httpd.serve_forever, daemon=True)
                 thread.start()
@@ -1124,7 +1124,7 @@ class ServerTests(unittest.TestCase):
                 directory / "trace-journal.jsonl",
                 [_request("r1", ms(1)), *_call("r1", "t1", ms(1.5), ms(4), name="goal"), _response("r1", ms(5))],
             )
-            with patch.object(campaign, "ROOT", root):
+            with patch.object(campaign, "RUNS_ROOT", root / "runs"):
                 httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.handler_for(server.Runs(["v6x-Core.T-m1-r1"])))
                 thread = threading.Thread(target=httpd.serve_forever, daemon=True)
                 thread.start()

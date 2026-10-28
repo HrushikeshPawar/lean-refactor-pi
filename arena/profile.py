@@ -16,7 +16,7 @@ from pathlib import Path
 
 from arena import text as agent_text
 from arena.engine import (
-    ROOT,
+    RUNS_ROOT,
     _proof_length,
     candidate_file,
     compile_version,
@@ -470,7 +470,7 @@ def heartbeat_floor(name: str) -> dict:
     """Cost of elaborating the statement alone (stub proof), cached per row and commit."""
     row = problem(name)
     version, commit = measure_version(row)
-    cache = ROOT / "runs" / "cache" / "floor.json"
+    cache = RUNS_ROOT / "cache" / "floor.json"
     key = f"{name}@{commit}"
     known = json.loads(cache.read_text()) if cache.exists() else {}
     if key not in known:
@@ -490,7 +490,7 @@ def cached_heartbeat_floor(name: str) -> int | None:
     """The statement floor if `heartbeat_floor` already cached it for this row and commit; never starts Lean."""
     row = problem(name)
     _, commit = measure_version(row)
-    cache = ROOT / "runs" / "cache" / "floor.json"
+    cache = RUNS_ROOT / "cache" / "floor.json"
     known = json.loads(cache.read_text()) if cache.exists() else {}
     entry = known.get(f"{name}@{commit}") or {}
     return entry.get("heartbeats")

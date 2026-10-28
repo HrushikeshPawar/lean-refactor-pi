@@ -39,7 +39,7 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-from arena.engine import ROOT
+from arena.engine import RUNS_ROOT
 
 KINDS = ("sorry", "reference", "edit", "error", "slow")
 DEFAULT_WEIGHTS = {"sorry": 30, "reference": 20, "edit": 25, "error": 15, "slow": 6}
@@ -746,7 +746,7 @@ class LeanLoadOptions:
 
 
 def execute(options: LeanLoadOptions) -> int:
-    out = options.out or ROOT / "runs/analysis/loadtest" / datetime.now().strftime("%Y%m%d-%H%M%S")
+    out = options.out or RUNS_ROOT / "analysis/loadtest" / datetime.now().strftime("%Y%m%d-%H%M%S")
     try:
         weights = parse_weights(options.weights)
     except ValueError as error:

@@ -57,7 +57,7 @@ class RuntimeQueueTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            with mock.patch.object(campaign, "ROOT", root), contextlib.redirect_stderr(io.StringIO()):
+            with mock.patch.object(campaign, "RUNS_ROOT", root / "runs"), contextlib.redirect_stderr(io.StringIO()):
                 directory = campaign.run_dir("queue-age")
                 with mock.patch.object(campaign.time, "time", return_value=100.0):
                     campaign._mark_queued(directory, [], "autocheck", "full", ["first", "second"])
@@ -71,7 +71,7 @@ class RuntimeQueueTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            with mock.patch.object(campaign, "ROOT", root), contextlib.redirect_stderr(io.StringIO()):
+            with mock.patch.object(campaign, "RUNS_ROOT", root / "runs"), contextlib.redirect_stderr(io.StringIO()):
                 directory = campaign.run_dir("full-queue-age")
                 directory.mkdir(parents=True)
                 (directory / "ledger.jsonl").write_text(
