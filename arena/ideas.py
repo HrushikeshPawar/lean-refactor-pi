@@ -439,15 +439,16 @@ def dead_line(rows: list[dict], sig: str) -> str:
 
 
 def _cut(items: list[tuple], state: dict) -> list[str]:
-    """Items as (priority, rank, key, line) become at most `idea_push_lines` lines, the overflow one "+N more" line.
-    Every item is marked sent, shown or not: a row reaches an actor at most once."""
+    """Items as (priority, rank, key, line, number) become at most `idea_push_lines` lines, the overflow one "+N more" line.
+    Only the lines shown are marked sent. The rest stay unsent and can be delivered on a later turn."""
     cap = text.numbers()["idea_push_lines"]
     items = sorted(items, key=lambda item: (item[0], -item[1]))
-    state["sent"] = sorted({*state.get("sent", []), *(item[2] for item in items)})
     shown = items if len(items) <= cap else items[: cap - 1]
-    state["last"] = {"shown": [item[2] for item in shown], "more": [item[2] for item in items[len(shown) :]]}
+    withheld = items[len(shown):]
+    state["sent"] = sorted({*state.get("sent", []), *(item[2] for item in shown)})
+    state["last"] = {"shown": [item[2] for item in shown], "more": [item[2] for item in withheld]}
     lines = [item[3] for item in shown]
-    return lines + ([_render("more", count=len(items) - len(shown))] if len(shown) < len(items) else [])
+    return lines + ([_render("more", count=len(withheld))] if withheld else [])
 
 
 def stall(rows: list[dict], job: str) -> dict | None:
@@ -484,11 +485,17 @@ def stall_line(found: dict, costs) -> str:
 
 def _reached(rows: list[dict], state: dict) -> int:
     """The newest row id number up to which every row is settled."""
+    return _advance_cursor(rows, set())
+
+
+def _advance_cursor(rows: list[dict], withheld: set[int]) -> int:
+    """The newest settled row number before an unsettled row or a line the cap held back."""
     reached = 0
     for row in rows:
-        if not row["settled"]:
+        number = int(row["id"][1:])
+        if not row["settled"] or number in withheld:
             break
-        reached = int(row["id"][1:])
+        reached = number
     return reached
 
 
@@ -509,22 +516,22 @@ def push(rows: list[dict], role: str, job: str | None, state: dict, costs=None) 
         number = int(row["id"][1:])
         if row["new_best"] and role in ("trim", "merge") and row["job"] != job and f"b:{number}" not in sent \
                 and row["best_ts"] > state["since"]:
-            items.append((0, row["best_ts"], f"b:{number}", best_line(row)))
+            items.append((0, row["best_ts"], f"b:{number}", best_line(row), number))
         if number <= cursor or row["harness"] or not row["settled"] or row["sig"] is None:
             continue
         sig = row["sig"]
         if row["dead_trigger"] and f"d:{sig}" not in sent:
             group = [other for other in rows if other["sig"] == sig and other["status"] in ("failed", "dead")]
-            items.append((1, len(group), f"d:{sig}", dead_line(rows, sig)))
+            items.append((1, len(group), f"d:{sig}", dead_line(rows, sig), number))
         elif role in ("tokens", "heartbeats", "family") and row["job"] != job and row["status"] in ("win", "kept") \
                 and row["closed"] and _significant(row) and (_bare(row["move"]) or row["change"]) \
                 and f"t:{sig}" not in sent \
                 and not any(other["sig"] == sig and other["status"] == "dead" for other in rows):
             objective = role if role in ("tokens", "heartbeats") else None
-            items.append((2, _gain(row, objective), f"t:{sig}", technique_line(row)))
+            items.append((2, _gain(row, objective), f"t:{sig}", technique_line(row), number))
     found = stall(rows, job) if job else None
     if found and found["key"] not in sent:
-        items.append((-1, found["count"], found["key"], stall_line(found, costs)))
+        items.append((-1, found["count"], found["key"], stall_line(found, costs), None))
     # Several wins of one change in the same turn: keep the best one.
     kept: dict[str, tuple] = {}
     for item in items:
@@ -535,9 +542,11 @@ def push(rows: list[dict], role: str, job: str | None, state: dict, costs=None) 
     superseded = [item[2] for item in bests[:-1]]
     for key in superseded:
         del kept[key]
-    state["cursor"] = max(cursor, _reached(rows, state))
     lines = _cut(list(kept.values()), state)
     state["sent"] = sorted({*state["sent"], *superseded})
+    shown = set(state["last"]["shown"])
+    withheld = {item[4] for item in kept.values() if item[2] not in shown and item[4] is not None}
+    state["cursor"] = max(cursor, _advance_cursor(rows, withheld))
     state["last"]["superseded"] = superseded
     return lines
 
