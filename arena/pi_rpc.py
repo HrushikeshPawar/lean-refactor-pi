@@ -6,7 +6,7 @@ import json
 from codecs import getincrementaldecoder
 from pathlib import Path
 
-from arena.run_dir import open_run
+from arena.run_dir import Identity, open_run
 
 WORKER_TOOLS = ("compile", "goal", "search", "read", "scratch", "card", "ideas")
 CARDS_TOOL = "patterns"  # added to the worker tools only in a run started with --cards
@@ -115,15 +115,13 @@ def worker_launch(
             worker_session_id,
         ],
         "env": {
-            **({"ARENA_GENERATION": generation} if generation is not None else {}),
+            **Identity(
+                worker_actor_id, worker_session_id, job_id, activation_id, generation or ""
+            ).to_env(),
             **({"ARENA_ISLAND": "1"} if island else {}),
             **({"ARENA_CARDS": "1"} if cards else {}),
             **({"ARENA_CODE_MODE": "1"} if code_mode else {}),
             "ARENA_RUN_ID": run_id,
-            "ARENA_ACTOR_ID": worker_actor_id,
-            "ARENA_SESSION_ID": worker_session_id,
-            "ARENA_JOB_ID": job_id,
-            "ARENA_ACTIVATION_ID": activation_id,
             "ARENA_RUN_DIR": str(directory),
             "ARENA_WORKER_THEOREM": theorem,
             "ARENA_MODEL": model,

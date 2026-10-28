@@ -2,11 +2,11 @@
 
 import tempfile
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 from arena import campaign, orchestration, reply, tools
 from arena.memory import memory, memory_text, original_evidence
+from tests.graph_support import stamp_run
 
 
 class MemoryTests(unittest.TestCase):
@@ -52,7 +52,7 @@ class MemoryTests(unittest.TestCase):
         pin = "sha256:" + "ab" * 32
         proof_id = "cd" * 32
         with tempfile.TemporaryDirectory() as raw:
-            directory = Path(raw)
+            directory = stamp_run(raw)
             with patch.object(campaign, "run_dir", return_value=directory):
                 campaign._append(directory, {"kind": "strategy", "actor_id": "sol", "text": "keep the second parent"})
                 campaign._append(

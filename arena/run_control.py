@@ -23,7 +23,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from arena import models
-from arena.run_dir import RUN_SCHEMA, RunConfig, RunSchemaError, open_run
+from arena.run_dir import RUN_SCHEMA, Identity, RunSchemaError, open_run
 
 SCHEMA_VERSION = RUN_SCHEMA
 _wait_listeners: list = []
@@ -460,13 +460,13 @@ def actor_ids(run_id: str) -> dict:
     from arena.traces import call_context
 
     context = call_context()
-    actor = os.environ.get("ARENA_ACTOR_ID") or "sol"
-    session = os.environ.get("ARENA_SESSION_ID") or run_id
-    found = {"actor_id": actor, "session_id": session, "missing": []}
-    for field in ("job_id", "activation_id", "generation"):
-        value = os.environ.get(f"ARENA_{field.upper()}")
-        if value:
-            found[field] = value
+    who = Identity.from_env()
+    found = {"actor_id": who.actor, "session_id": who.session or run_id, "missing": []}
+    found.update({
+        field: value
+        for field, value in (("job_id", who.job), ("activation_id", who.activation), ("generation", who.generation))
+        if value
+    })
     if context.get("tool_call_id"):
         found["tool_call_id"] = context["tool_call_id"]
     else:
@@ -896,20 +896,18 @@ def _apply_coverage(rows: list[dict]) -> dict:
 def run_threshold(directory: Path) -> Decimal:
     """The run's one actual-cost threshold: ``limit_usd`` in run-config.json, at most models.yaml's spend_limit_usd."""
     ceiling = Decimal(str(models.load()["spend_limit_usd"]))
+    config = open_run(directory)  # raises RunSchemaError for a missing or unstamped run-config.json
     try:
-        value = Decimal(str(open_run(directory).limit_usd))
-    except (RunSchemaError, ValueError, TypeError, InvalidOperation):
-        return ceiling
+        value = Decimal(str(config.limit_usd))
+    except (ValueError, TypeError, InvalidOperation):
+        value = Decimal("NaN")
     if not value.is_finite() or value <= 0:
-        return ceiling
+        raise RunSchemaError(f"{directory}/run-config.json: limit_usd {config.limit_usd!r} is not a positive number")
     return min(value, ceiling)
 
 
 def _projection(directory: Path, coverage: dict, stopped: bool, stop_reason: str | None) -> None:
-    try:
-        config = open_run(directory)
-    except RunSchemaError:  # a run still being set up has no config yet
-        config = RunConfig(run_schema=RUN_SCHEMA)
+    config = open_run(directory)
     report = {
         "theorem": config.theorem or None,
         "model": config.model or None,

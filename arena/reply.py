@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from arena import campaign, ideas, text
+from arena.run_dir import Identity
 
 DELIVERY_FILE = "tool-delivery.json"
 DELIVERY_LOCK = "tool-delivery.{actor}.lock"
@@ -158,8 +159,8 @@ def map_text(run_id: str) -> str:
 
 
 def current_actor() -> str:
-    """Trusted invocation actor. Historical single-agent calls are Sol."""
-    return os.environ.get("ARENA_ACTOR_ID") or "sol"
+    """Trusted invocation actor, named by whoever launched this process."""
+    return Identity.from_env().actor
 
 
 def _bucket(state: dict, actor: str) -> dict:

@@ -28,6 +28,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from arena import text
+from arena.run_dir import Identity
 from arena.steps import split_steps
 
 CARDS_PATH = Path(__file__).resolve().parents[1] / "agent-text/cards.json"
@@ -250,7 +251,7 @@ def patterns_tool(theorem: str, run_id: str, request: dict) -> dict:
         directory = campaign.run_dir(run_id)
     except ValueError:
         directory = None
-    actor = os.environ.get("ARENA_ACTOR_ID") or "sol"
+    actor = Identity.from_env().actor
     if request.get("text"):
         body = str(request["text"])
         return {"ok": True, "text": render_fresh(body, where, body, directory, actor)}

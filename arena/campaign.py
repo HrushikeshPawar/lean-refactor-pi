@@ -58,7 +58,7 @@ from arena.prices import changed_steps, fmt_hb, fmt_signed, rates, snippet_token
 from arena.prices import price_row as build_price_row
 from arena.profile import profile
 from arena.run_control import cached_jsonl_rows, committed_operation_ids
-from arena.run_dir import RUN_SCHEMA
+from arena.run_dir import RUN_SCHEMA, Identity
 from arena.salvage import fill_cost, fill_text
 from arena.salvage import holes as find_holes
 from arena.salvage import salvage as salvage_proof
@@ -1106,7 +1106,7 @@ def _graph_proof_ids(history: list[dict]) -> list[str]:
 
 def worker_anchor_proof(run_id: str, history: list[dict]) -> str | None:
     """The proof id of the anchor node of the job this process works for; None for any other actor."""
-    job_id = os.environ.get("ARENA_JOB_ID")
+    job_id = Identity.from_env().job
     if not job_id:
         return None
     from arena.orchestration import jobs
@@ -1825,8 +1825,7 @@ def _queue_full_check(directory: Path, run_id: str, proof_id: str) -> list[dict]
                 and item.get("evaluation_id") == key]
         latest = {}
         for item in rows:
-            execution = item.get("check_id") or f"legacy:{item['job_id']}:{key}"
-            latest[(item["job_id"], execution)] = {**item, "check_id": execution}
+            latest[(item["job_id"], item["check_id"])] = item
         pending = [item for item in latest.values() if item["state"] in {"queued", "running"}]
         check_id = pending[0]["check_id"] if pending else uuid.uuid4().hex
         checks = [{**owner, "check_id": check_id, "evaluation_id": key}
@@ -1968,12 +1967,12 @@ def record_evaluation(
         checks = list(verification_checks or [])
         if not prior and not checks and trigger != "auto":
             job_id = operation.get("job_id") if isinstance(operation, dict) else None
-            job_id = job_id or os.environ.get("ARENA_JOB_ID")
+            who = Identity.from_env()
+            job_id = job_id or who.job
             if job_id:
                 checks = [{"job_id": job_id, "check_id": uuid.uuid4().hex, "evaluation_id": key,
                            "proof_id": proof_id, "run_id": run_id,
-                           "actor_id": os.environ.get("ARENA_ACTOR_ID") or "sol",
-                           "session_id": os.environ.get("ARENA_SESSION_ID") or run_id}]
+                           "actor_id": who.actor, "session_id": who.session or run_id}]
         if checks:
             from arena import orchestration
 
@@ -3438,8 +3437,7 @@ def _submitted_full_jobs(directory: Path, history: list[dict], rows: list[dict],
     latest = {}
     for event in published_history(directory, history):
         if event.get("type") == "verification" and event.get("proof_id"):
-            execution = event.get("check_id") or f"legacy:{event['job_id']}:{event['evaluation_id']}"
-            latest[(event["job_id"], execution)] = event
+            latest[(event["job_id"], event["check_id"])] = event
     pending = {event["proof_id"] for event in latest.values() if event["state"] == "queued"}
     # A saved candidate can precede any attributed check intent. Recovery uses
     # the existing full queue rather than inventing an author or an evaluation.
@@ -3693,7 +3691,7 @@ def _run_salvage(name: str, run_id: str, node: Node, drain_deadline: float | Non
         if drain_deadline is not None and now >= drain_deadline:
             return "drain_budget_exhausted"
         if now - started >= SALVAGE_SOFT_CAP_SECONDS:
-            return "salvage_soft_cap_exhausted"
+            return "salvage_budget_exhausted"
         if _autocheck_jobs(_summaries(events(directory)), closing=False):
             return "full_check_arrived"
         return None
@@ -3870,8 +3868,7 @@ def _run_full_check(name: str, run_id: str, job: dict) -> str:
     latest = {}
     for event in orchestration._history(directory):
         if event.get("type") == "verification" and event.get("proof_id") == job["id"]:
-            identity = (event["job_id"], event.get("check_id") or f"legacy:{event['job_id']}:{event['evaluation_id']}")
-            latest[identity] = event
+            latest[(event["job_id"], event["check_id"])] = event
     pending = [event for event in latest.values() if event["state"] == "queued"]
     mode = check_mode(job["id"], pending[0]["evaluation_id"], problem(name)) if pending else "full"
     if mode is None:
@@ -4407,7 +4404,7 @@ def state(run_id: str) -> dict:
         try:
             tokens, heartbeats = reference(history[0]["theorem"])
         except ValueError:
-            # Synthetic protocol tests and imported legacy runs may have no published denominator.
+            # Synthetic protocol tests may have no published denominator.
             pass
         else:
             baseline = {

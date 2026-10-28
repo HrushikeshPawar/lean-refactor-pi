@@ -1,5 +1,6 @@
 """Shared fake-Lean seam for graph and campaign protocol tests."""
 
+import json
 import re
 import tempfile
 import unittest
@@ -9,6 +10,14 @@ from unittest.mock import patch
 
 from arena import campaign
 from arena.engine import instrument_sorries
+
+
+def stamp_run(directory, **config) -> Path:
+    """Write the v10-stamped run-config.json a run directory needs before any run_control call."""
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "run-config.json").write_text(json.dumps({"run_schema": "v10", "theorem": "T", "limit_usd": 2.5, **config}))
+    return directory
 
 
 class FakeRunCase(unittest.TestCase):
@@ -32,6 +41,8 @@ class FakeRunCase(unittest.TestCase):
             item.start()
             self.addCleanup(item.stop)
         self.directory = campaign.run_dir("logic")
+        self.directory.mkdir(parents=True, exist_ok=True)
+        (self.directory / "run-config.json").write_text(json.dumps({"run_schema": "v10", "theorem": "T", "limit_usd": 2.5}))
         campaign._append(self.directory, {"kind": "init", "theorem": "T", "versions": [["v1", "a"], ["v2", "b"]]})
         reference = campaign.record_evaluation(
             "T", "logic", "theorem t := by\n  ref", "fast", origin="reference", materialize_live=False

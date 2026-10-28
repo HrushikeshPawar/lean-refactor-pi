@@ -24,8 +24,7 @@ def recover(directory: Path, history: list[dict], *, open_sessions: set[str]) ->
     latest = {}
     for row in history:
         if row.get("type") == "verification":
-            identity = (row["job_id"], row.get("check_id") or f"legacy:{row['job_id']}:{row['evaluation_id']}")
-            latest[identity] = row
+            latest[(row["job_id"], row["check_id"])] = row
     pending = [row for row in latest.values() if row.get("state") in {"queued", "running"}]
     for row in pending:
         if row.get("session_id") in open_sessions:

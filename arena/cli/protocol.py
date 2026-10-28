@@ -27,6 +27,7 @@ from arena.campaign import (
     write_state,
 )
 from arena.memory import memory
+from arena.run_dir import Identity
 
 ACTIONS = (
     "init",
@@ -105,7 +106,7 @@ def _run(args: SimpleNamespace) -> dict:
         # A normal tool result. no_pending_work continues the turn; it does not finish or delegate.
         result = coordinator.await_results(
             run_dir(args.run_id),
-            actor_id=os.environ.get("ARENA_ACTOR_ID") or request.get("actor_id") or "sol",
+            actor_id=Identity.from_env().actor,
             cursor=request.get("cursor"),
             job_ids=_resolve_jobs(args.run_id, request.get("job_ids")),
         )
@@ -130,10 +131,10 @@ def _run(args: SimpleNamespace) -> dict:
         return ideas.ideas_tool(args.run_id, request)
     if args.action == "island_turn":
         # A worker's turn ended: the island extension asks whether to continue. The job comes from the environment.
-        job_id, activation_id = os.environ.get("ARENA_JOB_ID"), os.environ.get("ARENA_ACTIVATION_ID")
-        if not job_id or not activation_id:
+        who = Identity.from_env()
+        if not who.job or not who.activation:
             return {"ok": False, "category": "invalid_input", "reason": "worker_only"}
-        return orchestration.island_turn(run_dir(args.run_id), job_id, activation_id)
+        return orchestration.island_turn(run_dir(args.run_id), who.job, who.activation)
     raise ValueError(f"Unsupported action: {args.action}")
 
 
@@ -154,10 +155,6 @@ def _with_text(action: str, result: dict, run_id: str) -> dict:
     return tool_reply.add_context(shown, [cards], ["cards"] if cards else [])
 
 
-def _harness_actor() -> str:
-    return os.environ.get("ARENA_ACTOR_ID") or "sol"
-
-
 def _management(args: SimpleNamespace) -> dict:
     """Identity comes from the harness. The request body cannot choose the actor."""
     request = {}
@@ -173,9 +170,10 @@ def _management(args: SimpleNamespace) -> dict:
             return {"ok": False, "category": "invalid_input", "reason": "job_ids",
                     "hint": text.render("replies/jobs.job_ids")}
         return orchestration.jobs(run_dir(args.run_id), _resolve_jobs(args.run_id, job_ids))
+    who = Identity.from_env()
     identity = {
-        "actor_id": _harness_actor(),
-        "session_id": os.environ.get("ARENA_SESSION_ID") or args.run_id,
+        "actor_id": who.actor,
+        "session_id": who.session or args.run_id,
         "operation_id": os.environ.get("ARENA_TOOL_CALL_ID") or "",
         "run_id": args.run_id,
     }
@@ -203,11 +201,11 @@ def _card(args: SimpleNamespace) -> dict:
     if not fields:
         return {"ok": False, "category": "invalid_input", "reason": "fields",
                 "hint": text.render("replies/team.card_empty")}
-    actor = _harness_actor()
+    who = Identity.from_env()
     return orchestration.save_card(
         run_dir(args.run_id), operation_id=os.environ.get("ARENA_TOOL_CALL_ID") or uuid.uuid4().hex,
-        job_id=os.environ.get("ARENA_JOB_ID") if actor != "sol" else None, run_id=args.run_id, actor_id=actor,
-        session_id=os.environ.get("ARENA_SESSION_ID") or args.run_id, fields=fields,
+        job_id=who.job or None if who.actor != "sol" else None, run_id=args.run_id, actor_id=who.actor,
+        session_id=who.session or args.run_id, fields=fields,
     )
 
 

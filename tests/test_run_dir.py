@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from arena import campaign
-from arena.run_dir import RUN_SCHEMA, RunSchemaError, open_run
+from arena.run_dir import RUN_SCHEMA, Identity, RunSchemaError, open_run
 
 
 class RunSchemaTests(unittest.TestCase):
@@ -60,3 +60,14 @@ class RunSchemaTests(unittest.TestCase):
             campaign.init("demo", "run")
         first = (self.directory / "run" / "ledger.jsonl").read_text().splitlines()[0]
         self.assertEqual(json.loads(first)["run_schema"], RUN_SCHEMA)
+
+
+class IdentityFromEnv(unittest.TestCase):
+    def test_all_set(self):
+        env = {"ARENA_ACTOR_ID": "a", "ARENA_SESSION_ID": "s", "ARENA_JOB_ID": "j",
+               "ARENA_ACTIVATION_ID": "x", "ARENA_GENERATION": "g"}
+        self.assertEqual(Identity.from_env(env), Identity("a", "s", "j", "x", "g"))
+
+    def test_actor_missing_raises(self):
+        with self.assertRaises(ValueError):
+            Identity.from_env({"ARENA_SESSION_ID": "s"})

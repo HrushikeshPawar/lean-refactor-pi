@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from arena import campaign, run_control
+from tests.graph_support import stamp_run
 
 
 class SubmissionReceiptTests(unittest.TestCase):
@@ -28,7 +29,7 @@ class SubmissionReceiptTests(unittest.TestCase):
             }
 
         with tempfile.TemporaryDirectory() as tmp:
-            directory = Path(tmp)
+            directory = stamp_run(tmp)
             first = run_control.submit_candidate(directory, attempt())
             self.assertTrue(first["ok"])
             self.assertEqual(first["receipt"]["status"], "committed")
@@ -47,7 +48,7 @@ class SubmissionReceiptTests(unittest.TestCase):
 
         for boundary in ("evaluation_request", "operation_receipt"):
             with tempfile.TemporaryDirectory() as tmp:
-                directory = Path(tmp)
+                directory = stamp_run(tmp)
                 append = run_control._append_control
 
                 def interrupt(path, event, boundary=boundary, append=append):
@@ -67,7 +68,7 @@ class SubmissionReceiptTests(unittest.TestCase):
                 self.assertFalse(run_control.published_history(directory, campaign.events(directory)))
 
         with tempfile.TemporaryDirectory() as tmp:
-            directory = Path(tmp)
+            directory = stamp_run(tmp)
             # Model a crash after the known charge but before its derived threshold stop.
             run_control.prepare_request(
                 directory,
@@ -127,7 +128,7 @@ class SubmissionReceiptTests(unittest.TestCase):
             self.assertEqual(run_control.run_threshold(directory), Decimal("0.3"))
 
         with tempfile.TemporaryDirectory() as tmp:
-            directory = Path(tmp)
+            directory = stamp_run(tmp)
             view = charge(directory, "0.30")
             self.assertFalse(view["stopped"])
             self.assertEqual(view["limit_usd"], "2.5")

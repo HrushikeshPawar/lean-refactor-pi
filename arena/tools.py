@@ -5,7 +5,6 @@ from __future__ import annotations
 import difflib
 import hashlib
 import json
-import os
 import re
 import time
 
@@ -13,6 +12,7 @@ from arena import campaign, engine, experiments, graph, reply, salvage, search, 
 from arena.forbidden import official_filter
 from arena.prices import rates, snippet_tokens
 from arena.run_control import committed_operation_ids
+from arena.run_dir import Identity
 from arena.steps import parse, split_steps, step_range
 
 TOOL_FORMS = {
@@ -856,7 +856,7 @@ def _compile_tool(theorem: str, run_id: str, request: dict) -> dict:
     evidence_by_ref = {}
     defaulted_base = None
     if op is None and not request.get("base"):
-        if os.environ.get("ARENA_JOB_ID"):
+        if Identity.from_env().job:
             defaulted_base = _focus_ref(run_id)
         raw_drafts = request["drafts"]
         good_drafts = []
@@ -2103,7 +2103,7 @@ def _scratch_anchor(run_id: str, request: dict, *, full_target: bool = False) ->
 
     supplied = request.get("at")
     inherited = None
-    job_id = os.environ.get("ARENA_JOB_ID")
+    job_id = Identity.from_env().job
     if job_id:
         snapshot = next(
             (job for job in jobs(campaign.run_dir(run_id), [job_id])["jobs"] if job.get("job_id") == job_id),
@@ -2506,13 +2506,14 @@ def scratch_tool(theorem: str, run_id: str, request: dict) -> dict:
 
 
 def _scratch_cancelled(run_id: str) -> bool:
-    job_id = os.environ.get("ARENA_JOB_ID")
+    who = Identity.from_env()
+    job_id = who.job
     if not job_id:
         return False
     from arena.orchestration import jobs
 
     snapshots = jobs(campaign.run_dir(run_id), [job_id])["jobs"]
-    activation_id = os.environ.get("ARENA_ACTIVATION_ID")
+    activation_id = who.activation
     for job in snapshots:
         activations = job["activations"] if activation_id else [job]
         for activation in activations:

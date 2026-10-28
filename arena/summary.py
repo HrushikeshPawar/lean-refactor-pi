@@ -17,15 +17,12 @@ from pathlib import Path
 from arena.routes import progress as route_progress
 from arena.routes import route_table, routes_detail_text
 
-COMPACTION_SOURCES = (
-    "compaction",
-    "orphan_stream",
-)  # settle rows of Pi's summary requests; the old name is kept for old runs
+COMPACTION_SOURCES = ("compaction",)  # settle rows of Pi's summary requests
 
 
 def configured_cap(config: dict) -> float | None:
-    """The run's spend limit. run-config.json says `limit_usd`; older files called it `soft_cap_usd` or `hard_cap_usd`."""
-    return config.get("limit_usd") or config.get("soft_cap_usd") or config.get("hard_cap_usd")
+    """The run's spend limit: `limit_usd` in run-config.json."""
+    return config.get("limit_usd")
 
 
 STOP_FILE = "stop-reason.txt"  # a stop the runner imposed (e.g. "interrupted"); wins over the cost ledger's control row
@@ -194,23 +191,14 @@ def counted_settles(cost_events: list[dict]) -> tuple[list[dict], bool]:
     return kept, unknown
 
 
-def unknown_settlements(directory: Path, cost_events: list[dict], shared: bool) -> int:
+def unknown_settlements(directory: Path) -> int:
     """Settlements whose cost was never known and never reconciled to an amount. Spend leaves them out."""
-    if shared:
-        rows = [row for row in _jsonl(directory / "control.jsonl") if row.get("kind") == "settlement"]
-        resolved = {row.get("reconciles") for row in rows if row.get("reconciles") and row.get("state") == "known"}
-        return len({
-            row.get("settlement_id") for row in rows
-            if not row.get("reconciles") and row.get("state") == "unknown" and row.get("settlement_id") not in resolved
-        })
-    settles = [event for event in cost_events if event.get("kind") == "settle"]
-    resolved = {str(event["id"]) for event in settles if event.get("usage_known") is not False and event.get("id")}
-    unknown = {
-        str(event.get("id") or f"row-{index}")
-        for index, event in enumerate(settles)
-        if event.get("usage_known") is False and str(event.get("id") or "") not in resolved
-    }
-    return len(unknown)
+    rows = [row for row in _jsonl(directory / "control.jsonl") if row.get("kind") == "settlement"]
+    resolved = {row.get("reconciles") for row in rows if row.get("reconciles") and row.get("state") == "known"}
+    return len({
+        row.get("settlement_id") for row in rows
+        if not row.get("reconciles") and row.get("state") == "unknown" and row.get("settlement_id") not in resolved
+    })
 
 
 def ledger_spend(cost_events: list[dict], session_usd: float | None = None) -> dict:
@@ -238,35 +226,24 @@ def ledger_spend(cost_events: list[dict], session_usd: float | None = None) -> d
 
 
 def cost_report_from_ledger(directory: Path) -> dict:
-    """Reconstruct the cost report from the durable journal when Pi could not write it."""
-    if (directory / "control.jsonl").is_file():
-        from arena.run_control import read_state, run_threshold
+    """The cost report projected from the run's control.jsonl."""
+    from arena.run_control import read_state, run_threshold
 
-        state = read_state(directory)
-        config = _read_json(directory / "run-config.json")
-        return {
-            "theorem": config.get("theorem"),
-            "model": config.get("model"),
-            "spent_usd": state["total"],
-            "limit_usd": str(run_threshold(directory)),
-            "accounting": state["accounting"],
-            "accounting_failures": state["accounting_failures"],
-            "unknown_requests": state["unknown_requests"],
-            "by_actor": state["by_actor"],
-            "by_job": state["by_job"],
-            "stopped": state["stopped"],
-            "stop_reason": state["stop_reason"],
-            "projection_of": "control.jsonl",
-        }
-    session = session_spend(directory)
-    spend = ledger_spend(_jsonl(directory / "cost-ledger.jsonl"), session["usd"] if session else None)
+    state = read_state(directory)
     config = _read_json(directory / "run-config.json")
     return {
         "theorem": config.get("theorem"),
         "model": config.get("model"),
-        "limit_usd": configured_cap(config),
-        "spent_usd": spend["spent_usd"],
-        "written_by": "runner_ledger_reconstruction",
+        "spent_usd": state["total"],
+        "limit_usd": str(run_threshold(directory)),
+        "accounting": state["accounting"],
+        "accounting_failures": state["accounting_failures"],
+        "unknown_requests": state["unknown_requests"],
+        "by_actor": state["by_actor"],
+        "by_job": state["by_job"],
+        "stopped": state["stopped"],
+        "stop_reason": state["stop_reason"],
+        "projection_of": "control.jsonl",
     }
 
 
@@ -485,12 +462,7 @@ def build_summary(directory: Path) -> dict:
     cost_events = _jsonl(directory / "cost-ledger.jsonl")
     trace = trace_rows(directory / "trace-journal.jsonl")
     config = _read_json(directory / "run-config.json")
-    shared_accounting = (directory / "control.jsonl").is_file()
-    report = (
-        cost_report_from_ledger(directory)
-        if shared_accounting
-        else (_read_json(directory / "cost.json") or cost_report_from_ledger(directory))
-    )
+    report = cost_report_from_ledger(directory)
     submission_result = _json(directory / "submission.json")
     settles = [e for e in cost_events if e.get("kind") == "settle"]
     turns = _turns(events, settles)
@@ -499,13 +471,10 @@ def build_summary(directory: Path) -> dict:
     session = session_spend(directory)
     recon = ledger_spend(cost_events, session["usd"] if session else None)
     reported_spend = float(report.get("spent_usd") or 0.0)
-    spent = reported_spend if shared_accounting else max(reported_spend, recon["spent_usd"])
-    if shared_accounting:
-        recon["authority"] = "control.jsonl"
+    spent = reported_spend
+    recon["authority"] = "control.jsonl"
     recon["cost_report_usd"] = report.get("spent_usd")
-    cap_value = (
-        report.get("limit_usd") or configured_cap(config) or report.get("soft_cap_usd") or report.get("hard_cap_usd")
-    )
+    cap_value = report.get("limit_usd") or configured_cap(config)
     cap = float(cap_value) if cap_value is not None else None
     remaining = max(0.0, float(cap or 0.0) - spent)
     by_kind: dict[str, dict] = {}
@@ -593,7 +562,7 @@ def build_summary(directory: Path) -> dict:
             "spent_after_best_usd": round(sum(float(event["usd"]) for event in later_settles), 6),
             "by_turn_type": by_kind,
             "reconciliation": recon,
-            "unknown_settlements": unknown_settlements(directory, cost_events, shared_accounting),
+            "unknown_settlements": unknown_settlements(directory),
             "bookkeeping_and_rejected_pct": round(
                 100 * sum(by_kind.get(k, {"usd": 0})["usd"] for k in ("bookkeeping", "rejected")) / spent, 1
             )

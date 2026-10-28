@@ -3,7 +3,22 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from arena import summary
+from arena import run_control, summary
+from tests.graph_support import stamp_run
+
+
+def control_settle(directory, rows):
+    """Settle (id, usd or None for unknown) rows in the run's control.jsonl, the spend authority."""
+    if not (directory / "run-config.json").exists():
+        stamp_run(directory, model="m", limit_usd=0.1)
+    for ident, usd in rows:
+        who = {"run_id": "run-1", "actor_id": "sol", "session_id": "sol-session"}
+        run_control.prepare_request(directory, {**who, "request_id": ident})
+        known = usd is not None
+        run_control.settle_usage(directory, {
+            **who, "settlement_id": ident, "covered_request_ids": [ident], "state": "known" if known else "unknown",
+            **({"amount": str(usd), "usage": {"cost": {"total": str(usd)}}} if known else {}),
+        })
 
 
 def write(path: Path, rows: list[dict]) -> None:
@@ -81,9 +96,10 @@ class SummaryTests(unittest.TestCase):
         )
         (self.dir / "run-config.json").write_text(
             json.dumps(
-                {"theorem": "T", "model": "m", "hard_cap_usd": 0.1, "thinking": "high", "skill": {"sha256": "abc"}}
+                {"run_schema": "v10", "theorem": "T", "model": "m", "limit_usd": 0.1, "thinking": "high", "skill": {"sha256": "abc"}}
             )
         )
+        control_settle(self.dir, [("1", 0.01), ("2", 0.02), ("3", 0.03), ("4", None), ("5", 0.04)])
         write(
             self.dir / "cost-ledger.jsonl",
             [
@@ -299,22 +315,6 @@ class SummaryTests(unittest.TestCase):
         edits = summary.build_summary(self.dir)["edits"]
         self.assertEqual((edits["local"], edits["structural"]), (1, 1))
 
-    def test_cost_report_is_rebuilt_when_pi_never_wrote_one(self):
-        report = summary.cost_report_from_ledger(self.dir)
-        self.assertAlmostEqual(report["spent_usd"], 0.10)
-        self.assertEqual(report["written_by"], "runner_ledger_reconstruction")
-
-    def test_overshoot_is_reported(self):
-        write(
-            self.dir / "cost-ledger.jsonl",
-            [
-                {"kind": "settle", "id": "1", "usd": 0.108, "usage_known": True},
-            ],
-        )
-        data = summary.write_summary(self.dir)
-        self.assertAlmostEqual(data["cost"]["overshoot_usd"], 0.008)
-        self.assertIn("overshoot $0.0080", (self.dir / "summary.txt").read_text())
-
     LEDGER = (
         {"kind": "settle", "id": "a", "usd": 0.0100, "usage_known": True},
         {"kind": "settle", "id": "b", "usd": 0.0090, "usage_known": True},
@@ -353,7 +353,6 @@ class SummaryTests(unittest.TestCase):
         (self.dir / "cost.json").unlink(missing_ok=True)
         self.session_with_compaction(0.0068)
         cost = summary.build_summary(self.dir)["cost"]
-        self.assertAlmostEqual(cost["spent_usd"], 0.0258)
         self.assertEqual(cost["by_turn_type"]["compaction"], {"requests": 1, "usd": 0.0068})
         self.assertEqual(cost["reconciliation"]["gap_usd"], 0.0068)
         summary.write_summary(self.dir)
@@ -371,7 +370,7 @@ class SummaryTests(unittest.TestCase):
 class StopReasonTests(unittest.TestCase):
     def test_one_stop_reason_for_summary_and_campaign(self):
         with tempfile.TemporaryDirectory() as raw:
-            directory = Path(raw)
+            directory = stamp_run(raw)
             write(directory / "ledger.jsonl", [{"kind": "init", "ts": 1.0, "theorem": "T"}])
             self.assertEqual(summary.build_summary(directory)["stop_reason"], "model_stopped")
             written = summary.write_summary(directory, "interrupted")
@@ -381,12 +380,6 @@ class StopReasonTests(unittest.TestCase):
             self.assertIn("stop interrupted", (directory / "summary.txt").read_text())
             summary.write_summary(directory)  # a resumed run that ends normally clears the note
             self.assertEqual(summary.build_summary(directory)["stop_reason"], "model_stopped")
-
-    def test_the_cap_is_read_from_the_new_or_the_old_run_config_key(self):
-        self.assertEqual(summary.configured_cap({"limit_usd": 0.5, "soft_cap_usd": 0.4}), 0.5)
-        self.assertEqual(summary.configured_cap({"soft_cap_usd": 0.5}), 0.5)
-        self.assertEqual(summary.configured_cap({"hard_cap_usd": 0.4}), 0.4)
-        self.assertEqual(summary.configured_cap({"soft_cap_usd": 0.5, "hard_cap_usd": 3}), 0.5)
 
     def test_route_depth_text_shows_credited_routes_before_any_attempt(self):
         text = summary.route_depth_text({"credited_routes": 0, "explored_routes": 1, "new_state_share": None})
@@ -440,7 +433,7 @@ class LeanStatsTests(unittest.TestCase):
                     {"kind": "probe", "proof_id": "p", "result": {"compat": {"v": self.entry(2.0)}}},
                 ],
             )
-            (directory / "run-config.json").write_text(json.dumps({"theorem": "T", "model": "m", "hard_cap_usd": 0.1}))
+            (directory / "run-config.json").write_text(json.dumps({"run_schema": "v10", "theorem": "T", "model": "m", "limit_usd": 0.1}))
             data = summary.write_summary(directory, "lean_unhealthy")
             self.assertTrue(data["lean"]["alarm"])
             self.assertEqual(json.loads((directory / "summary.json").read_text())["lean"]["checks"], 1)
@@ -459,7 +452,7 @@ class LeanStatsTests(unittest.TestCase):
             }
 
         with tempfile.TemporaryDirectory() as tmp:
-            directory = Path(tmp)
+            directory = stamp_run(tmp)
             write(
                 directory / "events.jsonl",
                 [
@@ -483,6 +476,7 @@ class LeanStatsTests(unittest.TestCase):
         self.dir = Path(temp.name) / "run-1"
         self.dir.mkdir()
         write(self.dir / "ledger.jsonl", [{"kind": "init", "ts": 100.0, "theorem": "T"}])
+        control_settle(self.dir, [("1", 0.01), ("4", None)])
         write(self.dir / "cost-ledger.jsonl", [
             {"kind": "settle", "id": "1", "usd": 0.01, "usage_known": True},
             {"kind": "settle", "id": "4", "usd": 0, "usage_known": False},

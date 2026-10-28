@@ -14,6 +14,7 @@ const identity = {
 
 test("v8_dispatch_stop", async () => {
   const directory = mkdtempSync(join(tmpdir(), "v8-dispatch-"));
+  writeFileSync(join(directory, "run-config.json"), JSON.stringify({ run_schema: "v10", theorem: "demo", limit_usd: 2.5 }));
   const fetches: string[] = [];
   const payloads: unknown[] = [];
   const auths: string[] = [];
@@ -113,6 +114,7 @@ test("v8_dispatch_stop", async () => {
 
     let syncInvocations = 0;
     const recoveryDirectory = mkdtempSync(join(tmpdir(), "v8-dispatch-recovery-"));
+    writeFileSync(join(recoveryDirectory, "run-config.json"), JSON.stringify({ run_schema: "v10", theorem: "demo", limit_usd: 2.5 }));
     try {
       const recovering = pythonDispatch(recoveryDirectory);
       await assert.rejects(recovering({ ...identity, requestId: "lost-ack", attemptId: "lost-ack#1" }, () => {

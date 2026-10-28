@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from arena import lean_health
+from tests.graph_support import stamp_run
 
 run_module = importlib.import_module("arena.cli.run")
 
@@ -120,7 +121,7 @@ class BackgroundCheckTests(unittest.TestCase):
 
     def test_reference_check_failure_finishes_as_lean_unhealthy(self):
         with tempfile.TemporaryDirectory() as tmp:
-            directory = Path(tmp)
+            directory = stamp_run(tmp)
             with (
                 mock.patch.object(run_module, "cost_report_from_ledger", return_value={"spent_usd": 0}),
                 mock.patch.object(run_module, "submission", return_value={"reason": "none"}),
@@ -161,7 +162,7 @@ class BackgroundCheckTests(unittest.TestCase):
 
     def test_operator_interrupt_still_drains_before_choosing_the_submission(self):
         with tempfile.TemporaryDirectory() as tmp:
-            result, calls = self.finish_with(Path(tmp), 2, lambda: {"checked": ["#3"], "remaining": []})
+            result, calls = self.finish_with(stamp_run(tmp), 2, lambda: {"checked": ["#3"], "remaining": []})
         self.assertEqual(result, 130)
         self.assertEqual(calls, ["drain", "submission"])
 
@@ -175,7 +176,7 @@ class BackgroundCheckTests(unittest.TestCase):
 
         previous = signal.getsignal(signal.SIGINT)
         with tempfile.TemporaryDirectory() as tmp:
-            result, calls = self.finish_with(Path(tmp), 2, interrupted_drain)
+            result, calls = self.finish_with(stamp_run(tmp), 2, interrupted_drain)
         self.assertEqual(result, 130)
         self.assertEqual(calls, ["drain", "submission"])
         self.assertIs(signal.getsignal(signal.SIGINT), previous)

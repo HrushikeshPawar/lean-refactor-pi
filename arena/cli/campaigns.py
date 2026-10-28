@@ -585,11 +585,6 @@ def close_idle_servers(request_fn=None) -> list[str]:
     return list(reply.get("closed", [])) if reply and reply.get("ok") else []
 
 
-def read_session_info(directory: Path) -> dict:
-    """Legacy run directories do not own or record the machine-wide Lean service."""
-    return {}
-
-
 def proc_comm(pid: int) -> str | None:
     with suppress(OSError):
         return Path(f"/proc/{pid}/comm").read_text().strip()
@@ -612,15 +607,8 @@ def proc_alive(pid: int) -> bool:
 
 def recorded_pids(directory: Path) -> tuple[list[int], list[int]]:
     """(pids, pgids) the run's session record names: the daemon, its workers and their process groups."""
-    info = read_session_info(directory)
-    pids, pgids = [], []
-    for key, bucket in (("pid", pids), ("pids", pids), ("pgids", pgids)):
-        value = info.get(key)
-        for item in value if isinstance(value, list) else [value]:
-            if item is not None:
-                with suppress(TypeError, ValueError):
-                    bucket.append(int(item))
-    return sorted(set(pids)), sorted(set(pgids))
+    del directory  # runs own no Lean session: the service is machine-wide
+    return [], []
 
 
 def ours(pid: int, directory: Path, comm_fn=proc_comm, cmdline_fn=proc_cmdline) -> bool:

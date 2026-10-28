@@ -698,9 +698,7 @@ def _write_prompt(transport, payload: bytes) -> None:
         if type(written) is not int or written <= 0 or written > len(payload) - offset:
             raise OSError("invalid prompt write count")
         offset += written
-    flush = getattr(transport, "flush", None)
-    if flush is not None:
-        flush()
+    transport.flush()
 
 
 def _receipt_body(directory: Path, delegation: dict, applied: dict, spend: dict) -> dict:
@@ -753,15 +751,14 @@ def _reconcile_owned(directory: Path, delegation: dict, inspect, signal) -> bool
         return not rows or rows[-1].get("phase") in ("exited", "not_spawned")
     if not owned.get("pid") or not owned.get("start_id"):
         return False
-    probe = getattr(inspect, "owned_group", None)
-    reading = probe(owned) if probe is not None else inspect(owned["pid"])
+    reading = inspect.owned_group(owned)
     if reading is None:
         return False
     if reading.get("group_alive") is not False:
         if reading.get("group_alive") is not True or not _identified(owned, reading):
             return False
         signal(owned.get("pgid", owned["pid"]))
-        reading = probe(owned) if probe is not None else inspect(owned["pid"])
+        reading = inspect.owned_group(owned)
         if reading is None or reading.get("group_alive") is not False:
             return False
     with run_control.control_lock(directory):
@@ -871,8 +868,7 @@ def _launch_gate(directory: Path):
 def observe_exit(directory: Path, activation_id: str, *, expected_transport=None, expected_generation=None) -> bool:
     """Observe injected process liveness; stdout EOF alone never releases a slot."""
     transport = _owned.get(activation_id)
-    absent = getattr(transport, "confirmed_absent", None)
-    if absent is None or not absent():
+    if transport is None or not transport.confirmed_absent():
         return False
     with run_control.control_lock(directory):
         if _recovering(directory) or _owned.get(activation_id) is not transport:
@@ -932,14 +928,11 @@ def _stop_activation(directory: Path, delegation: dict, *, expected_transport=No
                     # Pi's aborted message_end settles the open request; give it a moment before the pipe closes.
                     deadline = time.monotonic() + _ABORT_SETTLE_SECONDS
                     session_id = delegation.get("worker_session_id")
-                    absent = getattr(transport, "confirmed_absent", None)
                     while (time.monotonic() < deadline and _request_uncertain(directory, session_id)
-                           and not (absent is not None and absent())):
+                           and not transport.confirmed_absent()):
                         time.sleep(0.05)
-                shutdown = getattr(transport, "shutdown", None)
-                if shutdown is not None:
-                    shutdown()
-                    _stop_sent.add(activation_id)
+                transport.shutdown()
+                _stop_sent.add(activation_id)
             except Exception as error:
                 # An uncertain stop retains ownership and can be retried.
                 with run_control.control_lock(directory):
@@ -1028,8 +1021,7 @@ def _open_activation(directory: Path, stored: dict, open_child, command_id: str,
                                           session_path=launch["session_dir"])
                 raise
             _owned[activation_id] = transport
-            identity = getattr(transport, "process_identity", None)
-            described = identity() if identity is not None else None
+            described = transport.process_identity()
             if (
                 isinstance(described, dict) and type(described.get("pid")) is int and described["pid"] > 0
                 and described.get("start_id") and type(described.get("pgid", described["pid"])) is int
@@ -1491,17 +1483,15 @@ def _open_checks(directory: Path, job_ids: list[str] | None) -> bool:
         evaluation_id = row.get("evaluation_id")
         if not job_id or not evaluation_id or (job_ids is not None and job_id not in job_ids):
             continue
-        execution = row.get("check_id") or f"legacy:{job_id}:{evaluation_id}"
-        latest[(job_id, execution)] = row.get("state") or ""
+        latest[(job_id, row["check_id"])] = row.get("state") or ""
     return any(state in {"queued", "running"} for state in latest.values())
 
 
 def _reader_can_emit(activation_id: str) -> bool:
     transport = _owned.get(activation_id)
     reader = _readers.get(activation_id)
-    absent = getattr(transport, "confirmed_absent", None)
     return bool(transport is not None and reader is not None and reader.is_alive()
-                and not (absent is not None and absent()))
+                and not transport.confirmed_absent())
 
 
 def _has_producer(directory: Path, job_ids: list[str] | None) -> bool:
@@ -1692,7 +1682,8 @@ def note_verification(
         return _reject("", "verification_state")
     if not job_id or not evaluation_id or not run_id or not actor_id or not session_id:
         return _reject("", "identity")
-    check_id = check_id or f"legacy:{job_id}:{evaluation_id}"
+    if not check_id:
+        return _reject("", "identity")
     arguments = {"job_id": job_id, "evaluation_id": evaluation_id, "check_id": check_id,
                  "state": state, "proof_id": proof_id, "attempt_ids": sorted(attempt_ids or [])}
     if recovery_of:
@@ -2190,7 +2181,7 @@ def _lineage(nodes: dict, node) -> set[str]:
         if proof_id not in found:
             found.add(proof_id)
             held = nodes.get(proof_id)
-            pending += (getattr(held, "edge", None) or {}).get("from") or []
+            pending += ((held.edge if held else None) or {}).get("from") or []
     return found
 
 

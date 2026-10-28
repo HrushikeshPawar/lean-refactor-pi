@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from pathlib import Path
 
@@ -39,6 +41,30 @@ class Identity:
     job: str
     activation: str
     generation: str
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] = os.environ) -> Identity:
+        """The one reader of the ARENA_* identity variables. The launcher must set the actor."""
+        actor = env.get("ARENA_ACTOR_ID")
+        if not actor:
+            raise ValueError("ARENA_ACTOR_ID is not set: the launcher must name the actor")
+        return cls(
+            actor=actor,
+            session=env.get("ARENA_SESSION_ID", ""),
+            job=env.get("ARENA_JOB_ID", ""),
+            activation=env.get("ARENA_ACTIVATION_ID", ""),
+            generation=env.get("ARENA_GENERATION", ""),
+        )
+
+    def to_env(self) -> dict[str, str]:
+        """The variables a launcher sets for a child process; an empty generation is left unset."""
+        return {
+            "ARENA_ACTOR_ID": self.actor,
+            "ARENA_SESSION_ID": self.session,
+            "ARENA_JOB_ID": self.job,
+            "ARENA_ACTIVATION_ID": self.activation,
+            **({"ARENA_GENERATION": self.generation} if self.generation else {}),
+        }
 
 
 def open_run(path: Path) -> RunConfig:

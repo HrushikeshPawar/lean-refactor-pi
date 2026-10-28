@@ -9,6 +9,7 @@ import pytest
 
 from arena import coordinator, pi_rpc, run_control, worker_process
 from arena.worker_process import ProcessInspector, RpcChild
+from tests.graph_support import stamp_run
 
 
 def test_startup_reconciles_before_endpoint(tmp_path):
@@ -50,7 +51,7 @@ def test_process_identity_and_group_signal(tmp_path):
         path.mkdir(exist_ok=True)
         fields = [state, "1", str(pgid)] + ["0"] * 16 + [start]
         (path / "stat").write_text(f"{pid} (command with spaces) " + " ".join(fields))
-        env = {"ARENA_RUN_ID": run, "ARENA_GENERATION": generation, "ARENA_SESSION_ID": session}
+        env = {"ARENA_ACTOR_ID": "worker", "ARENA_RUN_ID": run, "ARENA_GENERATION": generation, "ARENA_SESSION_ID": session}
         (path / "environ").write_bytes(b"\0".join(f"{key}={value}".encode() for key, value in env.items()))
 
     process(101)
@@ -80,6 +81,7 @@ def test_process_identity_and_group_signal(tmp_path):
 
 
 def test_fresh_start_establishes_dispatch_generation(tmp_path):
+    stamp_run(tmp_path)
     def unexpected(*args):
         raise AssertionError("an empty run has no process to inspect, signal, or spawn")
 
@@ -96,7 +98,7 @@ def test_fresh_start_establishes_dispatch_generation(tmp_path):
 
 
 def test_rpc_child_launch_uses_current_generation(tmp_path):
-    (tmp_path / "run-config.json").write_text(json.dumps({"run_schema": "v10", "theorem": "demo"}))
+    (tmp_path / "run-config.json").write_text(json.dumps({"run_schema": "v10", "limit_usd": 2.5, "theorem": "demo"}))
     launch = pi_rpc.worker_launch(
         tmp_path, run_id="run", worker_actor_id="worker", worker_session_id="s", job_id="job",
         activation_id="activation", anchor={"node": "n1"}, model="deepseek-v4.1-flash", generation="g",

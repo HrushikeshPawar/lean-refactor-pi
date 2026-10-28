@@ -168,7 +168,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
   const actorOf = it => isScratch(it) ? it.actor_id || UNKNOWN_ACTOR : isProbe(it) ? it.actor_id || UNKNOWN_ACTOR
     : (it.attempts || []).find(a => a.relation === 'exact' && a.actor_id)?.actor_id || (it.attempts || []).find(a => a.actor_id)?.actor_id || UNKNOWN_ACTOR;
   const actorColor = id => id === 'sol' ? '#e0a030' : id === UNKNOWN_ACTOR ? GREY : `hsl(${Math.round((190 + 47 * Math.max(0, actorIds.indexOf(id))) % 360)} 60% 52%)`;
-  // Roles with the real model: the orchestrator is actor "sol" internally whatever model it runs.
+  // Roles with the real model: the orchestrator's actor id is "sol" whatever model it runs.
   const actorLabel = id => {
     const m = data?.models || {}, actor = (data?.actors || []).find(a => a.actor_id === id), own = actor?.model;
     if (id === 'sol') return m.orchestrator ? `orchestrator · ${m.orchestrator}` : 'orchestrator';

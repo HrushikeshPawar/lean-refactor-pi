@@ -1,13 +1,13 @@
 import json
-from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from arena import recovery_usage, run_control
+from tests.graph_support import stamp_run
 
 
 def test_retained_actual_usage_reconciliation():
     with TemporaryDirectory() as tmp:
-        directory = Path(tmp)
+        directory = stamp_run(tmp)
         identity = {'run_id': 'run', 'actor_id': 'worker', 'session_id': 'session', 'job_id': 'job'}
         for request in ('zero', 'late', 'group-a', 'group-b', 'session-request', 'open'):
             run_control.begin_dispatch(directory, {**identity, 'request_id': request, 'attempt_id': request}, lambda: None)

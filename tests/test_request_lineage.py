@@ -1,11 +1,12 @@
 """Offline request replacement and original-stop preservation."""
 
 from arena import run_control
+from tests.graph_support import stamp_run
 
 
 def test_unsent_lineage_preserves_transport_history_and_stop(tmp_path):
     identity = {"run_id": "r", "actor_id": "sol", "session_id": "s"}
-    directory = tmp_path / "sent"
+    directory = stamp_run(tmp_path / "sent")
     run_control.prepare_request(directory, {**identity, "request_id": "old"})
     run_control.begin_dispatch(directory, {**identity, "request_id": "old", "attempt_id": "sent"}, lambda: None)
     with run_control.control_lock(directory):
@@ -26,7 +27,7 @@ def test_unsent_lineage_preserves_transport_history_and_stop(tmp_path):
     assert state["stop_reason"] == "operator_interrupt"
     assert state["stops"] == ["operator_interrupt"]
 
-    directory = tmp_path / "never-sent"
+    directory = stamp_run(tmp_path / "never-sent")
     run_control.prepare_request(directory, {**identity, "request_id": "old"})
     assert not run_control.prepare_request(directory, {
         **identity, "actor_id": "worker", "request_id": "foreign", "lineage_of": "old",

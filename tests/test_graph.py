@@ -20,7 +20,7 @@ from arena.graph import (
     splice_text,
 )
 from arena.steps import split_steps, step_range
-from tests.graph_support import FakeRunCase
+from tests.graph_support import FakeRunCase, stamp_run
 from tests.slow import slow
 
 
@@ -828,6 +828,7 @@ class WorkerTests(unittest.TestCase):
             ),
             patch.object(campaign, "materialize", return_value={"candidate_path": "scratch.lean"}) as live,
         ):
+            stamp_run(campaign.run_dir("repair"))
             campaign._append(campaign.run_dir("repair"), {"kind": "init", "theorem": "T"})
             result = campaign.record_evaluation("T", "repair", "theorem t := by\n  bad", "fast")
             self.assertEqual(result["candidate_path"], "scratch.lean")

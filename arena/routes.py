@@ -204,7 +204,7 @@ def route_table(history: list[dict]) -> list[dict]:
         kind = origin.get(identifier)
         route = event["route"]
         # Credit is for compiled proofs only: the attempt must be a candidate whose compile passed with no error and no
-        # sorry. A draft or a failed compile never earns credit, even if an older ledger marks it credited.
+        # sorry. A draft or a failed compile never earns credit,.
         earned = (
             identifier in results and results[identifier][0] == "candidate" and goalstate.closed(results[identifier][1])
         )
@@ -231,8 +231,7 @@ def route_table(history: list[dict]) -> list[dict]:
             seen[route] = set()
         row = table[route]
         if kind == "reference":
-            # In legacy ledgers, the reference may follow attempts that already opened its route; then mark that route
-            # original and uncredited.
+            # The reference marks its route original and uncredited.
             row["original"] = row["compiled"] = row["explored"] = True
             row["credited"] = False
             seen[route].add(goalstate.CLOSED)

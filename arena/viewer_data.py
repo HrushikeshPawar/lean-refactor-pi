@@ -202,17 +202,15 @@ def hub_row(run_id: str, directory: Path, campaign: str | None = None, now: floa
     active_jobs = {}
     for event in lifecycle:
         if event.get("kind") == "phase":
-            identifier = event.get("phase_id") or f"legacy:{event.get('phase')}"
+            identifier = event["phase_id"]
             phase_state[identifier] = event if event.get("status") == "start" else None
         elif event.get("kind") == "job":
-            identifier = (
-                event.get("job_id") or f"legacy:{event.get('phase')}:{event.get('job')}:{event.get('proof_id')}"
-            )
+            identifier = event["job_id"]
             active_jobs[identifier] = event if event.get("status") == "start" else None
     active_phases = [
         e
         for e in lifecycle
-        if e.get("kind") == "phase" and phase_state.get(e.get("phase_id") or f"legacy:{e.get('phase')}")
+        if e.get("kind") == "phase" and phase_state.get(e["phase_id"])
     ]
     primary_phases = {"model", "closing_drain", "cold_verify", "summary"}
     active_phase_event = next(
@@ -226,7 +224,7 @@ def hub_row(run_id: str, directory: Path, campaign: str | None = None, now: floa
             e
             for e in reversed(lifecycle)
             if e.get("kind") == "job"
-            and active_jobs.get(e.get("job_id") or f"legacy:{e.get('phase')}:{e.get('job')}:{e.get('proof_id')}")
+            and active_jobs.get(e["job_id"])
         ),
         None,
     )

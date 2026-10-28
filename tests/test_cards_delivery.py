@@ -17,7 +17,7 @@ _PROOF = "theorem demo : True ∧ True := by\n  trivial\n  trivial\n"
 
 
 def _seed_parent(directory: Path) -> None:
-    (directory / "run-config.json").write_text(json.dumps({"run_schema": "v10", "theorem": "demo", "model": "gpt-6-sol"}))
+    (directory / "run-config.json").write_text(json.dumps({"run_schema": "v10", "limit_usd": 2.5, "theorem": "demo", "model": "gpt-6-sol"}))
     (directory / "proofs").mkdir(parents=True)
     (directory / "proofs" / "parent.lean").write_text(_PROOF)
     (directory / "ledger.jsonl").write_text(

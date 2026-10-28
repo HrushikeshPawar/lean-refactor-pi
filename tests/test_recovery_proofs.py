@@ -6,12 +6,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 from arena import campaign, orchestration, recovery_proofs, run_control
+from tests.graph_support import stamp_run
 
 
 def test_recover_proof_intents_and_unacknowledged_findings():
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp) / "run-1"
-        directory.mkdir()
+        stamp_run(directory)
         (directory / "proofs").mkdir()
         theorem = {"name": "demo"}
         pins = [["v1", "pin1"], ["v2", "pin2"]]

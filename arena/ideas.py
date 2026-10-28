@@ -249,7 +249,7 @@ def build_rows(history: list[dict], read_text, committed, jobs: dict[str, dict])
         row = {
             "id": f"i{len(rows) + 1}", "ts": edge["ts"], "actor": attempt.get("actor_id"), "job": job.get("label"),
             "hyp": held[-1] if held else None,
-            "role": job.get("role") or "sol", "node": child.id, "parent": parent.id,
+            "role": job.get("role", "sol"), "node": child.id, "parent": parent.id,
             "steps": [s.id for s in (change["new"] or change["old"])],
             "pstep": (change["old"] or change["new"] or [None])[0].id if (change["old"] or change["new"]) else None,
             "change": _snippet(old_text, new_text) if len(change["old"]) <= 1 and len(change["new"]) <= 1 else None,

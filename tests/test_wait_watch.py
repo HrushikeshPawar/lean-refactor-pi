@@ -10,6 +10,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from arena import orchestration, run_control
+from tests.graph_support import stamp_run
 
 
 class DirectoryWatchTests(TestCase):
@@ -73,7 +74,7 @@ class DirectoryWatchTests(TestCase):
     def test_cancellation_and_invalidation_release_a_blocked_wait(self):
         for cancelled in (True, False):
             with self.subTest(cancelled=cancelled), tempfile.TemporaryDirectory() as tmp:
-                directory = Path(tmp)
+                directory = stamp_run(tmp)
                 lease = SimpleNamespace(available=True)
                 cancellation = threading.Event()
                 registered = threading.Event()

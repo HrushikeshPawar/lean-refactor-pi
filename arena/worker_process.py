@@ -8,6 +8,8 @@ import signal
 import subprocess
 from pathlib import Path
 
+from arena.run_dir import Identity
+
 
 class ProcessInspector:
     def __init__(self, proc: Path = Path("/proc"), *, killpg=os.killpg):
@@ -32,12 +34,16 @@ class ProcessInspector:
         try:
             stat = self._stat(pid)
             environ = (self.proc / str(pid) / "environ").read_bytes()
-            env = dict(part.split(b"=", 1) for part in environ.split(b"\0") if b"=" in part)
+            env = {
+                key.decode(): value.decode()
+                for key, value in (part.split(b"=", 1) for part in environ.split(b"\0") if b"=" in part)
+            }
+            who = Identity.from_env(env)
             return {
                 **stat, "alive": stat["state"] not in ("Z", "X"),
-                "run_id": env.get(b"ARENA_RUN_ID", b"").decode(),
-                "generation": env.get(b"ARENA_GENERATION", b"").decode(),
-                "session_id": env.get(b"ARENA_SESSION_ID", b"").decode(),
+                "run_id": env.get("ARENA_RUN_ID", ""),
+                "generation": who.generation,
+                "session_id": who.session,
             }
         except FileNotFoundError:
             return {"alive": False}
@@ -110,8 +116,9 @@ class RpcChild:
         self._stdout_drained = False
         env = {**os.environ, **launch["env"]}
         directory = Path(env["ARENA_RUN_DIR"])
+        who = Identity.from_env(env)
         try:
-            log = (directory / f"worker-{env['ARENA_ACTIVATION_ID']}.stderr.log").open("ab")
+            log = (directory / f"worker-{who.activation}.stderr.log").open("ab")
         except OSError as error:
             error.not_spawned = True
             raise
@@ -132,8 +139,8 @@ class RpcChild:
         if not self.identity or not self.identity.get("alive"):
             raise RuntimeError("spawned child identity is unavailable")
         self.identity = {
-            **self.identity, "run_id": env["ARENA_RUN_ID"], "generation": env["ARENA_GENERATION"],
-            "session_id": env["ARENA_SESSION_ID"], "session_path": launch["session_dir"],
+            **self.identity, "run_id": env["ARENA_RUN_ID"], "generation": who.generation,
+            "session_id": who.session, "session_path": launch["session_dir"],
         }
 
     def subscribe(self) -> None:

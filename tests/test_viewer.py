@@ -54,7 +54,7 @@ def make_run(root: Path, run_id: str, finished: bool = True, theorem: str = "Cor
     directory = root / "runs" / "pi-budget" / run_id
     directory.mkdir(parents=True)
     (directory / "run-config.json").write_text(
-        json.dumps({"theorem": theorem, "model": "m1", "thinking": "high", "hard_cap_usd": 0.1})
+        json.dumps({"run_schema": "v10", "theorem": theorem, "model": "m1", "thinking": "high", "limit_usd": 0.1})
     )
     (directory / "packet.txt").write_text("kickoff packet text")
     write(
@@ -162,7 +162,7 @@ def make_run(root: Path, run_id: str, finished: bool = True, theorem: str = "Cor
                     "stop_reason": "finished",
                     "cost": {
                         "spent_usd": 0.03,
-                        "soft_cap_usd": 0.1,
+                        "limit_usd": 0.1,
                         "requests": 2,
                         "spent_after_best_usd": 0.0,
                         "bookkeeping_and_rejected_pct": 10.0,
@@ -220,7 +220,7 @@ class DataTests(unittest.TestCase):
         directory = make_run(self.root, "runtime-run", finished=False)
         ledger = directory / "ledger.jsonl"
         with ledger.open("a") as handle:
-            handle.write(json.dumps({"kind": "phase", "phase": "model", "status": "start", "ts": T0 + 10}) + "\n")
+            handle.write(json.dumps({"kind": "phase", "phase": "model", "phase_id": "m-1", "status": "start", "ts": T0 + 10}) + "\n")
             handle.write(json.dumps({"kind": "evaluation", "mode": "fast", "ts": T0 + 20, "result": {"compat": {"v": {"passed": True}}}}) + "\n")
             handle.write(json.dumps({"kind": "evaluation", "mode": "full", "ts": T0 + 15, "result": {"compat": {"v": {"passed": True}}}}) + "\n")
             handle.write(json.dumps({"kind": "evaluation", "mode": "full", "ts": T0 + 29, "result": {"compat": {"v": {"passed": False}}}}) + "\n")

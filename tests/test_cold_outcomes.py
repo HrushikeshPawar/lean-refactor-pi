@@ -10,10 +10,12 @@ from pathlib import Path
 from unittest import mock
 
 from arena import campaign, run_control
+from tests.graph_support import stamp_run
 
 
 def admit_fixture_proof(directory, proof_id):
     """Give human-readable fixture ids a real exact-byte submission receipt."""
+    stamp_run(directory)
     result = run_control.submit_candidate(directory, {
         "operation_id": f"fixture-submit-{proof_id}",
         "run_id": "run", "actor_id": "sol", "session_id": "fixture-session",

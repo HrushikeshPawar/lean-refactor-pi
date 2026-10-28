@@ -23,6 +23,7 @@ from pathlib import Path
 
 from arena import text, vendor
 from arena import text as agent_text
+from arena.run_dir import Identity
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNS_ROOT = Path(os.environ.get("ARENA_RUNS_ROOT") or ROOT / "runs")  # where runs, caches and evaluations live; tests point it at a temp dir
@@ -478,7 +479,7 @@ class LeanInconclusive(ValueError):
 
 def actor_request_class() -> str:
     """Class of a Lean request an agent's own tool call makes: the worker's DeepSeek class or Sol's."""
-    return "ds_experiment" if (os.environ.get("ARENA_ACTOR_ID") or "sol") != "sol" else "sol_foreground"
+    return "ds_experiment" if Identity.from_env().actor != "sol" else "sol_foreground"
 
 
 COLD_ADMISSION_SECONDS = {"full_check": 300.0, "sol_foreground": 60.0}  # other classes are refused at once

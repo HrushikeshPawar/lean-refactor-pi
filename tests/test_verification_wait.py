@@ -76,12 +76,3 @@ class VerificationWaitTests(FakeRunCase):
         self.assertLess(history.index(evaluation), history.index(terminal[0]))
         self.assertIn("check_id", orchestration._public_event(terminal[0]))
         self.assertEqual(campaign._verification_owners(self.directory, "unrelated-proof"), [])
-
-        campaign._append(self.directory, {
-            "type": "verification", "job_id": "legacy-job", "evaluation_id": "legacy-eval", "state": "running",
-        })
-        orchestration.note_verification(
-            self.directory, job_id="legacy-job", evaluation_id="legacy-eval", state="passed",
-            run_id="logic", actor_id="sol", session_id="sol-session",
-        )
-        self.assertFalse(orchestration._open_checks(self.directory, ["legacy-job"]))

@@ -17,7 +17,7 @@ from unittest.mock import patch
 from arena import coordinator, orchestration, pi_rpc, run_control, team_reply, text
 from arena import reply as proof_reply
 from arena.steps import split_steps
-from tests.graph_support import FakeRunCase
+from tests.graph_support import FakeRunCase, stamp_run
 
 _PROOF = "theorem demo : True ∧ True := by\n  trivial\n  trivial\n"
 
@@ -30,7 +30,7 @@ def setUpModule():
 
 
 def _seed_parent(directory: Path) -> None:
-    (directory / "run-config.json").write_text(json.dumps({"run_schema": "v10", "theorem": "demo", "model": "gpt-6.1-sol","worker_model": "deepseek-v4.1-flash"}))
+    (directory / "run-config.json").write_text(json.dumps({"run_schema": "v10", "limit_usd": 2.5, "theorem": "demo", "model": "gpt-6.1-sol","worker_model": "deepseek-v4.1-flash"}))
     (directory / "proofs").mkdir(parents=True)
     (directory / "proofs" / "parent.lean").write_text(_PROOF)
     (directory / "ledger.jsonl").write_text(
@@ -68,6 +68,7 @@ def _wait_until(check, what: str, seconds: float = 5.0):
 def _run_dir():
     """A temp dir whose removal tolerates a child-reader thread still writing its last record into it."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        (Path(tmp) / "run-config.json").write_text(json.dumps({"run_schema": "v10", "limit_usd": 2.5, "theorem": "demo"}))
         yield tmp
 
 
@@ -271,6 +272,8 @@ class V8ControlSmokeTests(unittest.TestCase):
             self.assertNotEqual(projection.get("written_by"), "runner_ledger_reconstruction")
 
             recovery = directory / "recovery"
+            recovery.mkdir()
+            (recovery / "run-config.json").write_text(json.dumps({"run_schema": "v10", "limit_usd": 2.5, "theorem": "demo"}))
             _request(recovery, "crossing", "sol", "sol-job")
             crossing_charge = {
                 "settlement_id": "crossing-charge",
@@ -301,6 +304,7 @@ class V8ControlSmokeTests(unittest.TestCase):
             self.assertEqual(repaired["total"], "2.50")
 
             partial = directory / "partial"
+            stamp_run(partial, theorem="demo")
             _request(partial, "partial-write", "sol", "sol-job")
             write = run_control.os.write
             with patch.object(
@@ -324,7 +328,7 @@ class V8ControlSmokeTests(unittest.TestCase):
             self.assertIn(torn + b"\n", (partial / "control.jsonl").read_bytes())
             self.assertIn("after-torn", run_control._prepared(run_control._control_rows(partial)))
 
-            failed = directory / "unknown"
+            failed = stamp_run(directory / "unknown", theorem="demo")
             _request(failed, "unknown-call", "worker", "job-a")
             unknown_charge = {
                 "settlement_id": "unknown-charge",
@@ -354,7 +358,17 @@ class V8ControlSmokeTests(unittest.TestCase):
             self.assertEqual(len(failure["accounting_failures"]), 1)
 
 
+class _Inspector:
+    """The coordinator's process inspector: `owned_group` reads one owned pid's liveness."""
+
+    def __init__(self, read):
+        self.owned_group = lambda owned: read(owned["pid"])
+
+
 class _HeldChild:
+    def flush(self):
+        pass
+
     def __init__(self):
         self.order = []
         self.written = bytearray()
@@ -1364,7 +1378,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
             self.assertEqual(len(orchestration.jobs(directory)["jobs"]), 1)
 
             orchestration.note_verification(
-                directory, job_id=fresh["job_id"], evaluation_id="check-wait", state="running",
+                directory, job_id=fresh["job_id"], evaluation_id="check-wait", check_id="check-wait", state="running",
                 run_id="run-1", actor_id="sol", session_id="sol-session",
             )
             check_registered = threading.Event()
@@ -1385,7 +1399,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
                     "uv", "run", "--no-sync", "python", "-c",
                     "import sys\nfrom pathlib import Path\nfrom arena import orchestration\n"
                     "orchestration.note_verification(Path(sys.argv[1]), job_id=sys.argv[2], "
-                    "evaluation_id=sys.argv[3], state='passed', run_id='run-1', actor_id='sol', "
+                    "evaluation_id=sys.argv[3], check_id=sys.argv[3], state='passed', run_id='run-1', actor_id='sol', "
                     "session_id='sol-session')\n",
                     str(directory), fresh["job_id"], "check-wait",
                 ],
@@ -1461,6 +1475,15 @@ class _OwnedChild:
     def process_identity(self):
         return dict(self.identity)
 
+    def flush(self):
+        pass
+
+    def shutdown(self):
+        pass
+
+    def confirmed_absent(self):
+        return False
+
     def subscribe(self):
         self.order.append("subscribe")
 
@@ -1510,7 +1533,7 @@ class V8RecoverySmokeTests(unittest.TestCase):
                     anchor={"node": "n1"}, open_child=lost_spawn,
                 )
             retained = orchestration.reconcile(
-                ambiguous, inspect=lambda _pid: {"alive": False, "group_alive": False},
+                ambiguous, inspect=_Inspector(lambda _pid: {"alive": False, "group_alive": False}),
                 signal=lambda _pgid: self.fail("unknown child must not be signalled"),
                 open_child=lambda _launch: self.fail("ambiguous spawn must not be replaced"),
             )
@@ -1580,7 +1603,7 @@ class V8RecoverySmokeTests(unittest.TestCase):
             def signal(pgid: int):
                 signalled.append(pgid)
 
-            recovered = orchestration.reconcile(directory, inspect=inspect, signal=signal, open_child=open_child)
+            recovered = orchestration.reconcile(directory, inspect=_Inspector(inspect), signal=signal, open_child=open_child)
             self.assertEqual(signalled, [])
             self.assertEqual(recovered["replacements"], 1)
             self.assertEqual(recovered["status"], "running")
@@ -1643,7 +1666,7 @@ class V8RecoverySmokeTests(unittest.TestCase):
             probed[second_id["pid"]] = {
                 "alive": True, "group_alive": True, "start_id": second_id["start_id"], "run_id": "run-1",
             }
-            held = orchestration.reconcile(directory, inspect=inspect, signal=signal, open_child=open_child)
+            held = orchestration.reconcile(directory, inspect=_Inspector(inspect), signal=signal, open_child=open_child)
             self.assertNotIn(first_id["pid"], signalled)
             self.assertNotIn(first_id["pgid"], signalled)
             self.assertEqual(signalled, [second_id["pgid"]])
@@ -1679,7 +1702,7 @@ class V8RecoverySmokeTests(unittest.TestCase):
             probed[second_id["pid"]] = {
                 "alive": False, "group_alive": False, "start_id": second_id["start_id"], "run_id": "run-1",
             }
-            finished = orchestration.reconcile(directory, inspect=inspect, signal=signal, open_child=open_child)
+            finished = orchestration.reconcile(directory, inspect=_Inspector(inspect), signal=signal, open_child=open_child)
             self.assertEqual(signalled, [second_id["pgid"]])
             self.assertEqual(finished["replacements"], 1)
             self.assertEqual(len(launches), 3)
@@ -1707,7 +1730,7 @@ class V8RecoverySmokeTests(unittest.TestCase):
 
             with run_control.control_lock(directory):
                 orchestration._append_state(directory, delegation_b, "completed", occupies_slot=True)
-            terminal = orchestration.reconcile(directory, inspect=inspect, signal=signal, open_child=open_child)
+            terminal = orchestration.reconcile(directory, inspect=_Inspector(inspect), signal=signal, open_child=open_child)
             self.assertEqual(terminal["replacements"], 0)
             self.assertEqual(terminal["status"], "running")
             completed = orchestration._activation_view(directory, delegation_b)
@@ -1737,7 +1760,7 @@ class V8RecoverySmokeTests(unittest.TestCase):
             for assignment in assignments:
                 orchestration._openers.pop(assignment["activation_id"], None)
             queued_recovery = orchestration.reconcile(
-                queued_run, inspect=lambda _pid: {"alive": False, "group_alive": False},
+                queued_run, inspect=_Inspector(lambda _pid: {"alive": False, "group_alive": False}),
                 signal=lambda _pgid: self.fail("absent group must not be signalled"), open_child=queued_child,
             )
             self.assertEqual(queued_recovery["status"], "running")
@@ -1851,7 +1874,7 @@ class V8RecoverySmokeTests(unittest.TestCase):
             def restart():
                 return orchestration.reconcile(
                     directory,
-                    inspect=lambda _pid: {"alive": False, "group_alive": False},
+                    inspect=_Inspector(lambda _pid: {"alive": False, "group_alive": False}),
                     signal=lambda _pgid: None,
                     open_child=lambda _launch: None,
                 )

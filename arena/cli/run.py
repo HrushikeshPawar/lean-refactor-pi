@@ -699,6 +699,9 @@ def run(options: RunOptions) -> int:
     env["ARENA_BUDGET_REQUIRED"] = "1"
     env["ARENA_AUTOCONTINUE"] = "0" if args.preflight else "1"
     env["ARENA_RUN_ID"] = args.run_id
+    # The orchestrator names itself: "sol" internally whatever model it runs. Workers get theirs from pi_rpc.
+    env["ARENA_ACTOR_ID"] = "sol"
+    env["ARENA_SESSION_ID"] = args.run_id
     if args.cards:
         env["ARENA_CARDS"] = "1"
     if args.code_mode in ("sol", "all"):
@@ -941,14 +944,9 @@ def finish(
 ) -> int:
     """Always leave cost.json and a run summary behind, even for a killed or crashed run."""
     report_path = directory / "cost.json"
-    # On a resumed run, a cost.json left by an earlier segment is stale.
-    if (directory / "control.jsonl").is_file():
-        from arena.run_control import read_state
+    from arena.run_control import read_state
 
-        read_state(directory)
-    elif not report_path.exists() or report_path.stat().st_mtime < segment_started:
-        report_path.write_text(json.dumps(cost_report_from_ledger(directory), indent=2) + "\n")
-        print("Pi wrote no cost report for this segment; reconstructed it from the cost journal", file=sys.stderr)
+    read_state(directory)  # refreshes cost.json from control.jsonl
     summary_phase_ended = False
     fancy = live.enabled(args.plain)  # a terminal gets the rich summary; redirected output keeps plain text
     try:

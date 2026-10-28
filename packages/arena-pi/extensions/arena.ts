@@ -80,7 +80,14 @@ export default async function arenaExtension(pi: ExtensionAPI) {
   const runDirectory = process.env.ARENA_RUN_DIR
     ? resolve(process.env.ARENA_RUN_DIR)
     : runId ? resolve(root, "runs", "pi-budget", runId) : undefined;
-  const workerTheorem = process.env.ARENA_ACTOR_ID && process.env.ARENA_ACTOR_ID !== "sol" && process.env.ARENA_JOB_ID
+  // The one read of the identity variables; the launcher sets them (arena/run_dir.py Identity.from_env is the Python side).
+  const identity = {
+    actor: process.env.ARENA_ACTOR_ID,
+    session: process.env.ARENA_SESSION_ID,
+    job: process.env.ARENA_JOB_ID,
+    generation: process.env.ARENA_GENERATION,
+  };
+  const workerTheorem = identity.actor && identity.actor !== "sol" && identity.job
     ? process.env.ARENA_WORKER_THEOREM : undefined;
   const installedDispatchGates = new Set<string>();
   const costJournal = runDirectory ? resolve(runDirectory, "cost-ledger.jsonl") : undefined;
@@ -250,12 +257,13 @@ export default async function arenaExtension(pi: ExtensionAPI) {
   }
   function sharedIdentity() {
     if (!runId) throw new Error("Shared accounting needs a run identity");  // not-model-facing
+    if (!identity.actor) throw new Error("Shared accounting needs ARENA_ACTOR_ID");  // not-model-facing
     return {
       runId,
-      actorId: process.env.ARENA_ACTOR_ID || "sol",
-      sessionId: process.env.ARENA_SESSION_ID || runId,
-      ...(process.env.ARENA_JOB_ID ? { jobId: process.env.ARENA_JOB_ID } : {}),
-      ...(process.env.ARENA_GENERATION ? { generation: process.env.ARENA_GENERATION } : {}),
+      actorId: identity.actor,
+      sessionId: identity.session || runId,
+      ...(identity.job ? { jobId: identity.job } : {}),
+      ...(identity.generation ? { generation: identity.generation } : {}),
     };
   }
 
@@ -271,17 +279,6 @@ export default async function arenaExtension(pi: ExtensionAPI) {
     settledCalls = settled.length;
     let sharedStopped = false;
     if (runDirectory && runId) {
-      for (const item of costEvents().filter(item => item.kind === "settle" && item.shared_authority !== "control.jsonl")) {
-        if (typeof item.id !== "string") throw new Error("Historical settlement has no request identity");  // not-model-facing
-        const usage = item.usage_known !== false && typeof item.usd === "number" && Number.isFinite(item.usd) && item.usd >= 0
-          ? { cost: { total: item.usd }, legacy_journal: item } : { legacy_journal: item };
-        await settleProviderUsage(runDirectory, {
-          runId,
-          actorId: typeof item.actor_id === "string" ? item.actor_id : "sol",
-          sessionId: typeof item.session_id === "string" ? item.session_id : runId,
-          ...(typeof item.job_id === "string" ? { jobId: item.job_id } : {}),
-        }, [item.id], usage);
-      }
       const shared = await readSharedSpend(runDirectory);
       spentUsd = Number(shared.total);
       sharedStopped = shared.stopped;
@@ -417,7 +414,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
     appendCost({ kind: "settle", id, usd, usage_known: known, spent_usd: spentUsd, limit_usd: limit,
       ...(peakPricing ? { peak_multiplier: multiplier } : {}),
       covered_request_ids: covered, actor_id: sharedIdentity().actorId, session_id: sharedIdentity().sessionId,
-      ...(process.env.ARENA_JOB_ID ? { job_id: process.env.ARENA_JOB_ID } : {}), shared_authority: "control.jsonl",
+      ...(identity.job ? { job_id: identity.job } : {}), shared_authority: "control.jsonl",
       tokens: { input: usage?.input ?? 0, output: usage?.output ?? 0,
         cache_read: usage?.cacheRead ?? 0, cache_write: usage?.cacheWrite ?? 0 },
       ledger_components_usd: { input: cost?.input ?? 0, output: cost?.output ?? 0,

@@ -261,7 +261,7 @@ class CampaignRecordTests(unittest.TestCase):
                 run_id = _args[0][_args[0].index("--run-id") + 1]
                 run_dir = root / run_id
                 run_dir.mkdir()
-                (run_dir / "run-config.json").write_text(json.dumps({"packet_sha256": "hash"}))
+                (run_dir / "run-config.json").write_text(json.dumps({"run_schema": "v10", "limit_usd": 2.5, "packet_sha256": "hash"}))
                 return SimpleNamespace(returncode=0)
 
             with (

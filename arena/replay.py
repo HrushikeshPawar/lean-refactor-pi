@@ -516,17 +516,14 @@ def _proof_reader(directory: Path) -> Callable[[str], str | None]:
 
 
 def _limit_usd(config: dict) -> float | None:
-    for key in ("limit_usd", "soft_cap_usd", "hard_cap_usd"):
-        value = config.get(key)
-        if isinstance(value, bool) or not isinstance(value, (int, float, str)):
-            continue
-        try:
-            number = float(value)
-        except ValueError:
-            continue
-        if number > 0:
-            return number
-    return None
+    value = config.get("limit_usd")
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
+    try:
+        number = float(value)
+    except ValueError:
+        return None
+    return number if number > 0 else None
 
 
 def _spent_before(run: Run, item: Turn) -> float:

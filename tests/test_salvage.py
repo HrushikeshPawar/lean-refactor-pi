@@ -203,7 +203,7 @@ class SalvageCampaignTests(FakeRunCase):
                 patch.object(campaign.time, "monotonic", side_effect=[10, 10, 71, 71]),
             ):
                 deferred = campaign._run_salvage("T", "logic", node)
-            self.assertEqual((deferred["status"], deferred["reason"], deferred["compiles"]), ("deferred", "salvage_soft_cap_exhausted", 1))
+            self.assertEqual((deferred["status"], deferred["reason"], deferred["compiles"]), ("deferred", "salvage_budget_exhausted", 1))
             self.assertEqual(compile_salvage.call_count, 1)
             self.assertNotEqual(deferred["continuation"]["current"], node.proof_text)
             self.assertEqual(len(campaign._salvage_jobs(campaign.events(self.directory), self.directory)), 1)

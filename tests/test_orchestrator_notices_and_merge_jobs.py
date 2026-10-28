@@ -14,7 +14,7 @@ def node(node_id: str, score: float, job: str | None = None, verified: bool = Tr
          heartbeats: int = 50, steps: list | None = None) -> SimpleNamespace:
     return SimpleNamespace(id=node_id, proof_id=node_id, score=score, verified=verified, status="closed", route="r1",
                            attempts=[{"job_id": job}] if job else [], tokens=tokens, heartbeats=heartbeats,
-                           origin="candidate", proof_text=f"by\n  simp {node_id}", steps=steps or [])
+                           origin="candidate", proof_text=f"by\n  simp {node_id}", steps=steps or [], edge=None)
 
 
 class NoticeTests(unittest.TestCase):
