@@ -27,9 +27,13 @@ type Step = {
 
 // Fixture prices and limits come from models.yaml (via ARENA_MODELS_JSON), as Pi's real catalog must equal them.
 const configured = JSON.parse(process.env.ARENA_MODELS_JSON ?? "{}");
+// The fake serves the run's own model: its models.yaml name, Pi id and provider, so no clock-dependent entry is needed.
+const modelName = process.env.ARENA_MODEL ?? "";
+const modelId = process.env.ARENA_PI_MODEL_ID ?? modelName;
+const providerName: string = configured.models[modelName]?.provider ?? configured.provider;
 // The fake bills like Pi does: tokens times the configured price. Cost is what the run's spend rule reads.
 const costOf = (usage: { input: number; output: number; cacheRead: number; cacheWrite: number }) => {
-  const price = configured.models["deepseek-v4.1-flash"].price;
+  const price = configured.models[modelName].price;
   const parts = { input: usage.input * price.input / 1e6, output: usage.output * price.output / 1e6,
     cacheRead: usage.cacheRead * price.cacheRead / 1e6, cacheWrite: usage.cacheWrite * price.cacheWrite / 1e6 };
   return { ...parts, total: parts.input + parts.output + parts.cacheRead + parts.cacheWrite };
@@ -86,19 +90,19 @@ export default function fakeOpenCode(pi: ExtensionAPI) {
     });
   }
   if (process.env.ARENA_FAKE_WIRE_URL) {
-    pi.registerProvider(configured.provider, {
+    pi.registerProvider(providerName, {
       api: "anthropic-messages", apiKey: "offline-test", baseUrl: process.env.ARENA_FAKE_WIRE_URL,
-      models: [{ id: "deepseek-v4.1-flash", name: "Offline wire fixture", api: "anthropic-messages",
+      models: [{ id: modelId, name: "Offline wire fixture", api: "anthropic-messages",
         baseUrl: process.env.ARENA_FAKE_WIRE_URL, reasoning: true, input: ["text"],
         compat: { allowEmptySignature: true },
-        ...catalogModel("deepseek-v4.1-flash") }],
+        ...catalogModel(modelName) }],
     });
     return;
   }
-  pi.registerProvider(configured.provider, {
+  pi.registerProvider(providerName, {
     api: "openai-responses", apiKey: "offline-test", baseUrl: "http://127.0.0.1:0",
-    models: [{ id: "deepseek-v4.1-flash", name: "Offline fixture", reasoning: true,
-      input: ["text"], ...catalogModel("deepseek-v4.1-flash") }],
+    models: [{ id: modelId, name: "Offline fixture", reasoning: true,
+      input: ["text"], ...catalogModel(modelName) }],
     streamSimple(model, context, options) {
       const stream = createAssistantMessageEventStream();
       // Pi's own summarization requests (compaction) carry no system sections; they are answered
