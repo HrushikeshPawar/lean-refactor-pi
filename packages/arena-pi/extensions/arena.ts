@@ -17,7 +17,7 @@ import { continuationPush } from "./rules.ts";
 import { cacheAlarm, cacheHitPct, callCost, limitReached, limitUsd, peakPriced, spendFooter, type PeakPricing } from "./spend.ts";
 import { numbers as textNumbers, render as renderText } from "./text.ts";
 import { classifyFailure, nextWait } from "./outage.ts";
-import { applyToolTurnEffort, requestDetailedSummary } from "./thinking.ts";
+import { requestDetailedSummary } from "./thinking.ts";
 import { abortActiveStream, installDispatchGate, pythonDispatch, readSharedSpend, settleProviderUsage, type SharedSpend } from "./provider_gate.ts";
 import { renderReply } from "./reply.ts";
 import { turnContext, type ToolContext } from "./context.ts";
@@ -339,8 +339,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
     // A request still open that is not a compaction summary never got its message_end: its cost is unknown.
     if (pendingRequest && !compactionRequests) await settleOrphan(ctx, "superseded", "no message_end");
     let payload = event.payload;
-    const configuredModel = configuredModels.models?.[process.env.ARENA_MODEL ?? ""];
-    payload = requestDetailedSummary(applyToolTurnEffort(payload, configuredModel?.toolTurnReasoningEffort));
+    payload = requestDetailedSummary(payload);
     // A fixed per-request output ceiling for the whole run (models.yaml request_output_tokens).
     if (outputLimit > 0 && payload && typeof payload === "object" && !Array.isArray(payload)) {
       const body = payload as Record<string, unknown>;
