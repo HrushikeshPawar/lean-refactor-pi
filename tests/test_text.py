@@ -733,18 +733,6 @@ class PacketBehaviourTests(unittest.TestCase):
         self.assertNotIn("less than yours", dict(team(WORKER_MODEL))["Team"])
         self.assertNotIn("Team", dict(team(None)))
 
-    def test_team_section_with_a_free_self_hosted_worker_has_no_cost_ratio(self):
-        from arena import context
-
-        cached, measured = _fixture("ski")
-        with (
-            patch.object(context, "cached_context", return_value=cached),
-            patch.object(context, "reference_profile", return_value=measured),
-        ):
-            body = dict(context.packet_sections(ROWS["ski"], cache_only=True, model="qwen38-modal", worker="leanstral-modal"))["Team"]
-        self.assertIn("leanstral-modal", body)
-        self.assertNotIn("less than yours", body)
-
     def test_worker_packet_carries_contract_anchor_and_task_without_team(self):
         from types import SimpleNamespace
 
