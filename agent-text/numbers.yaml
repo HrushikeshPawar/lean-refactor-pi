@@ -173,3 +173,5 @@ code_mode_parallel: 3
 code_mode_seconds: 900
 # The most output characters the model sees from one snippet; longer output is cut.
 code_mode_output_chars: 8000
+# After a stop (wall time or abort), inner calls already running get this many seconds to settle; their replies and delivered lines are then included.
+code_mode_stop_grace_seconds: 20

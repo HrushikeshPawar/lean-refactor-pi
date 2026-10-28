@@ -4,13 +4,17 @@ import type { AddressInfo } from "node:net";
 import test from "node:test";
 import { runSnippet, type CodeCall, type CodeLimits, type CodeTexts } from "./codemode.ts";
 
-const limits: CodeLimits = { maxCalls: 24, parallel: 3, seconds: 5, outputChars: 8000 };
+const limits: CodeLimits = { maxCalls: 24, parallel: 3, seconds: 5, outputChars: 8000, graceSeconds: 0 };
 const texts: CodeTexts = {
   callCap: "CAP",
   timeout: "TIMEOUT",
   scriptError: message => `ERROR ${message}`,
   outputCut: "[CUT]",
   calls: (count, tools) => `CALLS ${count} ${tools}`,
+  callLine: (index, tool, ok, id) => `LINE ${index} ${tool} ${ok ? "ok" : "failed"}${id ? ` ${id}` : ""}`,
+  lateCount: count => `LATE ${count}`,
+  neverRan: calls => `NEVER ${calls}`,
+  stillRunning: calls => `RUNNING ${calls}`,
 };
 const reply = (text: string) => ({ ok: true, text, details: { text } });
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -172,4 +176,21 @@ test("a synchronous infinite loop is killed by the wall limit", async () => {
   assert.ok(Date.now() - started < 2000);
   assert.equal(outcome.isError, false);
   assert.equal(outcome.text, "TIMEOUT\nCALLS 0 ");
+});
+
+test("every inner call has a footer line with its node or attempt id, outside the output cap", async () => {
+  const call: CodeCall = async (tool, _args, index) => index === 1
+    ? { ok: true, text: "", details: { node: "n4" } }
+    : { ok: false, text: "", details: { items: [{ attempt_id: "a9" }] } };
+  const outcome = await runSnippet(`await tools.compile({}); await tools.read({}); await tools.goal({}); print("x".repeat(100));`, call,
+    { ...limits, outputChars: 10 }, texts);
+  assert.deepEqual(outcome.footer, ["LINE 1 compile ok n4", "LINE 2 read failed a9", "LINE 3 goal failed a9"]);
+});
+
+test("a stop waits the grace for in-flight calls and reports late and never-run calls", async () => {
+  const call: CodeCall = async (_tool, _args, index) => { await sleep(900); return { ok: true, text: "", details: { node: `n${index}` } }; };
+  const code = `await Promise.all([tools.compile({}), tools.compile({})]); return "never";`;
+  const outcome = await runSnippet(code, call, { ...limits, parallel: 1, seconds: 0.6, graceSeconds: 3 }, texts);
+  assert.equal(outcome.text, "TIMEOUT\nCALLS 2 compile");
+  assert.deepEqual(outcome.footer, ["LINE 1 compile ok n1", "LATE 1", "NEVER compile #2"]);
 });

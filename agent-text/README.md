@@ -20,10 +20,18 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | --- | ---: | --- | --- |
 | `messages/assembly.assembled` | 13 | Agent messages and notices | when the matching event occurs |
 | `messages/assembly.assembly_failed` | 8 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.base_needed` | 30 | Agent messages and notices | when the matching event occurs |
 | `messages/code-mode.call_cap` | 10 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.call_line` | 4 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.call_line_id` | 5 | Agent messages and notices | when the matching event occurs |
 | `messages/code-mode.calls` | 4 | Agent messages and notices | when the matching event occurs |
 | `messages/code-mode.output_cut` | 5 | Agent messages and notices | when the matching event occurs |
 | `messages/code-mode.script_error` | 4 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.status_failed` | 1 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.status_ok` | 1 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.stop_late` | 7 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.stop_never` | 5 | Agent messages and notices | when the matching event occurs |
+| `messages/code-mode.stop_running` | 12 | Agent messages and notices | when the matching event occurs |
 | `messages/code-mode.timeout` | 16 | Agent messages and notices | when the matching event occurs |
 | `messages/compaction-memory.best` | 7 | Agent messages and notices | when the matching event occurs |
 | `messages/compaction-memory.compaction_header` | 8 | Agent messages and notices | when the matching event occurs |

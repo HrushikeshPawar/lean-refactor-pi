@@ -1,16 +1,24 @@
 import { spawn } from "node:child_process";
 
 export type CallResult = { ok: boolean; text: string; details: unknown };
-export type CodeLimits = { maxCalls: number; parallel: number; seconds: number; outputChars: number };
+export type CodeLimits = { maxCalls: number; parallel: number; seconds: number; outputChars: number; graceSeconds: number };
 export type CodeTexts = {
   callCap: string;
   timeout: string;
   scriptError: (message: string) => string;
   outputCut: string;
   calls: (count: number, tools: string) => string;
+  callLine: (index: number, tool: string, ok: boolean, id?: string) => string;
+  lateCount: (count: number) => string;
+  neverRan: (calls: string) => string;
+  stillRunning: (calls: string) => string;
 };
 export type CodeCall = (tool: string, args: unknown, index: number) => Promise<CallResult>;
-export type CodeOutcome = { isError: boolean; text: string; calls: Array<{ index: number; tool: string }> };
+export type CodeOutcome = {
+  isError: boolean; text: string; calls: Array<{ index: number; tool: string }>;
+  /** One line per inner call (and the stop summary), kept outside the output cap so a quiet snippet cannot hide a result. */
+  footer: string[];
+};
 
 type ChildMessage =
   | { type: "print"; text: string }
@@ -68,6 +76,20 @@ process.once("message", ({ source, tools, maxCalls, callCap }) => {
 });
 `;
 
+/** The node or attempt id a reply names, from its top level or its first-level items. */
+function idOf(details: unknown): string | undefined {
+  const pick = (value: unknown): string | undefined => {
+    if (!value || typeof value !== "object") return undefined;
+    const record = value as Record<string, unknown>;
+    for (const key of ["node", "attempt_id"]) if (typeof record[key] === "string" && record[key]) return record[key] as string;
+    return undefined;
+  };
+  const found = pick(details);
+  if (found) return found;
+  const items = (details as { items?: unknown } | null)?.items;
+  return Array.isArray(items) ? items.map(pick).find(Boolean) : undefined;
+}
+
 function messageOf(error: unknown): string {
   return error && typeof error === "object" && "message" in error ? String(error.message) : String(error);
 }
@@ -77,6 +99,9 @@ export async function runSnippet(code: string, call: CodeCall, limits: CodeLimit
   signal?: AbortSignal): Promise<CodeOutcome> {
   const printed: string[] = [];
   const calls: Array<{ index: number; tool: string }> = [];
+  // Per call: "queued" until it reaches `call`, "running" while it is there, then "done" or "never" (stopped first).
+  const state = new Map<number, { state: "queued" | "running" | "done" | "never"; ok?: boolean; id?: string; late?: boolean }>();
+  const inflight = new Set<Promise<unknown>>();
   const queue: Array<() => void> = [];
   let running = 0;
   let stopped = false;
@@ -85,11 +110,27 @@ export async function runSnippet(code: string, call: CodeCall, limits: CodeLimit
   // Once the run has stopped, a call (queued or new) never reaches `call`; in-flight calls finish on their own.
   const stoppedReply: CallResult = { ok: false, text: texts.timeout, details: null };
   const runCall = async (tool: string, args: unknown, index: number): Promise<CallResult> => {
+    const entry: { state: "queued" | "running" | "done" | "never"; ok?: boolean; id?: string; late?: boolean } = { state: "queued" };
+    state.set(index, entry);
     await admit();
     try {
-      return stopped ? stoppedReply : await call(tool, args, index);
-    } catch (error) {
-      return { ok: false, text: messageOf(error), details: null };
+      if (stopped) { entry.state = "never"; return stoppedReply; }
+      entry.state = "running";
+      const running = call(tool, args, index);
+      inflight.add(running);
+      let result: CallResult;
+      try {
+        result = await running;
+      } catch (error) {
+        result = { ok: false, text: messageOf(error), details: null };
+      } finally {
+        inflight.delete(running);
+      }
+      entry.state = "done";
+      entry.ok = result.ok;
+      entry.id = idOf(result.details);
+      entry.late = stopped;
+      return result;
     } finally {
       leave();
     }
@@ -116,10 +157,26 @@ export async function runSnippet(code: string, call: CodeCall, limits: CodeLimit
   child.send({ source: code, tools: TOOL_NAMES, maxCalls: limits.maxCalls, callCap: texts.callCap });
 
   const names = () => [...new Set(calls.map(item => item.tool))].join(", ");
-  const finish = (lines: string[], isError: boolean): CodeOutcome => {
+  const label = (item: { index: number; tool: string }) => `${item.tool} #${item.index}`;
+  const footerLines = (stopped: boolean): string[] => {
+    const lines: string[] = [];
+    for (const item of calls) {
+      const entry = state.get(item.index);
+      if (entry?.state === "done") lines.push(texts.callLine(item.index, item.tool, entry.ok === true, entry.id));
+    }
+    if (!stopped) return lines;
+    const late = calls.filter(item => state.get(item.index)?.late).length;
+    if (late) lines.push(texts.lateCount(late));
+    const never = calls.filter(item => ["queued", "never"].includes(state.get(item.index)?.state ?? "")).map(label);
+    if (never.length) lines.push(texts.neverRan(never.join(", ")));
+    const running = calls.filter(item => state.get(item.index)?.state === "running").map(label);
+    if (running.length) lines.push(texts.stillRunning(running.join(", ")));
+    return lines;
+  };
+  const finish = (lines: string[], isError: boolean, stop = false): CodeOutcome => {
     const text = lines.join("\n");
     return { isError, text: text.length > limits.outputChars ? text.slice(0, limits.outputChars) + texts.outputCut : text,
-      calls: calls.slice() };
+      calls: calls.slice(), footer: footerLines(stop) };
   };
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -132,7 +189,17 @@ export async function runSnippet(code: string, call: CodeCall, limits: CodeLimit
   });
   try {
     const outcome = await Promise.race([settled, expired]);
-    if (outcome === "timeout") return finish([...printed, texts.timeout, texts.calls(calls.length, names())], false);
+    if (outcome === "timeout") {
+      // Calls queued or not yet started are fixed as never run; calls in flight get a short grace to settle.
+      for (const entry of state.values()) if (entry.state === "queued") entry.state = "never";
+      child.kill("SIGKILL");
+      if (inflight.size && limits.graceSeconds > 0) {
+        let grace: ReturnType<typeof setTimeout> | undefined;
+        await Promise.race([Promise.allSettled([...inflight]), new Promise(resolve => { grace = setTimeout(resolve, limits.graceSeconds * 1000); })]);
+        clearTimeout(grace);
+      }
+      return finish([...printed, texts.timeout, texts.calls(calls.length, names())], false, true);
+    }
     if (outcome.error !== undefined) return finish([...printed, texts.scriptError(outcome.error)], true);
     const lines = [...printed];
     if (outcome.json !== undefined) lines.push(outcome.json);
