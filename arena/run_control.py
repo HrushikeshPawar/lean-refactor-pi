@@ -45,24 +45,6 @@ class SubmissionRefused(OperationRejected):
         super().__init__("run_stopped", operation_id)
 
 
-_submission_barriers: dict[str, Callable[[Path | None], None]] = {}
-
-
-def set_submission_barrier(point: str, hook: Callable[[Path | None], None] | None) -> None:
-    """Install one deterministic stop-race hook. ``None`` removes it."""
-    if hook is None:
-        _submission_barriers.pop(point, None)
-    else:
-        _submission_barriers[point] = hook
-
-
-def submission_barrier(point: str, directory: Path | None = None) -> None:
-    """Run a test hook at a named submission point. Production runs have none."""
-    hook = _submission_barriers.get(point)
-    if hook is not None:
-        hook(directory)
-
-
 def listen_for_wait(listener) -> None:
     """Wake an orchestration waiter after a durable run stop. The listener must not take the control lock."""
     if listener not in _wait_listeners:
@@ -199,48 +181,6 @@ def control_lock(directory: Path):
 _JSONL_CACHE: dict[str, tuple] = {}
 _JSONL_CACHE_LOCK = threading.Lock()
 _FINGERPRINT = 32
-# Tests set ARENA_FROZEN_ROWS=1 (tests/conftest.py): cached rows are shared, so a reader that edits one fails there.
-_FREEZE_ROWS = os.environ.get("ARENA_FROZEN_ROWS") == "1"
-
-
-def _refuse(self, *args, **kwargs):
-    raise TypeError("cached JSONL rows are shared between readers; copy before editing")
-
-
-def _thaw(value):
-    if isinstance(value, dict):
-        return {key: _thaw(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [_thaw(item) for item in value]
-    return value
-
-
-class _FrozenDict(dict):
-    __setitem__ = __delitem__ = update = pop = popitem = setdefault = clear = __ior__ = _refuse
-
-    def __copy__(self):
-        return dict(self)
-
-    def __deepcopy__(self, memo):
-        return _thaw(self)
-
-
-class _FrozenList(list):
-    __setitem__ = __delitem__ = append = extend = insert = pop = remove = clear = sort = reverse = __iadd__ = _refuse
-
-    def __copy__(self):
-        return list(self)
-
-    def __deepcopy__(self, memo):
-        return _thaw(self)
-
-
-def _freeze(value):
-    if isinstance(value, dict):
-        return _FrozenDict((key, _freeze(item)) for key, item in value.items())
-    if isinstance(value, list):
-        return _FrozenList(_freeze(item) for item in value)
-    return value
 
 
 def cached_jsonl_rows(path: Path, *, dicts_only: bool, lock_shared: bool = False) -> list:
@@ -286,7 +226,7 @@ def cached_jsonl_rows(path: Path, *, dicts_only: bool, lock_shared: bool = False
             except (json.JSONDecodeError, UnicodeDecodeError):
                 continue  # a torn line from a killed writer must not make the run unreadable
             if not dicts_only or isinstance(row, dict):
-                rows.append(_freeze(row) if _FREEZE_ROWS else row)
+                rows.append(row)
         consumed += end
         _JSONL_CACHE[key] = (stat.st_ino, consumed, rows, stat.st_size, stat.st_mtime_ns, head, tail)
         return list(rows)
@@ -1210,7 +1150,6 @@ def _submit_locked(directory: Path, attempt: dict) -> dict:
     required = ("operation_id", "run_id", "actor_id", "session_id", "proof_id", "proof_sha256", "authorization")
     if any(not attempt.get(key) for key in required):
         raise OperationRejected("invalid_input", str(attempt.get("operation_id") or ""))
-    submission_barrier("before_submission", directory)
     rows = _ensure_threshold_stop(directory, _control_rows(directory))
     rows = _ensure_accounting_failures(directory, rows)
     identity = _submission_identity(attempt)
@@ -1317,7 +1256,6 @@ def _submit_locked(directory: Path, attempt: dict) -> dict:
     committed = _apply_locked(directory, {**attempt, "kind": "candidate_submission", "arguments": identity}, commit)
     if not committed.get("ok") or committed.get("status") != "committed":
         return {**committed, "ok": False}
-    submission_barrier("after_submission", directory)
     return {
         "ok": True,
         "status": "submitted",

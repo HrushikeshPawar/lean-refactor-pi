@@ -793,7 +793,7 @@ class ErrorLoopAndContinuationTests(unittest.TestCase):
                 {"text": "last"},
                 {"text": "last"},
             ],
-            env={"ARENA_BACKOFF_MS": "10", "ARENA_AUTOCONTINUE": "1", "ARENA_ISLANDS": "0"},
+            env={"ARENA_BACKOFF_MS": "10", "ARENA_AUTOCONTINUE": "1"},
         )
         # Every user message after the packet is a continuation: the first after the failure, then after text turns.
         failed, *completed = [message_text(m) for m in run.requests[-1]["messages"][2:] if m["role"] == "user"]
@@ -852,7 +852,7 @@ class ErrorLoopAndContinuationTests(unittest.TestCase):
                 {"text": "done"},
                 {"text": "done"},
             ],
-            env={"ARENA_AUTOCONTINUE": "1", "ARENA_ISLANDS": "0"},
+            env={"ARENA_AUTOCONTINUE": "1"},
         )
         pct = text.numbers()["finish_remaining_pct"]
         cap = float(run.json("run-config.json")["limit_usd"])
@@ -880,7 +880,7 @@ class ErrorLoopAndContinuationTests(unittest.TestCase):
                 {"error": "brief outage"},
                 {"text": "done"},
             ],
-            env={"ARENA_AUTOCONTINUE": "1", "ARENA_ISLANDS": "0", "ARENA_BACKOFF_MS": "10"},
+            env={"ARENA_AUTOCONTINUE": "1", "ARENA_BACKOFF_MS": "10"},
         )
         pct = text.numbers()["finish_remaining_pct"]
         cap = float(run.json("run-config.json")["limit_usd"])
@@ -931,7 +931,7 @@ class ErrorLoopAndContinuationTests(unittest.TestCase):
         # Two more no-work turns inside the final tenth continue; the last read crosses the limit.
         script += [cheap_tool("read", {"node": "n1"}, output=SPEND_90_PCT), {"text": ""}]
         script += [cheap_tool("read", {"node": "n1"}, output=20_000), {"text": "must not be requested"}]
-        run = self.fake(script, env={"ARENA_AUTOCONTINUE": "1", "ARENA_ISLANDS": "0"})
+        run = self.fake(script, env={"ARENA_AUTOCONTINUE": "1"})
         # Two turns without work in a row restart the context before the final tenth, so the reads are gathered
         # across every request: each scripted read reaches the model once, in full or as a stub.
         reads, previous = [], []

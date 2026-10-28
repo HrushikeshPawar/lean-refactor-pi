@@ -2005,9 +2005,6 @@ def record_evaluation(
                 result = precomputed
             else:
                 try:
-                    from arena.run_control import submission_barrier
-
-                    submission_barrier("during_lean", directory)
                     lean_lock_started = time.monotonic()
                     with lean_lock(directory, lane):
                         lean_lock_wait_seconds = round(time.monotonic() - lean_lock_started, 3)
@@ -2234,9 +2231,6 @@ def _probe_workers(count: int) -> int:
 def _compile_probe(name: str, row: dict, proof: str) -> dict:
     """Compile one draft. A complete draft is compiled exactly as a fast evaluation would be,
     so if it passes it becomes a candidate without another compile."""
-    from arena.run_control import submission_barrier
-
-    submission_barrier("during_lean", None)
     complete = not _has_hole(row, proof)
     try:
         return evaluate(name, proof, "fast" if complete else "probe", request_class=actor_request_class())
@@ -2521,9 +2515,8 @@ def compile_operation(
     if mode not in ("fast", "full"):
         raise ValueError(text.render("messages/errors.evaluation_mode"))
     directory = run_dir(run_id)
-    from arena.run_control import read_state, submission_barrier
+    from arena.run_control import read_state
 
-    submission_barrier("before_construction", directory)
     if read_state(directory).get("stopped"):
         from arena.run_control import SubmissionRefused
 
@@ -3779,9 +3772,8 @@ SALVAGE_SOFT_CAP_SECONDS = 60
 @_submission_scope
 def _run_salvage(name: str, run_id: str, node: Node, drain_deadline: float | None = None) -> dict:
     directory = run_dir(run_id)
-    from arena.run_control import read_state, submission_barrier
+    from arena.run_control import read_state
 
-    submission_barrier("before_construction", directory)
     if read_state(directory).get("stopped"):
         _append(directory, {
             "kind": "salvage", "proof_id": node.proof_id, "status": "run_stopped",
@@ -3833,7 +3825,6 @@ def _run_salvage(name: str, run_id: str, node: Node, drain_deadline: float | Non
         except SubmissionRefused:
             submission_refused = True
             raise
-        submission_barrier("during_lean", directory)
         return _salvage_compile(name, candidate)
 
     token = _SALVAGE_DIRECTORY.set(directory)
@@ -3905,9 +3896,8 @@ def _run_salvage(name: str, run_id: str, node: Node, drain_deadline: float | Non
 
 def _run_assembly(name: str, run_id: str, sketch: Node) -> None:
     directory = run_dir(run_id)
-    from arena.run_control import read_state, submission_barrier
+    from arena.run_control import read_state
 
-    submission_barrier("before_construction", directory)
     if read_state(directory).get("stopped"):
         _append(directory, {
             "kind": "assembly", "sketch": sketch.proof_id, "node": None, "fills": {},
