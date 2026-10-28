@@ -38,8 +38,7 @@ from typing import Any
 from rich.console import Console
 from rich.table import Table
 
-from arena import codex_limits, engine, lean_session, scheduler, submission
-from arena import models as model_config
+from arena import engine, lean_session, scheduler
 from arena.cli import live
 from arena.cli.run import CONFIG, MODELS
 from arena.engine import ROOT
@@ -243,45 +242,8 @@ def command(spec: dict, limit: float, thinking: str, passthrough: list[str]) -> 
         f"{limit:g}",
         "--thinking",
         thinking,
-        *(["--seed-run", spec["seed_run"]] if spec.get("seed_run") else []),
-        # A run continuing a stopped run already carries its graph; the original seed proof is in it.
-        *(["--seed-proof", spec["seed_proof"]] if spec.get("seed_proof") and not spec.get("seed_run") else []),
         *passthrough,
     ]
-
-
-SEED_PROOFS_FILE = "submission.jsonl"
-
-
-def load_seed_proofs(directory: Path) -> dict[str, str]:
-    """Row name -> proof from `<directory>/submission.jsonl` (one {name, proof} per line)."""
-    path = directory / SEED_PROOFS_FILE
-    proofs = {}
-    for number, line in enumerate(path.read_text().splitlines(), 1):
-        if not line.strip():
-            continue
-        try:
-            row = json.loads(line)
-            proofs[row["name"]] = row["proof"]
-        except (ValueError, KeyError, TypeError) as error:
-            raise ValueError(f"{path} line {number} is not a {{name, proof}} row: {error}") from error
-    return proofs
-
-
-def assign_seed_proofs(specs: list[dict], proofs: dict[str, str], out: Path) -> list[str]:
-    """Point each spec at its row's seed file under `<out>/seeds/`; the rows with no proof (unseeded), in order."""
-    for spec in specs:
-        if spec["row"] in proofs:
-            spec["seed_proof"] = str(out / "seeds" / f"{slug(spec['row'], 200)}.lean")
-    return list(dict.fromkeys(spec["row"] for spec in specs if spec["row"] not in proofs))
-
-
-def write_seed_proofs(specs: list[dict], proofs: dict[str, str]) -> None:
-    for spec in specs:
-        if spec.get("seed_proof"):
-            path = Path(spec["seed_proof"])
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(proofs[spec["row"]].strip() + "\n")
 
 
 def check_packets(
@@ -575,65 +537,6 @@ def requeue_specs(specs: list[dict], results: list[dict | None]) -> list[dict]:
         and not row.get("spent_usd")
         and (row.get("exit_code") == LEAN_UNHEALTHY_EXIT or row.get("stop_reason") == "lean_unhealthy")
     ]
-
-
-# ---- subscription models and their fallback ------------------------------------------------------------------------
-
-# Providers billed through a usage-capped subscription (Pi's built-in openai login), not per token.
-SUBSCRIPTION_PROVIDERS = ("openai",)
-CODEX_MAX_PCT = 90.0
-# A row moved to the fallback model starts at $0 with this limit, whatever the subscription model's limit was.
-FALLBACK_LIMIT_USD = 0.5
-
-
-def on_subscription(model: str) -> bool:
-    return model_config.provider(model) in SUBSCRIPTION_PROVIDERS
-
-
-def fallback_spec(spec: dict, fallback: str, limit: float = FALLBACK_LIMIT_USD) -> dict:
-    """The same row and replicate on the fallback model, under its own run id and its own spend limit."""
-    run_id = spec["run_id"].replace(f"-{slug(spec['model'])}-", f"-{slug(fallback)}-", 1)
-    if run_id == spec["run_id"]:
-        run_id = f"{run_id}-{slug(fallback)}"
-    return {**spec, "model": fallback, "run_id": run_id, "limit_usd": limit}
-
-
-def subscription_room(max_pct: float, limits_fn=codex_limits.read_limits) -> tuple[bool, str]:
-    """Whether the subscription has room for one more run: both windows below max_pct. No reading means no room."""
-    limits = limits_fn()
-    if limits is None:
-        return False, "Codex limits unavailable"
-    reading = f"Codex 5h {limits.five_hour_pct:.0f}%, weekly {limits.weekly_pct:.0f}%"
-    return limits.five_hour_pct < max_pct and limits.weekly_pct < max_pct, reading
-
-
-def free_run_id(run_id: str, taken: set[str]) -> str:
-    """`run_id`, or `run_id-s1`, `-s2`... when a run directory or an earlier spec already uses it."""
-    candidate, number = run_id, 0
-    while candidate in taken or (RUNS / candidate).exists():
-        number += 1
-        candidate = f"{run_id}-s{number}"
-    return candidate
-
-
-def usage_limit_specs(
-    specs: list[dict], results: list[dict | None], fallback: str | None, limit: float = FALLBACK_LIMIT_USD
-) -> list[dict]:
-    """The fallback run for each subscription run the provider stopped for a spent usage window.
-
-    Each continues from the stopped run: it is seeded with that run's graph and history."""
-    if not fallback:
-        return []
-    taken = {spec["run_id"] for spec in specs}
-    moved = []
-    for spec, row in zip(specs, results, strict=True):
-        if row is None or row.get("stop_reason") != "usage_limit" or spec["model"] == fallback:
-            continue
-        spec_moved = {**fallback_spec(spec, fallback, limit), "seed_run": str(RUNS / spec["run_id"])}
-        spec_moved["run_id"] = free_run_id(spec_moved["run_id"], taken)
-        taken.add(spec_moved["run_id"])
-        moved.append(spec_moved)
-    return moved
 
 
 def lean_unhealthy_rows(runs: list[dict]) -> list[dict]:
@@ -951,14 +854,6 @@ class CampaignOptions:
     min_free_gb: float = MIN_FREE_GB
     cleanup_wait: float = CLEANUP_WAIT_S
     prewarm_minutes: float = 0  # >0 opens the next row's Lean early; off: only live runs hold memory
-    fallback_model: str | None = None  # runs a subscription model's row when its usage window is (nearly) spent
-    codex_max_pct: float = CODEX_MAX_PCT
-    fallback_limit_usd: float = FALLBACK_LIMIT_USD  # the fallback run's own limit; it starts from $0
-    # With a baseline submission: rows run in order of headroom (100 minus the best known score) and the campaign
-    # ends by building the next submission into <campaign dir>/submission from the baseline and every run's best.
-    baseline: Path | None = None
-    seed_proofs: Path | None = None  # a directory with submission.jsonl: each row's runs start from that row's proof
-    submission_cold: bool = False  # re-compile changed rows cold before writing the submission
     skip_preflight: bool = False
     dry_run: bool = False
     json: bool = False
@@ -993,40 +888,18 @@ def cli_execute(options: CampaignOptions, passthrough: tuple[str, ...] = ()) -> 
         print("--prewarm-minutes must be at least 0", file=sys.stderr)
         return 2
     rows, models = [r for r in args.rows.split(",") if r], [m for m in args.models.split(",") if m]
-    if not 0 < args.fallback_limit_usd <= MAX_LIMIT_USD:
-        print(f"--fallback-limit-usd must be above 0 and at most {MAX_LIMIT_USD:g}", file=sys.stderr)
-        return 2
-    if args.fallback_model is not None and args.fallback_model not in MODELS:
-        print(f"unknown --fallback-model {args.fallback_model!r}; choose from {', '.join(MODELS)}", file=sys.stderr)
-        return 2
-    if args.baseline is not None:
-        try:
-            base = submission.load_baseline(args.baseline)
-        except (OSError, ValueError, KeyError) as error:
-            print(f"--baseline {args.baseline}: {error}", file=sys.stderr)
-            return 2
-        rows = submission.gain_order(rows, base, submission.run_results(names=set(rows)))
     try:
         specs = plan(
             args.prefix,
             rows,
             models,
             args.replicates,
-            # Gain order is kept as given; otherwise rows sharing toolchains run next to each other.
-            group_of=None if args.baseline is not None else lambda name: scheduler.row_group(engine.problem(name)),
+            # Rows sharing toolchains run next to each other.
+            group_of=lambda name: scheduler.row_group(engine.problem(name)),
         )
     except ValueError as error:
         print(error, file=sys.stderr)
         return 2
-    if args.seed_proofs is not None:
-        try:
-            proofs = load_seed_proofs(args.seed_proofs)
-        except (OSError, ValueError) as error:
-            print(f"--seed-proofs {args.seed_proofs}: {error}", file=sys.stderr)
-            return 2
-        for row in assign_seed_proofs(specs, proofs, RUNS / f"{args.prefix}-campaign"):
-            print(f"note: {args.seed_proofs / SEED_PROOFS_FILE} has no proof for {row}; its runs start unseeded")
-        args.seed_texts = proofs
     overview = campaign_plan(args, rows, models, specs, passthrough_tokens)
     if live.enabled(args.plain):
         # The live view shows the plan itself; a dry run shows it once, with every command.
@@ -1113,12 +986,6 @@ def _campaign_body(
         "min_free_gb": args.min_free_gb,
         "cleanup_wait_s": args.cleanup_wait,
         "prewarm_minutes": args.prewarm_minutes,
-        "fallback_model": getattr(args, "fallback_model", None),
-        "codex_max_pct": getattr(args, "codex_max_pct", CODEX_MAX_PCT),
-        "fallback_limit_usd": getattr(args, "fallback_limit_usd", FALLBACK_LIMIT_USD),
-        "baseline": str(args.baseline) if getattr(args, "baseline", None) else None,
-        "seed_proofs": str(args.seed_proofs) if getattr(args, "seed_proofs", None) else None,
-        "seeded_rows": list(dict.fromkeys(spec["row"] for spec in specs if spec.get("seed_proof"))),
         "order": [spec["run_id"] for spec in specs],
         "started": lock_info["started"],
         "cpu_count": os.cpu_count(),
@@ -1128,9 +995,7 @@ def _campaign_body(
     try:
         check_indexes(rows)
         expected = check_packets(rows, progress=progress, models=models)
-        fallback = getattr(args, "fallback_model", None)
-        checked = list(dict.fromkeys([*models, *([fallback] if fallback else [])]))
-        progress.plain(f"preflight: {check_preflight(checked, args.skip_preflight, progress=progress)}")
+        progress.plain(f"preflight: {check_preflight(models, args.skip_preflight, progress=progress)}")
     except CampaignAbort as error:
         progress.close()
         print(f"aborted before any paid run: {error}", file=sys.stderr)
@@ -1144,7 +1009,6 @@ def _campaign_body(
     out.mkdir(parents=True)
     campaign_path = out / "campaign.json"
     campaign_path.write_text(json.dumps({"settings": settings}, indent=2) + "\n")
-    write_seed_proofs(specs, getattr(args, "seed_texts", {}))
     row_order = list(dict.fromkeys(spec["row"] for spec in specs))
     housekeeping = Housekeeping(args.min_free_gb, args.cleanup_wait)
     housekeeping.log = progress.event
@@ -1164,7 +1028,6 @@ def _campaign_body(
         else None
     )
     completed: dict[str, int] = dict.fromkeys(rows, 0)
-    fallback = getattr(args, "fallback_model", None)
     finished_lock = threading.Lock()
     hold = None
     stop_helpers = threading.Event()
@@ -1209,15 +1072,6 @@ def _campaign_body(
                 if board:
                     board.run_skipped(spec)
                 return None
-            if fallback and spec["model"] != fallback and on_subscription(spec["model"]):
-                room, reading = subscription_room(getattr(args, "codex_max_pct", CODEX_MAX_PCT))
-                if not room:
-                    moved = fallback_spec(spec, fallback, getattr(args, "fallback_limit_usd", FALLBACK_LIMIT_USD))
-                    progress.event(f"{spec['run_id']}: {reading}; running {moved['run_id']} on {fallback} instead")
-                    if board:
-                        board.run_skipped(spec)
-                        board.add_run(moved)
-                    spec = moved
             if board:
                 board.run_started(spec)
             exit_code, launched = None, True
@@ -1260,20 +1114,7 @@ def _campaign_body(
                 if board:
                     board.add_run(spec)
             results += list(pool.map(tracked, retries))
-            # A subscription run stopped by a spent usage window: the row runs again on the fallback model.
-            moved = (
-                usage_limit_specs(
-                    [*specs, *retries], results, fallback, getattr(args, "fallback_limit_usd", FALLBACK_LIMIT_USD)
-                )
-                if not stop.requested
-                else []
-            )
-            planned = len(specs) + len(retries) + len(moved)
-            for spec in moved:
-                progress.event(f"requeue {spec['run_id']}: the subscription's usage window ran out")
-                if board:
-                    board.add_run(spec)
-            results += list(pool.map(tracked, moved))
+            planned = len(specs) + len(retries)
         runs = [row for row in results if row is not None]
     finally:
         stop_helpers.set()
@@ -1324,13 +1165,6 @@ def _campaign_body(
         Console().print(table)
     if stop.requested:
         return 130
-    if getattr(args, "baseline", None) is not None:
-        try:
-            built = submission.build(out / "submission", args.baseline, cold=args.submission_cold)
-        except (submission.SubmissionError, OSError, ValueError, KeyError) as error:
-            print(f"submission not built: {error}", file=sys.stderr)
-            return 1
-        print(f"submission: {built['out']} ({len(built['changed'])} rows changed, mean {built['mean']})", flush=True)
     if not report["identical_packets"]:
         print("Packets differ between runs; the comparison is not valid.", file=sys.stderr)
         return 1
