@@ -268,7 +268,8 @@ class RunFlagTests(unittest.TestCase):
         self.assertFalse(run_cli.RunOptions(profile="openrouter", theorem="t", run_id="r").cards)
         options = run_cli.RunOptions(profile="openrouter", theorem="Core.InitsUpdatesComm", run_id="cards-dry-run-test",
                                      limit_usd=1.0, cards=True, dry_run=True, plain=True)
-        with contextlib.redirect_stdout(io.StringIO()):
+        # The packet profiles the row in Lean; the flag under test never reads it.
+        with patch.object(run_cli, "packet", return_value="packet"), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(run_cli.run(options), 0)
 
 

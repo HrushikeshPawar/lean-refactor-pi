@@ -33,7 +33,9 @@ class ProfileFlagTests(unittest.TestCase):
         options = run_cli.RunOptions(profile=profile, theorem=THEOREM, run_id="profile-dry-run-test", limit_usd=1.0,
                                      dry_run=True, plain=True, **flags)
         err = io.StringIO()
-        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+        # The packet profiles the row in Lean; the flags under test never read it.
+        with (patch.object(run_cli, "packet", return_value="packet"),
+              contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO())):
             code = run_cli.run(options)
         return code, err.getvalue()
 

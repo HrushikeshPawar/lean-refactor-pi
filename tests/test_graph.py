@@ -21,6 +21,7 @@ from arena.graph import (
 )
 from arena.steps import split_steps, step_range
 from tests.graph_support import FakeRunCase
+from tests.slow import slow
 
 
 class ArchiveTests(unittest.TestCase):
@@ -834,6 +835,7 @@ class WorkerTests(unittest.TestCase):
 
 
 class PacketTests(unittest.TestCase):
+    @slow  # profiles the row in Lean
     def test_packet_has_statement_and_protocol_but_no_strategy(self):
         text = campaign.packet("Core.InitsUpdatesComm")
         self.assertIn("theorem InitsUpdatesComm", text)
