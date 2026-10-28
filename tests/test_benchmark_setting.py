@@ -1,4 +1,5 @@
 import importlib
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -43,6 +44,26 @@ class BenchmarkSettingTest(unittest.TestCase):
 
     def test_rest_resolves_the_other_versions(self):
         self.assertEqual(self._provisioned(rest=True), ["v4.1.0"])
+
+    def test_no_row_provisions_every_row_once_per_workspace_and_module(self):
+        rows = [{"name": "a", "source": "s"}, {"name": "b", "source": "s"}]
+        steps = {"a": [{"version": "v1", "worktree": Path("w1"), "module": "M", "commit": "c" * 40}],
+                 "b": [{"version": "v1", "worktree": Path("w1"), "module": "M", "commit": "c" * 40},
+                       {"version": "v1", "worktree": Path("w1"), "module": "N", "commit": "c" * 40}]}
+        benchmark = Path(tempfile.mkdtemp()) / "bench.jsonl"
+        benchmark.write_text("".join(json.dumps(row) + "\n" for row in rows))
+        built = []
+        with (
+            patch.object(engine, "benchmark_path", return_value=benchmark),
+            patch.object(provision, "plan", side_effect=lambda row: steps[row["name"]]),
+            patch.object(provision, "ROOT", Path(".")),
+            patch.object(engine, "measure_version", return_value=("v0", "d" * 40)),
+            patch.object(provision, "provision", side_effect=lambda step, *a, **k: built.append(step["module"])),
+            patch.object(provision, "LOGS", Path(tempfile.mkdtemp())),
+            patch("sys.stdout"),
+        ):
+            self.assertEqual(provision.execute(provision.ProvisionOptions()), 0)
+        self.assertEqual(built, ["M", "N"])
 
 
 if __name__ == "__main__":

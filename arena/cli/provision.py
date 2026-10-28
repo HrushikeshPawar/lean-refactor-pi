@@ -312,15 +312,19 @@ def _execute(options: ProvisionOptions) -> int:
             if not options.watch or finished:
                 return 0
             time.sleep(3)
-    if not options.row:
-        print("--row is required unless --progress is set", file=sys.stderr)
-        return 2
-    row = row_for(options.row)
-    steps = [step for step in plan(row) if not options.version or step["version"] in options.version]
-    if options.primary != options.rest:
-        primary = engine.measure_version(row)[0]
-        steps = [step for step in steps if (step["version"] == primary) == options.primary]
-    for step in steps:
+    # No --row provisions every benchmark row; a workspace and module two rows share is built once.
+    rows = [row_for(options.row)] if options.row else [json.loads(line) for line in engine.benchmark_path().read_text().splitlines()]
+    work, seen = [], set()
+    for row in rows:
+        steps = [step for step in plan(row) if not options.version or step["version"] in options.version]
+        if options.primary != options.rest:
+            primary = engine.measure_version(row)[0]
+            steps = [step for step in steps if (step["version"] == primary) == options.primary]
+        for step in steps:
+            if (step["worktree"], step["module"]) not in seen:
+                seen.add((step["worktree"], step["module"]))
+                work.append((row, step))
+    for row, step in work:
         print(
             f"{row['source']} {step['version']} {step['commit'][:12]} -> {step['worktree'].relative_to(ROOT)}"
             f"  build {step['module'] or '(Mathlib cache only)'}"
@@ -329,8 +333,8 @@ def _execute(options: ProvisionOptions) -> int:
         return 0
     LOGS.mkdir(parents=True, exist_ok=True)
     failed = 0
-    measure = engine.measure_version(row)[0]  # search reads only this toolchain's index
-    for step in steps:
+    for row, step in work:
+        measure = engine.measure_version(row)[0]  # search reads only this toolchain's index
         log_path = LOGS / f"{row['source']}-{step['version']}.log"
         with log_path.open("a") as log:
             log.write(f"\n=== provisioning {step['worktree'].name} at {time.strftime('%Y-%m-%d %H:%M:%S')}\n")

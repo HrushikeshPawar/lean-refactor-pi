@@ -13,7 +13,7 @@ YAML files contain maps with two-space indentation. Values are plain or JSON dou
 block scalars. `numbers.yaml` plain scalars are numbers and are available to every template. Do not add YAML features
 such as lists, anchors, or flow style; both runtimes intentionally implement only this small subset.
 
-The budget table counts whitespace-separated words in each raw template. Regenerate it with `arena text budget --write`.
+The budget table counts whitespace-separated words in each raw template. Regenerate it with `uv run arena-check text budget --write`.
 
 <!-- budget:start -->
 | Template | Words | Where shown | Per run |

@@ -11,8 +11,8 @@ Model tool calls are one-shot processes, so the servers are owned by one service
 toolchains it uses; a toolchain closes when no lease or hold has named it for RELEASE_GRACE_S, so
 the next run of the same row finds it warm. Compile paths reach the service through the Unix
 socket named in `ARENA_LEAN_SESSION`. Anything that goes wrong (no service, crash, stale
-fingerprint, no memory) makes the caller run the cold compile and report which path ran; a session
-result is never trusted more than a cold one.
+fingerprint, no memory) is a not-ok reply, which the caller records as an inconclusive check; it never
+falls back to a cold compile.
 
 Messages are rendered exactly like the command line renders them, so the diagnostics
 parser and every line number downstream are unchanged.
@@ -291,7 +291,7 @@ def render(diagnostics: list[dict], text: str, display: str) -> tuple[int, str]:
 
 
 class SessionError(RuntimeError):
-    """The session cannot answer; the caller falls back to a cold compile."""
+    """The session cannot answer; the caller records an inconclusive check."""
 
 
 class _Doc:
@@ -1039,7 +1039,7 @@ class Session:
     def _guard_prefix(self, entry: _Entry, request: dict) -> None:
         """The file above the target declaration is pinned for the whole run. Lean would re-elaborate
         a changed prefix correctly, but a changed prefix means something else is wrong, so the
-        session refuses to vouch for it and the caller compiles cold."""
+        session refuses to vouch for it and the check is inconclusive."""
         sha, display = request.get("prefix_sha"), request["display"]
         if not sha:
             return
@@ -1735,7 +1735,7 @@ class _Handler(socketserver.StreamRequestHandler):
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
             else:
                 reply = {"ok": False, "reason": f"unknown operation {op!r}"}
-        except Exception as error:  # a bug here must degrade to the cold path, never to a wrong answer
+        except Exception as error:  # a bug here must give a not-ok reply (inconclusive), never a wrong answer
             reply = {"ok": False, "reason": f"session error: {type(error).__name__}: {error}"[:300]}
         with suppress(OSError):
             self.wfile.write(json.dumps(reply).encode() + b"\n")
