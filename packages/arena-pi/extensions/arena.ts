@@ -16,7 +16,7 @@ import { stopDecision } from "./control.ts";
 import { continuationPush } from "./rules.ts";
 import { cacheAlarm, cacheHitPct, callCost, limitReached, peakPriced, runNumbers, spendFooter, type PeakPricing } from "./spend.ts";
 import { numbers as textNumbers, render as renderText } from "./text.ts";
-import { classifyFailure, nextWait } from "./outage.ts";
+import { classifyFailure, nextWait, usageToSettle } from "./outage.ts";
 import { requestDetailedSummary } from "./thinking.ts";
 import { abortActiveStream, installDispatchGate, pythonDispatch, readSharedSpend, settleProviderUsage, type SharedSpend } from "./provider_gate.ts";
 import { renderReply } from "./reply.ts";
@@ -483,7 +483,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
       response_model: message.responseModel ?? message.model, error_message: message.errorMessage ?? null };
     const failedWithoutUsage = (message.stopReason === "error" || message.stopReason === "aborted")
       && !message.usage?.totalTokens;
-    const usage = failedWithoutUsage ? undefined : message.usage;
+    const usage = usageToSettle(message);
     const known = knownUsage(usage);
     // Failed calls have their own retry budget; only a completed response with unknown usage counts here.
     if (known) unknownUsageStreak = 0;

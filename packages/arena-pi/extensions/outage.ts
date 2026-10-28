@@ -13,6 +13,25 @@ export function classifyFailure(message: AssistantMessage | undefined): FailureK
   return "transport";
 }
 
+const ZERO_USAGE: AssistantMessage["usage"] = {
+  input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0,
+  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+};
+
+/** Usage to charge for one assistant message. A usage-limit refusal has no bill, so it is known $0.
+ *  Any other failure with no cost stays unset, which the ledger records as unknown. */
+export function usageToSettle(message: AssistantMessage): AssistantMessage["usage"] | undefined {
+  const failedWithoutUsage = (message.stopReason === "error" || message.stopReason === "aborted")
+    && !message.usage?.totalTokens;
+  const reported = failedWithoutUsage ? undefined : message.usage;
+  const total = reported?.cost?.total;
+  const known = typeof total === "number" && Number.isFinite(total) && total >= 0;
+  if (classifyFailure(message) === "usage_limit" && !known) {
+    return { ...ZERO_USAGE, cost: { ...ZERO_USAGE.cost } };
+  }
+  return reported;
+}
+
 export function nextWait(
   attempt: number,
   baseMs: number,

@@ -91,6 +91,12 @@ def retained_evidence(directory: Path) -> tuple[list[dict], list[dict]]:
             by_entry = entry_coverage.get(entry_id) if isinstance(entry_id, str) else None
             covered = row.get('covered_request_ids') or by_entry or ([request_id] if request_id else [])
             if not covered:
+                # Pi records a refused call with a zero usage object and no response id. That row
+                # has nothing to charge and cannot be tied to a request, so it must not block resume.
+                reported = message['usage']
+                cost = reported.get('cost') if isinstance(reported.get('cost'), dict) else {}
+                if not reported.get('totalTokens') and cost.get('total') == 0:
+                    continue
                 sessions.append({'recovery_issue': 'uncorrelated_session_usage', 'path': str(path), 'entry_id': row.get('id')})
                 continue
             usage = message['usage']
