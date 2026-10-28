@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import difflib
+import functools
 import hashlib
 import json
 import re
@@ -112,6 +113,35 @@ def _is_empty(request: object, tool: str) -> bool:
         "scratch": ("code", "replacement", "at", "helpers"),
     }[tool]
     return not any(key in request and request[key] not in (None, "", [], {}) for key in keys)
+
+
+def _record_rejection(tool: str, run_id: str, request: object, result: dict) -> None:
+    """A rejected call leaves one ledger row; the reply and the graph stay as they were."""
+    error = result.get("error") if isinstance(result, dict) and result.get("ok") is False else None
+    if not isinstance(error, dict):
+        return
+    try:
+        who = {"actor": Identity.from_env().actor, "job": Identity.from_env().job}
+    except ValueError:
+        who = {}
+    campaign._append(
+        campaign.run_dir(run_id),
+        {"kind": "rejected", "tool": tool, "arguments": request, "code": error.get("code"),
+         "reason": error.get("input"), **who},
+    )
+
+
+def _ledgered(tool: str):
+    def decorate(handler):
+        @functools.wraps(handler)
+        def wrapper(theorem: str, run_id: str, request: dict) -> dict:
+            result = handler(theorem, run_id, request)
+            _record_rejection(tool, run_id, request, result)
+            return result
+
+        return wrapper
+
+    return decorate
 
 
 def _invalid(code: str, bad: object, valid: list[str], forms: list[str]) -> dict:
@@ -783,6 +813,7 @@ def _idea_field(value: object) -> str:
     return " ".join(value.split())[: text.numbers()["idea_field_chars"]] if isinstance(value, str) else ""
 
 
+@_ledgered("compile")
 def compile_tool(theorem: str, run_id: str, request: dict) -> dict:
     token = campaign._IDEA_WHEN.set(_idea_field(request.get("when")) if isinstance(request, dict) else "")
     try:
@@ -1107,6 +1138,7 @@ def _try_goals(item: dict) -> str:
     return preview
 
 
+@_ledgered("goal")
 def goal_tool(theorem: str, run_id: str, request: dict) -> dict:
     if _is_empty(request, "goal"):
         return _empty_error("goal")
@@ -1392,6 +1424,7 @@ def _empty_forms(code: object, kind: object) -> list[str]:
     return ["nonempty query"]
 
 
+@_ledgered("search")
 def search_tool(theorem: str, run_id: str, request: dict) -> dict:
     if _is_empty(request, "search"):
         return _empty_error("search")
@@ -1554,7 +1587,7 @@ def _decl_read(theorem: str, run_id: str, handle: str) -> dict:
         projection = _nodes(run_id)[1]
         original = next((node for node in projection.nodes if node.origin == "reference"), None)
         node_id = original.id if original else "n1"
-        shown = read_tool(theorem, run_id, {"node": node_id, "view": "source"})
+        shown = read_tool.__wrapped__(theorem, run_id, {"node": node_id, "view": "source"})
         shown["facts"] = [_render("own_theorem", handle=canonical, node=node_id), *shown.get("facts", [])]
         return shown
     resolved = search.resolve_handle(theorem, canonical)
@@ -1695,6 +1728,7 @@ def _hole_choices(run_id: str, hole_ref: object) -> list[str]:
     return choices[:8] or ["nN.hK"]
 
 
+@_ledgered("read")
 def read_tool(theorem: str, run_id: str, request: dict) -> dict:
     if _is_empty(request, "read"):
         return _empty_error("read")
@@ -2409,6 +2443,7 @@ def _scratch_promote(
     return close(outcome, promotion, lines, ok=True)
 
 
+@_ledgered("scratch")
 def scratch_tool(theorem: str, run_id: str, request: dict) -> dict:
     """Retain isolated experiments and submit exact target proofs through normal compile."""
     if _is_empty(request, "scratch"):

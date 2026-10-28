@@ -859,7 +859,13 @@ def lines_for(directory: Path, actor: str, bucket: dict) -> tuple[str, list[str]
     try:
         rows = sync(directory)
         jobs = job_table(published_history(directory, campaign.events(directory)))
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):  # the log never breaks a tool call
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as error:
+        # The log never breaks a tool call, but the failure is on record.
+        try:
+            campaign._append(directory, {"kind": "lines_error", "actor": actor,
+                                         "error_type": type(error).__name__, "message": str(error)[:300]})
+        except OSError:
+            pass
         return "sol", []
     from arena import orchestration
 

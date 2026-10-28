@@ -1,5 +1,6 @@
 """Compaction memory is a projection of stored harness state."""
 
+import json
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -241,7 +242,9 @@ class MemoryTests(unittest.TestCase):
                 followed = tools.read_tool("T", "resume", {"ref": "op-alt"})
                 missing = tools.read_tool("T", "resume", {"ref": "../../../escaped"})
                 states = {job["job_id"]: job["state"] for job in orchestration.jobs(directory)["jobs"]}
-                self.assertEqual((directory / "ledger.jsonl").read_bytes(), before)
+                after = (directory / "ledger.jsonl").read_bytes()
+                self.assertEqual(after[: len(before)], before)  # only the rejected read is appended
+                self.assertEqual([json.loads(line)["kind"] for line in after[len(before):].splitlines()], ["rejected"])
             text = sol["text"]
             self.assertEqual(sol["ok"], True)
             self.assertIn("keep the second parent", text)
