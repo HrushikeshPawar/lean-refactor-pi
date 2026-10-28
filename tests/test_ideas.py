@@ -249,7 +249,7 @@ class DigestTests(unittest.TestCase):
         hyps = [{**HYP, "id": f"H{n}"} for n in range(1, 9)]
         rows = [row(n, status="kept", kept=True, hyp=f"H{n}") for n in range(1, 9)]
         lines = ideas.digest(rows, hyp_jobs(*hyps), {})
-        self.assertEqual(len(lines), text.numbers()["hyp_digest_lines"] + 2)  # the "+N more" line and the job line
+        self.assertEqual(len(lines), text.numbers()["hyp_digest_lines"] + 3)  # "+N more", the job line, the structure gap
         self.assertTrue(lines[text.numbers()["hyp_digest_lines"]].startswith("+5 more"))
         with patch.object(ideas, "lines_for", return_value=("sol", ["H1 job1 (x)"])), \
                 patch.object(team_reply.orchestration, "merge_ready", return_value=[]), \
@@ -331,7 +331,10 @@ class HypothesisTests(CascadeCase):
         costs = lambda proof: [{"step": "s2", "tokens": 90, "heartbeats": 1466, "points": 3.0}]  # noqa: E731
         state: dict = {}
         first = ideas.digest([row(1)], {}, state, costs, lambda: node)
-        self.assertEqual(first, ["Untried in n9: s2 1466 HB"])
+        self.assertEqual(first, [
+            "Untried in n9: s2 1466 HB",
+            "No structure hypothesis is open, and the best has no structure challenger.",
+        ])
         self.assertEqual(ideas.digest([row(1)], {}, state, costs, lambda: node), [])
 
 

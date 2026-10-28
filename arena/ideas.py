@@ -23,6 +23,7 @@ import json
 import math
 import os
 import re
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -711,9 +712,50 @@ def _island_status(rows: list[dict], job: str, role: str) -> tuple[dict | None, 
     return best, stale
 
 
+def _silent_lines(rows: list[dict], jobs: dict[str, dict], state: dict) -> list[str]:
+    """One line per hypothesis with no compiled attempt after `hyp_silent_minutes`, said once."""
+    attempted = {row["hyp"] for row in rows if row.get("hyp") and not row["harness"]}
+    told = set(state.get("silent", []))
+    now = time.time()
+    wait = text.numbers()["hyp_silent_minutes"] * 60
+    lines = []
+    for job in jobs.values():
+        for hyp in job.get("hyps") or []:
+            if hyp["id"] in attempted or hyp["id"] in told:
+                continue
+            age = now - float(hyp["ts"])
+            if age < wait:
+                continue
+            told.add(hyp["id"])
+            lines.append(_render("hyp_silent", id=hyp["id"], role=_render(f"role_{job['role']}"),
+                                 minutes=int(age // 60)))
+    state["silent"] = sorted(told)
+    return lines
+
+
+def _structure_gap_line(rows: list[dict], jobs: dict[str, dict], state: dict) -> list[str]:
+    """One line when a verified best has no open structure hypothesis and no structure on another node, said once."""
+    if state.get("structure_gap"):
+        return []
+    scored = [row for row in rows if row.get("verified") and row.get("closed") and row.get("score") is not None
+              and not row.get("harness")]
+    best = max(scored, key=lambda row: row["score"], default=None)
+    if best is None:
+        return []
+    structure_ids = {row["hyp"] for row in rows if row.get("kind") == "structure" and row.get("hyp")}
+    if any(item["verdict"] == "open" and item["id"] in structure_ids for item in outcomes(rows, jobs)):
+        return []
+    if any(row.get("kind") == "structure" and row.get("closed") and row.get("node") != best["node"] for row in rows):
+        return []
+    state["structure_gap"] = True
+    return [_render("structure_gap")]
+
+
 def digest(rows: list[dict], jobs: dict[str, dict], state: dict, costs=None, best_of=None) -> list[str]:
-    """The orchestrator's lines since its previous turn: one per hypothesis whose measurements changed, dead ends, one
-    status line per active job, and the costly steps nobody has tried (`best_of()` is the run best node)."""
+    """The orchestrator's lines since its previous turn: one per hypothesis whose measurements changed, a line when a
+    hypothesis has had no compiled attempt, dead ends, one status line per active job, each structure's best score, a
+    line when no structure hypothesis is open and the best has no structure challenger, and the costly steps nobody
+    has tried (`best_of()` is the run best node)."""
     limit = text.numbers()["idea_digest_lines"]
     sent = set(state.get("sent", []))
     cursor = state.get("cursor", 0)
@@ -779,6 +821,8 @@ def digest(rows: list[dict], jobs: dict[str, dict], state: dict, costs=None, bes
                 lines += untried_line(board(rows, jobs, node, costs(node.proof_id)), node, state)
         except (OSError, ValueError, KeyError):
             pass
+    lines += _silent_lines(rows, jobs, state)
+    lines += _structure_gap_line(rows, jobs, state)
     return lines
 
 

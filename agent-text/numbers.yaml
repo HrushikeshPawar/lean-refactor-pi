@@ -130,6 +130,8 @@ hyp_text_chars: 32
 hyp_expect_chars: 60
 # A hypothesis with this many settled attempts and no gain is refuted.
 hyp_refuted_tries: 3
+# A hypothesis with no compiled attempt is named in the digest after this many minutes.
+hyp_silent_minutes: 4
 # The board (ideas with nothing sent) lists this many of the run best's costliest steps.
 board_steps: 8
 # The digest names up to board_digest_steps untried steps among the board_digest_rank costliest, when the first changes.
