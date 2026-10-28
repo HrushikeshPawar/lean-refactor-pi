@@ -1,15 +1,15 @@
 """Batch-run recorded chat payloads through a local vLLM on Modal, save raw responses, then exit.
 
 Owner commands (from the repo root):
-  modal run tools/modal/qwen_batch.py --preset tiny --smoke-only
-  modal run tools/modal/qwen_batch.py --preset qwen38 --download-only
-  modal run tools/modal/qwen_batch.py --preset qwen38 --payloads runs/qwen-replay/payloads.json
-  modal run tools/modal/qwen_batch.py --preset qwen38 --spec mtp --kv-fp8 --worker-effort low --label mtp-kv8-wlow
-  modal run tools/modal/qwen_batch.py --preset gemma31 --download-only
-  modal run tools/modal/qwen_batch.py --preset gemma31 --spec mtp --kv-fp8 --label mtp-kv8
-  modal run tools/modal/qwen_batch.py --preset leanstral --download-only
-  modal run tools/modal/qwen_batch.py --preset leanstral --label tp2
-  modal run tools/modal/qwen_batch.py --preset leanstral --spec ngram --label tp2-ngram
+  modal run experiments/open-track-modal/qwen_batch.py --preset tiny --smoke-only
+  modal run experiments/open-track-modal/qwen_batch.py --preset qwen38 --download-only
+  modal run experiments/open-track-modal/qwen_batch.py --preset qwen38 --payloads runs/qwen-replay/payloads.json
+  modal run experiments/open-track-modal/qwen_batch.py --preset qwen38 --spec mtp --kv-fp8 --worker-effort low --label mtp-kv8-wlow
+  modal run experiments/open-track-modal/qwen_batch.py --preset gemma31 --download-only
+  modal run experiments/open-track-modal/qwen_batch.py --preset gemma31 --spec mtp --kv-fp8 --label mtp-kv8
+  modal run experiments/open-track-modal/qwen_batch.py --preset leanstral --download-only
+  modal run experiments/open-track-modal/qwen_batch.py --preset leanstral --label tp2
+  modal run experiments/open-track-modal/qwen_batch.py --preset leanstral --spec ngram --label tp2-ngram
 Each run prints a stamp; fetch it with: modal volume get qwen-replay <stamp> runs/qwen-replay/
 """
 

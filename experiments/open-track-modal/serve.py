@@ -2,12 +2,12 @@
 
 Owner commands (from the repo root; the secret holds the bearer key the harness sends as MODAL_LLM_KEY):
   modal secret create lean-llm-key LLM_API_KEY=<key>
-  modal deploy tools/modal/serve.py
-  LEANSTRAL_SPEC=ngram modal deploy tools/modal/serve.py::APP   # spec is read locally at deploy, then baked in
+  modal deploy experiments/open-track-modal/serve.py
+  LEANSTRAL_SPEC=ngram modal deploy experiments/open-track-modal/serve.py::APP   # spec is read locally at deploy, then baked in
   modal app stop lean-llm-serve          # when the tests are done; containers also scale down after 5 idle minutes
 Deployed URLs follow https://<workspace>--<app>-<function>.modal.run (Modal web-endpoint rule; confirm in the deploy output):
-  https://hrushikeshpawar96--lean-llm-serve-leanstral.us-east.modal.run   (2xA100-80GB, Leanstral 1.5, via llm_proxy)
-  https://hrushikeshpawar96--lean-llm-serve-qwen38.us-east.modal.run      (1xA100-80GB, Qwen3.8-27B-FP8, MTP, via llm_proxy)
+  https://<modal-workspace>--lean-llm-serve-leanstral.us-east.modal.run   (2xA100-80GB, Leanstral 1.5, via llm_proxy)
+  https://<modal-workspace>--lean-llm-serve-qwen38.us-east.modal.run      (1xA100-80GB, Qwen3.8-27B-FP8, MTP, via llm_proxy)
 Smoke: curl -H "Authorization: Bearer $KEY" <url>/v1/models. A cold start loads weights from the volumes (minutes).
 """
 
@@ -16,7 +16,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))  # `modal deploy tools/modal/serve.py` runs from the repo root
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # `modal deploy experiments/open-track-modal/serve.py` runs from the repo root
 
 import modal
 from qwen_batch import CU13_LIB, HF_VOL, IMAGE, VLLM_VOL, _serve_cmd

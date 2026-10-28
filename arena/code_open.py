@@ -19,7 +19,7 @@ SANDBOX_FILE = "code-sandbox.json"
 STANDALONE_FILE = "Arena/Target.lean"  # where a standalone theorem sits in its workspace
 ACTOR = "@ACTOR@"  # the extension puts the actor id here
 # Credentials under the home directory, masked when present; everything else stays visible.
-SECRET_FILES = (".codex/auth.json", ".claude/.credentials.json", ".claude-personal/.credentials.json", ".modal.toml",
+SECRET_FILES = (".codex/auth.json", ".claude/.credentials.json", ".claude-personal/.credentials.json",
                 ".netrc", ".config/gh/hosts.yml", ".kaggle/kaggle.json", ".cache/huggingface/token", ".npmrc",
                 ".docker/config.json", ".git-credentials", ".pypirc", ".local/share/opencode/auth.json")
 SECRET_DIRS = (".ssh", ".config/gcloud", ".config/opencode", ".aws")

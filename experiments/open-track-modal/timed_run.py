@@ -1,6 +1,6 @@
 """Run `arena run` for a fixed amount of theorem work, then stop it cleanly.
 
-  uv run python tools/modal/timed_run.py --work-seconds 600 -- <arena run args, incl. --run-id ID>
+  uv run python experiments/open-track-modal/timed_run.py --work-seconds 600 -- <arena run args, incl. --run-id ID>
 
 The clock starts at the run's first model request (the first `request` row of runs/pi-budget/<id>/trace-journal.jsonl),
 not at launch, so setup and cold starts are not counted. After the work time it sends SIGINT to the child (arena run

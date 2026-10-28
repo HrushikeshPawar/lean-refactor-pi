@@ -1,7 +1,7 @@
 """Extract (request payload, original reply) pairs from a journaled run for qwen_batch.py.
 
-  uv run python tools/modal/extract_turns.py RUN --list
-  uv run python tools/modal/extract_turns.py RUN --pick 20 [--orch 3] [--max-prompt-chars 350000] [--out runs/qwen-replay/payloads.json]
+  uv run python experiments/open-track-modal/extract_turns.py RUN --list
+  uv run python experiments/open-track-modal/extract_turns.py RUN --pick 20 [--orch 3] [--max-prompt-chars 350000] [--out runs/qwen-replay/payloads.json]
 
 Every model request of the run is one payload (all Pi sessions, journal order). A payload continues a chain when
 its messages extend the chain's last payload. The original reply of a payload is the assistant message that the

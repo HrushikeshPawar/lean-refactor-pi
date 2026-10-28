@@ -4,7 +4,7 @@ Nothing was deployed; no Modal credits spent.
 
 ## 5. CLI check (local, read-only)
 - `modal --version` -> `modal client version: 1.6.2`
-- `modal profile current` -> `hrushikeshpawar96` (workspace hrushikeshpawar96; authenticated profile exists). Auth validity against the server was not exercised (that would need an API call); profile is configured.
+- `modal profile current` -> `<modal-workspace>` (workspace <modal-workspace>; authenticated profile exists). Auth validity against the server was not exercised (that would need an API call); profile is configured.
 
 ## 1. Modal vLLM serving
 Source: https://modal.com/docs/examples/vllm_inference (repo: github.com/modal-labs/modal-examples, 06_gpu_and_ml/llm-serving/vllm_inference.py). Page values as fetched:

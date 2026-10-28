@@ -1,6 +1,6 @@
 """Judge a qwen_batch.py run locally: tool-call validity, timing and tokens per turn.
 
-  uv run python tools/modal/judge.py runs/qwen-replay/<stamp> [--payloads runs/qwen-replay/payloads.json]
+  uv run python experiments/open-track-modal/judge.py runs/qwen-replay/<stamp> [--payloads runs/qwen-replay/payloads.json]
 
 Writes <stamp>/judge.md next to results.jsonl for a human to eyeball.
 """
