@@ -417,18 +417,6 @@ class GraphCampaignTests(FakeRunCase):
 
 
 class StallCampaignTests(FakeRunCase):
-    def test_stall_threshold_rejects_an_invalid_environment_value(self):
-        graph = Graph.from_history(
-            campaign.events(self.directory),
-            campaign._proof_reader(self.directory),
-            committed_operations=campaign.committed_operation_ids(self.directory),
-        )
-        with (
-            patch.dict("os.environ", {"ARENA_STALL_M": "zero"}),
-            self.assertRaisesRegex(ValueError, "stall threshold must be a positive integer"),
-        ):
-            campaign._check_stall(self.directory, graph, set())
-
     def test_stall_moves_focus_to_another_cell_and_adds_one_state_update(self):
         history = campaign.events(self.directory)
         root = campaign._candidate_ids(history)[0]
@@ -463,7 +451,7 @@ class StallCampaignTests(FakeRunCase):
             campaign._proof_reader(self.directory),
             committed_operations=campaign.committed_operation_ids(self.directory),
         )
-        with patch.dict("os.environ", {"ARENA_STALL_M": "2", "ARENA_STALL_TARGET": "map_only"}):
+        with patch.multiple(campaign, STALL_M=2, STALL_TARGET="map_only"):
             campaign._check_stall(self.directory, graph, {"c" * 64})
         history = campaign.events(self.directory)
         self.assertEqual(
@@ -486,7 +474,7 @@ class StallCampaignTests(FakeRunCase):
             campaign._proof_reader(self.directory),
             committed_operations=campaign.committed_operation_ids(self.directory),
         )
-        with patch.dict("os.environ", {"ARENA_STALL_M": "2", "ARENA_STALL_TARGET": "best_other_cell"}):
+        with patch.multiple(campaign, STALL_M=2, STALL_TARGET="best_other_cell"):
             campaign._check_stall(self.directory, graph, {"d" * 64, "e" * 64})
         history = campaign.events(self.directory)
         self.assertFalse(any(item.get("kind") == "focus" and item.get("reason") == "stall" for item in history))
@@ -534,7 +522,7 @@ class StallCampaignTests(FakeRunCase):
             committed_operations=campaign.committed_operation_ids(self.directory),
         )
         expected_fires = graph_module.stall_fires(graph, 2)
-        with patch.dict("os.environ", {"ARENA_STALL_M": "2", "ARENA_STALL_TARGET": "best_other_cell"}):
+        with patch.multiple(campaign, STALL_M=2, STALL_TARGET="best_other_cell"):
             campaign._check_stall(self.directory, graph, filed)
         history = campaign.events(self.directory)
         self.assertFalse(any(item.get("kind") == "focus" and item.get("reason") == "stall" for item in history))
@@ -576,7 +564,7 @@ class StallCampaignTests(FakeRunCase):
             campaign._proof_reader(self.directory),
             committed_operations=campaign.committed_operation_ids(self.directory),
         )
-        with patch.dict("os.environ", {"ARENA_STALL_M": "2", "ARENA_STALL_TARGET": "best_other_cell"}):
+        with patch.multiple(campaign, STALL_M=2, STALL_TARGET="best_other_cell"):
             campaign._check_stall(self.directory, later_graph, {target})
         later_history = campaign.events(self.directory)
         self.assertEqual(len([item for item in later_history if item.get("kind") == "stall"]), 1)
@@ -615,7 +603,7 @@ class StallCampaignTests(FakeRunCase):
             campaign._proof_reader(self.directory),
             committed_operations=campaign.committed_operation_ids(self.directory),
         )
-        with patch.dict("os.environ", {"ARENA_STALL_M": "12", "ARENA_STALL_TARGET": "best_other_cell"}):
+        with patch.multiple(campaign, STALL_M=12, STALL_TARGET="best_other_cell"):
             campaign._check_stall(self.directory, graph, {f"{index:064x}" for index in range(1, 25)})
 
         history = campaign.events(self.directory)

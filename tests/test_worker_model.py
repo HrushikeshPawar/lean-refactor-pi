@@ -1,4 +1,4 @@
-"""A run's worker model: the OpenRouter GLM entry, the profile flag and its resume check, and the packet's team line."""
+"""A run's worker model: the OpenRouter entries, the profile flag and its resume check, and the packet's team line."""
 
 import contextlib
 import importlib
@@ -13,20 +13,19 @@ from arena import context, models
 from tests.test_text import ROWS, _fixture
 
 run_cli = importlib.import_module("arena.cli.run")
-GLM = "glm-5.3-flash"
+WORKER = "deepseek-v4.1-flash-or"
 THEOREM = "Core.InitsUpdatesComm"
 
 
-class GlmEntryTests(unittest.TestCase):
-    def test_glm_entry_validates_and_is_pinned_to_z_ai_on_openrouter(self):
+class OpenRouterEntryTests(unittest.TestCase):
+    def test_each_openrouter_entry_is_pinned_to_its_own_endpoint_without_fallbacks(self):
         config = models.validate(models.parse(models.PATH.read_text()))
-        self.assertEqual(config["models"][GLM]["provider"], "openrouter-pin")
-        self.assertEqual(models.pi_model(GLM, config), "openrouter-pin/z-ai/glm-5.3-flash")
         registered = models.pi_providers(config)["openrouter-pin"]
-        self.assertEqual(registered["apiKey"], "$OPENROUTER_API_KEY")
         compat = {row["id"]: row["compat"] for row in registered["models"]}
-        self.assertEqual(compat["z-ai/glm-5.3-flash"], {"openRouterRouting": {"only": ["z-ai"]}})
-        self.assertEqual(compat["deepseek/deepseek-v4.1-flash-1017"], {"openRouterRouting": {"only": ["deepseek"]}})
+        self.assertEqual(compat["openai/gpt-6.1-sol"], {"openRouterRouting": {"only": ["openai"], "allowFallbacks": False}})
+        self.assertEqual(
+            compat["deepseek/deepseek-v4.1-flash-1017"], {"openRouterRouting": {"only": ["deepseek"], "allowFallbacks": False}}
+        )
 
 
 class ProfileFlagTests(unittest.TestCase):
@@ -68,9 +67,9 @@ class WorkerPacketTests(unittest.TestCase):
             patch.object(context, "cached_context", return_value=cached),
             patch.object(context, "reference_profile", return_value=measured),
         ):
-            body = dict(context.packet_sections(ROWS["ski"], cache_only=True, model="gpt-6.1-sol", worker=GLM))["Team"]
-        self.assertIn(f"worker sessions ({GLM})", body)
-        self.assertNotIn("deepseek-v4.1-flash", body)
+            body = dict(context.packet_sections(ROWS["ski"], cache_only=True, model="gpt-6.1-sol", worker=WORKER))["Team"]
+        self.assertIn(f"worker sessions ({WORKER})", body)
+        self.assertNotIn("worker sessions (deepseek-v4.1-flash)", body)
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ import { BlobStore, DeltaChain, settleWithUsageEvidence, splitRequest, stampReco
 import { nothingToSummarize, objectToolArguments, ResultTrimmer } from "./trim.ts";
 import { stopDecision } from "./control.ts";
 import { continuationPush } from "./rules.ts";
-import { cacheAlarm, cacheHitPct, callCost, limitReached, limitUsd, peakPriced, spendFooter, type PeakPricing } from "./spend.ts";
+import { cacheAlarm, cacheHitPct, callCost, limitReached, peakPriced, runNumbers, spendFooter, type PeakPricing } from "./spend.ts";
 import { numbers as textNumbers, render as renderText } from "./text.ts";
 import { classifyFailure, nextWait } from "./outage.ts";
 import { requestDetailedSummary } from "./thinking.ts";
@@ -87,7 +87,8 @@ export default async function arenaExtension(pi: ExtensionAPI) {
   const traceJournal = runDirectory ? resolve(runDirectory, "trace-journal.jsonl") : undefined;
   const blobs = runDirectory ? new BlobStore(resolve(runDirectory, "blobs")) : undefined;
   // The one spend rule (spend.ts): each call's actual cost is added once, the run stops at the limit.
-  const limit = limitUsd();
+  const numbers = runNumbers();
+  const limit = numbers.limitUsd;
   const outputLimit = Number(process.env.ARENA_REQUEST_OUTPUT_TOKENS ?? 0);
   let spentUsd = 0;
   let settledCalls = 0;
@@ -102,7 +103,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
   // Aborts a request whose stream has no assistant message growth for ARENA_STREAM_IDLE_S (0 disables). Armed per
   // request, not for compaction summaries (they emit no message events). Aborting the HTTP stream ends the turn
   // with a retryable provider error, which message_end settles as unknown usage.
-  const watchdog = new StreamWatchdog(Number(process.env.ARENA_STREAM_IDLE_S ?? 600) * 1000, idleSeconds => {
+  const watchdog = new StreamWatchdog(numbers.streamIdleS * 1000, idleSeconds => {
     console.error(`[arena-stream] provider stream idle ${idleSeconds}s; aborting open streams (request ${pendingRequest ?? "none"})`); // not-model-facing: operator diagnostic log.
     appendTrace({ kind: "stream_idle", id: pendingRequest ?? null, idle_s: idleSeconds });
     // Abort the HTTP stream, not the agent run: an agent abort skips agent_before_settle, so Sol would never continue.
@@ -960,7 +961,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
     }
     const stop = stopDecision({
       limitHit,
-      providerUnreachable: failure === "transport" && outageStartedAt !== undefined && nextWait(outageAttempt, Number(process.env.ARENA_BACKOFF_MS ?? 2000), outageStartedAt, Date.now(), Number(process.env.ARENA_OUTAGE_LIMIT_MS ?? 600000)).stop,
+      providerUnreachable: failure === "transport" && outageStartedAt !== undefined && nextWait(outageAttempt, numbers.retryBaseMs, outageStartedAt, Date.now(), numbers.outageLimitMs).stop,
       errorLoop: failure === "model" && errorStreak >= MAX_ERROR_STREAK,
       usageLimit: failure === "usage_limit",
       unknownUsageStreak,
@@ -989,9 +990,9 @@ export default async function arenaExtension(pi: ExtensionAPI) {
         const now = Date.now();
         outageStartedAt ??= now;
         outageAttempt += 1;
-        const wait = nextWait(outageAttempt, Number(process.env.ARENA_BACKOFF_MS ?? 2000), outageStartedAt, now, Number(process.env.ARENA_OUTAGE_LIMIT_MS ?? 600000));
+        const wait = nextWait(outageAttempt, numbers.retryBaseMs, outageStartedAt, now, numbers.outageLimitMs);
         delay = wait.stop ? 0 : wait.delayMs;
-      } else delay = Math.min(30_000, Number(process.env.ARENA_BACKOFF_MS ?? 2000) * 2 ** (errorStreak - 1));
+      } else delay = Math.min(30_000, numbers.retryBaseMs * 2 ** (errorStreak - 1));
       appendCost({ kind: "control", continuations, plateau, no_work_turns: noWorkTurns,
         error_streak: errorStreak, progress, ...activity, stop: null, backoff_ms: delay, spent_at_best_change: spentAtBestChange,
         ...(failure ? { error_message: (lastAssistant?.errorMessage ?? "").slice(0, 300), failure } : {}),

@@ -1,11 +1,9 @@
 import copy
 import json
-import os
 import tempfile
 import unittest
 from argparse import Namespace
 from pathlib import Path
-from unittest.mock import patch
 
 from arena import models
 from arena.cli.run import pi_settings, seed_agent_dir
@@ -35,10 +33,6 @@ class PiSettingsTests(unittest.TestCase):
         self.assertEqual((changed["retry"]["maxRetries"], changed["retry"]["baseDelayMs"]), (5, 3500))
         self.assertEqual(changed["compaction"], settings["compaction"])
 
-    def test_retry_base_environment_override_is_for_test_runs(self):
-        with patch.dict(os.environ, {"ARENA_RETRY_BASE_MS": "10"}):
-            self.assertEqual(pi_settings(self.args(), models.load())["retry"]["baseDelayMs"], 10)
-
 
 class AgentDirTests(unittest.TestCase):
     """The run's Pi agent directory must keep the operator's login and plugins; only models.json differs."""
@@ -65,8 +59,8 @@ class AgentDirTests(unittest.TestCase):
 
     def test_missing_operator_models_file_still_gets_the_override(self):
         with tempfile.TemporaryDirectory() as tmp:
-            target = seed_agent_dir(Path(tmp) / "run", Path(tmp) / "none", "primalabs", "m", 32000)
+            target = seed_agent_dir(Path(tmp) / "run", Path(tmp) / "none", "otherlab", "m", 32000)
             self.assertEqual(
                 json.loads((target / "models.json").read_text()),
-                {"providers": {"primalabs": {"modelOverrides": {"m": {"maxTokens": 32000}}}}},
+                {"providers": {"otherlab": {"modelOverrides": {"m": {"maxTokens": 32000}}}}},
             )

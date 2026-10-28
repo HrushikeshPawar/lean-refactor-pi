@@ -399,7 +399,7 @@ class AwaitTimeoutTests(unittest.TestCase):
                 open_child=lambda _launch: child,
             )
             try:
-                with patch.dict("os.environ", {"ARENA_AWAIT_TIMEOUT_S": "0.3"}), \
+                with patch.object(orchestration, "await_timeout_s", return_value=0.3), \
                         patch.object(orchestration, "reconcile", return_value={"status": "running", "generation": "fixture"}):
                     started = time.monotonic()
                     reply = orchestration.await_results(directory, actor_id="sol")

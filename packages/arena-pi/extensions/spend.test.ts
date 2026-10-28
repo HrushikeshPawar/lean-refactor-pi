@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { callCost, inPeak, limitReached, limitUsd, peakPriced, spendFooter } from "./spend.ts";
+import { callCost, inPeak, limitReached, peakPriced, runNumbers, spendFooter } from "./spend.ts";
 
 const PEAK = { multiplier: 2, weekdays: ["mon", "tue", "wed", "thu", "fri"], utc: ["01:00-04:00", "06:00-10:00"] };
 
@@ -29,12 +29,14 @@ test("a call sent at peak has every cost component scaled; off-peak calls are un
   assert.equal(peakPriced(undefined, PEAK, new Date("2026-10-26T02:00:00Z")).usage, undefined);
 });
 
-test("the limit defaults to fifty cents and anything above two and a half dollars is refused at startup", () => {
-  assert.equal(limitUsd({}), 2.5);
-  assert.equal(limitUsd({ ARENA_LIMIT_USD: "2.5" }), 2.5);
-  assert.throws(() => limitUsd({ ARENA_LIMIT_USD: "2.51" }), /above the maximum/);
-  assert.throws(() => limitUsd({ ARENA_LIMIT_USD: "0" }), /positive/);
-  assert.throws(() => limitUsd({ ARENA_LIMIT_USD: "abc" }), /positive/);
+test("session start reads the four run numbers and names any missing or non-numeric variable", () => {
+  const env = { ARENA_LIMIT_USD: "2.5", ARENA_STREAM_IDLE_S: "600", ARENA_OUTAGE_LIMIT_MS: "600000", ARENA_RETRY_BASE_MS: "2000" };
+  assert.deepEqual(runNumbers(env), { limitUsd: 2.5, streamIdleS: 600, outageLimitMs: 600000, retryBaseMs: 2000 });
+  for (const name of Object.keys(env)) {
+    assert.throws(() => runNumbers({ ...env, [name]: undefined }), new RegExp(name));
+    assert.throws(() => runNumbers({ ...env, [name]: "abc" }), new RegExp(name));
+  }
+  assert.throws(() => runNumbers({ ...env, ARENA_LIMIT_USD: "0" }), /ARENA_LIMIT_USD.*positive/);
 });
 
 test("the run stops exactly when spend reaches the limit, not before", () => {

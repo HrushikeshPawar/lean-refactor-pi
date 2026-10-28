@@ -994,19 +994,16 @@ class OutageTests(unittest.TestCase):
         for run in self.runs:
             run.cleanup()
 
-    def run_fake(self, steps, env):
-        run = FakeRun(steps, env=env, timeout=900).run()
+    def run_fake(self, steps, env, config):
+        run = FakeRun(steps, env=env, config=config, timeout=900).run()
         self.runs.append(run)
         return run
 
     def test_transport_outage_stops_at_wall_clock_limit_and_reports_error(self):
         run = self.run_fake(
             [{"error": "gateway offline"}] * 25,
-            {
-                "ARENA_BACKOFF_MS": "10",
-                "ARENA_RETRY_BASE_MS": "10",
-                "ARENA_OUTAGE_LIMIT_MS": "300",
-            },
+            {"ARENA_BACKOFF_MS": "10"},
+            config={"retry": {"base_delay_ms": 10}, "outage_limit_ms": 300},
         )
         controls = [row for row in run.jsonl("cost-ledger.jsonl") if row.get("kind") == "control"]
         self.assertEqual(controls[-1]["stop"], "provider_unreachable")
@@ -1020,11 +1017,8 @@ class OutageTests(unittest.TestCase):
             + [{"text": "recovered"}]
             + [{"text": "more"}] * 8
             + [cheap_tool("read", {"view": "map"}, output=SPEND_90_PCT), {"text": "more"}, {"text": "more"}],
-            {
-                "ARENA_BACKOFF_MS": "10",
-                "ARENA_RETRY_BASE_MS": "10",
-                "ARENA_OUTAGE_LIMIT_MS": "10000",
-            },
+            {"ARENA_BACKOFF_MS": "10"},
+            config={"retry": {"base_delay_ms": 10}, "outage_limit_ms": 10000},
         )
         controls = [row for row in run.jsonl("cost-ledger.jsonl") if row.get("kind") == "control"]
         self.assertNotEqual(controls[-1].get("stop"), "provider_unreachable")
@@ -1034,11 +1028,8 @@ class OutageTests(unittest.TestCase):
     def test_billed_model_failures_reach_error_loop_after_three_failed_turns(self):
         run = self.run_fake(
             [{"error": "model failed", "usage": {"input": 10, "output": 1}}] * 20,
-            {
-                "ARENA_BACKOFF_MS": "10",
-                "ARENA_RETRY_BASE_MS": "10",
-                "ARENA_OUTAGE_LIMIT_MS": "10000",
-            },
+            {"ARENA_BACKOFF_MS": "10"},
+            config={"retry": {"base_delay_ms": 10}, "outage_limit_ms": 10000},
         )
         controls = [row for row in run.jsonl("cost-ledger.jsonl") if row.get("kind") == "control"]
         self.assertEqual(controls[-1]["stop"], "error_loop")

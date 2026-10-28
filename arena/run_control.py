@@ -22,8 +22,9 @@ from contextlib import contextmanager, suppress
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from arena import models
+
 SCHEMA_VERSION = 1
-ACTUAL_COST_THRESHOLD = Decimal("2.50")  # production default and the maximum a run may use
 _wait_listeners: list = []
 
 _MISSING = ("actor_id", "session_id", "tool_call_id", "operation_id")
@@ -892,14 +893,15 @@ def _apply_coverage(rows: list[dict]) -> dict:
 
 
 def run_threshold(directory: Path) -> Decimal:
-    """The run's one actual-cost threshold: ``limit_usd`` in run-config.json, at most the default."""
+    """The run's one actual-cost threshold: ``limit_usd`` in run-config.json, at most models.yaml's spend_limit_usd."""
+    ceiling = Decimal(str(models.load()["spend_limit_usd"]))
     try:
         value = Decimal(str(json.loads((directory / "run-config.json").read_text()).get("limit_usd")))
     except (OSError, ValueError, TypeError, InvalidOperation, AttributeError):
-        return ACTUAL_COST_THRESHOLD
+        return ceiling
     if not value.is_finite() or value <= 0:
-        return ACTUAL_COST_THRESHOLD
-    return min(value, ACTUAL_COST_THRESHOLD)
+        return ceiling
+    return min(value, ceiling)
 
 
 def _projection(directory: Path, coverage: dict, stopped: bool, stop_reason: str | None) -> None:

@@ -56,14 +56,10 @@ TRY_MAX_SNIPPETS = 8
 BACKGROUND_TOKENS = (
     64  # token files kept past the machine limit for the background workers (one per toolchain a live session checks)
 )
-MODEL_QUEUE_TIMEOUT = float(
-    os.environ.get("ARENA_LEAN_QUEUE_TIMEOUT", "900")
-)  # a model request may wait this long for a free worker; not charged to its check timeout
+MODEL_QUEUE_TIMEOUT = 900.0  # a model request may wait this long for a free worker; not charged to its check timeout
 QUEUE_LOG_S = 30  # waits for a worker longer than this are logged
 OPEN_TIMEOUT = 900  # a fresh worker's header (imports) may take this long; not charged to a request's timeout
-MACHINE_MAX_WORKERS = int(
-    os.environ.get("ARENA_MACHINE_MAX_WORKERS", "8")
-)  # model workers across every daemon on the machine (background workers are extra)
+MACHINE_MAX_WORKERS = 8  # model workers across every daemon on the machine (background workers are extra)
 TOKEN_DIR_NAME = "arena-lean-workers"
 OPENING_NAME = (
     "opening.lock"  # held by whichever worker on the machine is loading its imports (see WorkerBudget.opening)
@@ -71,9 +67,7 @@ OPENING_NAME = (
 WORKER_GB = 3.0  # planning figure until a real worker has been measured
 RESERVE_GB = 5.0  # memory that must stay available after opening another worker
 ADHOC_IDLE_S = 600  # a project no lease or hold ever named closes after this long without a request
-RELEASE_GRACE_S = float(
-    os.environ.get("ARENA_LEAN_RELEASE_GRACE_S", "120")
-)  # a project stays warm this long after its last lease or hold ends, for the row's next run
+RELEASE_GRACE_S = 120.0  # a project stays warm this long after its last lease or hold ends, for the row's next run
 SERVICE_LINGER_S = 600  # the service exits after this long with no projects, leases or holds
 SOCKET_LIMIT = 100  # sun_path is 108 bytes
 # The server asks `lake setup-file` for the file's options and imports. Those options (a lakefile's

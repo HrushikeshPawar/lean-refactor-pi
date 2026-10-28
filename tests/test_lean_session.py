@@ -698,6 +698,18 @@ class PhysLibSessionTests(SessionHarness, unittest.TestCase):
         self.assertLess(again["lean"]["seconds"], 120.0)  # generous: cold PhysLib is ~32 s per compile
 
 
+def serve_with_short_grace(directory):
+    """Start the Lean service as a process that holds projects for 1 s after release (the constant is no env var)."""
+    real = subprocess.Popen
+    entry = "from arena import lean_session as l; l.RELEASE_GRACE_S = 1.0; raise SystemExit(l.main())"
+
+    def popen(command, *args, **kwargs):
+        return real([command[0], "-c", entry, *command[3:]], *args, **kwargs)
+
+    with patch.object(lean_session.subprocess, "Popen", popen):
+        lean_session.ensure_service(directory)
+
+
 @slow
 class LifecycleTests(unittest.TestCase):
     """No Lean process outlives the run, however it ends."""
@@ -708,9 +720,7 @@ class LifecycleTests(unittest.TestCase):
         self.previous_service_dir = os.environ.get(lean_session.SERVICE_DIR_ENV)
         os.environ[lean_session.SERVICE_DIR_ENV] = str(self.directory)
         self.addCleanup(self.restore_service_dir)
-        grace = patch.dict(os.environ, {"ARENA_LEAN_RELEASE_GRACE_S": "1"})  # the service inherits it
-        grace.start()
-        self.addCleanup(grace.stop)
+        serve_with_short_grace(self.directory)
 
     def restore_service_dir(self):
         lean_session.stop_service(self.directory)
@@ -814,9 +824,7 @@ class RunnerSessionTests(unittest.TestCase):
         self.service_directory = Path(tempfile.mkdtemp(prefix="arena-runner-service-"))
         self.previous_service_dir = os.environ.get(lean_session.SERVICE_DIR_ENV)
         os.environ[lean_session.SERVICE_DIR_ENV] = str(self.service_directory)
-        grace = patch.dict(os.environ, {"ARENA_LEAN_RELEASE_GRACE_S": "1"})  # the service inherits it
-        grace.start()
-        self.addCleanup(grace.stop)
+        serve_with_short_grace(self.service_directory)
 
     def tearDown(self):
         for run in self.runs:

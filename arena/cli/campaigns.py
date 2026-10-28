@@ -9,7 +9,6 @@ packet certifies with its mandatory sections. `--dry-run` prints the plan and wo
         --profile openrouter --limit-usd 0.10 --replicates 1
 
 `--profile` (models.yaml `profiles`) names the orchestrator and worker model every run uses.
-`--preset v6-matrix` is the standing comparison: the Core and PhysLib rows x 3 replicates at the preset's spend limit.
 
 Arguments after `--` are passed to every run.
 """
@@ -47,15 +46,12 @@ from arena.engine import ROOT
 
 RUNS = ROOT / "runs" / "pi-budget"
 RECEIPT_MAX_AGE_HOURS = 12.0
-# Named campaign configurations (models.yaml); explicit --rows/--replicates/--limit-usd override a preset's values.
-PRESETS = CONFIG.get("presets", {})
 HELPER_DECL = re.compile(r"(?m)^\s*(?:private\s+|protected\s+)?(?:theorem|lemma)\s+\S+")
 
 
 MIN_FREE_GB = 8.0  # MemAvailable needed before another run starts (nothing else in flight)
 CLEANUP_WAIT_S = 300.0  # longest wait for finished runs' Lean processes to go and memory to come back
 EVALUATIONS = ROOT / "runs" / "evaluations"
-MAX_LIMIT_USD = 2.5  # keep equal to MAX_LIMIT_USD in packages/arena-pi/extensions/spend.ts
 LEAN_UNHEALTHY_EXIT = 75  # keep equal to arena.lean_health.EXIT_CODE
 
 
@@ -851,11 +847,10 @@ def execute(
     return run_row(spec, summary, proc.returncode, packet_sha, expected, directory if directory.exists() else None)
 
 
-@dataclass(frozen=True, kw_only=True)  # keyword-only: tokens after `--` go to the run, never to `preset`
+@dataclass(frozen=True, kw_only=True)  # keyword-only: tokens after `--` go to the run, never to an option
 class CampaignOptions:
     prefix: str
     profile: Literal[PROFILES]  # models.yaml `profiles`: every run's orchestrator and worker models
-    preset: str | None = None
     rows: str | None = None
     replicates: int | None = None
     limit_usd: float | None = None
@@ -877,19 +872,14 @@ def cli_execute(options: CampaignOptions, passthrough: tuple[str, ...] = ()) -> 
         reconfigure(line_buffering=True)
     args = SimpleNamespace(**asdict(options))
     passthrough_tokens = list(passthrough)
-    if args.preset is not None and args.preset not in PRESETS:
-        print(f"unknown preset {args.preset!r}; choose from {', '.join(sorted(PRESETS))}", file=sys.stderr)
-        return 2
-    preset = PRESETS[args.preset] if args.preset else {}
-    for name, default in (("rows", None), ("replicates", 3), ("limit_usd", MAX_LIMIT_USD), ("jobs", 1)):
+    for name, default in (("replicates", 3), ("limit_usd", CONFIG["spend_limit_usd"]), ("jobs", 1)):
         if getattr(args, name) is None:
-            value = preset.get("cap" if name == "limit_usd" else name, default)
-            setattr(args, name, ",".join(value) if isinstance(value, list) else value)
+            setattr(args, name, default)
     if not args.rows:
-        print("--rows is required unless --preset supplies it", file=sys.stderr)
+        print("--rows is required", file=sys.stderr)
         return 2
-    if not 0 < args.limit_usd <= MAX_LIMIT_USD:
-        print(f"--limit-usd must be above 0 and at most {MAX_LIMIT_USD:g}", file=sys.stderr)
+    if not 0 < args.limit_usd <= CONFIG["spend_limit_usd"]:
+        print(f"--limit-usd must be above 0 and at most {CONFIG['spend_limit_usd']:g}", file=sys.stderr)
         return 2
     if args.jobs < 1:
         print("--jobs must be at least 1", file=sys.stderr)

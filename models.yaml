@@ -6,6 +6,7 @@
 
 provider: opencode-go          # default provider: a Pi catalog provider (Pi prices its models from its own catalog)
 provider_timeout_ms: 120000    # a silent request is cut after this; Pi's own default is 300 s
+spend_limit_usd: 2.5           # a run's spend limit and the most --limit-usd may ask for; the Pi extension reads it as ARENA_LIMIT_USD
 outage_limit_ms: 600000
 stream_idle_s: 600             # a request whose assistant message has not grown this long is aborted (buffering providers send nothing for minutes; proxy keepalives do not count)
 retry: {max_retries: 3, base_delay_ms: 2000, max_delay_ms: 60000}
@@ -21,25 +22,12 @@ builtin_providers: [openai]
 # name it; Pi then prices their calls from the `price` given here. The key is read from the named environment
 # variable (`arena run` loads .env).
 providers:
-  primalabs:
-    base_url: https://api.primalabs.ai/v1
-    api: openai-completions
-    api_key_env: PL_API_KEY
   # OpenRouter with each model pinned to one endpoint via compat.open_router_routing (Pi sends it as the request's
   # `provider` field; Pi detects OpenRouter from the base URL).
   openrouter-pin:
     base_url: https://openrouter.ai/api/v1
     api: openai-completions
     api_key_env: OPENROUTER_API_KEY
-
-# Campaign presets: run_campaign.py --preset <name>. Explicit flags override them.
-presets:
-  v6-matrix:
-    rows: [Core.InitsUpdatesComm, "fundamental_theorem_of_variational_calculus'"]
-    models: [deepseek-v4.1-flash]
-    replicates: 3
-    cap: 0.5
-    jobs: 3
 
 # Run profiles: `arena run --profile <name>` picks the run's orchestrator and worker model from here. A profile
 # names exactly these two roles, each an entry of `models` below.
@@ -96,21 +84,11 @@ models:
     context_window: 272000
     max_tokens: 128000
     request_output_tokens: 32000
-    compat: {open_router_routing: {only: [openai]}}
+    compat: {open_router_routing: {only: [openai], allow_fallbacks: false}}
     compaction:
       at_tokens: 200000
       keep_recent_tokens: 40000
 
-  gpt-6-luna:                  # OpenAI Responses API via Pi's built-in openai provider (ChatGPT/Codex OAuth login)
-    provider: openai
-    # Pi catalog list prices (openai provider); counted at list price like Sol. Prompts above 272K cost 2x.
-    price: {input: 0.1, output: 0.5, cache_read: 0.01, cache_write: 0.125}
-    context_window: 272000
-    max_tokens: 128000
-    request_output_tokens: 32000
-    compaction:
-      at_tokens: 200000
-      keep_recent_tokens: 40000
 
   deepseek-v4.1-flash-or:      # DeepSeek V4.1 Flash (1017 snapshot) on OpenRouter, pinned to DeepSeek's own endpoint
     provider: openrouter-pin
@@ -123,42 +101,8 @@ models:
     context_window: 1048576
     max_tokens: 393216         # the DeepSeek endpoint's max completion
     request_output_tokens: 64000
-    compat: {open_router_routing: {only: [deepseek]}}
+    compat: {open_router_routing: {only: [deepseek], allow_fallbacks: false}}
     compaction:
       # As deepseek-v4.1-flash: cache read is $0.003/M, so compact as late as the window allows.
       at_tokens: 850000
-      keep_recent_tokens: 40000
-
-  glm-5.3-flash:               # GLM-5.3-Flash on OpenRouter, pinned to the Z.AI endpoint (fp8)
-    provider: openrouter-pin
-    id: z-ai/glm-5.3-flash
-    name: GLM-5.3-Flash (Z.AI via OpenRouter)
-    reasoning: true
-    # Z.AI endpoint prices (OpenRouter list 2026-10-23); no cache-write charge.
-    price: {input: 0.15, output: 0.50, cache_read: 0.03, cache_write: 0}
-    context_window: 1048576
-    max_tokens: 131072         # the Z.AI endpoint's max completion
-    request_output_tokens: 64000
-    compat: {open_router_routing: {only: [z-ai]}}
-    compaction:
-      # Cache read is $0.03/M, 5x cheaper than uncached input, so compact late, as for DeepSeek.
-      at_tokens: 850000
-      keep_recent_tokens: 40000
-
-  mimo-v2.6-pro:               # OpenAI chat completions on primalabs; probed 2026-10-10 (plan §9a)
-    provider: primalabs
-    id: primalabs-ai/MiMo-V2.6-Pro
-    name: MiMo V2.6 Pro (PrimaLabs)
-    reasoning: true
-    tool_turn_reasoning_effort: high # v7solo-ski4: with none, 647 of 652 turns had no reasoning and one fill repeated 344 times
-    # primalab dashboard prices (authoritative over its docs table); no cache-write charge.
-    price: {input: 0.43, output: 0.87, cache_read: 0.0036, cache_write: 0}
-    context_window: 1048576
-    max_tokens: 131072         # not published; Pi's catalog value
-    request_output_tokens: 64000
-    compat: {supports_store: false, supports_developer_role: false, max_tokens_field: max_tokens, requires_reasoning_content_on_assistant_messages: true, thinking_format: openai}
-    compaction:
-      # Uncached input is 120x the cache-read price, so a summary request at 850K costs ~$0.37, most of a
-      # $0.50 run, while a cached 850K turn costs ~$0.003: compact only when the window forces it.
-      at_tokens: 900000
       keep_recent_tokens: 40000

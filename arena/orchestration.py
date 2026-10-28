@@ -11,7 +11,6 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import json
-import os
 import re
 import threading
 import time
@@ -2456,9 +2455,8 @@ def await_results(
 
 
 def await_timeout_s() -> float:
-    """The longest one await_results blocks. ARENA_AWAIT_TIMEOUT_S overrides numbers.yaml."""
-    override = os.environ.get("ARENA_AWAIT_TIMEOUT_S")
-    return float(override) if override else float(text.numbers()["await_timeout_minutes"]) * 60
+    """The longest one await_results blocks, from numbers.yaml."""
+    return float(text.numbers()["await_timeout_minutes"]) * 60
 
 
 def _timeout_reply(directory: Path, actor_id: str, acked: set[str], job_ids: list[str] | None) -> dict:

@@ -48,7 +48,13 @@ class ModelConfigTests(unittest.TestCase):
         self.broken(lambda c: model(c)["compaction"].update(at_tokens=model(c)["context_window"]))
         self.broken(lambda c: model(c).pop("compaction"))
         self.broken(lambda c: c["thinking"].update(default="extreme"))
-        self.broken(lambda c: c["presets"]["v6-matrix"]["models"].append("nope"))
+
+    def test_run_settings_are_required_and_named_when_missing(self):
+        for key in ("spend_limit_usd", "outage_limit_ms", "stream_idle_s"):
+            config = copy.deepcopy(GOOD)
+            del config[key]
+            with self.assertRaisesRegex(models.ModelConfigError, key):
+                models.validate(config)
 
     def test_parser_subset(self):
         text = "a: 10\nb:\n  c: [x, 'y, z']  # comment\n  d: {e: 0.5, f: true}\n"
@@ -62,10 +68,8 @@ class ModelConfigTests(unittest.TestCase):
             row["compaction"]["atTokens"], GOOD["models"]["deepseek-v4.1-flash"]["compaction"]["at_tokens"]
         )
 
-    def test_retry_and_optional_tool_turn_effort_are_validated_and_exported(self):
+    def test_retry_is_validated(self):
         self.assertEqual(GOOD["retry"], {"max_retries": 3, "base_delay_ms": 2000, "max_delay_ms": 60000})
-        self.assertEqual(json.loads(models.pi_json())["models"]["mimo-v2.6-pro"]["toolTurnReasoningEffort"], "high")
-        self.broken(lambda config: config["models"]["mimo-v2.6-pro"].update(tool_turn_reasoning_effort=""))
         self.broken(lambda config: config["retry"].update(base_delay_ms=0))
 
 
@@ -75,22 +79,22 @@ if __name__ == "__main__":
 
 class ProviderTests(unittest.TestCase):
     def test_registered_providers_carry_the_key_by_name_and_price_from_models_yaml(self):
-        registered = models.pi_providers(GOOD)["primalabs"]
-        self.assertEqual(registered["apiKey"], "$PL_API_KEY")  # Pi interpolates it; the value never enters the config
-        (mimo,) = registered["models"]
-        self.assertEqual(mimo["id"], "primalabs-ai/MiMo-V2.6-Pro")
-        self.assertEqual(mimo["cost"]["cacheRead"], GOOD["models"]["mimo-v2.6-pro"]["price"]["cache_read"])
-        self.assertEqual(models.pi_model("mimo-v2.6-pro", GOOD), "primalabs/primalabs-ai/MiMo-V2.6-Pro")
+        registered = models.pi_providers(GOOD)["openrouter-pin"]
+        self.assertEqual(registered["apiKey"], "$OPENROUTER_API_KEY")  # Pi interpolates it; the value never enters the config
+        sol = next(row for row in registered["models"] if row["id"] == "openai/gpt-6.1-sol")
+        self.assertEqual(sol["cost"]["cacheRead"], GOOD["models"]["gpt-6.1-sol-or"]["price"]["cache_read"])
+        self.assertEqual(models.pi_model("gpt-6.1-sol-or", GOOD), "openrouter-pin/openai/gpt-6.1-sol")
+        self.assertEqual(sol["compat"], {"openRouterRouting": {"only": ["openai"], "allowFallbacks": False}})
 
     def test_thinking_level_map_reaches_the_registered_model(self):
         config = copy.deepcopy(GOOD)
-        config["models"]["mimo-v2.6-pro"]["thinking_level_map"] = {"high": "medium"}
-        (mimo,) = models.pi_providers(config)["primalabs"]["models"]
-        self.assertEqual(mimo["thinkingLevelMap"], {"high": "medium"})
+        config["models"]["gpt-6.1-sol-or"]["thinking_level_map"] = {"high": "medium"}
+        sol = next(row for row in models.pi_providers(config)["openrouter-pin"]["models"] if row["id"] == "openai/gpt-6.1-sol")
+        self.assertEqual(sol["thinkingLevelMap"], {"high": "medium"})
 
     def test_a_model_must_name_a_known_provider(self):
         config = copy.deepcopy(GOOD)
-        config["models"]["mimo-v2.6-pro"]["provider"] = "nowhere"
+        config["models"]["gpt-6.1-sol-or"]["provider"] = "nowhere"
         with self.assertRaises(models.ModelConfigError):
             models.validate(config)
 
@@ -131,7 +135,7 @@ class ProfileTests(unittest.TestCase):
         sol = GOOD["models"]["gpt-6.1-sol-or"]
         self.assertEqual((sol["provider"], sol["id"]), ("openrouter-pin", "openai/gpt-6.1-sol"))
         self.assertEqual({key: sol["price"][key] for key in ("input", "output", "cache_read")}, {"input": 2.0, "output": 10.0, "cache_read": 0.1})
-        self.assertEqual(sol["compat"], {"open_router_routing": {"only": ["openai"]}})
+        self.assertEqual(sol["compat"], {"open_router_routing": {"only": ["openai"], "allow_fallbacks": False}})
         self.assertEqual(models.pi_model("gpt-6.1-sol-or"), "openrouter-pin/openai/gpt-6.1-sol")
 
     def test_a_config_without_profiles_fails_load_with_a_clear_message(self):

@@ -18,11 +18,21 @@ from arena.engine import ROOT
 
 NAME = "Core.InitsUpdatesComm"
 FAKE = ROOT / "tests/fake_opencode.ts"
-COMPACTION_ENTRY = (
-    "import json, os; from arena import models; from arena.cli import main; "
-    "o = json.loads(os.environ['ARENA_TEST_COMPACTION']); "
-    "models.load()['models'][o.pop('model')]['compaction'].update(o); main()"
-)
+CONFIG_ENTRY = """
+import json, os
+from arena import models
+from arena.cli import main
+
+def merge(into, changes):
+    for key, value in changes.items():
+        if isinstance(value, dict):
+            merge(into[key], value)
+        else:
+            into[key] = value
+
+merge(models.load(), json.loads(os.environ['ARENA_TEST_CONFIG']))
+main()
+"""
 PI_AVAILABLE = shutil.which("pi") is not None and (ROOT / "workspaces/strata-v4.29.1").is_dir()
 
 
@@ -64,6 +74,7 @@ class FakeRun:
         theorem: str = NAME,
         allow_internal_error: bool = False,
         compaction: dict | None = None,
+        config: dict | None = None,
     ):
         # Only a test that injects an internal error on purpose may opt out of the health guard (see health_problems).
         self.allow_internal_error = allow_internal_error
@@ -73,8 +84,13 @@ class FakeRun:
         self.script = self.work / "script.json"
         self.script.write_text(json.dumps(steps))
         self.log = self.work / "requests.jsonl"
-        # A test that needs compaction to start early swaps the model's own thresholds in the child process.
-        entry = ["-m", "arena.cli"] if compaction is None else ["-c", COMPACTION_ENTRY]
+        # A test that needs other models.yaml values (early compaction, a short outage limit) deep-merges them into the
+        # config in the child process.
+        changes = {
+            **(config or {}),
+            **({} if compaction is None else {"models": {models.profile_models(profile)[0]: {"compaction": compaction}}}),
+        }
+        entry = ["-c", CONFIG_ENTRY] if changes else ["-m", "arena.cli"]
         self.command = [
             sys.executable,
             *entry,
@@ -99,7 +115,7 @@ class FakeRun:
             "OPENROUTER_API_KEY": "offline-test",
             "ARENA_FAKE_SCRIPT": str(self.script),
             "ARENA_FAKE_LOG": str(self.log),
-            **({} if compaction is None else {"ARENA_TEST_COMPACTION": json.dumps({"model": models.profile_models(profile)[0], **compaction})}),
+            **({"ARENA_TEST_CONFIG": json.dumps(changes)} if changes else {}),
             **(env or {}),
         }
         # A session run gets a Lean service of its own, stopped by cleanup(): the shared one would linger after

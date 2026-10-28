@@ -130,6 +130,6 @@ class SubmissionReceiptTests(unittest.TestCase):
             directory = Path(tmp)
             view = charge(directory, "0.30")
             self.assertFalse(view["stopped"])
-            self.assertEqual(view["limit_usd"], "2.50")
+            self.assertEqual(view["limit_usd"], "2.5")
             (directory / "run-config.json").write_text('{"limit_usd": 9}')
             self.assertEqual(run_control.run_threshold(directory), Decimal("2.50"))

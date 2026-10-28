@@ -1515,26 +1515,22 @@ def _settle_focus(
     return graph
 
 
+STALL_M = 8  # a lineage this many nodes past its last keep has stalled
+STALL_TARGET = "best_other_cell"  # where a stall points the orchestrator: best_other_cell, least_visited or map_only
+
+
 def _check_stall(directory: Path, graph: Graph, newly_filed: set[str]) -> None:
-    raw_threshold = os.environ.get("ARENA_STALL_M", "8")
-    try:
-        threshold = int(raw_threshold)
-    except ValueError as error:
-        raise ValueError(text.render("messages/errors.stall_threshold")) from error
-    mode = os.environ.get("ARENA_STALL_TARGET", "best_other_cell")
-    if mode not in ("best_other_cell", "least_visited", "map_only"):
-        raise ValueError(text.render("messages/errors.stall_target", mode=mode))
-    for fired in stall_fires(graph, threshold):
+    for fired in stall_fires(graph, STALL_M):
         if fired["after"] not in newly_filed:
             continue
-        target = stall_target(graph, fired, mode)
+        target = stall_target(graph, fired, STALL_TARGET)
         _append(
             directory,
             {
                 "kind": "stall",
                 "root": fired["root"],
                 "count": fired["count"],
-                "mode": mode,
+                "mode": STALL_TARGET,
                 "target": target.node.proof_id if target else None,
             },
         )

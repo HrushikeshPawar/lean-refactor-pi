@@ -163,13 +163,15 @@ def _profiles(config: dict) -> None:
 
 
 def validate(config: dict) -> dict:
-    for key in ("provider", "models", "thinking", "provider_timeout_ms", "outage_limit_ms", "retry"):
+    for key in (
+        "provider", "models", "thinking", "provider_timeout_ms", "spend_limit_usd", "outage_limit_ms", "stream_idle_s", "retry"
+    ):
         if key not in config:
             raise ModelConfigError(f"models.yaml: missing {key}")
     _number("", "provider_timeout_ms", config["provider_timeout_ms"], integer=True)
+    _number("", "spend_limit_usd", config["spend_limit_usd"])
     _number("", "outage_limit_ms", config["outage_limit_ms"], integer=True)
-    if "stream_idle_s" in config:
-        _number("", "stream_idle_s", config["stream_idle_s"])
+    _number("", "stream_idle_s", config["stream_idle_s"])
     retry = config["retry"]
     if not isinstance(retry, dict):
         raise ModelConfigError("models.yaml: retry must be a map")
@@ -184,10 +186,6 @@ def validate(config: dict) -> dict:
     for name, model in models.items():
         if not isinstance(model, dict):
             raise ModelConfigError(f"models.yaml: {name} must be a map")
-        if "tool_turn_reasoning_effort" in model and (
-            not isinstance(model["tool_turn_reasoning_effort"], str) or not model["tool_turn_reasoning_effort"]
-        ):
-            raise ModelConfigError(f"models.yaml: {name}.tool_turn_reasoning_effort must be a non-empty string")
         _price(f"{name}.price", model.get("price"))
         for key in POSITIVE:
             _number(name, key, model.get(key), integer=True)
@@ -215,10 +213,6 @@ def validate(config: dict) -> dict:
         if provider in providers and not isinstance(model.get("reasoning"), bool):
             raise ModelConfigError(f"models.yaml: {name}.reasoning (true/false) is required for a registered provider")
     _profiles(config)
-    for name, preset in (config.get("presets") or {}).items():
-        unknown = [model for model in preset.get("models", []) if model not in models]
-        if unknown:
-            raise ModelConfigError(f"models.yaml: preset {name} names unknown models {unknown}")
     return config
 
 

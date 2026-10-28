@@ -36,9 +36,6 @@ from arena.skill import skill_hash, skill_prompt
 from arena.summary import configured_cap, cost_report_from_ledger, render_text, write_summary
 from arena.traces import langfuse_environment, langfuse_extension, plugin_problems
 
-DEFAULT_LIMIT_USD = 2.5
-MAX_LIMIT_USD = 2.5  # keep equal to MAX_LIMIT_USD in packages/arena-pi/extensions/spend.ts
-
 SYSTEM_PROMPT = text.render("messages/run.system_prompt")
 
 
@@ -198,7 +195,7 @@ def pi_settings(args, config: dict) -> dict:
         "retry": {
             "enabled": True,
             "maxRetries": retry["max_retries"],
-            "baseDelayMs": int(os.environ.get("ARENA_RETRY_BASE_MS", retry["base_delay_ms"])),
+            "baseDelayMs": retry["base_delay_ms"],
             "maxAgentDelayMs": retry["max_delay_ms"],
             "provider": {"timeoutMs": timeout, "maxRetries": 0},
         },
@@ -539,7 +536,7 @@ class RunOptions:
     profile: Literal[PROFILES]  # models.yaml `profiles`: the run's orchestrator and worker models
     theorem: str
     run_id: str
-    limit_usd: float = DEFAULT_LIMIT_USD
+    limit_usd: float = CONFIG["spend_limit_usd"]
     thinking: str = CONFIG["thinking"]["default"]
     no_lean_session: bool = False
     preflight: bool = False
@@ -602,8 +599,8 @@ def run(options: RunOptions) -> int:
         )
         return 2
 
-    if not math.isfinite(args.limit_usd) or not 0 < args.limit_usd <= MAX_LIMIT_USD:
-        print(f"error: --limit-usd must be above 0 and at most {MAX_LIMIT_USD:g}", file=sys.stderr)
+    if not math.isfinite(args.limit_usd) or not 0 < args.limit_usd <= CONFIG["spend_limit_usd"]:
+        print(f"error: --limit-usd must be above 0 and at most {CONFIG['spend_limit_usd']:g}", file=sys.stderr)
         return 2
 
     if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?", args.run_id):
@@ -769,8 +766,9 @@ def run(options: RunOptions) -> int:
     env["ARENA_MODELS_JSON"] = model_config.pi_json(CONFIG)
     env["ARENA_LIMIT_USD"] = str(args.limit_usd)
     env["ARENA_REQUEST_OUTPUT_TOKENS"] = str(CONFIG["models"][args.model]["request_output_tokens"])
-    env.setdefault("ARENA_OUTAGE_LIMIT_MS", str(CONFIG["outage_limit_ms"]))
-    env.setdefault("ARENA_STREAM_IDLE_S", str(CONFIG.get("stream_idle_s", 600)))
+    env["ARENA_OUTAGE_LIMIT_MS"] = str(CONFIG["outage_limit_ms"])
+    env["ARENA_STREAM_IDLE_S"] = str(CONFIG["stream_idle_s"])
+    env["ARENA_RETRY_BASE_MS"] = str(CONFIG["retry"]["base_delay_ms"])
     env["ARENA_BUDGET_REPORT_PATH"] = str(directory / "cost.json")
     if plugin is not None:
         try:

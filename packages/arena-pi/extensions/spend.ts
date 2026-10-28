@@ -3,16 +3,25 @@
 // the limit may overshoot it, and that is accepted.
 import { render } from "./text.ts";
 
-export const DEFAULT_LIMIT_USD = 2.5;
-export const MAX_LIMIT_USD = 2.5;
+export type RunNumbers = { limitUsd: number; streamIdleS: number; outageLimitMs: number; retryBaseMs: number };
 
-export function limitUsd(env: NodeJS.ProcessEnv = process.env): number {
-  const limit = Number(env.ARENA_LIMIT_USD ?? String(DEFAULT_LIMIT_USD));
-  // not-model-facing: extension startup rejects invalid operator configuration.
-  if (!Number.isFinite(limit) || limit <= 0) throw new Error(`Arena spend limit must be a positive number of dollars, got ${env.ARENA_LIMIT_USD}`); // not-model-facing: extension startup rejects invalid operator configuration.
-  // not-model-facing: extension startup rejects invalid operator configuration.
-  if (limit > MAX_LIMIT_USD) throw new Error(`Arena spend limit $${limit} is above the maximum of $${MAX_LIMIT_USD}`); // not-model-facing: extension startup rejects invalid operator configuration.
-  return limit;
+function requiredNumber(env: NodeJS.ProcessEnv, name: string): number {
+  const raw = env[name];
+  const value = raw === undefined || raw.trim() === "" ? NaN : Number(raw);
+  if (!Number.isFinite(value)) throw new Error(`Arena requires ${name} to be a number, got ${raw === undefined ? "nothing (unset)" : JSON.stringify(raw)}`); // not-model-facing: missing operator configuration.
+  return value;
+}
+
+/** The run's numbers, set once from models.yaml by the Python side; read once at session start. */
+export function runNumbers(env: NodeJS.ProcessEnv = process.env): RunNumbers {
+  const limit = requiredNumber(env, "ARENA_LIMIT_USD");
+  if (limit <= 0) throw new Error(`Arena requires ARENA_LIMIT_USD to be a positive number of dollars, got ${env.ARENA_LIMIT_USD}`); // not-model-facing: invalid operator configuration.
+  return {
+    limitUsd: limit,
+    streamIdleS: requiredNumber(env, "ARENA_STREAM_IDLE_S"),
+    outageLimitMs: requiredNumber(env, "ARENA_OUTAGE_LIMIT_MS"),
+    retryBaseMs: requiredNumber(env, "ARENA_RETRY_BASE_MS"),
+  };
 }
 
 /** The cost Pi reported for one call; a missing or invalid figure counts as zero. */
