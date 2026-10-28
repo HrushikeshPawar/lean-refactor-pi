@@ -33,7 +33,6 @@ from arena.engine import ROOT
 from arena.pi_rpc import WORKER_MODEL
 from arena.provenance import code_version
 from arena.run_control import run_threshold
-from arena.seed import check_seed, prior_work, read_seed_proof, start_from_proof
 from arena.skill import skill_hash, skill_prompt
 from arena.summary import configured_cap, cost_report_from_ledger, render_text, write_summary
 from arena.traces import langfuse_environment, langfuse_extension, plugin_problems
@@ -549,8 +548,6 @@ class RunOptions:
     no_langfuse: bool = False
     test_extension: list[Path] = field(default_factory=list)
     resume_run: bool = False
-    seed_run: Path | None = None  # an ended run whose graph and history this run continues from
-    seed_proof: Path | None = None  # a proof file this run starts from instead of the reference proof
     # Strategy cards: the `patterns` tool for every actor and cards in each worker's first packet. Off by default.
     cards: Annotated[bool, Parameter(negative="")] = False
     worker_model: str | None = None  # the run's worker model, any models.yaml model; default deepseek-v4.1-flash
@@ -623,12 +620,6 @@ def run(options: RunOptions) -> int:
         print(f"error: unknown warm-up theorem: {args.theorem}", file=sys.stderr)
         return 2
 
-    if args.seed_proof is not None and (args.seed_run is not None or args.resume_run or args.preflight):
-        print(
-            "error: --seed-proof starts a new run; it cannot go with --seed-run, --resume-run or --preflight",
-            file=sys.stderr,
-        )
-        return 2
     if args.worker_model is not None and args.worker_model not in MODELS:
         print(f"error: unknown worker model {args.worker_model!r}; choose from {', '.join(MODELS)}", file=sys.stderr)
         return 2
@@ -642,21 +633,6 @@ def run(options: RunOptions) -> int:
     if directory.exists() != args.resume_run:
         print("error: --resume-run must be used exactly when the run ID already exists", file=sys.stderr)
         return 2
-    if args.seed_run is not None:
-        if args.resume_run or args.preflight:
-            print("error: --seed-run starts a new run; it cannot go with --resume-run or --preflight", file=sys.stderr)
-            return 2
-        try:
-            check_seed(args.seed_run)
-        except ValueError as error:
-            print(f"error: {error}", file=sys.stderr)
-            return 2
-    if args.seed_proof is not None:
-        try:
-            read_seed_proof(args.theorem, args.seed_proof)
-        except ValueError as error:
-            print(f"error: {error}", file=sys.stderr)
-            return 2
     # Peak pricing (models.yaml `peak`): a run in a peak window does not start unless --allow-peak; a dry run only warns.
     peak_watch = [(role, name) for role, name in run_models(args, directory) if CONFIG["models"][name].get("peak")]
     at_peak = [(role, name) for role, name in peak_watch if model_config.in_peak(name, _now(), CONFIG)]
@@ -760,13 +736,7 @@ def run(options: RunOptions) -> int:
         print("\n".join(price_problems), file=sys.stderr)
         return 1
     if not args.resume_run:
-        init(args.theorem, args.run_id, seed=args.seed_run, model=args.model)
-        if args.seed_run is not None:
-            # The recorded packet hash stays that of the plain packet; the prior work follows it.
-            section = prior_work(args.run_id, args.seed_run)
-            with (directory / "packet.txt").open("a") as packet_file:
-                packet_file.write("\n" + section)
-            command[-1] = prompt + "\n" + section
+        init(args.theorem, args.run_id, model=args.model)
         (directory / "run-config.json").write_text(
             json.dumps(
                 {
@@ -776,8 +746,6 @@ def run(options: RunOptions) -> int:
                     "limit_usd": args.limit_usd,
                     "packet_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
                     "thinking": args.thinking,
-                    "seed_run": None if args.seed_run is None else str(args.seed_run),
-                    "seed_proof": None if args.seed_proof is None else str(args.seed_proof),
                     **({"worker_model": args.worker_model} if args.worker_model is not None else {}),
                     **({"cards": True} if args.cards else {}),
                     **({"open_track": True} if args.open_track else {}),
@@ -794,21 +762,6 @@ def run(options: RunOptions) -> int:
     health = lean_gate(args.theorem, directory)
     if health is not None and health["verdict"] != "healthy":
         return stop_unhealthy(args, directory, health["reasons"])
-    if args.seed_proof is not None:
-        try:
-            seeded = start_from_proof(args.theorem, args.run_id, args.seed_proof)
-        except ValueError as error:
-            print(f"error: {error}; no model spend, the run did not start", file=sys.stderr)
-            return 2
-        if seeded.get("reference"):
-            print(f"Seed proof {args.seed_proof} is the reference proof; starting as usual", flush=True)
-        else:
-            print(f"Seeded from {args.seed_proof}: proxy {seeded['best_proxy']}", flush=True)
-            # The recorded packet hash stays that of the plain packet; the prior work follows it.
-            section = prior_work(args.run_id)
-            with (directory / "packet.txt").open("a") as packet_file:
-                packet_file.write("\n" + section)
-            command[-1] = prompt + "\n" + section
     start_background_checks(args.theorem, directory, health)
     shadow = directory / "scratch" / "project"
     env = os.environ.copy()
