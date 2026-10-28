@@ -44,8 +44,7 @@ models:
     max_tokens: 384000
     request_output_tokens: 64000   # 16K, then 32K, were hit by high thinking (v6cov time_deriv: 4 turns); a 64K turn costs ~$0.038
     # OpenCode Go bills this model at 2x the price above during these UTC windows (weekdays only; weekends are off-peak).
-    # Source: OpenCode Go docs (opencode.ai/docs/go), checked 2026-10-23. Each call's cost is scaled at settlement, and
-    # `arena run` refuses to start or stops a run in a window unless --allow-peak is given.
+    # Source: OpenCode Go docs (opencode.ai/docs/go), checked 2026-10-23. Each call's cost is scaled at settlement; runs continue through a window.
     peak: {multiplier: 2, weekdays: [mon, tue, wed, thu, fri], utc: ["01:00-04:00", "06:00-10:00"]}
     compaction:
       # Measured over 4 runs: a compaction costs $0.055-0.075 (the summary request goes out uncached at
@@ -95,9 +94,11 @@ models:
     id: deepseek/deepseek-v4.1-flash-1017
     name: DeepSeek V4.1 Flash 1017 (DeepSeek via OpenRouter)
     reasoning: true
-    # DeepSeek endpoint prices (OpenRouter list 2026-10-23), the same as opencode-go; no cache-write charge.
+    # DeepSeek endpoint off-peak prices, the same as opencode-go; no cache-write charge. DeepSeek bills 2x in the
+    # same UTC windows as opencode-go (OpenRouter list read 2026-10-28 06:11 UTC: 0.30 / 1.20 / 0.006).
     # The endpoint may train on inputs: it needs the account's paid-training privacy setting on.
     price: {input: 0.15, output: 0.60, cache_read: 0.003, cache_write: 0}
+    peak: {multiplier: 2, weekdays: [mon, tue, wed, thu, fri], utc: ["01:00-04:00", "06:00-10:00"]}
     context_window: 1048576
     max_tokens: 393216         # the DeepSeek endpoint's max completion
     request_output_tokens: 64000

@@ -31,7 +31,7 @@ class OpenRouterEntryTests(unittest.TestCase):
 class ProfileFlagTests(unittest.TestCase):
     def dry_run(self, profile: str, **flags) -> tuple[int, str]:
         options = run_cli.RunOptions(profile=profile, theorem=THEOREM, run_id="profile-dry-run-test", limit_usd=1.0,
-                                     dry_run=True, plain=True, allow_peak=True, **flags)
+                                     dry_run=True, plain=True, **flags)
         err = io.StringIO()
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
             code = run_cli.run(options)
@@ -51,7 +51,7 @@ class ProfileFlagTests(unittest.TestCase):
                 {"theorem": THEOREM, "profile": "openrouter", "model": "gpt-6.1-sol-or",
                  "worker_model": "deepseek-v4.1-flash-or", "limit_usd": 1.0, "thinking": "high", "skill": None}))
             options = run_cli.RunOptions(profile="subscription", theorem=THEOREM, run_id="profile-resume-test",
-                                         limit_usd=1.0, resume_run=True, dry_run=True, plain=True, allow_peak=True)
+                                         limit_usd=1.0, resume_run=True, dry_run=True, plain=True)
             err = io.StringIO()
             with (patch.object(run_cli, "run_dir", return_value=Path(directory)),
                   contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO())):

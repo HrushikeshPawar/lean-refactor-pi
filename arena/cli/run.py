@@ -15,7 +15,7 @@ import sys
 import threading
 import time
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -49,10 +49,6 @@ CODE_MODES = ("off", "sol", "workers", "all")
 DRAIN_S = 180  # wall-clock cap on the closing drain; candidates left unchecked are recorded in the summary
 # How long Pi gets to finish an in-flight evaluation and write cost.json after a stop request.
 STOP_GRACE_S = 45
-# A run checks for a peak window this often (models.yaml `peak`: OpenCode Go bills some models at 2x in UTC windows).
-PEAK_CHECK_S = 60
-PEAK_STOP_REASON = "peak_hours"
-PEAK_EXIT_CODE = 75  # EX_TEMPFAIL, as lean_health.EXIT_CODE: the run stopped for a reason that clears later
 THINKING_LEVELS = tuple(CONFIG["thinking"]["levels"])
 _tool_started: dict[str, float] = {}
 _request_count = 0
@@ -384,10 +380,6 @@ def watch_background_failure(failed: threading.Event, directory: Path, stop_fn) 
     return thread
 
 
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
 def run_models(args, directory: Path) -> list[tuple[str, str]]:
     """(role, model) for each model the run calls: the orchestrator and the worker, from the profile (a resume uses
     the models run-config recorded)."""
@@ -395,43 +387,6 @@ def run_models(args, directory: Path) -> list[tuple[str, str]]:
         recorded = json.loads((directory / "run-config.json").read_text())
         return [("orchestrator", recorded["model"]), ("worker", recorded["worker_model"])]
     return list(zip(model_config.PROFILE_ROLES, model_config.profile_models(args.profile, CONFIG), strict=True))
-
-
-def peak_notice(at_peak: list[tuple[str, str]], when: datetime) -> list[str]:
-    """Which models bill at peak now, their multiplier, and when off-peak starts (UTC and local)."""
-    off = max(model_config.next_off_peak(name, when, CONFIG) for _, name in at_peak)
-    who = ", ".join(f"{name} ({role}, {CONFIG['models'][name]['peak']['multiplier']:g}x)" for role, name in at_peak)
-    return [
-        f"peak hours: {who} billed at peak pricing now",
-        f"off-peak starts {off:%Y-%m-%d %H:%M UTC} ({off.astimezone():%Y-%m-%d %H:%M %Z})",
-    ]
-
-
-def peak_stop_message(at_peak: list[tuple[str, str]], when: datetime) -> str:
-    first, second = peak_notice(at_peak, when)
-    return "\n".join([
-        f"Stopping Pi for {first}; no further spend",
-        second,
-        "continue with --resume-run after off-peak starts, or --resume-run --allow-peak now",
-    ])
-
-
-def watch_peak(
-    peak_models: list[tuple[str, str]], stop_fn, done: threading.Event, interval_s: float = PEAK_CHECK_S
-) -> threading.Thread:
-    """Stop Pi once a peak window begins while the run is going: one check per interval, until `done` is set."""
-
-    def watch() -> None:
-        while not done.wait(interval_s):
-            when = _now()
-            at_peak = [(role, name) for role, name in peak_models if model_config.in_peak(name, when, CONFIG)]
-            if at_peak:
-                stop_fn(peak_stop_message(at_peak, when))
-                return
-
-    thread = threading.Thread(target=watch, name="arena-peak-watcher", daemon=True)
-    thread.start()
-    return thread
 
 
 def start_lean_session(directory: Path, row: dict, run_id: str) -> None:
@@ -547,8 +502,6 @@ class RunOptions:
     cards: Annotated[bool, Parameter(negative="")] = False
     dry_run: bool = False
     plain: bool = False
-    # Run in OpenCode Go peak hours (2x pricing) anyway. Without it a run refuses to start in a peak, and stops when one begins.
-    allow_peak: Annotated[bool, Parameter(negative="")] = False
     # Code mode: the `run` tool (a JavaScript snippet that calls the Lean tools) for sol, workers, or all. Off by default.
     code_mode: str = "off"
     # With --code-mode: the program runs on a sandboxed machine of its own (shell, files, network), not the tools alone.
@@ -622,17 +575,8 @@ def run(options: RunOptions) -> int:
     if directory.exists() != args.resume_run:
         print("error: --resume-run must be used exactly when the run ID already exists", file=sys.stderr)
         return 2
-    # Peak pricing (models.yaml `peak`): a run in a peak window does not start unless --allow-peak; a dry run only warns.
     models = run_models(args, directory)
     args.model, args.worker_model = (name for _role, name in models)
-    peak_watch = [(role, name) for role, name in models if CONFIG["models"][name].get("peak")]
-    at_peak = [(role, name) for role, name in peak_watch if model_config.in_peak(name, _now(), CONFIG)]
-    if at_peak and not args.allow_peak:
-        notice = peak_notice(at_peak, _now())
-        print(f"{'warning' if args.dry_run else 'error'}: {notice[0]}", file=sys.stderr)
-        print("\n".join([notice[1], "rerun with --allow-peak to run anyway"]), file=sys.stderr)
-        if not args.dry_run:
-            return 2
     global _SETUP
     if not args.dry_run and live.enabled(args.plain):
         _SETUP = _Setup(args.run_id)
@@ -799,7 +743,7 @@ def run(options: RunOptions) -> int:
     )
     event_log = directory / "events.jsonl"
     event_offset = event_log.stat().st_size if event_log.exists() else 0
-    state: dict = {"process": None, "signal": None, "timer": None, "tripped": False, "peak": False}
+    state: dict = {"process": None, "signal": None, "timer": None, "tripped": False}
     stop_lock = threading.Lock()
     segment_started = time.time()
 
@@ -829,12 +773,11 @@ def run(options: RunOptions) -> int:
             state["timer"].daemon = True
             state["timer"].start()
 
-    def stop_pi(message: str, peak: bool = False) -> None:
+    def stop_pi(message: str) -> None:
         with stop_lock:
             if state["tripped"]:
                 return
             state["tripped"] = True
-            state["peak"] = peak
         print(message, file=sys.stderr, flush=True)
         process = state["process"]
         if process is not None and process.poll() is None:
@@ -872,8 +815,6 @@ def run(options: RunOptions) -> int:
         stderr_reader.start()
         if _BACKGROUND["thread"] is not None:
             watch_background_failure(_BACKGROUND["failed"], directory, stop_pi)
-        if peak_watch and not args.allow_peak:
-            watch_peak(peak_watch, lambda message: stop_pi(message, peak=True), _BACKGROUND["stop"])
         if state["signal"] is not None:
             process.terminate()
         assert process.stdout is not None
@@ -904,8 +845,7 @@ def run(options: RunOptions) -> int:
         # Every stop path leaves one durable run_stop row, and the stop ends the jobs still open (the budget stop
         # wrote its own row already).
         stop_reason = (
-            PEAK_STOP_REASON if state["peak"]
-            else lean_health.STOP_REASON if state["tripped"] or lean_health.tripped(directory)
+            lean_health.STOP_REASON if state["tripped"] or lean_health.tripped(directory)
             else "operator_stop" if state["signal"] is not None
             else None
         )
@@ -930,8 +870,7 @@ def run(options: RunOptions) -> int:
         exit_code,
         state["signal"],
         segment_started,
-        tripped=(state["tripped"] and not state["peak"]) or lean_health.tripped(directory) is not None,
-        peak=state["peak"],
+        tripped=state["tripped"] or lean_health.tripped(directory) is not None,
     )
 
 
@@ -1001,7 +940,6 @@ def finish(
     interrupted: int | None,
     segment_started: float = 0.0,
     tripped: bool = False,
-    peak: bool = False,
 ) -> int:
     """Always leave cost.json and a run summary behind, even for a killed or crashed run."""
     report_path = directory / "cost.json"
@@ -1060,7 +998,7 @@ def finish(
         written = write_summary(
             directory,
             "interrupted" if interrupted is not None and not tripped
-            else lean_health.STOP_REASON if tripped else PEAK_STOP_REASON if peak else None,
+            else lean_health.STOP_REASON if tripped else None,
         )
         if fancy:
             run_report.print_run_summary(Console(), directory, written)
@@ -1068,9 +1006,6 @@ def finish(
             print(render_text(written), end="", flush=True)
     except Exception as error:  # a summary failure must never hide the run's own result
         print(f"Run summary failed: {error}", file=sys.stderr)
-    if peak:
-        print(f"stop_reason={PEAK_STOP_REASON}; cost.json and summary.json were written", flush=True)
-        return PEAK_EXIT_CODE
     if tripped:
         print(f"stop_reason={lean_health.STOP_REASON}; cost.json and summary.json were written", flush=True)
         return lean_health.EXIT_CODE

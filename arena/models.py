@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from functools import cache
 from pathlib import Path
 
@@ -260,23 +260,6 @@ def peak_multiplier(name: str, when: datetime, config: dict | None = None) -> fl
     """The factor a call's actual cost is scaled by at `when`: the peak multiplier at peak, else 1.0."""
     peak = (config or load())["models"][name].get("peak")
     return float(peak["multiplier"]) if peak is not None and in_peak(name, when, config) else 1.0
-
-
-def next_off_peak(name: str, when: datetime, config: dict | None = None) -> datetime:
-    """The first UTC instant at or after `when` that is off-peak (`when` itself when it already is)."""
-    config = config or load()
-    moment = _utc(when)
-    if not in_peak(name, moment, config):
-        return moment
-    # A peak ends at the close of one of its windows, so the first off-peak instant is one of those closes.
-    midnight = moment.replace(hour=0, minute=0, second=0, microsecond=0)
-    for offset in range(8):
-        day = midnight + timedelta(days=offset)
-        for _, end in sorted(map(_window, config["models"][name]["peak"]["utc"])):
-            close = day + timedelta(minutes=end)
-            if close > moment and not in_peak(name, close, config):
-                return close
-    raise ValueError(f"{name} has no off-peak instant within a week")
 
 
 def _camel(key: str) -> str:
