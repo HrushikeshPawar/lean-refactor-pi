@@ -248,7 +248,7 @@ class RunPassTests(FakeRunCase):
 
 
 class ClosingPathTests(unittest.TestCase):
-    def finish(self, tripped=False, no_golf=False):
+    def finish(self, tripped=False):
         calls = []
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()) as out:
             directory = Path(tmp)
@@ -266,7 +266,7 @@ class ClosingPathTests(unittest.TestCase):
                 mock.patch.object(run_module, "render_text", return_value="summary\n"),
             ):
                 run_module.finish(
-                    mock.Mock(theorem="T", run_id="run", no_golf=no_golf),
+                    mock.Mock(theorem="T", run_id="run"),
                     directory,
                     directory / "events.jsonl",
                     0,
@@ -278,12 +278,6 @@ class ClosingPathTests(unittest.TestCase):
 
     def test_post_run_golf_is_disabled_after_the_verification_drain(self):
         calls, out, golf_run = self.finish()
-        self.assertEqual(calls, ["drain", "submission"])
-        golf_run.assert_not_called()
-        self.assertNotIn("Golf pass", out)
-
-    def test_legacy_no_golf_flag_remains_accepted(self):
-        calls, out, golf_run = self.finish(no_golf=True)
         self.assertEqual(calls, ["drain", "submission"])
         golf_run.assert_not_called()
         self.assertNotIn("Golf pass", out)

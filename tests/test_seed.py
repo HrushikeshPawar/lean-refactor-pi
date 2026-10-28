@@ -463,7 +463,7 @@ class SeedProofRunOptionTests(unittest.TestCase):
 
     def test_the_flags_exist_with_their_defaults(self):
         _, options = self.options()
-        self.assertEqual((options.seed_proof, options.no_golf), (None, False))
+        self.assertIsNone(options.seed_proof)
 
 
 class CampaignSeedProofsTests(unittest.TestCase):

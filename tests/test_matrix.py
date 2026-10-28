@@ -23,12 +23,8 @@ class PlanTests(unittest.TestCase):
         specs = matrix.plan("thinking", ["low", "high"], "deepseek-v4.1-flash", "medium", "ab")
         self.assertEqual([s["run_id"] for s in specs], ["ab-thinking-low", "ab-thinking-high"])
         for spec in specs:
-            self.assertEqual((spec["model"], spec["skill"]), ("deepseek-v4.1-flash", "on"))
+            self.assertEqual(spec["model"], "deepseek-v4.1-flash")
         self.assertEqual({s["thinking"] for s in specs}, {"low", "high"})
-        skill = matrix.plan("skill", ["on", "off"], "deepseek-v4.1-flash", "high", "sk")
-        self.assertEqual({s["model"] for s in skill}, {"deepseek-v4.1-flash"})
-        self.assertIn("--no-skill", matrix.command(skill[1], NAME, 0.1, []))
-        self.assertNotIn("--no-skill", matrix.command(skill[0], NAME, 0.1, []))
 
     def test_bad_declarations_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "at least two"):

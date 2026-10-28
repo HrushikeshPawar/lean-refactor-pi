@@ -46,11 +46,9 @@ class SkillAndThinkingTests(unittest.TestCase):
         self.assertEqual(config["skill"], {"name": "arena-lean", "sha256": skill_hash()})
         self.assertEqual(config["thinking"], "high")
         self.assertEqual({r["thinking"] for r in default.requests}, {"high"})
-        low = self.start("--thinking", "low", "--no-skill")
+        low = self.start("--thinking", "low")
         self.assertEqual(low.json("run-config.json")["thinking"], "low")
         self.assertEqual({r["thinking"] for r in low.requests}, {"low"})
-        self.assertIsNone(low.json("run-config.json")["skill"])
-        self.assertNotIn(skill_line, message_text(low.requests[0]["messages"][0]))
 
     def test_skill_content_is_general(self):
         text = (SKILL_DIR / "SKILL.md").read_text()
@@ -223,9 +221,6 @@ class CacheDisciplineTests(unittest.TestCase):
                 json.dumps(before),
                 f"request {later['index']} rewrote history it had already sent",
             )
-        config = run.json("run-config.json")
-        configured = models.load()["models"][config["model"]]["compaction"]["at_tokens"]
-        self.assertEqual(config["compact_at_tokens"], configured)  # the runner hands Pi the model's own threshold
         first = "\n".join(message_text(m) for m in requests[0]["messages"])
         for dynamic in ("remaining_usd", "Remaining ledger", "spent_usd", "usage cap", "$0.0"):
             self.assertNotIn(dynamic, first)
@@ -1151,7 +1146,9 @@ class CompactionPolicyTests(unittest.TestCase):
         return run.run(*extra)
 
     def test_past_the_threshold_only_the_tail_is_summarized_and_the_prefix_stays_identical(self):
-        run = self.fake("--compact-at-tokens", "12000", "--compact-keep-tokens", "300")
+        run = FakeRun(self.script(), compaction={"at_tokens": 12000, "keep_recent_tokens": 300})
+        self.runs.append(run)
+        run.run()
         requests = run.requests
         summaries = [r for r in requests if not r["messages"][0].get("sections")]
         self.assertTrue(summaries, "compaction never ran")
@@ -1206,9 +1203,9 @@ class CompactionPolicyTests(unittest.TestCase):
             {"text": "done"},
             {"text": "done"},
         ]
-        run = FakeRun(steps)
+        run = FakeRun(steps, compaction={"keep_recent_tokens": 300})
         self.runs.append(run)
-        run.run("--compact-keep-tokens", "300")
+        run.run()
         requests = run.requests
         summaries = [r for r in requests if not r["messages"][0].get("sections")]
         self.assertFalse(summaries, "a cut turn at the configured output ceiling stays in history")

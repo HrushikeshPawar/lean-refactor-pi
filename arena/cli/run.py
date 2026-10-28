@@ -190,11 +190,12 @@ def pi_settings(args, config: dict) -> dict:
     model = config["models"][args.model]
     timeout = config["provider_timeout_ms"]
     retry = config["retry"]
+    compaction = model["compaction"]
     return {
         "compaction": {
             "enabled": True,
-            "keepRecentTokens": args.compact_keep_tokens,
-            "reserveTokens": max(0, model["context_window"] - args.compact_at_tokens),
+            "keepRecentTokens": compaction["keep_recent_tokens"],
+            "reserveTokens": max(0, model["context_window"] - compaction["at_tokens"]),
         },
         "autoEnableCodemode": False,
         "httpIdleTimeoutMs": timeout,
@@ -543,21 +544,16 @@ class RunOptions:
     model: str
     theorem: str
     run_id: str
-    prompt_file: Path | None = None
     limit_usd: float = DEFAULT_LIMIT_USD
     thinking: str = CONFIG["thinking"]["default"]
-    compact_at_tokens: int | None = None
-    compact_keep_tokens: int | None = None
     merge_worker: bool = False
     no_lean_session: bool = False
-    no_skill: bool = False
     preflight: bool = False
     no_langfuse: bool = False
     test_extension: list[Path] = field(default_factory=list)
     resume_run: bool = False
     seed_run: Path | None = None  # an ended run whose graph and history this run continues from
     seed_proof: Path | None = None  # a proof file this run starts from instead of the reference proof
-    no_golf: bool = False  # compatibility flag; post-run golf is disabled for every run
     # A short polishing session that starts from a best proof (--seed-proof) with Sol-class workers.
     golf: Annotated[bool, Parameter(negative="")] = False
     # Strategy cards: the `patterns` tool for every actor and cards in each worker's first packet. Off by default.
@@ -637,11 +633,6 @@ def run(options: RunOptions) -> int:
         )
         return 2
 
-    compaction = CONFIG["models"][args.model]["compaction"]
-    if args.compact_at_tokens is None:
-        args.compact_at_tokens = compaction["at_tokens"]
-    if args.compact_keep_tokens is None:
-        args.compact_keep_tokens = compaction["keep_recent_tokens"]
     if not math.isfinite(args.limit_usd) or not 0 < args.limit_usd <= MAX_LIMIT_USD:
         print(f"error: --limit-usd must be above 0 and at most {MAX_LIMIT_USD:g}", file=sys.stderr)
         return 2
@@ -654,7 +645,6 @@ def run(options: RunOptions) -> int:
     if row is None:
         print(f"error: unknown warm-up theorem: {args.theorem}", file=sys.stderr)
         return 2
-    extra = args.prompt_file.read_text().strip() if args.prompt_file else ""
 
     if args.seed_proof is not None and (args.seed_run is not None or args.resume_run or args.preflight):
         print(
@@ -726,7 +716,7 @@ def run(options: RunOptions) -> int:
             print("error: resume theorem, model, or limit differs from the original run", file=sys.stderr)
             return 2
         if config.get("thinking") not in (None, args.thinking) or (
-            config.get("skill") and config["skill"]["sha256"] != (None if args.no_skill else skill_hash())
+            config.get("skill") and config["skill"]["sha256"] != skill_hash()
         ):
             print("error: resume thinking level or skill differs from the original run", file=sys.stderr)
             return 2
@@ -752,7 +742,6 @@ def run(options: RunOptions) -> int:
             else packet(args.theorem, args.model, golf=golf_team, worker=args.worker_model)
             + ("\n" + text.render("packet/cards-team") + "\n" if args.cards else "")
             + (code_mode_packet(args.code_mode) if args.code_mode in ("sol", "all") and not args.code_open else "")
-            + ("\nAdditional instructions:\n" + extra + "\n" if extra else "")
         )
     if args.no_langfuse and not args.test_extension:
         print("error: --no-langfuse is only for offline runs with --test-extension", file=sys.stderr)
@@ -775,7 +764,8 @@ def run(options: RunOptions) -> int:
         *([] if plugin is None else ["--extension", str(plugin)]),
         "--system-prompt",
         SYSTEM_PROMPT,
-        *([] if args.no_skill else ["--append-system-prompt", skill_prompt()]),
+        "--append-system-prompt",
+        skill_prompt(),
         "--thinking",
         args.thinking,
         "--model",
@@ -809,7 +799,7 @@ def run(options: RunOptions) -> int:
         print("\n".join(price_problems), file=sys.stderr)
         return 1
     if not args.resume_run:
-        init(args.theorem, args.run_id, extra, seed=args.seed_run, model=args.model)
+        init(args.theorem, args.run_id, seed=args.seed_run, model=args.model)
         if args.seed_run is not None:
             # The recorded packet hash stays that of the plain packet; the prior work follows it.
             section = prior_work(args.run_id, args.seed_run)
@@ -834,9 +824,7 @@ def run(options: RunOptions) -> int:
                     **({"code_mode": args.code_mode} if args.code_mode != "off" else {}),
                     **({"code_open": True} if args.code_open else {}),
                     "merge_worker": args.merge_worker,
-                    "compact_at_tokens": args.compact_at_tokens,
-                    "compact_keep_tokens": args.compact_keep_tokens,
-                    "skill": None if args.no_skill else {"name": "arena-lean", "sha256": skill_hash()},
+                    "skill": {"name": "arena-lean", "sha256": skill_hash()},
                     "code": code_version(),
                 },
                 indent=2,
@@ -934,7 +922,7 @@ def run(options: RunOptions) -> int:
             _BACKGROUND["stop"].set()
             return 1
     # Pi reads the project's .pi/settings.json. Compaction is the only thing allowed to rewrite
-    # history, and only once the context passes --compact-at-tokens.
+    # history, and only once the context passes the model's compaction.at_tokens.
     (shadow / ".pi").mkdir(exist_ok=True)
     (shadow / ".pi" / "settings.json").write_text(json.dumps(pi_settings(args, CONFIG), indent=2) + "\n")
     # Pi reads models.json only from its agent directory, so the run gets its own directory that links

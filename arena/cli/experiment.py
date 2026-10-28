@@ -27,7 +27,7 @@ from arena.engine import ROOT
 from arena.summary import build_summary
 from arena.traces import preflight_block
 
-FACTORS = ("model", "thinking", "skill")
+FACTORS = ("model", "thinking")
 PER_RUN_GB = 4.5  # Pi and one Lean process in each of the model and background lanes
 
 
@@ -54,13 +54,13 @@ def plan(factor: str, values: list[str], model: str, thinking: str, prefix: str)
         raise ValueError(f"factor must be one of {', '.join(FACTORS)}")
     if len(values) < 2 or len(set(values)) != len(values):
         raise ValueError("give at least two distinct values for the factor")
-    allowed = {"model": MODELS, "thinking": THINKING_LEVELS, "skill": ("on", "off")}[factor]
+    allowed = {"model": MODELS, "thinking": THINKING_LEVELS}[factor]
     bad = [value for value in values if value not in allowed]
     if bad:
         raise ValueError(f"invalid {factor} values {bad}; choose from {', '.join(allowed)}")
     specs = []
     for value in values:
-        spec = {"model": model, "thinking": thinking, "skill": "on", factor: value}
+        spec = {"model": model, "thinking": thinking, factor: value}
         spec["run_id"] = re.sub(r"[^A-Za-z0-9._-]", "-", f"{prefix}-{factor}-{value}")
         spec["factor"], spec["value"] = factor, value
         specs.append(spec)
@@ -83,7 +83,6 @@ def command(spec: dict, theorem: str, limit: float, passthrough: list[str]) -> l
         f"{limit:g}",
         "--thinking",
         spec["thinking"],
-        *(["--no-skill"] if spec["skill"] == "off" else []),
         *passthrough,
     ]
 

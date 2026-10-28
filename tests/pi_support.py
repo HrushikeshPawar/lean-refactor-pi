@@ -18,6 +18,11 @@ from arena.engine import ROOT
 
 NAME = "Core.InitsUpdatesComm"
 FAKE = ROOT / "tests/fake_opencode.ts"
+COMPACTION_ENTRY = (
+    "import json, os; from arena import models; from arena.cli import main; "
+    "o = json.loads(os.environ['ARENA_TEST_COMPACTION']); "
+    "models.load()['models'][o.pop('model')]['compaction'].update(o); main()"
+)
 PI_AVAILABLE = shutil.which("pi") is not None and (ROOT / "workspaces/strata-v4.29.1").is_dir()
 
 
@@ -41,7 +46,7 @@ class FakeRun:
         session: bool = False,
         theorem: str = NAME,
         allow_internal_error: bool = False,
-        golf: bool = False,
+        compaction: dict | None = None,
     ):
         # Only a test that injects an internal error on purpose may opt out of the health guard (see health_problems).
         self.allow_internal_error = allow_internal_error
@@ -51,10 +56,11 @@ class FakeRun:
         self.script = self.work / "script.json"
         self.script.write_text(json.dumps(steps))
         self.log = self.work / "requests.jsonl"
+        # A test that needs compaction to start early swaps the model's own thresholds in the child process.
+        entry = ["-m", "arena.cli"] if compaction is None else ["-c", COMPACTION_ENTRY]
         self.command = [
             sys.executable,
-            "-m",
-            "arena.cli",
+            *entry,
             "run",
             "--model",
             model,
@@ -68,7 +74,6 @@ class FakeRun:
             limit,
             "--test-extension",
             str(FAKE),
-            *([] if golf else ["--no-golf"]),  # the closing golf pass runs real Lean for minutes
             *([] if langfuse else ["--no-langfuse"]),
             *([] if session else ["--no-lean-session"]),
             *extra,
@@ -79,6 +84,7 @@ class FakeRun:
             "OPENROUTER_API_KEY": "offline-test",
             "ARENA_FAKE_SCRIPT": str(self.script),
             "ARENA_FAKE_LOG": str(self.log),
+            **({} if compaction is None else {"ARENA_TEST_COMPACTION": json.dumps({"model": model, **compaction})}),
             **(env or {}),
         }
         # A session run gets a Lean service of its own, stopped by cleanup(): the shared one would linger after

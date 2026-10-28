@@ -13,7 +13,7 @@ from arena.cli.run import pi_settings, seed_agent_dir
 
 class PiSettingsTests(unittest.TestCase):
     def args(self):
-        return Namespace(model="deepseek-v4.1-flash", compact_at_tokens=850000, compact_keep_tokens=40000)
+        return Namespace(model="deepseek-v4.1-flash")
 
     def test_retry_and_idle_settings_follow_models_yaml(self):
         config = copy.deepcopy(models.load())
