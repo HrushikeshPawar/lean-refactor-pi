@@ -23,7 +23,7 @@ def execute(rows: list[str]) -> int:
     ok = True
     for name in rows:
         row = problem(name)
-        run = FakeRun([], timeout=1500)
+        run = FakeRun([], timeout=1500, session=False)
         run.command[run.command.index("--theorem") + 1] = name
         calls = [
             ("compile", {"drafts": [row["src"]], "check": "lean"}),

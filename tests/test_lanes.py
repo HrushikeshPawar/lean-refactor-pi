@@ -151,7 +151,7 @@ class RunAgentDirTests(TempCase):
 class UsageLimitTests(unittest.TestCase):
     def test_a_usage_limit_error_ends_the_run_as_usage_limit(self):
         read = {"tool_calls": [{"name": "read", "arguments": {"node": "n1"}}]}
-        run = FakeRun([read, read, read], env={"ARENA_FAKE_USAGE_LIMIT_AT": "2"})
+        run = FakeRun([read, read, read], env={"ARENA_FAKE_USAGE_LIMIT_AT": "2"}, session=False)
         self.addCleanup(run.cleanup)
         run.run(guard=False)
         self.assertEqual(run.json("result.json")["stop_reason"], "usage_limit")

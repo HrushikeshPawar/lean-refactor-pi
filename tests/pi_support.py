@@ -69,7 +69,7 @@ class FakeRun:
         run_id: str | None = None,
         timeout: int = 240,
         profile: str = PROFILE,
-        session: bool = False,
+        session: bool = True,
         theorem: str = NAME,
         allow_internal_error: bool = False,
         compaction: dict | None = None,

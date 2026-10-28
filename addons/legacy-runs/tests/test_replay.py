@@ -354,6 +354,7 @@ class ReplaySeamTests(unittest.TestCase):
         run = FakeRun(
             [cheap_tool("compile", {"drafts": [FIXTURE.read_text()], "check": "lean"}), {"text": "done"}],
             timeout=300,
+            session=False,
         )
         try:
             run.run()

@@ -40,7 +40,7 @@ class SkillAndThinkingTests(unittest.TestCase):
             run.cleanup()
 
     def start(self, *extra: str) -> FakeRun:
-        run = FakeRun([cheap_tool("read", {"node": "n1"}, output=SPEND_90_PCT), *STOP])
+        run = FakeRun([cheap_tool("read", {"node": "n1"}, output=SPEND_90_PCT), *STOP], session=False)
         self.runs = [*getattr(self, "runs", []), run]
         return run.run(*extra)
 
@@ -76,7 +76,7 @@ class LifecycleTests(unittest.TestCase):
             run.cleanup()
 
     def fake(self, steps, *extra, **kwargs) -> FakeRun:
-        run = FakeRun(steps, *extra, **kwargs)
+        run = FakeRun(steps, *extra, session=False, **kwargs)
         self.runs.append(run)
         return run
 
@@ -215,7 +215,7 @@ class CacheDisciplineTests(unittest.TestCase):
             run.cleanup()
 
     def fake(self, steps, *extra, **kwargs) -> FakeRun:
-        run = FakeRun(steps, *extra, **kwargs)
+        run = FakeRun(steps, *extra, session=False, **kwargs)
         self.runs.append(run)
         return run.run()
 
@@ -341,7 +341,7 @@ class AutomaticChecksTests(unittest.TestCase):
             run.cleanup()
 
     def fake(self, steps, **kwargs):
-        run = FakeRun(steps, **kwargs)
+        run = FakeRun(steps, session=False, **kwargs)
         self.runs.append(run)
         return run.run()
 
@@ -517,7 +517,7 @@ class SkillToolNamesTests(unittest.TestCase):
 @unittest.skipUnless(PI_AVAILABLE, "pi and the Strata fixture are required")
 class ToolArgumentUxTests(unittest.TestCase):
     def fake(self, steps) -> FakeRun:
-        run = FakeRun(steps)
+        run = FakeRun(steps, session=False)
         self.addCleanup(run.cleanup)
         run.run()
         assert run.result is not None
@@ -594,7 +594,7 @@ class AnthropicWireTests(unittest.TestCase):
     def run_wire(self, thinking: str, replies: list[dict]) -> tuple[FakeRun, AnthropicWire]:
         wire = AnthropicWire(replies)
         self.addCleanup(wire.close)
-        run = FakeRun([], "--thinking", thinking, env={"ARENA_FAKE_WIRE_URL": wire.url})
+        run = FakeRun([], "--thinking", thinking, env={"ARENA_FAKE_WIRE_URL": wire.url}, session=False)
         self.addCleanup(run.cleanup)
         return run.run(), wire
 
@@ -664,6 +664,7 @@ class AnthropicWireTests(unittest.TestCase):
             "high",
             timeout=300,
             env={"ARENA_FAKE_WIRE_URL": wire.url, "ARENA_TRACE_PAD": "20001"},
+            session=False,
         )
         self.addCleanup(run.cleanup)
         run.run()
@@ -724,7 +725,7 @@ class ErrorLoopAndContinuationTests(unittest.TestCase):
             run.cleanup()
 
     def fake(self, steps, *extra, **kwargs) -> FakeRun:
-        run = FakeRun(steps, *extra, **kwargs)
+        run = FakeRun(steps, *extra, session=False, **kwargs)
         self.runs.append(run)
         return run.run()
 
@@ -943,7 +944,7 @@ class OutageTests(unittest.TestCase):
             run.cleanup()
 
     def run_fake(self, steps, env, config):
-        run = FakeRun(steps, env=env, config=config, timeout=900).run()
+        run = FakeRun(steps, env=env, config=config, timeout=900, session=False).run()
         self.runs.append(run)
         return run
 
@@ -1007,6 +1008,7 @@ class TruncationTests(unittest.TestCase):
             ],
             limit=str(CUT_LIMIT),
             timeout=900,
+            session=False,
         )
         self.runs.append(run)
         run.run()
@@ -1035,6 +1037,7 @@ class TruncationTests(unittest.TestCase):
             ],
             limit=str(CUT_LIMIT),
             timeout=900,
+            session=False,
         )
         self.runs.append(run)
         run.run()
@@ -1058,6 +1061,7 @@ class FinishReplayTests(unittest.TestCase):
                 {"text": "must not be requested"},
             ],
             timeout=1200,
+            session=False,
         )
         self.addCleanup(run.cleanup)
         run.run()
@@ -1106,12 +1110,12 @@ class CompactionPolicyTests(unittest.TestCase):
         return steps + [{"text": "done", "usage": {"input": 100, "output": 20}}] * 2
 
     def fake(self, *extra) -> FakeRun:
-        run = FakeRun(self.script())
+        run = FakeRun(self.script(), session=False)
         self.runs.append(run)
         return run.run(*extra)
 
     def test_past_the_threshold_only_the_tail_is_summarized_and_the_prefix_stays_identical(self):
-        run = FakeRun(self.script(), compaction={"at_tokens": same_usd(12000, "input"), "keep_recent_tokens": 300})
+        run = FakeRun(self.script(), compaction={"at_tokens": same_usd(12000, "input"), "keep_recent_tokens": 300}, session=False)
         self.runs.append(run)
         run.run()
         requests = run.requests
@@ -1168,7 +1172,7 @@ class CompactionPolicyTests(unittest.TestCase):
             {"text": "done"},
             {"text": "done"},
         ]
-        run = FakeRun(steps, limit=str(CUT_LIMIT), compaction={"keep_recent_tokens": 300})
+        run = FakeRun(steps, limit=str(CUT_LIMIT), compaction={"keep_recent_tokens": 300}, session=False)
         self.runs.append(run)
         run.run()
         requests = run.requests

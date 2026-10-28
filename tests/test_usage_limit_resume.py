@@ -16,7 +16,7 @@ LIMIT = "0.01"
 @unittest.skipUnless(PI_AVAILABLE, "pi and the Strata fixture are required")
 class UsageLimitResumeTests(unittest.TestCase):
     def test_a_refused_request_is_known_zero_and_resumes_on_another_agent_dir(self):
-        first = FakeRun([READ, READ, READ], env={"ARENA_FAKE_USAGE_LIMIT_AT": "2"}, limit=LIMIT)
+        first = FakeRun([READ, READ, READ], env={"ARENA_FAKE_USAGE_LIMIT_AT": "2"}, limit=LIMIT, session=False)
         # The extension resolves the run dir from ARENA_RUN_DIR. Tests move the root, so name it.
         first.env["ARENA_RUN_DIR"] = str(first.directory)
         self.addCleanup(first.cleanup)
@@ -30,7 +30,7 @@ class UsageLimitResumeTests(unittest.TestCase):
         other = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: __import__("shutil").rmtree(other, ignore_errors=True))
         crossing = {"text": "done", "usage": {"output": usd_output_tokens(0.02)}}
-        second = FakeRun([crossing], "--resume-run", run_id=first.run_id, agent_dir=other, limit=LIMIT)
+        second = FakeRun([crossing], "--resume-run", run_id=first.run_id, agent_dir=other, limit=LIMIT, session=False)
         second.env["ARENA_RUN_DIR"] = str(second.directory)
         self.addCleanup(second.cleanup)
         second.run(guard=False)

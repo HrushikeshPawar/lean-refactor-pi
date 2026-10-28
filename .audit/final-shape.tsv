@@ -48,3 +48,4 @@ time	ticket	decision	why	evidence	result
 2026-10-28	Review	owner approved T09-T16 and T23	owner in chat	merge order: 09,10,11,12,13,14,15,16,23 (owner merges)	approved
 2026-10-28	start	T14b usage-limit resume, this run	rows above are earlier runs	session 01a18237	open
 2026-10-28	T14b	a usage-limit refusal settles as known $0, and a $0 session row with no response id does not block resume	owner decision; resume was recovery_required because Pi stores that refusal with zero usage and no response id	tests/test_usage_limit_resume.py passed 35s; tests/test_usage_limit_session.py; npm usage_limit_settle.test.ts; run start exit 75 $0	green before push
+2026-10-28	T14b	FakeRun defaults to the Lean session; cold tests pass session=False	owner choice: drop the silent --no-lean-session default, keep the flag	tests/test_fakerun_session_default.py; tests/pi_support.py session=True	green
