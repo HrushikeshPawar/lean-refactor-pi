@@ -19,22 +19,23 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from arena import orchestration, plans
-from arena.routes import progress as route_progress
-from arena.routes import route_table
-from arena.run_control import committed_operation_ids
-from arena.summary import (
+from arena_legacy_runs.summary import (
     COMPACTION_SOURCES,
     _result_ok,
     _turns,
     build_summary,
     configured_cap,
     hit_rate_pct,
-    ledger_spend,
     read_events,
-    session_spend,
     trace_rows,
 )
+
+from arena import orchestration
+from arena.routes import progress as route_progress
+from arena.routes import route_table
+from arena.run_control import committed_operation_ids
+from arena.spend import ledger_spend, session_spend
+from arena_dashboard import plans
 
 BASELINE_PROXY = round(100 / 3, 2)
 STALL_SECONDS = 15 * 60
@@ -185,11 +186,20 @@ def _start_end(directory: Path) -> tuple[float | None, float | None]:
 # ---------------------------------------------------------------------------------------------
 
 
+def _run_state(run_id: str) -> dict:
+    """best, leading_unverified and checking, computed from the run's ledger by the core's `state`."""
+    from arena.campaign import state
+
+    try:
+        return state(run_id)
+    except Exception:
+        return {}
+
+
 def hub_row(run_id: str, directory: Path, campaign: str | None = None, now: float | None = None) -> dict:
     now = time.time() if now is None else now
-    config, state, answer = (
-        read_json(directory / name) for name in ("run-config.json", "state.json", "submission.json")
-    )
+    config, answer = (read_json(directory / name) for name in ("run-config.json", "submission.json"))
+    state = _run_state(run_id)
     summary = _live_summary(directory)
     finished = bool(read_json(directory / "summary.json"))
     cost = summary.get("cost") or {}
@@ -951,7 +961,7 @@ def _node_calls(directory: Path, node: str, history: list[dict], proof_id: str |
     """
     if not (directory / "trace-journal.jsonl").is_file():
         return _no_call(node, "no journal")
-    from arena.replay import ReplayError, node_turn
+    from arena_legacy_runs.replay import ReplayError, node_turn
 
     index = _journal_index(directory)
     run, calls = index["run"], index["calls"]
@@ -1004,7 +1014,7 @@ def _journal_index(directory: Path) -> dict:
     """The calls, per-turn reasoning and slim turns `node_calls` joins on, rebuilt only when the
     journal or the ledger changes. Request payloads are never expanded or held; a line that does
     not decode (the half-written tail of a live run) is skipped, as `read_jsonl` does."""
-    from arena.replay import Run, _group
+    from arena_legacy_runs.replay import Run, _group
 
     journal, ledger = directory / "trace-journal.jsonl", directory / "ledger.jsonl"
     key, stamp = ("calls", str(directory)), (_stamp(journal), _stamp(ledger))

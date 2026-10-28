@@ -20,7 +20,6 @@ LINT_PYTHON = (
     "arena/reply.py",
     "arena/tools.py",
     "arena/campaign.py",
-    "arena/summary.py",
     "arena/team_reply.py",
     "arena/ideas.py",
 )

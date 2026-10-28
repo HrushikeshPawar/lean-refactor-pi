@@ -11,11 +11,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TypedDict
 
-from arena.engine import RUNS_ROOT
+from arena.engine import ROOT, RUNS_ROOT
 from arena.run_control import committed_operation_ids
 from arena.traces import expand_journal, post_hook_bytes
 
-ROOT = Path(__file__).resolve().parents[1]
 _ADDENDUM = "<addendum>"
 _ADDENDUM_END = "</addendum>"
 _TOOL_KINDS = {"tool_call", "tool_result"}

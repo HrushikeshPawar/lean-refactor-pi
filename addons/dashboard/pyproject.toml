@@ -3,13 +3,14 @@ name = "arena-dashboard"
 version = "0.1.0"
 description = "Live run dashboard and graph viewer: serves a run directory's ledger as a web page."
 requires-python = ">=3.13"
-dependencies = ["lean-refactor-arena"]
+dependencies = ["lean-refactor-arena", "arena-legacy-runs"]
 
 [project.scripts]
 arena-dashboard = "arena_dashboard.cli:main"
 
 [tool.uv.sources]
 lean-refactor-arena = { workspace = true }
+arena-legacy-runs = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]

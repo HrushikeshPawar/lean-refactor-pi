@@ -445,7 +445,7 @@ def committed_operation_ids(directory: Path) -> set[str]:
 
 
 def published_history(directory: Path, history: list[dict]) -> list[dict]:
-    """Publish legacy rows and v8 rows backed by a committed receipt."""
+    """Publish rows without an operation id and rows backed by a committed receipt."""
     return committed_history(history, committed_operation_ids(directory))
 
 

@@ -22,19 +22,17 @@ from types import SimpleNamespace
 from typing import Annotated, Literal, TypedDict
 
 from cyclopts import Parameter
-from rich.console import Console
 
 from arena import campaign, lean_health, lean_session, orchestration, run_control, text
 from arena import models as model_config
-from arena.campaign import _runtime_event, autocheck, init, packet, run_dir, submission, write_state
-from arena.cli import live, run_report
+from arena.campaign import _runtime_event, autocheck, init, packet, run_dir, submission
 from arena.coordinator import Coordinator
 from arena.engine import ROOT
 from arena.provenance import code_version
+from arena.result import render_lines, write_result
 from arena.run_control import run_threshold
 from arena.run_dir import RunSchemaError, open_run
 from arena.skill import skill_hash, skill_prompt
-from arena.summary import cost_report_from_ledger, render_text, write_summary
 
 SYSTEM_PROMPT = text.render("messages/run.system_prompt")
 
@@ -54,124 +52,48 @@ _tool_started: dict[str, float] = {}
 _request_count = 0
 _tool_result_count = 0
 _retry_count = 0
-# The live terminal view while Pi runs; None means plain lines (not a TTY, --plain or ARENA_PLAIN=1).
-_LIVE: live.RunDisplay | None = None
-# Pi's stderr lines shown as events while the live view is up; every line also goes to pi-stderr.log.
-PI_STDERR_SHOWN = ("alarm]", "[arena-restart]", "[arena-memory]")
-
-
-class _Echo:
-    """Keeps each complete line written to a stream; with `passthrough` the text also reaches the stream."""
-
-    def __init__(self, stream, lines: list[str], passthrough: bool):
-        self.stream, self.lines, self.partial, self.passthrough = stream, lines, "", passthrough
-
-    def write(self, data: str) -> int:
-        self.partial += data
-        *done, self.partial = self.partial.split("\n")
-        self.lines.extend(line for line in done if line.strip())
-        return self.stream.write(data) if self.passthrough else len(data)
-
-    def flush(self) -> None:
-        if self.passthrough:
-            self.stream.flush()
-
-    def __getattr__(self, name):
-        return getattr(self.stream, name)
-
-
-class _LiveSink:
-    """While the live view is up, whole lines written to stdout or stderr become events in its panel (nothing is
-    printed over the layout). Once the view is gone, text goes to the real stream."""
-
-    def __init__(self, stream):
-        self.stream, self.partial = stream, ""
-
-    def write(self, data: str) -> int:
-        self.partial += data
-        *done, self.partial = self.partial.split("\n")
-        for line in done:
-            if line.strip():
-                emit(line)
-        return len(data)
-
-    def flush(self) -> None:
-        pass
-
-    def __getattr__(self, name):
-        return getattr(self.stream, name)
 
 
 def emit(text_line: str) -> None:
-    """One operator line: in the live panel when it is up, else the setup panel or plain output."""
+    """One operator line on stdout, stamped with the time."""
     line = text_line if text_line.startswith("[") else f"[{datetime.now().astimezone().strftime('%H:%M:%S')}] {text_line}"
-    if _LIVE is None or not _LIVE.line(line):
-        stream = _LIVE_STREAMS[1] if _LIVE_STREAMS else sys.stdout
-        print(line, file=stream, flush=True)
+    print(line, flush=True)
 
 
-_LIVE_STREAMS: tuple | None = None  # the real (stdout, stderr) while the live view owns them
+def _phase_note(event: dict) -> str | None:
+    """A concise human line for a runtime event worth showing; None for the rest (they stay in the ledger)."""
+    if event.get("kind") != "phase":
+        return None
+    phase, status = event.get("phase"), event.get("status")
+    seconds = event.get("seconds")
+    took = f" in {seconds:.1f} s" if isinstance(seconds, (int, float)) else ""
+    if phase == "cold_verify":
+        node = str(event.get("proof_id") or "?")[:8]
+        if status == "start":
+            return f"cold verify {node} started"
+        if status == "error":
+            return f"cold verify {node}: not confirmed{took} ({str(event.get('error') or 'error')[:80]})"
+        return f"cold verify {node}: {'confirmed' if event.get('confirmed') else 'not confirmed'}{took}"
+    if phase == "closing_drain":
+        if status == "start":
+            return "closing drain: finishing queued checks"
+        return f"closing drain {'failed' if status == 'error' else 'done'}{took}; {event.get('remaining', 0)} left"
+    return None
 
 
 def _phase_sink(directory: Path, event: dict) -> None:
-    note = run_report.phase_note(directory, event)
+    note = _phase_note(event)
     if note:
         emit(note)
 
 
-class _Setup:
-    """The setup phase (Lean session, health gate, warm-up) in a small live panel of its own; its lines are shown
-    again inside the run view once Pi starts. Plain output when the panel cannot start."""
-
-    def __init__(self, run_id: str):
-        from rich.live import Live
-        from rich.panel import Panel
-        from rich.text import Text
-
-        self.lines: list[str] = []
-        self.saved = (sys.stdout, sys.stderr)
-        self.started = time.monotonic()
-        console = Console(file=sys.stdout)
-
-        def render():
-            seconds = int(time.monotonic() - self.started)
-            body = Text("\n".join(self.lines[-12:]) or "starting", overflow="ellipsis", no_wrap=True)
-            title = f"arena run {run_id} · starting · {seconds}s"
-            return Panel(body, title=title, title_align="left", border_style="cyan")
-
-        self.live: Live | None = None
-        try:
-            self.live = Live(get_renderable=render, console=console, refresh_per_second=4, transient=True)
-            self.live.start()
-        except Exception:  # the panel is cosmetic: fall back to plain lines
-            self.live = None
-        passthrough = self.live is None
-        sys.stdout = _Echo(sys.stdout, self.lines, passthrough)
-        sys.stderr = _Echo(sys.stderr, self.lines, passthrough)
-
-    def restore(self) -> list[str]:
-        sys.stdout, sys.stderr = self.saved
-        if self.live is not None:
-            with contextlib.suppress(Exception):
-                self.live.stop()
-        return self.lines
-
-
-_SETUP: _Setup | None = None
-
-
 def drain_pi_stderr(stream, path: Path) -> None:
-    """Pi's stderr bypasses the live view's redirect (it is another process), so a raw line would break the
-    screen. Keep every line in pi-stderr.log; show alarms as events, or print all of them when output is plain."""
+    """Keep every line of Pi's stderr in pi-stderr.log and print it."""
     with path.open("a") as log:
         for line in stream:
             log.write(line)
             log.flush()
-            line = line.rstrip("\n")
-            if _LIVE is None:
-                print(line, file=sys.stderr, flush=True)
-            elif any(mark in line for mark in PI_STDERR_SHOWN):
-                _LIVE.line(f"[{datetime.now().astimezone().strftime('%H:%M:%S')}] {line[:160]}")
+            print(line.rstrip("\n"), file=sys.stderr, flush=True)
 
 
 def pi_settings(args, config: dict) -> dict:
@@ -278,52 +200,8 @@ def log_event(event: dict) -> None:
         note = f"provider retry {event.get('attempt')}/{event.get('maxAttempts')}: {event.get('errorMessage', '')}"
     elif kind == "agent_settled":
         note = "Pi agent settled"
-    if _LIVE is not None:
-        _LIVE.event(event)
     if note:
-        line = f"[{datetime.now().astimezone().strftime('%H:%M:%S')}] {note}"
-        if _LIVE is None or not _LIVE.line(line):
-            print(line, flush=True)
-
-
-@contextlib.contextmanager
-def live_view(args, directory: Path, health: dict | None):
-    """Show the live view while Pi runs; always gives the terminal back before the summary is printed."""
-    global _LIVE, _SETUP
-    setup, _SETUP = _SETUP, None
-    lines = setup.restore() if setup else []
-    if _LEAN["socket"] is None:
-        lean = "no session (cold compiles)"
-    elif health is None:
-        lean = "session leased; no gate"
-    else:
-        lean = f"session leased; gate {health['verdict']}, timeout {os.environ.get(lean_health.TIMEOUT_ENV, '?')}"
-    _LIVE = live.start_run(
-        args.run_id,
-        directory,
-        plain=args.plain,
-        theorem=args.theorem,
-        model=args.model,
-        limit_usd=args.limit_usd,
-        lean=lean,
-        clear=bool(lines),
-    )
-    global _LIVE_STREAMS
-    saved = (sys.stdout, sys.stderr)
-    for line in lines:
-        if _LIVE is None or not _LIVE.line(line):
-            print(line, flush=True)
-    if _LIVE is not None:
-        _LIVE_STREAMS = saved
-        sys.stdout, sys.stderr = _LiveSink(saved[0]), _LiveSink(saved[1])
-    try:
-        yield
-    finally:
-        sys.stdout, sys.stderr = saved
-        _LIVE_STREAMS = None
-        display, _LIVE = _LIVE, None
-        if display is not None:
-            display.stop()
+        print(f"[{datetime.now().astimezone().strftime('%H:%M:%S')}] {note}", flush=True)
 
 
 _LEAN: dict = {"socket": None, "run_id": None, "directory": None}
@@ -448,15 +326,13 @@ def lean_gate(theorem: str, directory: Path, gate_fn=None) -> dict | None:
 
 def stop_unhealthy(args, directory: Path, reasons: list[str]) -> int:
     """End a run that never reached Pi (or was stopped by the breaker) as `lean_unhealthy`: cost.json and a
-    summary the normal tooling reads, exit status EXIT_CODE so a campaign skips the row and goes on."""
+    result.json the normal tooling reads, exit status EXIT_CODE so a campaign skips the row and goes on."""
     print(f"Lean unhealthy; not starting the model: {'; '.join(reasons)}", file=sys.stderr, flush=True)
-    report_path = directory / "cost.json"
     try:
-        report_path.write_text(json.dumps(cost_report_from_ledger(directory), indent=2) + "\n")
-        print(render_text(write_summary(directory, lean_health.STOP_REASON)), end="", flush=True)
+        run_control.read_state(directory)  # refreshes cost.json from control.jsonl
+        print(render_lines(write_result(directory, lean_health.STOP_REASON)), end="", flush=True)
     except Exception as error:  # the stop must still be reported
-        (directory / "stop-reason.txt").write_text(lean_health.STOP_REASON + "\n")
-        print(f"Run summary failed: {error}", file=sys.stderr)
+        print(f"Run result failed: {error}", file=sys.stderr)
     print(f"stop_reason={lean_health.STOP_REASON}; spent $0 on the model", flush=True)
     return lean_health.EXIT_CODE
 
@@ -521,28 +397,16 @@ class RunOptions(RunSettings):
     plain: bool = False
 
 
-def _release_setup() -> None:
-    """Give the terminal back from the setup panel when the run ends before the live view takes over (an
-    unhealthy gate, a refused option, Ctrl+C), printing the lines the panel held."""
-    global _SETUP
-    setup, _SETUP = _SETUP, None
-    if setup is not None:
-        for line in setup.restore():
-            print(line, flush=True)
-
-
 def execute(options: RunOptions) -> int:
     campaign.RUNTIME_SINK = _phase_sink
     try:
         return run(options)
     except KeyboardInterrupt:
-        _release_setup()
         # Ctrl+C before Pi started (packet, Lean gate): from Pi's start on, `interrupt` handles it and never raises.
         print("interrupted before Pi started; no model spend", file=sys.stderr, flush=True)
         return 130
     finally:
         campaign.RUNTIME_SINK = None
-        _release_setup()
         _BACKGROUND["stop"].set()
         stop_lean_session()
 
@@ -593,9 +457,6 @@ def run(options: RunOptions) -> int:
             return 2
     models = run_models(args, directory)
     args.model, args.worker_model = (name for _role, name in models)
-    global _SETUP
-    if not args.dry_run and live.enabled(args.plain):
-        _SETUP = _Setup(args.run_id)
     lease_error = None
     if not args.dry_run and not args.no_lean_session:
         lease_error = start_lean_session(directory, row, args.run_id)
@@ -785,7 +646,6 @@ def run(options: RunOptions) -> int:
     with (
         Coordinator(directory) as coordinator,
         event_log.open("a") as output,
-        live_view(args, directory, health),
     ):
         env["ARENA_GENERATION"] = coordinator.generation
         model_phase_id = f"model:{os.getpid()}:{time.monotonic_ns()}"
@@ -935,13 +795,12 @@ def finish(
     segment_started: float = 0.0,
     tripped: bool = False,
 ) -> int:
-    """Always leave cost.json and a run summary behind, even for a killed or crashed run."""
+    """Always leave cost.json and result.json behind, even for a killed or crashed run."""
     report_path = directory / "cost.json"
     from arena.run_control import read_state
 
     read_state(directory)  # refreshes cost.json from control.jsonl
     summary_phase_ended = False
-    fancy = live.enabled(args.plain)  # a terminal gets the rich summary; redirected output keeps plain text
     try:
         # Checks still queued when the model stopped are finished here (no model cost), on a normal end
         # and on an operator stop alike, so the submission reflects every candidate the model produced.
@@ -956,20 +815,9 @@ def finish(
         _runtime_event(
             directory, {"kind": "phase", "phase": "summary", "phase_id": summary_phase_id, "status": "start"}
         )
-        write_state(args.run_id)
-        answer = submission(args.run_id)
+        submission(args.run_id)
         _runtime_event(directory, {"kind": "phase", "phase_id": summary_phase_id, "phase": "summary", "status": "end"})
         summary_phase_ended = True
-        if not fancy:
-            print(
-                f"Submission: {answer.get('candidate') or 'none'}"
-                + (
-                    f" proxy {answer['proxy']} ({answer['tokens']} tok, {answer['heartbeats']} HB)"
-                    if answer.get("candidate")
-                    else f" ({answer['reason']})"
-                ),
-                flush=True,
-            )
     except Exception as error:
         if "summary_phase_id" in locals() and not summary_phase_ended:
             _runtime_event(
@@ -984,22 +832,19 @@ def finish(
             )
         print(f"Choosing the submission failed: {error}", file=sys.stderr)
     try:
-        written = write_summary(
+        written = write_result(
             directory,
             "interrupted" if interrupted is not None and not tripped
             else lean_health.STOP_REASON if tripped else None,
         )
-        if fancy:
-            run_report.print_run_summary(Console(), directory, written)
-        else:
-            print(render_text(written), end="", flush=True)
-    except Exception as error:  # a summary failure must never hide the run's own result
-        print(f"Run summary failed: {error}", file=sys.stderr)
+        print(render_lines(written), end="", flush=True)
+    except Exception as error:  # a result failure must never hide the run's own outcome
+        print(f"Run result failed: {error}", file=sys.stderr)
     if tripped:
-        print(f"stop_reason={lean_health.STOP_REASON}; cost.json and summary.json were written", flush=True)
+        print(f"stop_reason={lean_health.STOP_REASON}; cost.json and result.json were written", flush=True)
         return lean_health.EXIT_CODE
     if interrupted is not None:
-        print(f"Interrupted by signal {interrupted}; cost.json and summary.json were written", file=sys.stderr)
+        print(f"Interrupted by signal {interrupted}; cost.json and result.json were written", file=sys.stderr)
         return 128 + interrupted
     print(f"Pi exit={exit_code}; events={directory / 'events.jsonl'}; cost={report_path}")
     if exit_code:
@@ -1015,10 +860,8 @@ def finish(
         print("Arena limit configuration changed", file=sys.stderr)
         return 1
     spent_usd = float(report["spent_usd"])
-    if not fancy:
-        print(f"Spent ${spent_usd:.6f} of the ${args.limit_usd:.2f} limit", flush=True)
     cache = report.get("cache_utilization", {})
-    if not fancy and cache.get("all", {}).get("reuse_pct") is not None:
+    if cache.get("all", {}).get("reuse_pct") is not None:
         print(
             f"Cache hit rate: all={cache['all']['reuse_pct']:.1f}% recent-10={cache['recent_ten']['reuse_pct']:.1f}%",
             flush=True,

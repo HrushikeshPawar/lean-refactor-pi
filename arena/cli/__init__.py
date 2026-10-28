@@ -142,19 +142,6 @@ def submit(
 
 
 @app.command()
-def serve(
-    *run_ids: str,
-    match: str | None = None,
-    port: int = 8765,
-    no_langfuse: bool = False,
-    langfuse_ttl: float = 45.0,
-) -> int:
-    from arena.cli.serve import execute
-
-    return execute(list(run_ids), match, port, no_langfuse, langfuse_ttl)
-
-
-@app.command()
 def provision(options: Annotated[ProvisionOptions, Parameter(name="*")] = _DEFAULT_PROVISION_OPTIONS) -> int:
     from arena.cli.provision import cli_execute
 
@@ -182,9 +169,6 @@ def fetch_official(revision: str | None = None) -> int:
 
     return execute(revision)
 
-
-graph_app = App(name="graph", help="Export graph data.")
-app.command(graph_app)
 
 index_app = App(name="index", help="Build and inspect offline declaration indexes.")
 app.command(index_app)
@@ -258,13 +242,6 @@ def index_status(
     return 0
 
 
-@graph_app.command(name="export")
-def graph_export(run_id: str, output: Path | None = None) -> int:
-    from arena.cli.graph import execute
-
-    return execute(run_id, output)
-
-
 lean_app = App(name="lean", help="Manage Lean sessions.")
 app.command(lean_app)
 
@@ -295,73 +272,6 @@ def health(run: str, json_output: Annotated[bool, Parameter(name="json")] = Fals
     from arena.cli.lean import health as show_health
 
     return show_health(run, json_output)
-
-
-@app.command()
-def replay(
-    run: str,
-    *,
-    turn: int | None = None,
-    node: str | None = None,
-    raw: bool = False,
-    json_output: Annotated[bool, Parameter(name="json")] = False,
-    render: str | None = None,
-) -> int:
-    """Show what one turn of a journaled run sent to the model."""
-    if render is not None and render != "v7":
-        print("replay --render accepts only: v7", file=sys.stderr)
-        return 2
-    if turn is not None and node is not None:
-        print("replay accepts --turn or --node, not both", file=sys.stderr)
-        return 2
-    # --raw is the stored payload bytes. --render v7 rebuilds later surfaces, so the two views are not combined.
-    if raw and render is not None:
-        print("replay --raw is the exact payload and --render v7 is a re-render; pass only one", file=sys.stderr)
-        return 2
-    from arena.replay import (
-        ReplayError,
-        format_index,
-        index_rows,
-        load_run,
-        node_turn,
-        raw_payload,
-        render_turn,
-        rerender_v7,
-    )
-    from arena.traces import JournalError
-
-    try:
-        loaded = load_run(run)
-        if node is not None:
-            number = node_turn(loaded, node)
-        elif turn is not None:
-            number = turn
-        else:
-            print(json.dumps({"turns": index_rows(loaded)}) if json_output else format_index(loaded))
-            return 0
-        if raw:
-            data = raw_payload(loaded, number)
-            if json_output:
-                body = data.decode()
-                print(json.dumps({"turn": number, "sections": [{"title": "Payload", "text": body}]}))
-            else:
-                sys.stdout.buffer.write(data)
-            return 0
-        sections = rerender_v7(loaded, number) if render == "v7" else render_turn(loaded, number)
-        if json_output:
-            payload = {"turn": number, "sections": [{"title": title, "text": text} for title, text in sections]}
-            print(json.dumps(payload))
-            return 0
-        from rich.panel import Panel
-        from rich.text import Text
-
-        console = Console(highlight=False)
-        for title, text in sections:
-            console.print(Panel(Text(text), title=Text(title)))
-        return 0
-    except (ReplayError, JournalError) as error:
-        print(error, file=sys.stderr)
-        return 1
 
 
 def main() -> None:

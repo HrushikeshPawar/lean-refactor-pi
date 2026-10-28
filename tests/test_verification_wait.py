@@ -45,7 +45,7 @@ class VerificationWaitTests(FakeRunCase):
         inconclusive = {"ok": False, "compat": {}, "tokens": None, "heartbeat": None, "timeout": True}
         with patch.dict(os.environ, {"ARENA_ACTOR_ID": "sol", "ARENA_SESSION_ID": "sol-session", "ARENA_JOB_ID": ""}), patch.object(
             campaign, "_evaluate", return_value=inconclusive,
-        ), patch.object(campaign, "write_state"):
+        ):
             campaign._run_full_check("T", "logic", candidate)
         self.assertFalse(orchestration._open_checks(self.directory, ["a", "b"]))
 
@@ -59,7 +59,7 @@ class VerificationWaitTests(FakeRunCase):
 
         with patch.dict(os.environ, {"ARENA_ACTOR_ID": "sol", "ARENA_SESSION_ID": "sol-session", "ARENA_JOB_ID": ""}), patch.object(
             campaign, "_evaluate", side_effect=evaluate,
-        ), patch.object(campaign, "write_state"):
+        ):
             campaign._run_full_check("T", "logic", candidate)
         self.assertEqual(entered, [True])
         self.assertFalse(orchestration._open_checks(self.directory, ["a", "b"]))

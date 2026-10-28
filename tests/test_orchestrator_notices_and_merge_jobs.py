@@ -10,6 +10,7 @@ from arena import context, ideas, merge_recipe, orchestration, patterns, reply, 
 from arena.steps import Step
 from tests.test_text import ROWS, _fixture
 
+
 def node(node_id: str, score: float, job: str | None = None, verified: bool = True, tokens: int = 100,
          heartbeats: int = 50, steps: list | None = None) -> SimpleNamespace:
     return SimpleNamespace(id=node_id, proof_id=node_id, score=score, verified=verified, status="closed", route="r1",

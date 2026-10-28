@@ -4,26 +4,20 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from arena.package import _json, attempts, trace_ids
-from arena.replay import ReplayError, load_run, node_turn
+from arena.package import _json, _jsonl, attempts, trace_ids
 
 
 def _turn(row: dict) -> int | None:
-    """The turn that created the candidate. New runs join on the tool call; older runs use time."""
+    """The turn that created the candidate: the row's own, else the trace journal's tool call it names."""
     if isinstance(row.get("turn"), int) and not isinstance(row.get("turn"), bool):
         return row["turn"]
-    directory = row.get("directory")
-    graph_id = row.get("graph_id")
-    if not directory or not graph_id:
+    directory, call = row.get("directory"), row.get("tool_call_id")
+    if not directory or not call:
         return None
-    path = Path(directory)
-    if not (path / "trace-journal.jsonl").is_file():
-        return None
-    try:
-        run = load_run(path.name, path.parent)
-        return node_turn(run, graph_id)
-    except ReplayError:
-        return None
+    for event in _jsonl(Path(directory) / "trace-journal.jsonl"):
+        if event.get("kind") == "tool_call" and event.get("tool_call_id") == call and isinstance(event.get("turn"), int):
+            return event["turn"]
+    return None
 
 
 def _settled_usd(spent: dict) -> float:

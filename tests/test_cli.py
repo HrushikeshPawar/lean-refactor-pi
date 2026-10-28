@@ -40,12 +40,11 @@ class CommandTreeTests(unittest.TestCase):
                 "campaign",
                 "merge",
                 "submit",
-                "serve",
                 "provision",
                 "experiment",
                 "doctor",
             )
-        ] + [["graph", "export", "--help"]]
+        ]
         commands.extend([["lean", name, "--help"] for name in ("serve", "health")])
         commands.extend([["index", name, "--help"] for name in ("build", "status")])
         commands.append(["protocol", "--help"])

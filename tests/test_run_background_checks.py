@@ -92,11 +92,9 @@ class BackgroundCheckTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             directory = stamp_run(tmp)
             with (
-                mock.patch.object(run_module, "cost_report_from_ledger", return_value={"spent_usd": 0}),
                 mock.patch.object(run_module, "submission", return_value={"reason": "none"}),
-                mock.patch.object(run_module, "write_state"),
-                mock.patch.object(run_module, "write_summary", return_value={}) as write_summary,
-                mock.patch.object(run_module, "render_text", return_value="summary\n"),
+                mock.patch.object(run_module, "write_result", return_value={}) as write_result,
+                mock.patch.object(run_module, "render_lines", return_value="result\n"),
             ):
                 result = run_module.finish(
                     mock.Mock(theorem="T", run_id="run"),
@@ -108,21 +106,19 @@ class BackgroundCheckTests(unittest.TestCase):
                     tripped=True,
                 )
             self.assertEqual(result, lean_health.EXIT_CODE)
-            write_summary.assert_called_once_with(directory, lean_health.STOP_REASON)
+            write_result.assert_called_once_with(directory, lean_health.STOP_REASON)
 
     def finish_with(self, directory, interrupted, autocheck):
         calls = []
         with (
-            mock.patch.object(run_module, "cost_report_from_ledger", return_value={"spent_usd": 0}),
             mock.patch.object(
                 run_module, "autocheck", side_effect=lambda *a, **k: calls.append("drain") or autocheck()
             ),
             mock.patch.object(
                 run_module, "submission", side_effect=lambda _run: calls.append("submission") or {"reason": "none"}
             ),
-            mock.patch.object(run_module, "write_state"),
-            mock.patch.object(run_module, "write_summary", return_value={}),
-            mock.patch.object(run_module, "render_text", return_value="summary\n"),
+            mock.patch.object(run_module, "write_result", return_value={}),
+            mock.patch.object(run_module, "render_lines", return_value="result\n"),
         ):
             result = run_module.finish(
                 mock.Mock(theorem="T", run_id="run"), directory, directory / "events.jsonl", 0, 0, interrupted

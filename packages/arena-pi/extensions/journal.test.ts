@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import test from "node:test";
 import { applyDelta, BlobStore, DeltaChain, deltaBytes, KEYFRAME_EVERY, settleWithUsageEvidence, splitRequest, stampRecord } from "./journal.ts";
 
-const fixtureDir = resolve(import.meta.dirname, "../../../tests/fixtures/replay");
+const fixtureDir = resolve(import.meta.dirname, "../../../addons/legacy-runs/tests/fixtures/replay");
 
 const body = (messages: string[], tail = '"max_tokens":16000') => Buffer.from(`{"messages":[${messages.map(m => JSON.stringify(m)).join(",")}],${tail}}`);
 

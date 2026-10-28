@@ -11,8 +11,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from arena.campaign import _append
-from arena.replay import (
+from arena_legacy_runs.replay import (
     V7_SECTIONS,
     ReplayError,
     load_run,
@@ -22,6 +21,8 @@ from arena.replay import (
     rerender_v7,
     split_request,
 )
+
+from arena.campaign import _append
 from arena.traces import call_context, read_journal
 from tests.pi_support import PI_AVAILABLE, FakeRun
 from tests.slow import slow
@@ -236,7 +237,7 @@ class ReplayTests(unittest.TestCase):
             self.assertEqual(len(rendered), 1)
             self.assertEqual(_sha(rendered[0][1]), journal[1]["post_hook_sha256"])
             proc = subprocess.run(
-                [sys.executable, "-m", "arena.cli", "replay", str(directory), "--raw", "--turn", "2"],
+                [sys.executable, "-m", "arena_legacy_runs.cli", "replay", str(directory), "--raw", "--turn", "2"],
                 cwd=ROOT,
                 capture_output=True,
                 check=False,
@@ -246,7 +247,7 @@ class ReplayTests(unittest.TestCase):
 
     def test_cli_rejects_bad_flags_and_a_run_with_no_journal(self):
         both = subprocess.run(
-            [sys.executable, "-m", "arena.cli", "replay", "missing-run", "--turn", "1", "--node", "n1"],
+            [sys.executable, "-m", "arena_legacy_runs.cli", "replay", "missing-run", "--turn", "1", "--node", "n1"],
             cwd=ROOT,
             capture_output=True,
             text=True,
@@ -255,7 +256,7 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(both.returncode, 2)
         self.assertNotIn("predates the journal", both.stderr)
         unknown = subprocess.run(
-            [sys.executable, "-m", "arena.cli", "replay", "missing-run", "--render", "v6"],
+            [sys.executable, "-m", "arena_legacy_runs.cli", "replay", "missing-run", "--render", "v6"],
             cwd=ROOT,
             capture_output=True,
             text=True,
@@ -264,7 +265,7 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(unknown.returncode, 2)
         self.assertIn("v7", unknown.stderr)
         combined = subprocess.run(
-            [sys.executable, "-m", "arena.cli", "replay", "missing-run", "--raw", "--render", "v7", "--turn", "1"],
+            [sys.executable, "-m", "arena_legacy_runs.cli", "replay", "missing-run", "--raw", "--render", "v7", "--turn", "1"],
             cwd=ROOT,
             capture_output=True,
             text=True,
@@ -273,7 +274,7 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(combined.returncode, 2)
         with tempfile.TemporaryDirectory() as tmp:
             missing = subprocess.run(
-                [sys.executable, "-m", "arena.cli", "replay", tmp],
+                [sys.executable, "-m", "arena_legacy_runs.cli", "replay", tmp],
                 cwd=ROOT,
                 capture_output=True,
                 text=True,

@@ -1,6 +1,6 @@
 const PREFIXES = ["arena", "lean"];
 
-/** Lowercase, drop separators, then drop each recognized legacy prefix once, in order. */
+/** Lowercase, drop separators, then drop each recognized old prefix once, in order. */
 export function toolCore(name: string): string {
   let core = name.toLowerCase().replace(/[^a-z0-9]/g, "");
   for (const prefix of PREFIXES) if (core.startsWith(prefix) && core.length > prefix.length) core = core.slice(prefix.length);

@@ -14,7 +14,7 @@ from pathlib import Path
 from string import Template
 
 from arena.engine import ROOT, RUNS_ROOT
-from arena.summary import ledger_spend, session_spend
+from arena.spend import ledger_spend, session_spend
 
 CEILING_USD = 3.0  # closed-track per-problem ceiling over every call of every run of that problem
 MANIFEST = ROOT / "benchmark" / "original" / "warmup.jsonl"

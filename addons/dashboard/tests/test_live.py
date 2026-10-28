@@ -1,22 +1,16 @@
 """Live progress view: state from Pi events, figures from a fixture run directory, rendering, plain fallback."""
 
-import importlib
 import io
 import json
 import os
-import re
 import tempfile
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+from arena_dashboard import live
 from rich.console import Console
-
-from arena.cli import live
-
-run_module = importlib.import_module("arena.cli.run")
 
 
 def assistant(output=10, cache_read=0, cache_write=0, input_tokens=5, error=None, stop="toolUse"):
@@ -279,42 +273,6 @@ class CampaignPhaseTests(unittest.TestCase):
         self.assertEqual(view.by_id["run2"].status, "done")
 
 
-class CampaignDisplayTests(unittest.TestCase):
-    def test_event_lines_print_through_the_live_console_not_raw_stdout(self):
-        from arena.cli import campaigns
-
-        output, raw = io.StringIO(), io.StringIO()
-        console = Console(file=output, force_terminal=True, width=100, color_system=None)
-        with redirect_stdout(raw):
-            display = live.start_campaign("pfx", SPECS, Path("/nonexistent"), 0.5, plan=PLAN, console=console)
-            assert display is not None
-            progress = campaigns.Progress(display)
-            progress.event("start  run")
-            progress.note("deepseek session=preflight-x exit=0")
-            progress.step_begin("k", "packet 1/2 Fixture.thm", "building", "PLAIN LINE", status="building")
-            progress.step_end("k", True, "certified", "PLAIN LINE")
-            print("stray print")  # anything else printed while live goes through the view too
-            progress.close()
-        self.assertEqual(raw.getvalue(), "")
-        text = output.getvalue()
-        for line in ("start  run", "preflight-x exit=0", "stray print", "certified", "3 runs"):
-            self.assertIn(line, text)
-        self.assertNotIn("PLAIN LINE", text)
-        self.assertIn("\x1b[?25h", text)  # cursor shown again
-
-    def test_without_a_view_progress_prints_the_plain_lines(self):
-        from arena.cli import campaigns
-
-        raw = io.StringIO()
-        with redirect_stdout(raw), mock.patch("time.strftime", return_value="12:00:00"):
-            progress = campaigns.Progress()
-            progress.event("start  run")
-            progress.step_begin("k", "label", "detail", "packet 1/1 A: building")
-            progress.step_end("k", True, "detail", None)
-            progress.plain("preflight: skipped")
-        self.assertEqual(raw.getvalue(), "12:00:00 start  run\npacket 1/1 A: building\npreflight: skipped\n")
-
-
 class PlainPathTests(unittest.TestCase):
     def test_enabled_needs_a_tty_and_no_opt_out(self):
         tty = SimpleNamespace(isatty=lambda: True)
@@ -325,81 +283,6 @@ class PlainPathTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {live.PLAIN_ENV: "1"}):
             self.assertFalse(live.enabled(stream=tty))
         self.assertIsNone(live.start_run("r", Path("."), plain=True))
-
-    def test_log_event_output_is_unchanged_without_a_view(self):
-        self.assertIsNone(run_module._LIVE)
-        run_module._request_count = run_module._tool_result_count = run_module._retry_count = 0
-        run_module._tool_started.clear()
-        output = io.StringIO()
-        with redirect_stdout(output):
-            for event in EVENTS:
-                run_module.log_event(event)
-        lines = [re.sub(r"^\[\d\d:\d\d:\d\d\] ", "", line) for line in output.getvalue().splitlines()]
-        self.assertTrue(all(re.match(r"^\[\d\d:\d\d:\d\d\] ", line) for line in output.getvalue().splitlines()))
-        self.assertEqual(
-            lines,
-            [
-                "compile started drafts=1 base=n1",
-                "provider response #1 model toolUse output=100 cache-read=900 cache-write=50; tool-results=0; retries=0",
-                "compile in 0.0s: ok",
-                "provider retry 1/3: overloaded",
-                "provider response #2 model stop output=20 cache-read=100 cache-write=0; tool-results=1; retries=1",
-                "tool result #2 search ok",
-                "Pi agent settled",
-            ],
-        )
-
-    def test_log_event_feeds_an_active_view_instead_of_printing(self):
-        view = live.RunView("r", Path("/nonexistent"))
-        display = live.RunDisplay(view, Console(file=io.StringIO()))
-        display.active = True
-        output = io.StringIO()
-        with mock.patch.object(run_module, "_LIVE", display), redirect_stdout(output):
-            run_module.log_event({"type": "agent_settled"})
-            run_module.log_event({"type": "tool_execution_end", "toolName": "search"})
-        self.assertEqual(output.getvalue(), "")
-        self.assertEqual(view.tool_calls, 1)
-        self.assertTrue(view.lines[0].endswith("Pi agent settled"))
-
-    def test_a_polling_error_turns_the_view_off_and_lines_print_plainly(self):
-        view = live.RunView("r", Path("/nonexistent"))
-        display = live.RunDisplay(view, Console(file=io.StringIO(), width=80), refresh_s=0.01, poll_s=0.0)
-        errors = io.StringIO()
-        with redirect_stderr(errors), mock.patch.object(view.poller, "poll", side_effect=OSError("disk gone")):
-            self.assertIs(display.start(), None)
-        self.assertFalse(display.active)
-        self.assertIn("disk gone", errors.getvalue())
-        output = io.StringIO()
-        with mock.patch.object(run_module, "_LIVE", display), redirect_stdout(output):
-            run_module.log_event({"type": "agent_settled"})
-        self.assertTrue(output.getvalue().endswith("Pi agent settled\n"))
-
-    def test_an_error_after_start_stops_the_view_without_raising(self):
-        view = live.RunView("r", Path("/nonexistent"))
-        display = live.RunDisplay(view, Console(file=io.StringIO(), width=80), refresh_s=0.01, poll_s=0.0)
-        errors = io.StringIO()
-        with redirect_stderr(errors):
-            self.assertIs(display.start(), display)
-            with mock.patch.object(view.poller, "poll", side_effect=ValueError("bad ledger")):
-                assert display.thread is not None
-                display.thread.join(2)
-            self.assertFalse(display.active)
-            self.assertFalse(display.line("after"))
-            display.stop()
-        self.assertIn("bad ledger", errors.getvalue())
-
-    def test_ctrl_c_before_pi_starts_exits_130_without_a_traceback(self):
-        errors = io.StringIO()
-        with (
-            mock.patch.object(run_module, "run", side_effect=KeyboardInterrupt),
-            mock.patch.object(run_module, "stop_lean_session") as release,
-            redirect_stderr(errors),
-        ):
-            code = run_module.execute(run_module.RunOptions(profile="openrouter", theorem="t", run_id="r"))
-        self.assertEqual(code, 130)
-        release.assert_called_once()
-        self.assertIn("interrupted before Pi started", errors.getvalue())
-        self.assertNotIn("Traceback", errors.getvalue())
 
 
 if __name__ == "__main__":

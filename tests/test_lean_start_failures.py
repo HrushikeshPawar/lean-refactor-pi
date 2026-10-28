@@ -3,7 +3,6 @@
 import contextlib
 import importlib
 import io
-import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -37,9 +36,8 @@ class FailedLeaseTests(unittest.TestCase):
                 mock.patch.object(run_cli, "packet", return_value="packet"),
                 mock.patch.object(run_cli, "code_version", return_value={}),
                 mock.patch.object(run_cli, "init", side_effect=lambda *a, **k: directory.mkdir()) as init,
-                mock.patch.object(run_cli, "cost_report_from_ledger", return_value={"spent_usd": 0}),
-                mock.patch.object(run_cli, "write_summary", return_value={}),
-                mock.patch.object(run_cli, "render_text", return_value=""),
+                mock.patch.object(run_cli, "write_result", return_value={}),
+                mock.patch.object(run_cli, "render_lines", return_value=""),
                 mock.patch.object(run_cli.model_config, "catalog_price_problems", return_value=[]),
                 mock.patch.object(run_cli, "start_lean_session", return_value="Lean session unavailable (down)"),
                 mock.patch.object(run_cli, "lean_gate", side_effect=AssertionError("gate must not run")),
@@ -53,7 +51,6 @@ class FailedLeaseTests(unittest.TestCase):
             self.assertEqual(pi_launches, [])
             self.assertIn("Lean session unavailable (down)", err.getvalue())
             init.assert_called_once()
-            self.assertEqual(json.loads((directory / "cost.json").read_text()), {"spent_usd": 0})
 
     def test_start_lean_session_reports_a_refused_lease(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(run_cli._LEAN, {"directory": None}):

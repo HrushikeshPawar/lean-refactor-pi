@@ -1,6 +1,5 @@
 """The idea log: capture, rows and status, push with cursor and cap, the ideas tool, the orchestrator digest."""
 
-import json
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -334,10 +333,8 @@ class HypothesisTests(CascadeCase):
 
 
 class PlanRemovalTests(unittest.TestCase):
-    def test_no_plan_tool_action_or_paragraph_remains_and_old_plan_rows_stay_readable(self):
+    def test_no_plan_tool_action_or_paragraph_remains(self):
         from importlib import import_module
-
-        from arena import plans
 
         protocol = import_module("arena.cli.protocol")
 
@@ -348,9 +345,6 @@ class PlanRemovalTests(unittest.TestCase):
         self.assertIn("idea log", text.template("packet/team"))
         self.assertIn("n164-600-tok-12917-HB", text.template("packet/team"))
         self.assertIn("n160-352-tok-369-HB", text.template("tools/delegate.params.task"))
-        with patch.object(plans.orchestration, "_history", return_value=[{"type": "plan", "version": 1}, {"type": "card"}]):
-            self.assertEqual(plans.plan_rows(Path("run")), [{"type": "plan", "version": 1}])
-        json.dumps(plans.STATUSES)
 
 
 if __name__ == "__main__":

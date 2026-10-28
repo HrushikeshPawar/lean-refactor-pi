@@ -2366,7 +2366,7 @@ def _job_end_reason(directory: Path, job_id: str) -> str | None:
 
 
 def merge_jobs(directory: Path) -> list[dict]:
-    """Merge jobs for a dashboard: `job_id`, `label`, the chosen `nodes` (base first), the job `state` and its `end`
+    """Merge jobs: `job_id`, `label`, the chosen `nodes` (base first), the job `state` and its `end`
     reason: the last island_turn stop, else run_stopped or cancelled, None while open."""
     labels = job_labels(directory)
     ends: dict[str, str] = {}

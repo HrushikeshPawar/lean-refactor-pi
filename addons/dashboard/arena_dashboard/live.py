@@ -110,7 +110,8 @@ class RunFigures:
 
 
 def _settled_usd(path: Path) -> float:
-    from arena.summary import _jsonl, ledger_spend
+    from arena.spend import jsonl as _jsonl
+    from arena.spend import ledger_spend
 
     return float(ledger_spend(_jsonl(path))["ledger_settled_usd"])
 
@@ -161,7 +162,7 @@ class RunDirPoller:
         self.ledger = _Stamped(self.directory / "ledger.jsonl", _nodes)
 
     def poll(self) -> RunFigures:
-        from arena.summary import configured_cap
+        from arena_legacy_runs.summary import configured_cap
 
         config = self.config.get()
         config = config if isinstance(config, dict) else {}

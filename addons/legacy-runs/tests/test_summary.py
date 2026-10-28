@@ -3,7 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from arena import run_control, summary
+from arena_legacy_runs import summary
+
+from arena import run_control
 from tests.graph_support import stamp_run
 
 

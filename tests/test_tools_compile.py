@@ -202,10 +202,7 @@ class CompileToolTests(CascadeCase):
 
     def test_v8_duplicate_attempt_roundtrip(self):
         from arena import run_control
-        from arena.cli.serve import graph_payload
         from arena.graph import Graph
-        from arena.replay import load_run
-        from arena.viewer_data import node_calls
 
         directory = self.directory
         calls = []
@@ -305,18 +302,9 @@ class CompileToolTests(CascadeCase):
         self.assertEqual(checked_node.derivations, canonical[0].derivations)
         self.assertEqual(ledger_path.read_bytes()[: len(reloaded)], reloaded)
 
-        served = next(node for node in graph_payload("logic")["nodes"] if node["id"] == proof_id)
-        self.assertGreaterEqual(len(served["derivations"]), 2)
-        detail = node_calls(directory, node_id)
-        self.assertGreaterEqual(len(detail["attempts"]), 2)
-        self.assertGreaterEqual(len(detail["derivations"]), 2)
-
-        (directory / "trace-journal.jsonl").write_text(
-            '{"kind":"request","id":"r1","turn":1,"ts":1}\n', encoding="utf-8"
-        )
-        loaded = load_run("logic", directory.parent)
+        stored = [json.loads(line) for line in ledger_path.read_text().splitlines() if line]
         replayed_graph = Graph.from_history(
-            loaded.ledger,
+            stored,
             campaign._proof_reader(directory),
             committed_operations=run_control.committed_operation_ids(directory),
         )
@@ -477,10 +465,6 @@ class CompileToolTests(CascadeCase):
         self.assertEqual(campaign.proof_eligibility(campaign.events(self.directory), parent_proof), "eligible")
         campaign.select_proof(run_id, child_id)
         self.assertEqual(campaign.proof_eligibility(campaign.events(self.directory), child_id), "eligible")
-        detail = next(node for node in campaign.graph_state(run_id)["nodes"] if node["id"] == child_id)
-        self.assertEqual(detail["eligibility"], "eligible")
-        self.assertIn("verification", detail)
-        self.assertIn("cold", detail)
 
         harness_proof = campaign.normalize_draft("T", "by\n  exact True.intro")
         evaluated = campaign.record_evaluation("T", run_id, harness_proof, "fast", origin="assembly")

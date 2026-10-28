@@ -14,12 +14,24 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from arena import campaign, viewer_data
-from arena.viewer_data import Langfuse, LangfuseUnavailable, hub_row, run_dashboard, shape_langfuse
+from arena_dashboard import viewer_data
+from arena_dashboard.viewer_data import Langfuse, LangfuseUnavailable, hub_row, run_dashboard, shape_langfuse
 
-server = importlib.import_module("arena.cli.serve")
+from arena import campaign
+
+server = importlib.import_module("arena_dashboard.serve")
 
 T0 = 1_791_000_000
+STATE = {"best": {"candidate": "#2", "proxy": 60.5, "tokens": 100, "heartbeats": 301}}
+_state_patch = patch.object(viewer_data, "_run_state", return_value=STATE)  # the core computes this from the ledger
+
+
+def setUpModule():
+    _state_patch.start()
+
+
+def tearDownModule():
+    _state_patch.stop()
 
 
 def ms(offset: float) -> int:
@@ -176,9 +188,6 @@ def make_run(root: Path, run_id: str, finished: bool = True, theorem: str = "Cor
                 }
             )
         )
-    (directory / "state.json").write_text(
-        json.dumps({"best": {"candidate": "#2", "proxy": 60.5, "tokens": 100, "heartbeats": 301}})
-    )
     return directory
 
 
@@ -266,7 +275,8 @@ class DataTests(unittest.TestCase):
     def test_hub_row_survives_empty_run_dir(self):
         directory = self.root / "runs" / "pi-budget" / "empty"
         directory.mkdir(parents=True)
-        row = hub_row("empty", directory, None, now=5.0)
+        with patch.object(viewer_data, "_run_state", return_value={}):
+            row = hub_row("empty", directory, None, now=5.0)
         self.assertEqual((row["status"], row["best"], row["spent_usd"]), ("live", None, 0))
 
     def test_dashboard_sections(self):
@@ -575,7 +585,7 @@ class WorkerLabelTests(unittest.TestCase):
                 {"job_id": "j-a", "worker_actor_id": "aa"}]
         with patch.object(orchestration, "_delegations", return_value=rows):
             self.assertEqual(orchestration.worker_job_labels(Path(".")), {"aa": "job1", "bb": "job2"})
-        from arena.cli.serve import job_roles
+        from arena_dashboard.serve import job_roles
 
         roles = job_roles([{"worker_actor_id": "aa", "scope": "trim", "task": "t"},
                            {"worker_actor_id": "bb", "scope": "island", "objective": "tokens"},
@@ -848,8 +858,8 @@ class NodeCallTests(unittest.TestCase):
         self.assertIn("request_id", found["call_refs"][0])
         self.assertIn("evaluation_id", found["call_refs"][0])
         with patch("arena.campaign.run_dir", return_value=self.directory), patch(
-            "arena.cli.serve.run_dir", return_value=self.directory
-        ):
+            "arena_dashboard.graph_state.run_dir", return_value=self.directory
+        ), patch("arena_dashboard.serve.run_dir", return_value=self.directory):
             payload = server.graph_payload("served")
         proofs = [node for node in payload["nodes"] if node["id"] == "c2"]
         self.assertEqual(len(proofs), 1)
@@ -1134,7 +1144,7 @@ class ServerTests(unittest.TestCase):
 class AssetTests(unittest.TestCase):
     """The viewer is desktop only and must never fail silently into an empty chart."""
 
-    ASSETS = Path(server.__file__).resolve().parents[1] / "graph_viewer"
+    ASSETS = Path(server.__file__).resolve().parent / "graph_viewer"
 
     def test_no_mobile_breakpoints(self):
         for name in ("hub.css", "dashboard.css", "style.css"):

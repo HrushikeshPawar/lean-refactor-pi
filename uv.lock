@@ -29,11 +29,15 @@ name = "arena-dashboard"
 version = "0.1.0"
 source = { editable = "addons/dashboard" }
 dependencies = [
+    { name = "arena-legacy-runs" },
     { name = "lean-refactor-arena" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "lean-refactor-arena", editable = "." }]
+requires-dist = [
+    { name = "arena-legacy-runs", editable = "addons/legacy-runs" },
+    { name = "lean-refactor-arena", editable = "." },
+]
 
 [[package]]
 name = "arena-hybrids"

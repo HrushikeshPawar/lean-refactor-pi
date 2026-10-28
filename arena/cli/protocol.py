@@ -23,7 +23,6 @@ from arena.campaign import (
     run_dir,
     state,
     submission,
-    write_state,
 )
 from arena.memory import memory
 from arena.run_dir import Identity
@@ -205,15 +204,6 @@ def _card(args: SimpleNamespace) -> dict:
     )
 
 
-def publish_state(run_id: str) -> None:
-    """Refresh state.json after every action; it is derived data, so failures are ignored."""
-    try:
-        if (run_dir(run_id) / "ledger.jsonl").exists():
-            write_state(run_id)
-    except Exception:
-        pass
-
-
 def log_tool_error(run_id: str, action: str) -> None:
     """Append the current exception's traceback to the run's tool-errors.log for the operator; never raises."""
     try:
@@ -247,7 +237,6 @@ def execute(options: ProtocolOptions) -> int:
             raise ValueError(f"unknown action {args.action!r}")
         result = run(args)
         print(json.dumps(result, ensure_ascii=False))
-        publish_state(args.run_id)
         return 0
     except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as error:
         message = " ".join(str(error).split()) or type(error).__name__

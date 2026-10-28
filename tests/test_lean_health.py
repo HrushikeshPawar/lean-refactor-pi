@@ -247,14 +247,13 @@ class RunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             with (
-                mock.patch.object(rpb, "cost_report_from_ledger", return_value={"spent_usd": 0}),
-                mock.patch.object(rpb, "write_summary", return_value={}) as write,
-                mock.patch.object(rpb, "render_text", return_value="summary\n"),
+                mock.patch.object(rpb.run_control, "read_state", return_value={}),
+                mock.patch.object(rpb, "write_result", return_value={}) as write,
+                mock.patch.object(rpb, "render_lines", return_value="result\n"),
             ):
                 code = rpb.stop_unhealthy(None, directory, ["v1: reference timed out"])
             self.assertEqual(code, lh.EXIT_CODE)
             write.assert_called_once_with(directory, "lean_unhealthy")
-            self.assertTrue((directory / "cost.json").exists())
 
     def test_gate_sets_the_timeout_env_only_when_healthy(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {}, clear=False):

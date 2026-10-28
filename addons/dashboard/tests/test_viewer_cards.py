@@ -1,6 +1,6 @@
 import json
 
-from arena.viewer_data import card_payload
+from arena_dashboard.viewer_data import card_payload
 
 
 def _card(label, actor, version, fields, changed, ts):

@@ -1317,7 +1317,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
                 try:
                     self.assertTrue(registered.wait(1))
                     # Immediate returns above wrote nothing; this blocked wait is durable and shows as waiting.
-                    from arena.campaign import _served_actors
+                    from arena_dashboard.graph_state import _served_actors
                     history = orchestration._history(directory)
                     started = [row for row in history if row.get("kind") == "wait"]
                     self.assertEqual(len(started), 1)

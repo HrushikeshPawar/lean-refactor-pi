@@ -40,7 +40,6 @@ from rich.table import Table
 
 from arena import engine, lean_session, scheduler
 from arena import models as model_config
-from arena.cli import live
 from arena.cli.run import CONFIG, PROFILES, RunSettings
 from arena.engine import ROOT, RUNS_ROOT
 
@@ -67,50 +66,32 @@ def stamped(message: str) -> str:
 
 
 class Progress:
-    """Where campaign progress goes: the live view when one is up, else the plain lines (unchanged for pipes, tests
-    and `--plain`). Each method falls back to its plain line when the view is off or has just failed."""
-
-    def __init__(self, board: live.CampaignDisplay | None = None):
-        self.board = board
+    """Where campaign progress goes: plain lines on stdout (pipes, tests and terminals alike)."""
 
     def event(self, message: str) -> None:
         """A timestamped event line (start, cleanup, done)."""
-        if not (self.board and self.board.log(message)):
-            print(stamped(message), flush=True)
+        print(stamped(message), flush=True)
 
     def note(self, message: str) -> None:
-        if not (self.board and self.board.log(message, stamp=False)):
-            print(message, flush=True)
+        print(message, flush=True)
 
     def step_begin(self, key: str, label: str, detail: str, plain: str | None, **match) -> None:
-        if not (self.board and self.board.step_begin(key, label, detail, **match)) and plain is not None:
+        if plain is not None:
             print(plain, flush=True)
 
     def step_end(self, key: str, ok: bool, detail: str, plain: str | None) -> None:
-        if not (self.board and self.board.step_end(key, ok, detail)) and plain is not None:
+        if plain is not None:
             print(plain, flush=True)
 
-    @property
-    def showing(self) -> bool:
-        return self.board is not None and self.board.active
-
     def plain(self, message: str) -> None:
-        """A line only the plain output has (the live view shows the same thing as a step or on the board)."""
-        if not self.showing:
-            print(message, flush=True)
-
-    def close(self) -> None:
-        """Stop the live view (last frame drawn, cursor back); later output is plain."""
-        board, self.board = self.board, None
-        if board is not None:
-            board.stop()
+        print(message, flush=True)
 
 
 class StopControl:
     """Operator stop while runs are in flight (Ctrl+C, SIGTERM or SIGHUP). The first launches nothing more and sends
     each running `arena run` one SIGINT, which it treats as a clean stop: Pi is asked to stop, cost.json and
-    summary.json are written. The second sends another, on which each run kills its Pi's process group at once and
-    still writes its summary. Any further one kills each run's own process group (its exact PGID: runs are started
+    result.json are written. The second sends another, on which each run kills its Pi's process group at once and
+    still writes its result. Any further one kills each run's own process group (its exact PGID: runs are started
     in their own session, so the terminal's Ctrl+C reaches only the campaign)."""
 
     SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
@@ -168,8 +149,6 @@ class StopControl:
             message = f"forcing: {len(running)} run(s) kill their Pi now (Ctrl+C again kills the runs themselves)"
         else:
             message = f"killing {len(running)} run(s) by process group"
-        if self.progress.board is not None:
-            self.progress.board.set_notice(message)
         self.progress.event(message)
         for process in running:
             with suppress(OSError):
@@ -323,37 +302,24 @@ def helper_discovery(directory: Path, best_candidate: str | None) -> dict:
 
 def run_row(
     spec: dict,
-    summary: dict | None,
+    result: dict | None,
     exit_code: int,
     packet_sha256: str | None,
     expected_packet: str,
     directory: Path | None = None,
 ) -> dict:
-    summary = summary or {}
-    cost, progress = summary.get("cost") or {}, summary.get("progress") or {}
-    best = progress.get("best_verified_candidate")
+    """One table row from the run's `result.json` (None when the run left none)."""
+    result = result or {}
+    best = result.get("best")
     return {
         **spec,
         "exit_code": exit_code,
         "packet_matches": packet_sha256 == expected_packet,
-        "stop_reason": summary.get("stop_reason"),
-        "lean": summary.get("lean"),
+        "stop_reason": result.get("stop_reason"),
         "best_candidate": best.get("candidate") if best else None,
-        "best_proxy": best.get("proxy") if best else None,
+        "best_proxy": best.get("score") if best else None,
         "helpers": helper_discovery(directory, best.get("candidate") if best else None) if directory else None,
-        "routes": [
-            {key: row[key] for key in ("route", "label", "attempts", "best_proxy")}
-            for row in summary.get("routes") or []
-            if row.get("attempts")
-        ],
-        "route_progress": summary.get("route_progress"),
-        "tool_errors": (summary.get("tools") or {}).get("error_total"),
-        "tool_errors_by_tool": (summary.get("tools") or {}).get("errors") or {},
-        "cache_reuse_pct": (summary.get("cache") or {}).get("reuse_pct"),
-        "bookkeeping_and_rejected_pct": cost.get("bookkeeping_and_rejected_pct"),
-        "spent_usd": cost.get("spent_usd"),
-        "requests": cost.get("requests"),
-        "retries": cost.get("retries"),
+        "spent_usd": result.get("spent_usd"),
     }
 
 
@@ -385,20 +351,6 @@ def aggregate(runs: list[dict], expected: dict[str, str]) -> dict:
                 "best_proxy": _stats([item["best_proxy"] for item in items]),
                 "helper_runs": sum(bool((item["helpers"] or {}).get("candidates_with_helpers")) for item in items),
                 "best_uses_helper_runs": sum(bool((item["helpers"] or {}).get("best_uses_helper")) for item in items),
-                "routes_tried": _stats([len(item.get("routes") or []) for item in items]),
-                "credited_routes": _stats(
-                    [(item.get("route_progress") or {}).get("credited_routes") for item in items]
-                ),
-                "explored_routes": _stats(
-                    [(item.get("route_progress") or {}).get("explored_routes") for item in items]
-                ),
-                "new_state_share": _stats(
-                    [(item.get("route_progress") or {}).get("new_state_share") for item in items]
-                ),
-                "single_route_runs": sum(len(item.get("routes") or []) <= 1 for item in items),
-                "tool_errors": sum(item["tool_errors"] or 0 for item in items),
-                "cache_reuse_pct": _stats([item["cache_reuse_pct"] for item in items]),
-                "bookkeeping_and_rejected_pct": _stats([item["bookkeeping_and_rejected_pct"] for item in items]),
                 "spent_usd": {
                     **(_stats([item["spent_usd"] or 0 for item in items]) or {}),
                     "total": round(sum(item["spent_usd"] or 0 for item in items), 6),
@@ -432,10 +384,6 @@ def render(report: dict) -> str:
             f"{g['row']} | {g['model']} | n={g['replicates']} (verified {g['verified_runs']})",
             f"  best-verified proxy min/median/max: {span(g['best_proxy'])}",
             f"  helper discovery: {g['helper_runs']} runs declared helpers, {g['best_uses_helper_runs']} in the best candidate",
-            f"  routes tried per run min/median/max: {span(g['routes_tried'])}; runs with a single route: {g['single_route_runs']}",
-            f"  route depth credited/explored min/median/max: {span(g['credited_routes'])} / {span(g['explored_routes'])}; "
-            f"new-goal-state share: {span(g['new_state_share'], '{:.2f}')}",
-            f"  cache reuse %: {span(g['cache_reuse_pct'])}; bookkeeping+rejected %: {span(g['bookkeeping_and_rejected_pct'])}",
             f"  spend per problem min/median/max: {span(g['spent_usd'], '${:.4f}')} (total ${g['spent_usd']['total']:.4f})",
             f"  stop reasons: {g['stop_reasons']}",
         ]
@@ -451,9 +399,6 @@ def render(report: dict) -> str:
             f"PROVIDER UNREACHABLE (rerun): {len(unreachable)} run(s): "
             + ", ".join(f"{run['run_id']} (${run['spent_usd'] or 0:.4f})" for run in unreachable)
         )
-    alarmed = [run for run in report["runs"] if (run.get("lean") or {}).get("alarm") and run not in skipped]
-    if alarmed:
-        lines.append("LEAN ALARM (timeout rate above 20%): " + ", ".join(run["run_id"] for run in alarmed))
     return "\n".join(lines) + "\n"
 
 
@@ -704,7 +649,7 @@ def execute(
     logs: Path,
     expected: str,
     run_fn: Callable[..., Any] = subprocess.run,
-    summary_fn=None,
+    result_fn=None,
     housekeeping: Housekeeping | None = None,
     prewarm: scheduler.Prewarm | None = None,
     sampler: scheduler.ResourceSampler | None = None,
@@ -713,8 +658,8 @@ def execute(
     stop: StopControl | None = None,
 ) -> dict:
     """One run; NotLaunched when the operator stopped the campaign before it started."""
-    if summary_fn is None:
-        from arena.summary import build_summary as summary_fn
+    if result_fn is None:
+        from arena.result import read_result as result_fn
     progress = progress or Progress()
     directory = RUNS / spec["run_id"]
     if housekeeping:
@@ -728,7 +673,7 @@ def execute(
         prewarm.started(spec)
     if sampler:
         sampler.run_started()
-    progress.event(f"start  {spec['run_id']}")
+    progress.event(f"start  {spec['run_id']} (row {spec['row']})")
     try:
         with (logs / f"{spec['run_id']}.log").open("w") as log:
             proc = run_fn(
@@ -750,13 +695,17 @@ def execute(
         if housekeeping:
             housekeeping.after_run(spec["run_id"], directory)
     verb = "stopped" if stop is not None and stop.requested and proc.returncode != 0 else "done  "
-    progress.event(f"{verb} {spec['run_id']} (exit {proc.returncode})")
-    if proc.returncode == LEAN_UNHEALTHY_EXIT:
-        progress.event(f"skipped {spec['run_id']}: Lean unhealthy, no model spend; continuing with the next row")
     config_path = directory / "run-config.json"
     packet_sha = json.loads(config_path.read_text()).get("packet_sha256") if config_path.exists() else None
-    summary = summary_fn(directory) if directory.exists() else None
-    return run_row(spec, summary, proc.returncode, packet_sha, expected, directory if directory.exists() else None)
+    result = result_fn(directory) if directory.exists() else None
+    row = run_row(spec, result, proc.returncode, packet_sha, expected, directory if directory.exists() else None)
+    progress.event(
+        f"{verb} {spec['run_id']} (row {spec['row']}, exit {proc.returncode}): "
+        f"stop reason {row['stop_reason'] or 'none'}, spend ${row['spent_usd'] or 0:.4f}"
+    )
+    if proc.returncode == LEAN_UNHEALTHY_EXIT:
+        progress.event(f"skipped {spec['run_id']}: Lean unhealthy, no model spend; continuing with the next row")
+    return row
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -816,21 +765,17 @@ def cli_execute(options: CampaignOptions) -> int:
         return 2
     orchestrator, worker = model_config.profile_models(args.profile, CONFIG)
     models = [orchestrator]  # the models a campaign compares: the profile's orchestrator
-    overview = campaign_plan(args, rows, models, specs, run_flags)
+    commands = [
+        "arena run " + shlex.join(command(spec, args.limit_usd, args.thinking, run_flags)[4:]) for spec in specs
+    ]
     profile_line = f"profile {args.profile}: orchestrator {orchestrator}, worker {worker}"
-    if live.enabled(args.plain):
-        # The live view shows the plan itself; a dry run shows it once, with every command.
-        if args.dry_run:
-            print(profile_line)
-            Console().print(live.plan_panel(args.prefix, overview, commands=None))
-    else:
-        print(profile_line)
-        print(
-            f"{len(specs)} runs ({len(rows)} rows x {args.replicates} replicates, profile {args.profile}, {args.jobs} at a time); "
-            f"limit ${args.limit_usd:g} each; planned spend ${worst_case_usd(specs, args.limit_usd):.2f}"
-        )
-        for line in overview.commands:
-            print("  " + line)
+    print(profile_line)
+    print(
+        f"{len(specs)} runs ({len(rows)} rows x {args.replicates} replicates, profile {args.profile}, {args.jobs} at a time); "
+        f"limit ${args.limit_usd:g} each; planned spend ${worst_case_usd(specs, args.limit_usd):.2f}"
+    )
+    for line in commands:
+        print("  " + line)
     if args.dry_run:
         return 0
     clashes = [spec["run_id"] for spec in specs if (RUNS / spec["run_id"]).exists()]
@@ -849,50 +794,19 @@ def cli_execute(options: CampaignOptions) -> int:
         lock.release()
 
 
-def campaign_plan(
-    args, rows: list[str], models: list[str], specs: list[dict], run_flags: list[str]
-) -> live.CampaignPlan:
-    return live.CampaignPlan(
-        runs=len(specs),
-        rows=len(rows),
-        profile=args.profile,
-        replicates=args.replicates,
-        jobs=args.jobs,
-        limit_usd=args.limit_usd,
-        planned_usd=worst_case_usd(specs, args.limit_usd),
-        commands=[
-            "arena run " + shlex.join(command(spec, args.limit_usd, args.thinking, run_flags)[4:]) for spec in specs
-        ],
-    )
-
-
-def _run_campaign(
-    args, rows, models, specs, run_flags, lock_info, run_fn=run_child, console: Console | None = None
-) -> int:
-    """Pre-spend checks, then the runs, then the report. With a terminal (or `console`) everything shows in one
-    live view: plan, check steps, run board; event lines print above it."""
-    board = live.start_campaign(
-        args.prefix,
-        specs,
-        RUNS,
-        args.limit_usd,
-        plan=campaign_plan(args, rows, models, specs, run_flags),
-        plain=getattr(args, "plain", False),
-        console=console,
-    )
-    progress = Progress(board)
+def _run_campaign(args, rows, models, specs, run_flags, lock_info, run_fn=run_child) -> int:
+    """Pre-spend checks, then the runs, then the report; progress prints as plain lines."""
+    progress = Progress()
     stop = StopControl(progress)
     try:
         return _campaign_body(args, rows, models, specs, run_flags, lock_info, run_fn, progress, stop)
     finally:
         stop.restore()
-        progress.close()
 
 
 def _campaign_body(
     args, rows, models, specs, run_flags, lock_info, run_fn, progress: Progress, stop: StopControl
 ) -> int:
-    board = progress.board
     out = RUNS / f"{args.prefix}-campaign"
     settings = {
         "prefix": args.prefix,
@@ -916,13 +830,9 @@ def _campaign_body(
         check_indexes(rows)
         expected = check_packets(rows, progress=progress, team=model_config.profile_models(args.profile, CONFIG))
     except CampaignAbort as error:
-        progress.close()
         print(f"aborted before any paid run: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
-        if board is not None:
-            board.steps_interrupted()
-        progress.close()
         print("interrupted before any paid run; nothing was launched", file=sys.stderr)
         return 130
     out.mkdir(parents=True)
@@ -988,14 +898,9 @@ def _campaign_body(
 
         def tracked(spec):
             if stop.requested:
-                if board:
-                    board.run_skipped(spec)
                 return None
-            if board:
-                board.run_started(spec)
-            exit_code, launched = None, True
             try:
-                row = execute(
+                return execute(
                     spec,
                     args.limit_usd,
                     args.thinking,
@@ -1011,18 +916,9 @@ def _campaign_body(
                     stop=stop,
                 )
             except NotLaunched:
-                launched = False
                 return None
-            else:
-                exit_code = row["exit_code"]
-                return row
-            finally:
-                if board and launched:
-                    board.run_finished(spec, exit_code, stopped=stop.requested)
-                elif board:
-                    board.run_skipped(spec)
 
-        # The board polls each run directory; the runs' own stdout goes to their log files as before.
+        # The runs' own stdout goes to their log files.
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
             results = list(pool.map(tracked, specs))
             # A row the Lean gate refused before any model spend (memory, a cold toolchain) gets one more turn at
@@ -1030,8 +926,6 @@ def _campaign_body(
             retries = requeue_specs(specs, results) if not stop.requested else []
             for spec in retries:
                 progress.event(f"requeue {spec['run_id']}: Lean refused the first attempt before any spend")
-                if board:
-                    board.add_run(spec)
             results += list(pool.map(tracked, retries))
             planned = len(specs) + len(retries)
         runs = [row for row in results if row is not None]
@@ -1044,15 +938,12 @@ def _campaign_body(
         observed = sampler.stop()
     if stop.requested:
         stopped = [row for row in runs if row["exit_code"] != 0]
-        summaries = [str(RUNS / row["run_id"] / "summary.json") for row in stopped]
+        result_paths = [str(RUNS / row["run_id"] / "result.json") for row in stopped]
         message = (
             f"stopped by operator: {len(stopped)} run(s) stopped, {planned - len(runs)} never launched, "
             f"${sum(row['spent_usd'] or 0 for row in runs):.4f} spent"
         )
-        # The live view's last frame lists each stopped run with its summary path.
-        if not (board is not None and board.set_notice(message)):
-            print(message + (f"; summaries: {', '.join(summaries)}" if summaries else ""), flush=True)
-    progress.close()
+        print(message + (f"; results: {', '.join(result_paths)}" if result_paths else ""), flush=True)
     report: dict = {
         "limit_usd": args.limit_usd,
         "prefix": args.prefix,

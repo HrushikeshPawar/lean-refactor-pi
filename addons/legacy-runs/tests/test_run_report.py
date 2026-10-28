@@ -4,8 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from arena_legacy_runs import run_report
+
 from arena import campaign
-from arena.cli import run_report
 
 
 class RuntimeEventTests(unittest.TestCase):

@@ -84,7 +84,7 @@ def test_recover_proof_intents_and_unacknowledged_findings():
             assert any(row.get("check_id") == "completed-check" and row["state"] == "passed" for row in checks)
             queued = campaign._submitted_full_jobs(directory, history, campaign._summaries(history), closing=False)
             assert {row["id"] for row in queued} == {persisted, interrupted}
-            with patch.object(campaign, "record_evaluation") as evaluate, patch.object(campaign, "write_state"):
+            with patch.object(campaign, "record_evaluation") as evaluate:
                 campaign._run_full_check("demo", "run-1", next(row for row in queued if row["id"] == interrupted))
             assert evaluate.call_args.args[3] == "fast"
             assert evaluate.call_args.kwargs["verification_checks"][0]["check_id"] == "original-check"

@@ -1,4 +1,4 @@
-"""Pure candidate graph operations shared by the worker, frontier and viewer.
+"""Pure candidate graph operations shared by the worker and frontier.
 
 The graph ledger adds ``edge`` events for lineage, ``route`` events for frozen
 text signatures, ``focus`` events for the current filing point, ``stall`` audit

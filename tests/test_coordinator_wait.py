@@ -4,7 +4,6 @@ import json
 import os
 import signal
 import subprocess
-import tempfile
 import threading
 from pathlib import Path
 from types import SimpleNamespace

@@ -5,10 +5,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from arena.cli.serve import graph_payload
 from arena.engine import RUNS_ROOT
+from arena_dashboard.serve import graph_payload
 
-ASSETS = Path(__file__).resolve().parents[1] / "graph_viewer"
+ASSETS = Path(__file__).resolve().parent / "graph_viewer"
 
 
 def build_snapshot(run_id: str, output: Path) -> Path:

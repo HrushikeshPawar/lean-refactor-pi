@@ -20,10 +20,11 @@ def _json(path: Path) -> dict:
 
 def node_names(directory: Path) -> dict[str, str]:
     """`#N` candidate label to the graph projection's node id (`n7`), as the viewer shows it; {} when unknown."""
-    from arena.campaign import events
-    from arena.viewer_data import node_labels
-
     try:
+        from arena_dashboard.viewer_data import node_labels
+
+        from arena.campaign import events
+
         return node_labels(directory, events(directory))
     except Exception:
         return {}
@@ -31,10 +32,11 @@ def node_names(directory: Path) -> dict[str, str]:
 
 def candidate_node(directory: Path, proof_id: str) -> str:
     """The node id of a candidate id (a proof hash), falling back to a short hash."""
-    from arena.campaign import events
-    from arena.viewer_data import _candidate_labels
-
     try:
+        from arena_dashboard.viewer_data import _candidate_labels
+
+        from arena.campaign import events
+
         label = _candidate_labels(events(directory)).get(proof_id)
         return node_names(directory).get(label or "", label or proof_id[:8])
     except Exception:

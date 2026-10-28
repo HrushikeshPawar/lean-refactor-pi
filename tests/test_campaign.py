@@ -16,25 +16,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from rich.console import Console
-
 rc = importlib.import_module("arena.cli.campaigns")
 
 
-def fixture_summary(proxy, spent=0.05, stop="model_stopped", errors=0, cache=80.0, overhead=10.0):
-    best = {"candidate": "#2", "tokens": 50, "heartbeats": 100, "proxy": proxy} if proxy is not None else None
-    return {
-        "stop_reason": stop,
-        "cost": {
-            "spent_usd": spent,
-            "bookkeeping_and_rejected_pct": overhead,
-            "requests": 5,
-            "retries": 1,
-        },
-        "progress": {"best_verified_candidate": best},
-        "tools": {"error_total": errors, "errors": {"compile": errors} if errors else {}},
-        "cache": {"reuse_pct": cache},
-    }
+def fixture_summary(proxy, spent=0.05, stop="model_stopped"):
+    best = {"candidate": "#2", "proof_id": "c2", "score": proxy, "tokens": 50, "heartbeats": 100} if proxy is not None else None
+    return {"stop_reason": stop, "spent_usd": spent, "best": best}
 
 
 def write_run(root: Path, run_id: str, proxy_helper: bool):
@@ -338,7 +325,7 @@ class GateTests(unittest.TestCase):
 
 
 class ExecuteAndReportTests(unittest.TestCase):
-    def test_execute_runs_one_subprocess_with_limit_and_reads_summary(self):
+    def test_execute_runs_one_subprocess_with_limit_and_reads_result(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             spec = rc.plan("p", ["A"], "openrouter", 1)[0]
@@ -348,7 +335,7 @@ class ExecuteAndReportTests(unittest.TestCase):
             fake = lambda cmd, **kw: seen.append(cmd) or SimpleNamespace(returncode=0)  # noqa: E731
             with mock.patch.object(rc, "RUNS", root):
                 row = rc.execute(
-                    spec, 0.1, "high", [], root, "h", run_fn=fake, summary_fn=lambda d: fixture_summary(70.0)
+                    spec, 0.1, "high", [], root, "h", run_fn=fake, result_fn=lambda d: fixture_summary(70.0)
                 )
             self.assertEqual(len(seen), 1)
             self.assertIn("--limit-usd", seen[0])
@@ -363,7 +350,7 @@ class ExecuteAndReportTests(unittest.TestCase):
         fake = lambda cmd, **kw: order.append(cmd[cmd.index("--run-id") + 1]) or SimpleNamespace(returncode=0)  # noqa: E731
         with tempfile.TemporaryDirectory() as tmp:
             for spec in specs:
-                rc.execute(spec, 0.1, "high", [], Path(tmp), "h", run_fn=fake, summary_fn=lambda d: None)
+                rc.execute(spec, 0.1, "high", [], Path(tmp), "h", run_fn=fake, result_fn=lambda d: None)
         self.assertEqual(order, [s["run_id"] for s in specs])
 
     def test_aggregation_over_replicates(self):
@@ -372,7 +359,7 @@ class ExecuteAndReportTests(unittest.TestCase):
         runs = [
             rc.run_row(
                 s,
-                fixture_summary(p, spent=0.05 * (i + 1), stop="finished" if i else "cap", errors=i),
+                fixture_summary(p, spent=0.05 * (i + 1), stop="finished" if i else "cap"),
                 0,
                 "h",
                 "h",
@@ -383,26 +370,14 @@ class ExecuteAndReportTests(unittest.TestCase):
         group = report["groups"][0]
         self.assertEqual(group["best_proxy"], {"min": 60.0, "median": 70.0, "max": 80.0})
         self.assertEqual((group["replicates"], group["verified_runs"]), (3, 2))
-        self.assertEqual(group["tool_errors"], 3)
         self.assertEqual(group["stop_reasons"], {"cap": 1, "finished": 2})
         self.assertAlmostEqual(group["spent_usd"]["total"], 0.05 * 6)
         self.assertTrue(report["identical_packets"])
-        self.assertEqual(group["single_route_runs"], 3)
         text = rc.render(report)
-        self.assertIn("routes tried per run", text)
         self.assertIn("min/median/max: 60/70/80", text)
         self.assertIn("stop reasons", text)
-        self.assertIn("route depth credited/explored", text)
         bad = rc.aggregate([rc.run_row(specs[0], fixture_summary(1.0), 0, "x", "h")], {"A": "h"})
         self.assertFalse(bad["identical_packets"])
-
-    def test_route_depth_reaches_the_campaign_table(self):
-        spec = rc.plan("p", ["A"], "openrouter", 1)[0]
-        summary = fixture_summary(60.0) | {
-            "route_progress": {"credited_routes": 2, "explored_routes": 1, "new_state_share": 0.5}
-        }
-        group = rc.aggregate([rc.run_row(spec, summary, 0, "h", "h")], {"A": "h"})["groups"][0]
-        self.assertEqual((group["credited_routes"]["max"], group["new_state_share"]["max"]), (2, 0.5))
 
     def test_helper_discovery(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -432,12 +407,12 @@ PLAIN_FAKE_RUN = (
     "packet 1/2 A: certified in 0s (1,234 chars)\n"
     "packet 2/2 B: building (Lean context; cached rows are quick, new rows take minutes)\n"
     "packet 2/2 B: certified in 0s (1,234 chars)\n"
-    "12:00:00 start  fake-A-gpt-6.1-sol-or-r1\n"
+    "12:00:00 start  fake-A-gpt-6.1-sol-or-r1 (row A)\n"
     "12:00:00 cleanup fake-A-gpt-6.1-sol-or-r1: reaped 0, MemAvailable 16.4 GB\n"
-    "12:00:00 done   fake-A-gpt-6.1-sol-or-r1 (exit 0)\n"
-    "12:00:00 start  fake-B-gpt-6.1-sol-or-r1\n"
+    "12:00:00 done   fake-A-gpt-6.1-sol-or-r1 (row A, exit 0): stop reason none, spend $0.0500\n"
+    "12:00:00 start  fake-B-gpt-6.1-sol-or-r1 (row B)\n"
     "12:00:00 cleanup fake-B-gpt-6.1-sol-or-r1: reaped 0, MemAvailable 16.4 GB\n"
-    "12:00:00 done   fake-B-gpt-6.1-sol-or-r1 (exit 75)\n"
+    "12:00:00 done   fake-B-gpt-6.1-sol-or-r1 (row B, exit 75): stop reason none, spend $0.0500\n"
     "12:00:00 skipped fake-B-gpt-6.1-sol-or-r1: Lean unhealthy, no model spend; continuing with the next row\n"
     "                   Campaign fake                    \n"
     "┏━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━┳━━━━━━━━━━┳━━━━━━━━━┓\n"
@@ -450,11 +425,11 @@ PLAIN_FAKE_RUN = (
 
 SLEEPER = """
 import pathlib, signal, sys, time
-summary, ready = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+result, ready = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 
 def graceful(signum, frame):
-    summary.parent.mkdir(parents=True, exist_ok=True)
-    summary.write_text('{"stop_reason": "interrupted"}')  # what `arena run` writes on its first SIGINT
+    result.parent.mkdir(parents=True, exist_ok=True)
+    result.write_text('{"stop_reason": "interrupted"}')  # what `arena run` writes on its first SIGINT
     time.sleep(0.2)
     sys.exit(130)
 
@@ -514,7 +489,7 @@ def offline_campaign(root: Path, packets=None):
         mock.patch.object(rc.scheduler, "row_projects", return_value=[]),
         mock.patch.object(rc.lean_session, "ensure_service", return_value="/fake/socket"),
         mock.patch.object(rc.lean_session, "request", return_value={"ok": True}),
-        mock.patch("arena.summary.build_summary", return_value={"cost": {"spent_usd": 0.05}}),
+        mock.patch("arena.result.read_result", return_value={"spent_usd": 0.05}),
         mock.patch.dict(os.environ),
     ):
         yield
@@ -578,8 +553,8 @@ class OperatorStopTests(unittest.TestCase):
                 run_id = cmd[cmd.index("--run-id") + 1]
                 launched.append(run_id)
                 controls.append(stop)
-                summary = root / run_id / "summary.json"
-                return rc.run_child([sys.executable, "-c", SLEEPER, str(summary), str(ready)], stop=stop, **kw)
+                result = root / run_id / "result.json"
+                return rc.run_child([sys.executable, "-c", SLEEPER, str(result), str(ready)], stop=stop, **kw)
 
             def operator():  # Ctrl+C once the child is up and handling SIGINT
                 deadline = time.monotonic() + 10
@@ -587,33 +562,28 @@ class OperatorStopTests(unittest.TestCase):
                     time.sleep(0.02)
                 os.kill(os.getpid(), signal.SIGINT)
 
-            output = io.StringIO()
-            console = Console(file=output, width=140, color_system=None)
             raw = io.StringIO()
             thread = threading.Thread(target=operator)
             started = time.monotonic()
             with offline_campaign(root), contextlib.redirect_stdout(raw):
                 thread.start()
                 code = rc._run_campaign(
-                    campaign_args("fake"), ["A", "B"], ["gpt-6.1-sol-or"], specs, [], LOCK, run_fn=sleeper, console=console
+                    campaign_args("fake"), ["A", "B"], ["gpt-6.1-sol-or"], specs, [], LOCK, run_fn=sleeper
                 )
             thread.join()
             self.assertLess(time.monotonic() - started, 5)
             self.assertEqual(code, 130)
             self.assertEqual(launched, [specs[0]["run_id"]])  # nothing launched after the stop
-            self.assertTrue((root / specs[0]["run_id"] / "summary.json").exists())  # the child stopped gracefully
+            self.assertTrue((root / specs[0]["run_id"] / "result.json").exists())  # the child stopped gracefully
             self.assertFalse(controls[0].running())
             report = json.loads((root / "fake-campaign" / "campaign.json").read_text())
             self.assertEqual([run["exit_code"] for run in report["runs"]], [130])
-            text = output.getvalue()
+            text = raw.getvalue()
             self.assertIn("stop requested", text)
             self.assertIn("stopped by operator: 1 run(s) stopped, 1 never launched", text)
-            board = text[text.rindex("campaign fake: 2/2 finished") :]
-            self.assertIn("stopped", board)
-            self.assertIn("skipped", board)
-            self.assertNotIn("failed", board)
-            self.assertIn("summary.json", board)
-            self.assertNotIn("Traceback", raw.getvalue() + text)
+            self.assertIn("stopped fake-A", text)
+            self.assertIn("result.json", text)
+            self.assertNotIn("Traceback", text)
             self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
 
     def test_second_ctrl_c_forces_and_third_kills_the_run_process_group(self):
@@ -708,7 +678,7 @@ class LeanUnhealthyTests(unittest.TestCase):
 
         def summary(directory):
             return (
-                fixture_summary(None, spent=0.0, stop="lean_unhealthy") | {"lean": {"alarm": True}}
+                fixture_summary(None, spent=0.0, stop="lean_unhealthy")
                 if directory.name == specs[0]["run_id"]
                 else fixture_summary(70.0)
             )
@@ -719,7 +689,7 @@ class LeanUnhealthyTests(unittest.TestCase):
                 write_run(root, spec["run_id"], False)
             out = io.StringIO()
             with mock.patch.object(rc, "RUNS", root), contextlib.redirect_stdout(out):
-                runs = [rc.execute(spec, 0.1, "high", [], root, "h", run_fn=fake, summary_fn=summary) for spec in specs]
+                runs = [rc.execute(spec, 0.1, "high", [], root, "h", run_fn=fake, result_fn=summary) for spec in specs]
         self.assertEqual(ran, [s["run_id"] for s in specs])
         self.assertIn("skipped", out.getvalue())
         self.assertEqual([r["exit_code"] for r in runs], [75, 0])
@@ -736,7 +706,7 @@ class LeanUnhealthyTests(unittest.TestCase):
         hk.after_run.side_effect = lambda run_id, directory: calls.append(("after", run_id))
         fake = lambda cmd, **kw: calls.append(("run",)) or SimpleNamespace(returncode=1)  # noqa: E731
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(rc, "RUNS", Path(tmp)):
-            rc.execute(spec, 0.1, "high", [], Path(tmp), "h", run_fn=fake, summary_fn=lambda d: None, housekeeping=hk)
+            rc.execute(spec, 0.1, "high", [], Path(tmp), "h", run_fn=fake, result_fn=lambda d: None, housekeeping=hk)
         self.assertEqual(calls, [("before", spec["run_id"]), ("run",), ("after", spec["run_id"])])
 
     def test_provider_unreachable_runs_are_listed_for_rerun(self):

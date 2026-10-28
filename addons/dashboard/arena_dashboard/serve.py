@@ -8,7 +8,7 @@ showing that run's dashboard from `/run/<id>/dashboard.html` (graph at `/run/<id
 Per-run data: graph.json, dashboard.json, langfuse.json. Langfuse is queried server-side with the
 keys in ~/.pi/agent/langfuse.json (never sent to the browser) and cached; `--no-langfuse` disables it.
 
-    uv run arena serve --match 'v6*'
+    uv run arena-dashboard serve --match 'v6*'
 """
 
 from __future__ import annotations
@@ -25,11 +25,21 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from arena.campaign import graph_state, run_dir
-from arena.summary import configured_cap
-from arena.viewer_data import Langfuse, campaign_of, card_payload, hub_row, node_calls, read_jsonl, run_dashboard
+from arena_legacy_runs.summary import configured_cap
 
-ASSETS = Path(__file__).resolve().parents[1] / "graph_viewer"
+from arena.campaign import run_dir
+from arena_dashboard.graph_state import graph_state
+from arena_dashboard.viewer_data import (
+    Langfuse,
+    campaign_of,
+    card_payload,
+    hub_row,
+    node_calls,
+    read_jsonl,
+    run_dashboard,
+)
+
+ASSETS = Path(__file__).resolve().parent / "graph_viewer"
 
 
 def _clip(text, limit: int) -> str:
@@ -176,7 +186,7 @@ def _read_spend(directory: Path, events: list[dict]) -> dict:
             "accounting": state["accounting"],
             "authority": "control.jsonl",
         }
-    from arena.summary import counted_settles
+    from arena.spend import counted_settles
 
     rows, unknown = counted_settles(events)
     charged = Decimal("0")
@@ -220,7 +230,7 @@ def graph_payload(run_id: str) -> dict:
                 continue
             if isinstance(event, dict):
                 cost_events.append(event)
-    from arena.summary import counted_settles
+    from arena.spend import counted_settles
 
     for event in counted_settles(cost_events)[0]:
         usd = float(event["usd"])
@@ -432,7 +442,7 @@ def dashboard_payload(run_id: str) -> dict:
 
 
 def run_dashboard_start(run_id: str) -> float | None:
-    from arena.viewer_data import _start_end
+    from arena_dashboard.viewer_data import _start_end
 
     return _start_end(run_dir(run_id))[0]
 
