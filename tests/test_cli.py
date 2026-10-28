@@ -64,8 +64,11 @@ class CommandTreeTests(unittest.TestCase):
                 self.assertIn(app(command), (0, None))
 
     def test_campaign_dry_run_uses_module_command_without_creating_runs(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
         output = io.StringIO()
-        with redirect_stdout(output):
+        with patch("arena.campaign.ROOT", root), redirect_stdout(output):
             status = app(
                 [
                     "campaign",
@@ -80,7 +83,7 @@ class CommandTreeTests(unittest.TestCase):
             )
         self.assertEqual(status, 0)
         self.assertIn("arena run --profile subscription", output.getvalue())
-        self.assertFalse(any(Path("runs/pi-budget").glob("t-Core.InitsUpdatesComm-*")))
+        self.assertFalse(any((root / "runs" / "pi-budget").glob("t-Core.InitsUpdatesComm-*")))
 
     def test_campaign_unknown_profile_is_refused_naming_the_choices(self):
         output = io.StringIO()
