@@ -5,7 +5,7 @@ filed with each node, the profiles), so the log can be rebuilt at any point of a
 A row is the change one attempt made to its parent (the steps that differ), its measured effect, its outcome and the
 actor's `move` and `when`. Its status is computed again whenever the run changes: kept (in the lineage of the current
 run best), win (better than its parent on the actor's objective), failed, or dead (the same change failed
-`idea_dead_failures` times and never won).
+`idea_dead_failures` compiles and never won; drafts from one compile count once).
 
 Every delegation and every message to a running job is a hypothesis (H1, H2, ...; the task and the optional `expect`),
 and each row links to the hypothesis its job held when the row was saved. Actors read the log three ways, all
@@ -262,7 +262,8 @@ def build_rows(history: list[dict], read_text, committed, jobs: dict[str, dict])
             "closed": closed, "move": moves.get(proof_id, ""), "when": whens.get(proof_id, ""),
             "harness": harness,
             "sources": (edge.get("operation") or {}).get("from") or edge.get("from") if harness else [],
-            "kind": edge["type"], "from": [parent.proof_id, *(edge.get("from") or [])],
+            "kind": edge["type"], "call": attempt.get("tool_call_id") or "",
+            "from": [parent.proof_id, *(edge.get("from") or [])],
             "new_best": proof_id in best_ts, "best_ts": best_ts.get(proof_id),
             "settled": not closed or proof_id in full_at or now - edge["ts"] > 120,
             "win": _improves(child, parent, job.get("objective")) if closed and not harness else False,
@@ -298,6 +299,7 @@ def _statuses(rows: list[dict], nodes: dict, parents: dict[str, list[str]]) -> N
     limit = text.numbers()["idea_dead_failures"]
     fails: dict[str, int] = {}
     wins: dict[str, int] = {}
+    seen: dict[str, set[str]] = {}
     proof_of = {nodes_row.id: proof_id for proof_id, nodes_row in nodes.items()}
     for row in rows:
         row["kept"] = proof_of.get(row["node"]) in lineage
@@ -308,6 +310,12 @@ def _statuses(rows: list[dict], nodes: dict, parents: dict[str, list[str]]) -> N
         if row["win"] or row["kept"]:
             wins[sig] = wins.get(sig, 0) + 1
         elif row["win"] is False and row["settled"]:
+            call = row.get("call") or ""
+            calls = seen.setdefault(sig, set())
+            if call and call in calls:
+                continue
+            if call:
+                calls.add(call)
             fails[sig] = fails.get(sig, 0) + 1
             row["dead_trigger"] = fails[sig] == limit and not wins.get(sig)
     for row in rows:
