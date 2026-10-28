@@ -53,7 +53,7 @@ class StopSubmissionTests(FakeRunCase):
         campaign._snapshot(self.directory, proof_id, proof)
         campaign._append(
             self.directory,
-            {"kind": "candidate", "candidate_id": proof_id, "operation_id": "uncommitted-submission", "parents": []},
+            {"kind": "candidate", "proof_id": proof_id, "operation_id": "uncommitted-submission", "parents": []},
         )
         self.stop()
         with patch.object(campaign, "evaluate") as lean, self.assertRaises(run_control.SubmissionRefused):
@@ -134,7 +134,7 @@ class StopSubmissionTests(FakeRunCase):
     def test_known_harness_proof_adoption_commits_before_its_check(self):
         proof = "theorem t := by\n  existing"
         result = campaign.record_evaluation("T", "logic", proof, "fast", origin="assembly")
-        proof_id = result["candidate_id"]
+        proof_id = result["proof_id"]
         self.assertEqual(campaign.proof_eligibility(campaign.events(self.directory), proof_id), "ineligible")
 
         def lean(name, submitted, mode, known=None, **_kwargs):

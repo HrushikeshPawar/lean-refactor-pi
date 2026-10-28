@@ -62,7 +62,6 @@ class MemoryTests(unittest.TestCase):
                         "event_id": "der-hidden",
                         "operation_id": "aborted-1",
                         "proof_id": "hidden",
-                        "candidate_id": "hidden",
                         "parents": ["proof-main"],
                         "data": {"artifact": "uncommitted"},
                     },
@@ -74,7 +73,6 @@ class MemoryTests(unittest.TestCase):
                             "kind": "derivation",
                             "event_id": f"extra-{index}",
                             "proof_id": "proof-main",
-                            "candidate_id": "proof-main",
                             "parents": [],
                         },
                     )
@@ -141,7 +139,6 @@ class MemoryTests(unittest.TestCase):
                         "kind": "derivation",
                         "event_id": "der-main",
                         "proof_id": "proof-main",
-                        "candidate_id": "proof-main",
                         "parents": [],
                         "data": {"relation": "exact", "artifact": "main-body"},
                     },
@@ -153,7 +150,6 @@ class MemoryTests(unittest.TestCase):
                         "event_id": "der-alt",
                         "operation_id": "op-alt",
                         "proof_id": "proof-alt",
-                        "candidate_id": "proof-alt",
                         "parents": ["proof-main"],
                         "data": {"relation": "exact", "artifact": pin},
                     },
@@ -164,7 +160,6 @@ class MemoryTests(unittest.TestCase):
                         "kind": "attempt",
                         "event_id": "att-alt",
                         "proof_id": proof_id,
-                        "candidate_id": proof_id,
                         "actor_id": "worker-b",
                     },
                 )
@@ -173,7 +168,7 @@ class MemoryTests(unittest.TestCase):
                     {
                         "kind": "candidate",
                         "event_id": "cand-note",
-                        "candidate_id": "proof-alt",
+                        "proof_id": "proof-alt",
                         "actor_id": "worker-b",
                         "hypothesis": "hole might be Nat",
                         "parents": ["proof-main"],

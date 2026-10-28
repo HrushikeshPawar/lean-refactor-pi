@@ -49,20 +49,20 @@ class SummaryTests(unittest.TestCase):
             self.dir / "run-config.json" if False else self.dir / "ledger.jsonl",
             [
                 {"kind": "init", "ts": 100.0, "theorem": "T"},
-                {"kind": "candidate", "candidate_id": "ref", "origin": "reference", "parents": []},
-                {"kind": "candidate", "candidate_id": "local", "origin": "model", "parents": ["ref"]},
-                {"kind": "candidate", "candidate_id": "struct", "origin": "model", "parents": ["ref"]},
+                {"kind": "candidate", "proof_id": "ref", "origin": "reference", "parents": []},
+                {"kind": "candidate", "proof_id": "local", "origin": "model", "parents": ["ref"]},
+                {"kind": "candidate", "proof_id": "struct", "origin": "model", "parents": ["ref"]},
                 {
                     "kind": "evaluation",
                     "ts": 110.0,
-                    "candidate_id": "local",
+                    "proof_id": "local",
                     "mode": "fast",
                     "result": {"tokens": 90, "heartbeat": 400, "metrics": {"compiled": True, "estimated_proxy": 55.0}},
                 },
                 {
                     "kind": "evaluation",
                     "ts": 130.0,
-                    "candidate_id": "struct",
+                    "proof_id": "struct",
                     "mode": "full",
                     "result": {
                         "tokens": 70,
@@ -73,7 +73,7 @@ class SummaryTests(unittest.TestCase):
                 {
                     "kind": "evaluation",
                     "ts": 140.0,
-                    "candidate_id": "struct",
+                    "proof_id": "struct",
                     "mode": "fast",
                     "result": {"tokens": None, "heartbeat": None, "metrics": {"compiled": False}},
                 },
@@ -137,11 +137,11 @@ class SummaryTests(unittest.TestCase):
                     self.dir / "ledger.jsonl",
                     [
                         {"kind": "init", "ts": 100.0, "theorem": "T"},
-                        {"kind": "candidate", "candidate_id": "candidate", "origin": "model", "parents": []},
+                        {"kind": "candidate", "proof_id": "candidate", "origin": "model", "parents": []},
                         {
                             "kind": "evaluation",
                             "ts": 110.0,
-                            "candidate_id": "candidate",
+                            "proof_id": "candidate",
                             "mode": mode,
                             "result": {
                                 "tokens": 90,

@@ -343,7 +343,7 @@ def baseline_point(payload: dict) -> dict | None:
         return None
     return {
         "number": 0,
-        "candidate_id": reference["id"],
+        "proof_id": reference["id"],
         "mode": "reference",
         "status": "full",
         "tokens": tokens,

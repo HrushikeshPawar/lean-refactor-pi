@@ -36,7 +36,7 @@ class FakeRunCase(unittest.TestCase):
         reference = campaign.record_evaluation(
             "T", "logic", "theorem t := by\n  ref", "fast", origin="reference", materialize_live=False
         )
-        campaign._append(self.directory, {"kind": "current", "candidate_id": reference["candidate_id"]})
+        campaign._append(self.directory, {"kind": "current", "proof_id": reference["proof_id"]})
 
     calls: ClassVar[list] = []
 

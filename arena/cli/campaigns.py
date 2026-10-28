@@ -384,18 +384,18 @@ def helper_discovery(directory: Path, best_candidate: str | None) -> dict:
     ledger = []
     with suppress(OSError, ValueError):
         ledger = [json.loads(line) for line in (directory / "ledger.jsonl").read_text().splitlines() if line]
-    ids = [event["candidate_id"] for event in ledger if event.get("kind") == "candidate"]
+    ids = [event["proof_id"] for event in ledger if event.get("kind") == "candidate"]
     with_helpers, best_has = set(), False
     for _index, event in enumerate(e for e in ledger if e.get("kind") == "candidate"):
         if event.get("origin") != "model":
             continue
         try:
-            text = (directory / "proofs" / f"{event['candidate_id']}.lean").read_text()
+            text = (directory / "proofs" / f"{event['proof_id']}.lean").read_text()
         except OSError:
             continue
         if len(HELPER_DECL.findall(text)) > 1:  # the target theorem is the first declaration
-            with_helpers.add(event["candidate_id"])
-            best_has = best_has or best_candidate == f"#{ids.index(event['candidate_id']) + 1}"
+            with_helpers.add(event["proof_id"])
+            best_has = best_has or best_candidate == f"#{ids.index(event['proof_id']) + 1}"
     return {"candidates_with_helpers": len(with_helpers), "best_uses_helper": best_has}
 
 

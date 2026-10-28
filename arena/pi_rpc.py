@@ -6,6 +6,8 @@ import json
 from codecs import getincrementaldecoder
 from pathlib import Path
 
+from arena.run_dir import open_run
+
 WORKER_TOOLS = ("compile", "goal", "search", "read", "scratch", "card", "ideas")
 CARDS_TOOL = "patterns"  # added to the worker tools only in a run started with --cards
 CODE_TOOL = "run"  # added to the worker tools only in a run started with --code-mode workers or all
@@ -80,14 +82,14 @@ def worker_launch(
 
     config = load()
     model_config = config["models"][model]
-    run_config = json.loads((directory / "run-config.json").read_text())
-    theorem = run_config.get("theorem")
-    if not isinstance(theorem, str) or not theorem.strip():
+    run_config = open_run(directory)
+    theorem = run_config.theorem
+    if not theorem.strip():
         raise ValueError("worker launch requires a saved theorem")
     root = Path(__file__).resolve().parents[1]
     session_dir = directory / "sessions" / worker_session_id
-    cards = bool(run_config.get("cards"))
-    code_mode = run_config.get("code_mode") in ("workers", "all")
+    cards = run_config.cards
+    code_mode = run_config.code_mode in ("workers", "all")
     tools = ",".join((*WORKER_TOOLS, *([CARDS_TOOL] if cards else []), *([CODE_TOOL] if code_mode else [])))
     return {
         "argv": [
@@ -126,7 +128,7 @@ def worker_launch(
             "ARENA_WORKER_THEOREM": theorem,
             "ARENA_MODEL": model,
             # The run's limit, as the orchestrator gets it (arena/cli/run.py): workers spend from the same run total.
-            **({"ARENA_LIMIT_USD": str(run_config["limit_usd"])} if run_config.get("limit_usd") is not None else {}),
+            **({"ARENA_LIMIT_USD": str(run_config.limit_usd)} if run_config.limit_usd is not None else {}),
             "ARENA_PI_MODEL_ID": model_config.get("id", model),
             "ARENA_MODELS_JSON": pi_json(config),
             "ARENA_REQUEST_OUTPUT_TOKENS": str(model_config["request_output_tokens"]),

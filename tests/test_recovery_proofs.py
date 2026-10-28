@@ -26,7 +26,7 @@ def test_recover_proof_intents_and_unacknowledged_findings():
                 proof_id = hashlib.sha256(("demo\0" + proof).encode()).hexdigest()
                 (directory / "proofs" / f"{proof_id}.lean").write_text(proof)
                 campaign._append(directory, {
-                    "kind": "candidate", "candidate_id": proof_id, "origin": "model",
+                    "kind": "candidate", "proof_id": proof_id, "origin": "model",
                     "evaluator_sha256": "evaluator", "source_versions": pins,
                 })
                 return proof_id
@@ -60,7 +60,7 @@ def test_recover_proof_intents_and_unacknowledged_findings():
             orchestration.note_verification(directory, **identity, evaluation_id=full, state="running",
                                             check_id="completed-check", proof_id=complete)
             campaign._append(directory, {
-                "kind": "evaluation", "candidate_id": complete, "key": full, "mode": "full",
+                "kind": "evaluation", "proof_id": complete, "key": full, "mode": "full",
                 "result": {"ok": True, "compat": {"v1": {"passed": True}, "v2": {"passed": True}}},
             })
 

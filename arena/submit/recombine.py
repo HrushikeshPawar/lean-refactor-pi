@@ -85,7 +85,7 @@ def _swaps(row: dict, donors: list, attempted: set[str]) -> list[dict]:
     swaps = []
     for donor in donors:
         if donor.proof == row["proof"] or (
-            donor.run_id == row.get("run_id") and donor.candidate_id == row.get("candidate_id")
+            donor.run_id == row.get("run_id") and donor.proof_id == row.get("proof_id")
         ):
             continue
         if not _splittable(donor.proof):
@@ -128,7 +128,7 @@ def _swaps(row: dict, donors: list, attempted: set[str]) -> list[dict]:
                 )
     return sorted(
         swaps,
-        key=lambda item: (-item["saving"], item["donor"].run_id, item["donor"].candidate_id, item["base_index"]),
+        key=lambda item: (-item["saving"], item["donor"].run_id, item["donor"].proof_id, item["base_index"]),
     )
 
 

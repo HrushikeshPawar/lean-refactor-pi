@@ -238,7 +238,7 @@ class Graph:
         for event in history:
             kind = event.get("kind")
             if kind == "candidate":
-                proof_id = event["candidate_id"]
+                proof_id = event["proof_id"]
                 if proof_id not in entries:
                     proof_ids.append(proof_id)
                     candidate_number += 1
@@ -253,15 +253,15 @@ class Graph:
                     labels[proof_id] = f"p{probe_number}"
                 probe_results[proof_id] = event["result"]
             elif kind == "evaluation":
-                evaluations.setdefault(event["candidate_id"], []).append((event["mode"], event["result"]))
+                evaluations.setdefault(event["proof_id"], []).append((event["mode"], event["result"]))
             elif kind == "edge":
                 edges.setdefault(event["proof_id"], event)
             elif kind == "attempt":
-                proof_id = event.get("proof_id") or event.get("candidate_id")
+                proof_id = event.get("proof_id")
                 if proof_id:
                     attempts.setdefault(proof_id, []).append(_attempt_view(event))
             elif kind == "derivation":
-                proof_id = event.get("proof_id") or event.get("candidate_id")
+                proof_id = event.get("proof_id")
                 if proof_id:
                     derivations.setdefault(proof_id, []).append(_derivation_view(event))
             elif kind == "focus":
@@ -828,7 +828,7 @@ def ranked_frontier(nodes: list[dict]) -> list[dict]:
         }
         result.append(
             {
-                "candidate_id": node["id"],
+                "proof_id": node["id"],
                 "status": node["status"],
                 "local_proxy": node.get("local_proxy"),
                 "tokens": node.get("tokens"),
@@ -841,7 +841,7 @@ def ranked_frontier(nodes: list[dict]) -> list[dict]:
             row["status"] != "full",
             -row["priority_total"],
             row["tokens"] if row["tokens"] is not None else 10**9,
-            row["candidate_id"],
+            row["proof_id"],
         )
     )
     return result

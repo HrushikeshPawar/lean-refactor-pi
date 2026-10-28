@@ -75,7 +75,7 @@ class ColdOutcomeTests(unittest.TestCase):
             with ThreadPoolExecutor(max_workers=2) as pool:
                 list(pool.map(lambda _: campaign.cold_verify("run", higher), range(2)))
             result = campaign.submission("run")
-            self.assertEqual(result["candidate_id"], "lower")
+            self.assertEqual(result["proof_id"], "lower")
             self.assertEqual(result["pending_checks"][0]["cause"], "timeout")
             self.assertEqual((directory / "submission.lean").read_bytes(), low_bytes)
             self.assertEqual(seen, [low_bytes, high_bytes, high_bytes])

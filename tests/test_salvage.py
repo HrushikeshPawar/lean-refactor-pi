@@ -380,7 +380,7 @@ class FillAndMapTests(FakeRunCase):
                 "T", "logic", {"type": "fill", "hole": hole_id, "text": "exact True.intro"}
             )
         fill_id = next(
-            item["candidate_id"]
+            item["proof_id"]
             for item in campaign.events(self.directory)
             if item.get("kind") == "candidate" and item.get("origin") != "reference"
         )
@@ -425,13 +425,13 @@ class FillAndMapTests(FakeRunCase):
         campaign._snapshot(self.directory, fill_id, fill_proof)
         campaign._append(
             self.directory,
-            {"kind": "candidate", "candidate_id": fill_id, "origin": "model", "parents": [sketch_id]},
+            {"kind": "candidate", "proof_id": fill_id, "origin": "model", "parents": [sketch_id]},
         )
         campaign._append(
             self.directory,
             {
                 "kind": "evaluation",
-                "candidate_id": fill_id,
+                "proof_id": fill_id,
                 "mode": "fast",
                 "result": {"compat": {"v1": {"passed": True}}, "tokens": 1},
             },
@@ -451,13 +451,13 @@ class FillAndMapTests(FakeRunCase):
         campaign._snapshot(self.directory, broken_id, broken_proof)
         campaign._append(
             self.directory,
-            {"kind": "candidate", "candidate_id": broken_id, "origin": "model", "parents": [sketch_id]},
+            {"kind": "candidate", "proof_id": broken_id, "origin": "model", "parents": [sketch_id]},
         )
         campaign._append(
             self.directory,
             {
                 "kind": "evaluation",
-                "candidate_id": broken_id,
+                "proof_id": broken_id,
                 "mode": "fast",
                 "result": {"compat": {"v1": {"passed": False}}, "tokens": 1},
             },
@@ -508,16 +508,16 @@ class FillAndMapTests(FakeRunCase):
             campaign.compile_operation(
                 "T", "logic", {"type": "fill", "hole": f"{sketch.id}.h1", "text": "exact True.intro"}
             )
-            first_id = campaign._candidate_ids(campaign.events(self.directory))[-1]
+            first_id = campaign._proof_ids(campaign.events(self.directory))[-1]
             self.assertEqual(campaign._assembly_jobs(campaign.events(self.directory), self.directory), [])
             campaign.compile_operation(
                 "T", "logic", {"type": "fill", "hole": f"{sketch.id}.h1", "text": "exact (show True from True.intro)"}
             )
-            costly_id = campaign._candidate_ids(campaign.events(self.directory))[-1]
+            costly_id = campaign._proof_ids(campaign.events(self.directory))[-1]
             campaign.compile_operation(
                 "T", "logic", {"type": "fill", "hole": f"{sketch.id}.h2", "text": "exact True.intro"}
             )
-            second_id = campaign._candidate_ids(campaign.events(self.directory))[-1]
+            second_id = campaign._proof_ids(campaign.events(self.directory))[-1]
             with (
                 patch.object(campaign.lean_health, "tripped", return_value=False),
                 patch.object(campaign, "_autocheck_jobs", return_value=[]),
@@ -569,13 +569,13 @@ class FillAndMapTests(FakeRunCase):
             campaign._snapshot(self.directory, fill_id, fill_proof)
             campaign._append(
                 self.directory,
-                {"kind": "candidate", "candidate_id": fill_id, "origin": "model", "parents": [sketch_id]},
+                {"kind": "candidate", "proof_id": fill_id, "origin": "model", "parents": [sketch_id]},
             )
             campaign._append(
                 self.directory,
                 {
                     "kind": "evaluation",
-                    "candidate_id": fill_id,
+                    "proof_id": fill_id,
                     "key": "fill-key",
                     "mode": "fast",
                     "result": {"compat": {"v1": {"passed": True}}, "tokens": 1},

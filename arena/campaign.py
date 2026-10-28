@@ -58,6 +58,7 @@ from arena.prices import changed_steps, fmt_hb, fmt_signed, rates, snippet_token
 from arena.prices import price_row as build_price_row
 from arena.profile import profile
 from arena.run_control import cached_jsonl_rows, committed_operation_ids
+from arena.run_dir import RUN_SCHEMA
 from arena.salvage import fill_cost, fill_text
 from arena.salvage import holes as find_holes
 from arena.salvage import salvage as salvage_proof
@@ -163,7 +164,7 @@ def _submit_proof(directory: Path, proof_id: str, proof: str, inputs, *, evaluat
             **({"candidate": candidate} if candidate is not None else {}),
         }
         if _SELECT_COMPILED.get():
-            attempt["ledger_events"] = [{"kind": "proof_selection", "proof_id": proof_id, "candidate_id": proof_id}]
+            attempt["ledger_events"] = [{"kind": "proof_selection", "proof_id": proof_id}]
     decision = submit_candidate(directory, attempt)
     if not decision["ok"]:
         raise SubmissionRefused(decision.get("operation_id") or "")
@@ -849,12 +850,12 @@ def lean_lock(directory: Path, lane: str = "model"):
         yield
 
 
-def _snapshot(directory: Path, candidate_id: str, proof: str) -> Path:
-    proof_path = directory / "proofs" / f"{candidate_id}.lean"
+def _snapshot(directory: Path, proof_id: str, proof: str) -> Path:
+    proof_path = directory / "proofs" / f"{proof_id}.lean"
     if proof_path.exists():
         return proof_path
     proof_path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = proof_path.with_name(f"{candidate_id}.{os.getpid()}.tmp")
+    temporary = proof_path.with_name(f"{proof_id}.{os.getpid()}.tmp")
     temporary.write_text(proof)
     with temporary.open("rb") as handle:
         os.fsync(handle.fileno())
@@ -863,10 +864,10 @@ def _snapshot(directory: Path, candidate_id: str, proof: str) -> Path:
 
 
 @contextmanager
-def _candidate_lock(directory: Path, candidate_id: str):
+def _candidate_lock(directory: Path, proof_id: str):
     locks = directory / "locks"
     locks.mkdir(parents=True, exist_ok=True)
-    with (locks / f"{candidate_id}.lock").open("a") as handle:
+    with (locks / f"{proof_id}.lock").open("a") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         yield
 
@@ -912,6 +913,7 @@ def init(name: str, run_id: str, model: str | None = None, worker: str | None = 
         directory,
         {
             "kind": "init",
+            "run_schema": RUN_SCHEMA,
             "theorem": name,
             "version": version,
             "commit": commit,
@@ -925,7 +927,7 @@ def init(name: str, run_id: str, model: str | None = None, worker: str | None = 
         directory,
         {
             "kind": "candidate",
-            "candidate_id": reference_id,
+            "proof_id": reference_id,
             "parents": [],
             "hypothesis": "Pinned original reference proof",  # log: internal record # not-model-facing
             "origin": "reference",
@@ -936,7 +938,7 @@ def init(name: str, run_id: str, model: str | None = None, worker: str | None = 
     _file_node(directory, events(directory), reference_id, row["src"], operation={"type": "root", "from": []})
     _append(directory, {"kind": "focus", "proof_id": reference_id, "reason": "start"})
     materialize(name, run_id, row["src"])
-    _append(directory, {"kind": "current", "candidate_id": reference_id})
+    _append(directory, {"kind": "current", "proof_id": reference_id})
     return {
         "packet": str(directory / "packet.txt"),
         "shadow": str(shadow),
@@ -977,13 +979,13 @@ def materialize(name: str, run_id: str, proof: str) -> dict:
     return {"candidate_path": str(path), "start_line": built["start_line"], "end_line": built["end_line"]}
 
 
-def _candidate_ids(history: list[dict]) -> list[str]:
-    return [item["candidate_id"] for item in history if item.get("kind") == "candidate"]
+def _proof_ids(history: list[dict]) -> list[str]:
+    return [item["proof_id"] for item in history if item.get("kind") == "candidate"]
 
 
-def _label(history: list[dict], candidate_id: str) -> str | None:
-    ids = _candidate_ids(history)
-    return f"#{ids.index(candidate_id) + 1}" if candidate_id in ids else None
+def _label(history: list[dict], proof_id: str) -> str | None:
+    ids = _proof_ids(history)
+    return f"#{ids.index(proof_id) + 1}" if proof_id in ids else None
 
 
 def node_label(history: list[dict], proof_id: str) -> str:
@@ -1021,12 +1023,9 @@ def _graph_node_id(history: list[dict], proof_id: str) -> str:
     """Resolve the projection's nK id without rebuilding route signatures."""
     seen: set[str] = set()
     for item in history:
-        if item.get("kind") == "candidate":
-            current = item["candidate_id"]
-        elif item.get("kind") == "probe":
-            current = item["proof_id"]
-        else:
+        if item.get("kind") not in ("candidate", "probe"):
             continue
+        current = item["proof_id"]
         if current in seen:
             continue
         seen.add(current)
@@ -1036,7 +1035,7 @@ def _graph_node_id(history: list[dict], proof_id: str) -> str:
 
 
 def resolve_candidate_ref(history: list[dict], reference: str) -> str:
-    candidates = _candidate_ids(history)
+    candidates = _proof_ids(history)
     reference = reference.strip()
     if re.fullmatch(r"#?[1-9][0-9]*", reference):
         index = int(reference.lstrip("#"))
@@ -1055,7 +1054,7 @@ def _current(history: list[dict]) -> str | None:
     """Candidate whose file was most recently materialized."""
     for item in reversed(history):
         if item.get("kind") == "current":
-            return item["candidate_id"]
+            return item["proof_id"]
     return None
 
 
@@ -1097,12 +1096,9 @@ def resolve_parent_ref(history: list[dict], reference: str) -> str:
 def _graph_proof_ids(history: list[dict]) -> list[str]:
     found: list[str] = []
     for event in history:
-        if event.get("kind") == "candidate":
-            proof_id = event["candidate_id"]
-        elif event.get("kind") == "probe":
-            proof_id = event["proof_id"]
-        else:
+        if event.get("kind") not in ("candidate", "probe"):
             continue
+        proof_id = event["proof_id"]
         if proof_id not in found:
             found.append(proof_id)
     return found
@@ -1269,7 +1265,7 @@ def _record_construction(
             )
         }
         for event in published_history(directory, events(directory)):
-            if event.get("kind") == "derivation" and (event.get("proof_id") or event.get("candidate_id")) == proof_id:
+            if event.get("kind") == "derivation" and event.get("proof_id") == proof_id:
                 data = event.get("data") or {}
                 if data.get("construction_digest"):
                     prior.add(data["construction_digest"])
@@ -1302,7 +1298,6 @@ def _record_construction(
             {
                 "kind": "attempt",
                 "proof_id": proof_id,
-                "candidate_id": proof_id,
                 "data": data,
                 **({"generation": identity["generation"]} if identity.get("generation") else {}),
             }
@@ -1312,7 +1307,6 @@ def _record_construction(
                 {
                     "kind": "derivation",
                     "proof_id": proof_id,
-                    "candidate_id": proof_id,
                     "parents": sources,
                     "data": data,
                     **({"generation": identity["generation"]} if identity.get("generation") else {}),
@@ -1452,7 +1446,7 @@ def _file_node(
             (
                 item.get("origin", "model")
                 for item in history
-                if item.get("kind") == "candidate" and item.get("candidate_id") == proof_id
+                if item.get("kind") == "candidate" and item.get("proof_id") == proof_id
             ),
             "model",
         )
@@ -1586,17 +1580,17 @@ def _summaries(history: list[dict]) -> list[dict]:
     rows: dict[str, dict] = {}
     for item in history:
         if item.get("kind") == "candidate":
-            rows[item["candidate_id"]] = {
-                "id": item["candidate_id"],
+            rows[item["proof_id"]] = {
+                "id": item["proof_id"],
                 "n": len(rows) + 1,
                 "origin": item.get("origin", "model"),
                 "parents": item.get("parents", []),
                 "job": item.get("job_id"),
                 "evaluations": [],
             }
-        elif item.get("kind") == "evaluation" and item["candidate_id"] in rows:
+        elif item.get("kind") == "evaluation" and item["proof_id"] in rows:
             result = item["result"]
-            rows[item["candidate_id"]]["evaluations"].append(
+            rows[item["proof_id"]]["evaluations"].append(
                 {
                     "mode": item["mode"],
                     "status": _evaluation_status(result, item["mode"], total),
@@ -1757,13 +1751,13 @@ def _model_view(result: dict) -> dict:
     return view
 
 
-def _evaluation_key(candidate_id: str, mode: str, row: dict) -> str:
-    return hashlib.sha256((candidate_id + mode + _evaluator_sha() + json.dumps(versions(row))).encode()).hexdigest()
+def _evaluation_key(proof_id: str, mode: str, row: dict) -> str:
+    return hashlib.sha256((proof_id + mode + _evaluator_sha() + json.dumps(versions(row))).encode()).hexdigest()
 
 
-def _compiled_versions(history: list[dict], candidate_id: str, row: dict) -> dict:
+def _compiled_versions(history: list[dict], proof_id: str, row: dict) -> dict:
     """Passing per-version results of this evaluator's fast check of a candidate, for reuse."""
-    key = _evaluation_key(candidate_id, "fast", row)
+    key = _evaluation_key(proof_id, "fast", row)
     fast = next((item for item in history if item.get("kind") == "evaluation" and item.get("key") == key), None)
     return {
         version: info
@@ -1804,7 +1798,7 @@ def _verification_owners(directory: Path, proof_id: str) -> list[dict]:
     assignments = [item for item in history if item.get("type") == "delegation"]
     owners = {}
     for attempt in history:
-        if attempt.get("kind") != "attempt" or (attempt.get("proof_id") or attempt.get("candidate_id")) != proof_id:
+        if attempt.get("kind") != "attempt" or attempt.get("proof_id") != proof_id:
             continue
         for assignment in assignments:
             if (attempt.get("actor_id"), attempt.get("session_id")) != (
@@ -1874,18 +1868,18 @@ def record_evaluation(
     # Forbidden constructs and statement edits are rejected before anything is recorded,
     # so `sorry` drafts can never become candidates.
     validate_proof(row, proof)
-    candidate_id = hashlib.sha256((name + "\0" + proof).encode()).hexdigest()
+    proof_id = hashlib.sha256((name + "\0" + proof).encode()).hexdigest()
     notes: list[str] = []
     lock_wait_started = time.monotonic()
     lean_lock_wait_seconds = 0.0
-    with _candidate_lock(directory, candidate_id):
+    with _candidate_lock(directory, proof_id):
         lock_wait_seconds = round(time.monotonic() - lock_wait_started, 3)
         history = _published_events(directory)
         if not history or history[0].get("theorem") != name:
             raise ValueError(text.render("messages/errors.run_theorem_mismatch"))
         if history[0].get("versions") and history[0]["versions"] != [list(pair) for pair in versions(row)]:
             raise ValueError(text.render("messages/errors.source_versions_changed"))
-        known = set(_candidate_ids(history))
+        known = set(_proof_ids(history))
         explicit: list[str] = []
         for reference in parents or []:
             try:
@@ -1893,19 +1887,19 @@ def record_evaluation(
             except ValueError as error:
                 notes.append(text.render("messages/errors.parent_ignored", reference=reference, error=error))
                 continue
-            if resolved != candidate_id and resolved not in explicit:
+            if resolved != proof_id and resolved not in explicit:
                 explicit.append(resolved)
-        lineage = explicit or ([_current(history)] if candidate_id not in known and _current(history) else [])
-        lineage = [parent for parent in lineage if parent != candidate_id]
+        lineage = explicit or ([_current(history)] if proof_id not in known and _current(history) else [])
+        lineage = [parent for parent in lineage if parent != proof_id]
         hypothesis_ref = hypothesis if isinstance(hypothesis, str) and hypothesis.startswith("hyp:") else None
         if hypothesis_ref:
             hypothesis = ""
-        _snapshot(directory, candidate_id, proof)
-        if candidate_id not in known:
-            key = _evaluation_key(candidate_id, mode, row)
+        _snapshot(directory, proof_id, proof)
+        if proof_id not in known:
+            key = _evaluation_key(proof_id, mode, row)
             candidate = {
                 "kind": "candidate",
-                "candidate_id": candidate_id,
+                "proof_id": proof_id,
                 "parents": lineage,
                 "hypothesis": hypothesis,
                 "hypothesis_ref": hypothesis_ref,
@@ -1915,13 +1909,13 @@ def record_evaluation(
                 "source_versions": versions(row),
                 "evaluator_sha256": _evaluator_sha(),
             }
-            prior_admission = _submission_attempt(directory, candidate_id, proof, operation)
+            prior_admission = _submission_attempt(directory, proof_id, proof, operation)
             attempt = _submit_proof(
-                directory, candidate_id, proof, operation,
+                directory, proof_id, proof, operation,
                 evaluation={"mode": mode, "key": key, "state": "queued"}, candidate=candidate,
             )
             if prior_admission is not None and not any(
-                event.get("kind") == "candidate" and event.get("candidate_id") == candidate_id
+                event.get("kind") == "candidate" and event.get("proof_id") == proof_id
                 for event in _published_events(directory)
             ):
                 # A complete probe was admitted before its result was known. Its
@@ -1930,12 +1924,12 @@ def record_evaluation(
             history = _published_events(directory)
         elif explicit and not any(
             item.get("kind") == "derivation"
-            and item.get("candidate_id") == candidate_id
+            and item.get("proof_id") == proof_id
             and item.get("parents") == explicit
             for item in history
         ):
             original = next(
-                item for item in history if item.get("kind") == "candidate" and item["candidate_id"] == candidate_id
+                item for item in history if item.get("kind") == "candidate" and item["proof_id"] == proof_id
             )
             if original.get("parents", []) != explicit:
                 from arena.run_control import actor_ids, submit_candidate
@@ -1948,22 +1942,22 @@ def record_evaluation(
                         "run_id": run_id,
                         "actor_id": identity["actor_id"],
                         "session_id": identity["session_id"],
-                        "proof_id": candidate_id,
+                        "proof_id": proof_id,
                         "proof_sha256": hashlib.sha256(proof.encode()).hexdigest(),
                         "authorization": "duplicate",
                         "inputs": {"parents": explicit, "origin": origin},
-                        "ledger_events": [{"kind": "derivation", "candidate_id": candidate_id,
+                        "ledger_events": [{"kind": "derivation", "proof_id": proof_id,
                                            "parents": explicit, "origin": origin, "merge": merge}],
                     },
                 )
-        key = _evaluation_key(candidate_id, mode, row)
-        if candidate_id in known and _SELECT_COMPILED.get():
+        key = _evaluation_key(proof_id, mode, row)
+        if proof_id in known and _SELECT_COMPILED.get():
             from arena.run_control import SubmissionRefused
 
             # Already-published candidates can finish verification even if this
             # fresh selection is refused; no new construction is authorized.
             with suppress(SubmissionRefused):
-                _submit_proof(directory, candidate_id, proof, operation, evaluation={
+                _submit_proof(directory, proof_id, proof, operation, evaluation={
                     "mode": mode, "key": key, "state": "queued",
                 })
         prior = next(
@@ -1977,7 +1971,7 @@ def record_evaluation(
             job_id = job_id or os.environ.get("ARENA_JOB_ID")
             if job_id:
                 checks = [{"job_id": job_id, "check_id": uuid.uuid4().hex, "evaluation_id": key,
-                           "proof_id": candidate_id, "run_id": run_id,
+                           "proof_id": proof_id, "run_id": run_id,
                            "actor_id": os.environ.get("ARENA_ACTOR_ID") or "sol",
                            "session_id": os.environ.get("ARENA_SESSION_ID") or run_id}]
         if checks:
@@ -1999,7 +1993,7 @@ def record_evaluation(
                             name,
                             proof,
                             mode,
-                            known=_compiled_versions(history, candidate_id, row) if mode == "full" else None,
+                            known=_compiled_versions(history, proof_id, row) if mode == "full" else None,
                             lane=lane,
                             request_class=(
                                 ("full_check" if mode == "full" else "opportunistic")
@@ -2028,12 +2022,12 @@ def record_evaluation(
                 result["harness_timing"].update(
                     {"candidate_lock_wait_seconds": lock_wait_seconds, "lean_lock_wait_seconds": lean_lock_wait_seconds}
                 )
-                _externalize_output(directory, candidate_id, result)
+                _externalize_output(directory, proof_id, result)
                 _append(
                     directory,
                     {
                         "kind": "evaluation",
-                        "candidate_id": candidate_id,
+                        "proof_id": proof_id,
                         "key": key,
                         "mode": mode,
                         "trigger": trigger,
@@ -2050,14 +2044,14 @@ def record_evaluation(
         _check_breaker(directory)
     location = materialize(name, run_id, proof) if materialize_live and result.get("tokens") is not None else {}
     if location:
-        _append(directory, {"kind": "current", "candidate_id": candidate_id})
+        _append(directory, {"kind": "current", "proof_id": proof_id})
     filing_history = _published_events(directory)
     in_batch, _ = _BATCH_FOCUS.get()
     projection_out: list[Graph] = []
     _, newly_filed = _file_node(
         directory,
         filing_history,
-        candidate_id,
+        proof_id,
         proof,
         _named_parent_id(
             filing_history,
@@ -2069,14 +2063,14 @@ def record_evaluation(
     if not in_batch:
         graph = _settle_focus(
             directory,
-            [candidate_id],
+            [proof_id],
             projection_out[0] if projection_out else None,
             actor_local=origin == "model" and trigger == "model",
         )
-        _check_stall(directory, graph, {candidate_id} if newly_filed else set())
+        _check_stall(directory, graph, {proof_id} if newly_filed else set())
     history = _published_events(directory)
     rows = _summaries(history)
-    me = next((r for r in rows if r["id"] == candidate_id), None)
+    me = next((r for r in rows if r["id"] == proof_id), None)
     result.setdefault("metrics", None)
     if me and result["metrics"] and result["metrics"].get("axes"):
         deltas = result["metrics"].setdefault("deltas", {})
@@ -2088,7 +2082,7 @@ def record_evaluation(
         first_parent = next((r for r in rows if r["id"] == (explicit or lineage or [None])[0]), None)
         if first_parent and first_parent["evaluated"]:
             deltas["vs_parent"] = {"candidate": f"#{first_parent['n']}", **(_delta(current, first_parent) or {})}
-        best = _best(rows, exclude=candidate_id)
+        best = _best(rows, exclude=proof_id)
         if best:
             deltas["vs_best"] = {"candidate": f"#{best['n']}", **(_delta(current, best) or {})}
     verified = _best([r for r in rows if r["verified"]])
@@ -2098,9 +2092,9 @@ def record_evaluation(
         best_line["fast_only"] = _brief(fast)
     reply = {
         **result,
-        "candidate_id": candidate_id,
-        "candidate": _label(history, candidate_id),
-        "node_number": _candidate_ids(history).index(candidate_id) + 1,
+        "proof_id": proof_id,
+        "candidate": _label(history, proof_id),
+        "node_number": _proof_ids(history).index(proof_id) + 1,
         "cached": prior is not None,
         "notes": notes,
         "best_so_far": best_line,
@@ -2115,7 +2109,7 @@ def record_evaluation(
                 history, _proof_reader(directory), committed_operations=committed_operation_ids(directory)
             )
         )
-        node = next((item for item in projection.nodes if item.proof_id == candidate_id), None)
+        node = next((item for item in projection.nodes if item.proof_id == proof_id), None)
         if node is not None and node.score is not None:
             parent_ids = (node.edge or {}).get("from") or []
             by_id = {item.proof_id: item for item in projection.nodes}
@@ -2148,7 +2142,7 @@ def record_evaluation(
             directory,
             {
                 "kind": "evaluation_span",
-                "candidate_id": candidate_id,
+                "proof_id": proof_id,
                 "mode": mode,
                 "seconds": round(time.monotonic() - record_started, 3),
                 "materialized": bool(location),
@@ -2156,8 +2150,8 @@ def record_evaluation(
             },
         )
     if (mode == "fast" and origin != "reference" and _verification_outcome(result) == "passed"
-            and any(job["id"] == candidate_id for job in _autocheck_jobs(_summaries(events(directory))))):
-        _queue_full_check(directory, run_id, candidate_id)
+            and any(job["id"] == proof_id for job in _autocheck_jobs(_summaries(events(directory))))):
+        _queue_full_check(directory, run_id, proof_id)
     return reply
 
 
@@ -2175,19 +2169,19 @@ def evaluate_request(
     result = record_evaluation(
         name, run_id, proof, mode, parents, hypothesis, operation=operation, named_parent=named_parent
     )
-    return _model_view({**result, "full_check": _full_check_status(events(run_dir(run_id)), result["candidate_id"])})
+    return _model_view({**result, "full_check": _full_check_status(events(run_dir(run_id)), result["proof_id"])})
 
 
-def _full_check_status(history: list[dict], candidate_id: str) -> str | None:
+def _full_check_status(history: list[dict], proof_id: str) -> str | None:
     """What the model needs to know about the other toolchains, without asking for it."""
     rows = {r["id"]: r for r in _summaries(history)}
-    row = rows.get(candidate_id)
+    row = rows.get(proof_id)
     if not row or row["status"] == "fail":
         return None
     total = len(history[0].get("versions") or [1])
     done = next((e for e in reversed(row["evaluations"]) if e["mode"] == "full"), None)
     if done:
-        return _check_text(_update_id(history, candidate_id), done["result"], total)
+        return _check_text(_update_id(history, proof_id), done["result"], total)
     return text.render("replies/check.queued", count=total - 1)
 
 
@@ -2240,7 +2234,7 @@ def _compile_probes(name: str, directory: Path, drafts: list[str]) -> dict[str, 
     """
     history = _published_events(directory)
     row = problem(name)
-    known = set(_candidate_ids(history)) | {item["proof_id"] for item in history if item.get("kind") == "probe"}
+    known = set(_proof_ids(history)) | {item["proof_id"] for item in history if item.get("kind") == "probe"}
     pending: dict[str, str] = {}
     for draft in drafts:
         try:
@@ -2300,7 +2294,7 @@ def probe(
             notes.append(text.render("messages/errors.parent_ignored", reference=parent, error=error))
     parent_id = parent_id or _current(history)
     proof_id = hashlib.sha256((name + "\0" + proof).encode()).hexdigest()
-    if proof_id in set(_candidate_ids(history)):
+    if proof_id in set(_proof_ids(history)):
         return evaluate_request(
             name,
             run_id,
@@ -2341,7 +2335,7 @@ def probe(
                 named_parent=named_parent,
             )
             view = _model_view(
-                {**recorded, "full_check": _full_check_status(events(directory), recorded["candidate_id"])}
+                {**recorded, "full_check": _full_check_status(events(directory), recorded["proof_id"])}
             )
             view.setdefault("notes", []).append(
                 f"complete draft compiled, recorded as candidate {recorded['candidate']}"  # log: internal record # not-model-facing
@@ -3018,7 +3012,7 @@ def _cold_view(directory: Path, history: list[dict], event: dict | None) -> dict
     if event is None:
         return None
     identity, _proof, error = _cold_input(
-        directory, history, event.get("proof_id") or event["candidate_id"], event.get("recorded_heartbeats")
+        directory, history, event["proof_id"], event.get("recorded_heartbeats")
     )
     if error or any(event.get(key) != value for key, value in identity.items()) or (
         event.get("outcome") == "passed" and not _cold_passed(event)
@@ -3062,7 +3056,7 @@ def graph_state(run_id: str) -> dict:
                 }
             )
         elif kind == "candidate":
-            identifier = event["candidate_id"]
+            identifier = event["proof_id"]
             nodes[identifier] = {
                 "id": identifier,
                 "index": len(order) + 1,
@@ -3084,18 +3078,18 @@ def graph_state(run_id: str) -> dict:
                 "hypothesis_ref": event.get("hypothesis_ref"),
             }
             order.append(identifier)
-        elif kind == "derivation" and event["candidate_id"] in nodes:
-            nodes[event["candidate_id"]]["derivations"].append(event)
-        elif kind == "evaluation" and event["candidate_id"] in nodes:
+        elif kind == "derivation" and event["proof_id"] in nodes:
+            nodes[event["proof_id"]]["derivations"].append(event)
+        elif kind == "evaluation" and event["proof_id"] in nodes:
             index = len(timeline) + 1
-            nodes[event["candidate_id"]]["evaluations"].append(
+            nodes[event["proof_id"]]["evaluations"].append(
                 {"number": index, "mode": event["mode"], "result": event["result"]}
             )
             result = event["result"]
             timeline.append(
                 {
                     "number": index,
-                    "candidate_id": event["candidate_id"],
+                    "proof_id": event["proof_id"],
                     "mode": event["mode"],
                     "tokens": result.get("tokens"),
                     "heartbeat": result.get("heartbeat"),
@@ -3107,12 +3101,12 @@ def graph_state(run_id: str) -> dict:
             checks.append(event)
         elif kind == "route" and event["proof_id"] in nodes:
             nodes[event["proof_id"]]["route"] = event["route"]
-        elif kind == "decision" and event.get("candidate_id") in nodes:
-            nodes[event["candidate_id"]]["decision"] = event["decision"]
+        elif kind == "decision" and event.get("proof_id") in nodes:
+            nodes[event["proof_id"]]["decision"] = event["decision"]
     best_proxy = float("-inf")
     milestones = []
     for row in timeline:
-        node = nodes[row["candidate_id"]]
+        node = nodes[row["proof_id"]]
         evaluation = next(e for e in node["evaluations"] if e["number"] == row["number"])
         result = evaluation["result"]
         compat = result.get("compat", {})
@@ -3136,7 +3130,7 @@ def graph_state(run_id: str) -> dict:
             (
                 event
                 for event in reversed(history)
-                if event.get("kind") == "cold_verification" and event.get("candidate_id") == identifier
+                if event.get("kind") == "cold_verification" and event.get("proof_id") == identifier
             ),
             None,
         )
@@ -3181,7 +3175,7 @@ def graph_state(run_id: str) -> dict:
         parent_attempts = [nodes[p].get("attempts_since_gain", 0) for p in node["parents"] if p in nodes]
         node["attempts_since_gain"] = (
             0
-            if node["status"] == "full" and any(m["candidate_id"] == identifier for m in milestones)
+            if node["status"] == "full" and any(m["proof_id"] == identifier for m in milestones)
             else 1 + (min(parent_attempts) if parent_attempts else 0)
         )
         first_parent = nodes.get(node["parents"][0]) if node["parents"] else None
@@ -3276,7 +3270,7 @@ def _served_jobs(history: list[dict]) -> list[dict]:
                 "status": event.get("status") or event.get("state") or _WAIT_STATUS.get(event.get("kind")),
                 "actor_id": event.get("actor_id"),
                 "session_id": event.get("session_id"),
-                "candidate_id": event.get("candidate_id") or event.get("proof_id"),
+                "proof_id": event.get("proof_id"),
                 "queue": event.get("queue_depths"),
                 "activation_id": event.get("activation_id"),
                 "operation_id": event.get("operation_id"),
@@ -3312,7 +3306,7 @@ def _served_experiments(history: list[dict]) -> list[dict]:
         for field in ("actor_id", "session_id", "tool_call_id", "job_id", "code_sha256", "elapsed_ms"):
             if event.get(field) is not None:
                 row[field] = event[field]
-        row["proof_id"] = event.get("proof_id") or event.get("candidate_id") or row.get("proof_id")
+        row["proof_id"] = event.get("proof_id") or row.get("proof_id")
         at = (event.get("request") or {}).get("at")
         if at is not None:
             row["at"] = at
@@ -3449,11 +3443,11 @@ def _submitted_full_jobs(directory: Path, history: list[dict], rows: list[dict],
     pending = {event["proof_id"] for event in latest.values() if event["state"] == "queued"}
     # A saved candidate can precede any attributed check intent. Recovery uses
     # the existing full queue rather than inventing an author or an evaluation.
-    evaluated_full = {event.get("candidate_id") for event in history
+    evaluated_full = {event.get("proof_id") for event in history
                       if event.get("kind") == "evaluation" and event.get("mode") == "full"}
-    pending.update(event["candidate_id"] for event in history
+    pending.update(event["proof_id"] for event in history
                    if event.get("kind") == "job_queued" and event.get("job") == "full"
-                   and event.get("phase") == "recovery" and event.get("candidate_id") not in evaluated_full)
+                   and event.get("phase") == "recovery" and event.get("proof_id") not in evaluated_full)
     selected = _autocheck_jobs(rows, closing=closing)
     ids = {row["id"] for row in selected}
     return selected + [row for row in rows if row["id"] in pending and row["id"] not in ids]
@@ -3466,10 +3460,10 @@ def _step_goal_jobs(history: list[dict], directory: Path) -> list[str]:
         for event in history
         if event.get("kind") == "step_goals" and ("goals" in event or "error" in event)
     }
-    candidate_ids = _candidate_ids(history)
+    proof_ids = _proof_ids(history)
     rows = {row["id"]: row for row in _summaries(history)}
     jobs: list[str] = []
-    for proof_id in candidate_ids:
+    for proof_id in proof_ids:
         if proof_id in done:
             continue
         row = rows[proof_id]
@@ -3482,7 +3476,7 @@ def _step_goal_jobs(history: list[dict], directory: Path) -> list[str]:
         if goalstate.closed(selected["result"]) and not re.search(r"\bsorry\b", proof):
             jobs.append(proof_id)
 
-    seen = set(candidate_ids)
+    seen = set(proof_ids)
     latest_probes: dict[str, dict] = {}
     for event in history:
         if event.get("kind") == "probe":
@@ -3513,7 +3507,7 @@ def _profile_jobs(history: list[dict], graph: Graph) -> list[Node]:
 
 def _mark_queued(directory: Path, history: list[dict], phase: str, kind: str, ids: list[str]) -> dict[str, dict]:
     queued = {
-        (event.get("job"), event.get("candidate_id")): event for event in history if event.get("kind") == "job_queued"
+        (event.get("job"), event.get("proof_id")): event for event in history if event.get("kind") == "job_queued"
     }
     result = {}
     for identifier in ids:
@@ -3528,7 +3522,7 @@ def _mark_queued(directory: Path, history: list[dict], phase: str, kind: str, id
                         for row in reversed(history)
                         if row.get("kind") == "evaluation"
                         and row.get("mode") == "fast"
-                        and row.get("candidate_id") == identifier
+                        and row.get("proof_id") == identifier
                     ),
                     None,
                 )
@@ -3544,7 +3538,7 @@ def _mark_queued(directory: Path, history: list[dict], phase: str, kind: str, id
                 {
                     "kind": "job_queued",
                     "job": kind,
-                    "candidate_id": identifier,
+                    "proof_id": identifier,
                     "phase": phase,
                     "eligible_ts": event["eligible_ts"],
                     "eligibility_source": source,
@@ -3895,7 +3889,7 @@ def _run_full_check(name: str, run_id: str, job: dict) -> str:
             directory,
             {
                 "kind": "evaluation",
-                "candidate_id": job["id"],
+                "proof_id": job["id"],
                 "key": _evaluation_key(job["id"], mode, problem(name)),
                 "mode": mode,
                 "trigger": "auto",
@@ -4090,7 +4084,7 @@ def _autocheck_impl(
                         (
                             e.get("ts")
                             for e in history
-                            if e.get("kind") == "candidate" and e.get("candidate_id") == job_id
+                            if e.get("kind") == "candidate" and e.get("proof_id") == job_id
                         ),
                         None,
                     )
@@ -4103,7 +4097,7 @@ def _autocheck_impl(
                             "phase_id": phase_id,
                             "job_id": job_id_event,
                             "job": kind,
-                            "candidate_id": job_id,
+                            "proof_id": job_id,
                             "status": "start",
                             "queue_depths": queues,
                             "queue_age_s": _queue_age(queued),
@@ -4125,7 +4119,7 @@ def _autocheck_impl(
                                 "phase_id": phase_id,
                                 "job_id": job_id_event,
                                 "job": kind,
-                                "candidate_id": job_id,
+                                "proof_id": job_id,
                                 "status": status,
                                 "error": str(error)[:300],
                                 "seconds": round(time.monotonic() - job_started, 2),
@@ -4156,7 +4150,7 @@ def _autocheck_impl(
                                 "phase_id": phase_id,
                                 "job_id": job_id_event,
                                 "job": kind,
-                                "candidate_id": job_id,
+                                "proof_id": job_id,
                                 "status": status,
                                 "reason": (job_outcome or {}).get("reason"),
                                 "seconds": round(time.monotonic() - job_started, 2),
@@ -4234,12 +4228,12 @@ def _skeleton(history: list[dict], rows: list[dict], best: dict | None, run_id: 
         (
             seq
             for seq, item in enumerate(history)
-            if item.get("kind") == "evaluation" and best and item.get("candidate_id") == best["id"]
+            if item.get("kind") == "evaluation" and best and item.get("proof_id") == best["id"]
         ),
         default=-1,
     )
     attempts = {
-        item["proof_id"] if item["kind"] == "probe" else item.get("candidate_id")
+        item["proof_id"]
         for seq, item in enumerate(history)
         if seq > best_seq and item.get("kind") in ("probe", "candidate")
     }
@@ -4277,7 +4271,7 @@ def state(run_id: str) -> dict:
     total = len(history[0].get("versions") or [1])
     numbers = {r["id"]: r["n"] for r in rows}
     assembly_candidates = {
-        item["candidate_id"] for item in history if item.get("kind") == "candidate" and item.get("origin") == "assembly"
+        item["proof_id"] for item in history if item.get("kind") == "candidate" and item.get("origin") == "assembly"
     }
     verified = _best([r for r in rows if r["verified"]])
     unverified = _best([r for r in rows if not r["verified"]])
@@ -4285,16 +4279,16 @@ def state(run_id: str) -> dict:
         unverified if unverified and (not verified or (unverified["score"] or 0) > (verified["score"] or 0)) else None
     )
     updates: list[dict] = [
-        {"seq": seq, "text": _check_text(_update_id(history, item["candidate_id"]), item["result"], total)}
+        {"seq": seq, "text": _check_text(_update_id(history, item["proof_id"]), item["result"], total)}
         for seq, item in enumerate(history)
         if item.get("kind") == "evaluation"
         and item.get("trigger") == "auto"
-        and item["candidate_id"] in numbers
-        and not (item.get("mode") == "fast" and item["candidate_id"] in assembly_candidates)
+        and item["proof_id"] in numbers
+        and not (item.get("mode") == "fast" and item["proof_id"] in assembly_candidates)
     ]
     graph_ids: dict[str, str] = {}
     for item in history:
-        proof_id = item.get("candidate_id") if item.get("kind") == "candidate" else item.get("proof_id")
+        proof_id = item.get("proof_id")
         if item.get("kind") not in ("candidate", "probe") or proof_id in graph_ids.values():
             continue
         graph_ids[f"n{len(graph_ids) + 1}"] = proof_id
@@ -4499,11 +4493,11 @@ def _classify_cold(compat: dict, confirmed: bool, close: bool, error: str | None
     return {"outcome": "inconclusive", "cause": causes[0] if causes else "context", "retryable": True}
 
 
-def _cold_events(history: list[dict], candidate_id: str) -> list[dict]:
+def _cold_events(history: list[dict], proof_id: str) -> list[dict]:
     """Latest state of each attempt, retaining start and completion in the raw ledger."""
     attempts = {}
     for index, event in enumerate(history):
-        if event.get("kind") != "cold_verification" or event.get("candidate_id") != candidate_id:
+        if event.get("kind") != "cold_verification" or event.get("proof_id") != proof_id:
             continue
         key = (event["check_id"], event["attempt"]) if event.get("check_id") and event.get("attempt") else (index,)
         attempts.pop(key, None)
@@ -4521,7 +4515,7 @@ def _cold_passed(event: dict | None) -> bool:
 
 
 def _cold_input(
-    directory: Path, history: list[dict], candidate_id: str, heartbeats: int | None
+    directory: Path, history: list[dict], proof_id: str, heartbeats: int | None
 ) -> tuple[dict, str | None, str | None]:
     """Identity covers the exact bytes, evaluator and immutable source/toolchain pins."""
     errors = []
@@ -4532,21 +4526,21 @@ def _cold_input(
         errors.append(str(error))
     proof_bytes = None
     try:
-        proof_bytes = (directory / "proofs" / f"{candidate_id}.lean").read_bytes()
+        proof_bytes = (directory / "proofs" / f"{proof_id}.lean").read_bytes()
         proof = proof_bytes.decode("utf-8")
         from arena.run_control import _control_rows
 
         committed = committed_operation_ids(directory)
         submitted_hashes = {
             event["proof_sha256"] for event in _control_rows(directory)
-            if event.get("kind") == "candidate_submission" and event.get("proof_id") == candidate_id
+            if event.get("kind") == "candidate_submission" and event.get("proof_id") == proof_id
             and event.get("operation_id") in committed and event.get("proof_sha256")
         }
         if submitted_hashes and submitted_hashes != {hashlib.sha256(proof_bytes).hexdigest()}:
             errors.append("saved proof bytes do not match the committed submission hash")  # log: internal error # not-model-facing
         elif not submitted_hashes and hashlib.sha256(
             (history[0]["theorem"] + "\0" + proof).encode()
-        ).hexdigest() != candidate_id:
+        ).hexdigest() != proof_id:
             errors.append("saved proof bytes do not match the submitted proof identity")  # log: internal error # not-model-facing
     except (OSError, UnicodeError) as error:
         proof = None
@@ -4561,7 +4555,7 @@ def _cold_input(
     except Exception as error:
         errors.append(str(error))
     identity = {
-        "proof_id": candidate_id,
+        "proof_id": proof_id,
         "proof_sha256": hashlib.sha256(proof_bytes).hexdigest() if proof_bytes is not None else None,
         "mode": "cold",
         "context": context,
@@ -4617,7 +4611,7 @@ def cold_verify(run_id: str, row: dict) -> dict:
             return {**done, "retryable": False}
         event = {
             "kind": "cold_verification",
-            "candidate_id": row["id"],
+            "proof_id": row["id"],
             **identity,
             "attempt": len(prior) + 1,
             "confirmed": False,
@@ -4636,7 +4630,7 @@ def cold_verify(run_id: str, row: dict) -> dict:
                 "phase": "cold_verify",
                 "phase_id": phase_id,
                 "status": "start",
-                "candidate_id": row["id"],
+                "proof_id": row["id"],
             },
         )
         try:
@@ -4693,7 +4687,7 @@ def cold_verify(run_id: str, row: dict) -> dict:
                 "phase": "cold_verify",
                 "phase_id": phase_id,
                 "status": "error" if event.get("error") else "end",
-                "candidate_id": row["id"],
+                "proof_id": row["id"],
                 "seconds": round(time.monotonic() - started, 2),
                 "confirmed": bool(event.get("confirmed")),
                 "error": event.get("error"),
@@ -4707,7 +4701,7 @@ _HARNESS_ORIGINS = frozenset({"auto_merge", "assembly", "harness", "salvage"})
 def proof_eligibility(history: list[dict], proof_id: str) -> str:
     """Agent compilation or an exact selection. An approved ancestor does not approve a child."""
     if any(
-        event.get("kind") == "proof_selection" and (event.get("proof_id") or event.get("candidate_id")) == proof_id
+        event.get("kind") == "proof_selection" and event.get("proof_id") == proof_id
         for event in history
     ):
         return "eligible"
@@ -4715,7 +4709,7 @@ def proof_eligibility(history: list[dict], proof_id: str) -> str:
         (
             event.get("origin", "model")
             for event in history
-            if event.get("kind") == "candidate" and event.get("candidate_id") == proof_id
+            if event.get("kind") == "candidate" and event.get("proof_id") == proof_id
         ),
         "model",
     )
@@ -4744,7 +4738,7 @@ def select_proof(run_id: str, proof_id: str) -> dict:
             "authorization": "exact_selection",
             "inputs": {"proof_id": proof_id},
             "ledger_events": [{"kind": "proof_selection", "proof_id": proof_id,
-                               "candidate_id": proof_id, "actor_id": identity["actor_id"],
+                               "actor_id": identity["actor_id"],
                                "session_id": identity["session_id"]}],
         },
     )
@@ -4845,7 +4839,6 @@ def submission(run_id: str) -> dict:
             pending.append(
                 {
                     "candidate": f"#{row['n']}",
-                    "candidate_id": row["id"],
                     "proof_id": cold.get("proof_id", row["id"]),
                     "mode": cold.get("mode", "cold"),
                     "outcome": "inconclusive",
@@ -4879,7 +4872,7 @@ def submission(run_id: str) -> dict:
             if hashlib.sha256(proof_bytes).hexdigest() != cold["proof_sha256"]:
                 raise ValueError("proof bytes changed after cold certification")  # log: internal error # not-model-facing
         except (OSError, ValueError) as error:
-            pending.append({"candidate_id": best["id"], "outcome": "inconclusive",
+            pending.append({"proof_id": best["id"], "outcome": "inconclusive",
                             "cause": "context", "retryable": False, "error": str(error)})
             best = None
     if best is None:
@@ -4895,7 +4888,7 @@ def submission(run_id: str) -> dict:
         answer = {
             "ok": True,
             "candidate": f"#{best['n']}",
-            "candidate_id": best["id"],
+            "proof_id": best["id"],
             "tokens": best["tokens"],
             "heartbeats": best["heartbeats"],
             "proxy": best["score"],

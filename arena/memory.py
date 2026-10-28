@@ -224,7 +224,7 @@ def _proof_file(directory, ref: str, history: list[dict]) -> str | None:
     if not _PROOF_ID.fullmatch(ref):
         return None
     committed = any(
-        event.get("kind") == "attempt" and ref in (event.get("proof_id"), event.get("candidate_id"))
+        event.get("kind") == "attempt" and event.get("proof_id") == ref
         for event in history
     )
     if not committed:

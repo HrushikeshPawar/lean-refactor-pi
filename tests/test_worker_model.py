@@ -50,7 +50,7 @@ class ProfileFlagTests(unittest.TestCase):
     def test_resume_refuses_a_different_profile(self):
         with tempfile.TemporaryDirectory() as directory:
             Path(directory, "run-config.json").write_text(json.dumps(
-                {"theorem": THEOREM, "profile": "openrouter", "model": "gpt-6.1-sol-or",
+                {"run_schema": "v10", "theorem": THEOREM, "profile": "openrouter", "model": "gpt-6.1-sol-or",
                  "worker_model": "deepseek-v4.1-flash-or", "limit_usd": 1.0, "thinking": "high", "skill": None}))
             options = run_cli.RunOptions(profile="subscription", theorem=THEOREM, run_id="profile-resume-test",
                                          limit_usd=1.0, resume_run=True, dry_run=True, plain=True)

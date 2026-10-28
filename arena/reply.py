@@ -801,7 +801,7 @@ def _first_saved_times(directory: Path) -> dict[str, float]:
     times: dict[str, float] = {}
     for event in campaign.events(directory):
         if event.get("kind") in ("candidate", "probe"):
-            proof_id = event.get("candidate_id") or event.get("proof_id")
+            proof_id = event.get("proof_id")
             if proof_id is not None:
                 times.setdefault(proof_id, float(event.get("ts", 0.0)))
     return times
@@ -944,7 +944,7 @@ def _plateau_note(run_id: str, actor: str, bucket: dict) -> list[str]:
         marks = [
             (float(row.get("ts", start)), _eval_score(row.get("result")))
             for row in history
-            if row.get("kind") == "evaluation" and row.get("mode") == "full" and row.get("candidate_id") in verified
+            if row.get("kind") == "evaluation" and row.get("mode") == "full" and row.get("proof_id") in verified
         ]
         marks = [(moment, score) for moment, score in marks if score is not None]
         reference = next((node.score for node in nodes.values() if node.origin == "reference" and node.score is not None), None)

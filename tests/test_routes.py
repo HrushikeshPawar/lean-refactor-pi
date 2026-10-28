@@ -69,12 +69,12 @@ class AssignmentTests(unittest.TestCase):
 class RouteTableTests(unittest.TestCase):
     def history(self):
         def candidate(identifier, origin):
-            return {"kind": "candidate", "candidate_id": identifier, "origin": origin, "parents": []}
+            return {"kind": "candidate", "proof_id": identifier, "origin": origin, "parents": []}
 
         def evaluation(identifier, proxy):
             return {
                 "kind": "evaluation",
-                "candidate_id": identifier,
+                "proof_id": identifier,
                 "mode": "fast",
                 "result": {
                     "compat": {"v": {"passed": True}},
@@ -147,14 +147,14 @@ class DepthTests(unittest.TestCase):
         rows, opened = [], set()
         for index, (identifier, route, goal, holes) in enumerate(attempts):
             origin = "reference" if index == 0 else "model"
-            rows.append({"kind": "candidate", "candidate_id": identifier, "origin": origin, "parents": []})
+            rows.append({"kind": "candidate", "proof_id": identifier, "origin": origin, "parents": []})
             passed = goal is None
             diagnostics = [] if passed else [{"severity": "error", "message": "unsolved goals\n" + goal}]
             result = {
                 "compat": {"v": {"passed": passed, "diagnostics": diagnostics, "goals": []}},
                 "contains_sorry": False,
             }
-            rows.append({"kind": "evaluation", "candidate_id": identifier, "mode": "fast", "result": result})
+            rows.append({"kind": "evaluation", "proof_id": identifier, "mode": "fast", "result": result})
             new = route not in opened
             rows.append(
                 {

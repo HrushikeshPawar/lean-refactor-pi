@@ -310,13 +310,13 @@ class ReplayTests(unittest.TestCase):
         passed = {"compat": {"v1": {"passed": True}}, "tokens": 11, "heartbeat": 4, "metrics": {"proxy": 2.5}}
         ledger = [
             {"kind": "init", "theorem": "Not.A.Real.Theorem", "ts": 0.5},
-            {"kind": "candidate", "candidate_id": A, "origin": "reference", "parents": [], "ts": 1.0},
-            {"kind": "candidate", "candidate_id": B, "origin": "model", "parents": [A], "ts": 2.5},
-            {"kind": "candidate", "candidate_id": C, "origin": "model", "parents": [A], "ts": 2.6},
-            {"kind": "evaluation", "candidate_id": B, "mode": "primary", "result": passed, "ts": 2.8},
+            {"kind": "candidate", "proof_id": A, "origin": "reference", "parents": [], "ts": 1.0},
+            {"kind": "candidate", "proof_id": B, "origin": "model", "parents": [A], "ts": 2.5},
+            {"kind": "candidate", "proof_id": C, "origin": "model", "parents": [A], "ts": 2.6},
+            {"kind": "evaluation", "proof_id": B, "mode": "primary", "result": passed, "ts": 2.8},
             {
                 "kind": "candidate",
-                "candidate_id": D,
+                "proof_id": D,
                 "origin": "model",
                 "parents": [B],
                 "tool_call_id": "t9",

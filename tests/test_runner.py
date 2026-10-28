@@ -315,7 +315,7 @@ def compiled_node(run: FakeRun, reply: dict) -> tuple[str, str, float]:
     [item] = reply["items"]
     history = campaign.events(run.directory)
     filed = dict.fromkeys(
-        str(e.get("candidate_id") or e["proof_id"]) for e in history if e.get("kind") in ("candidate", "probe")
+        str(e["proof_id"]) for e in history if e.get("kind") in ("candidate", "probe")
     )
     [proof_id] = [current for current in filed if campaign._graph_node_id(history, current) == item["node"]]
     scores = {

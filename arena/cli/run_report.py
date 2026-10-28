@@ -29,16 +29,16 @@ def node_names(directory: Path) -> dict[str, str]:
         return {}
 
 
-def candidate_node(directory: Path, candidate_id: str) -> str:
+def candidate_node(directory: Path, proof_id: str) -> str:
     """The node id of a candidate id (a proof hash), falling back to a short hash."""
     from arena.campaign import events
     from arena.viewer_data import _candidate_labels
 
     try:
-        label = _candidate_labels(events(directory)).get(candidate_id)
-        return node_names(directory).get(label or "", label or candidate_id[:8])
+        label = _candidate_labels(events(directory)).get(proof_id)
+        return node_names(directory).get(label or "", label or proof_id[:8])
     except Exception:
-        return candidate_id[:8]
+        return proof_id[:8]
 
 
 def phase_note(directory: Path, event: dict) -> str | None:
@@ -49,7 +49,7 @@ def phase_note(directory: Path, event: dict) -> str | None:
     seconds = event.get("seconds")
     took = f" in {seconds:.1f} s" if isinstance(seconds, (int, float)) else ""
     if phase == "cold_verify":
-        node = candidate_node(directory, event["candidate_id"]) if event.get("candidate_id") else "?"
+        node = candidate_node(directory, event["proof_id"]) if event.get("proof_id") else "?"
         if status == "start":
             return f"cold verify {node} started"
         if status == "error":

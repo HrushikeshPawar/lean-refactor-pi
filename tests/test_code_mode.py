@@ -7,6 +7,7 @@ from pathlib import Path
 
 from arena import pi_rpc, text
 from arena.cli.run import RunOptions, run
+from arena.run_dir import RUN_SCHEMA
 
 
 class CodeModeOptionTests(unittest.TestCase):
@@ -19,14 +20,14 @@ class CodeModeOptionTests(unittest.TestCase):
     def test_run_writes_the_value_only_when_on_and_resume_reads_it_back(self):
         source = Path(pi_rpc.__file__).parents[1].joinpath("arena/cli/run.py").read_text()
         self.assertIn('**({"code_mode": args.code_mode} if args.code_mode != "off" else {}),', source)
-        self.assertIn('args.code_mode = config.get("code_mode") or "off"', source)
+        self.assertIn("args.code_mode = config.code_mode", source)
         self.assertIn('if args.code_mode in ("sol", "all"):\n        env["ARENA_CODE_MODE"] = "1"', source)
 
 
 class WorkerLaunchTests(unittest.TestCase):
     def launch(self, **config):
         with tempfile.TemporaryDirectory() as name:
-            Path(name, "run-config.json").write_text(json.dumps({"theorem": "demo", **config}))
+            Path(name, "run-config.json").write_text(json.dumps({"run_schema": RUN_SCHEMA, "theorem": "demo", **config}))
             return pi_rpc.worker_launch(Path(name), run_id="r", worker_actor_id="w", worker_session_id="s",
                                         job_id="j", activation_id="a", anchor={"node": "n1"},
                                         model="deepseek-v4.1-flash")
@@ -79,11 +80,11 @@ class CodeModeGuidanceTests(unittest.TestCase):
         source = Path(context.__file__).read_text()
         self.assertIn('if code_mode else []', source)
         directory = Path(tempfile.mkdtemp())
-        (directory / "run-config.json").write_text(json.dumps({"theorem": "demo", "code_mode": "all"}))
+        (directory / "run-config.json").write_text(json.dumps({"run_schema": RUN_SCHEMA, "theorem": "demo", "code_mode": "all"}))
         from arena import orchestration
 
         self.assertTrue(orchestration.workers_code_mode(directory))
-        (directory / "run-config.json").write_text(json.dumps({"theorem": "demo", "code_mode": "sol"}))
+        (directory / "run-config.json").write_text(json.dumps({"run_schema": RUN_SCHEMA, "theorem": "demo", "code_mode": "sol"}))
         self.assertFalse(orchestration.workers_code_mode(directory))
 
 

@@ -83,8 +83,8 @@
   function scoreHtml(spark) {
     const rows = data.scores, full = rows.filter(r => r.mode === 'full' && r.proxy != null), fast = rows.filter(r => r.mode !== 'full' && r.estimated_proxy != null), end = evalEnd();
     const bestFull = full.reduce((m, r) => !m || r.proxy > m.proxy ? r : m, null);
-    const ptF = r => [r.n, r.proxy, evalTip(r, 'proxy', 'k0'), r.candidate_id];
-    const ptE = r => [r.n, r.estimated_proxy, evalTip(r, 'proxy', 'k2'), r.candidate_id];
+    const ptF = r => [r.n, r.proxy, evalTip(r, 'proxy', 'k0'), r.proof_id];
+    const ptE = r => [r.n, r.estimated_proxy, evalTip(r, 'proxy', 'k2'), r.proof_id];
     return C.line([
       {cls: 'k1', step: true, dots: false, points: [...(hideInit ? [] : [[0, data.baseline_proxy]]), ...rows.filter(r => r.best_verified != null).map(r => [r.n, r.best_verified])]},
       {cls: 'korig', noLine: true, r: 6, points: hideInit ? [] : [[0, data.baseline_proxy, origTip('Score', data.baseline_proxy)]]},
@@ -128,7 +128,7 @@
     let low = ref ?? Infinity; const steps = ref != null && !hideInit ? [[0, ref]] : [];
     for (const r of ok) { low = Math.min(low, r[key]); steps.push([r.n, low]); }
     const lowest = ok.reduce((m, r) => !m || r[key] < m[key] ? r : m, null);
-    const pt = r => [r.n, r[key], evalTip(r, key, cls), r.candidate_id];
+    const pt = r => [r.n, r[key], evalTip(r, key, cls), r.proof_id];
     return C.line([
       {cls, step: true, dots: false, points: steps},
       {cls: 'korig', noLine: true, r: 6, points: ref != null && !hideInit ? [[0, ref, origTip(unit[0].toUpperCase() + unit.slice(1), num(ref))]] : []},
@@ -178,7 +178,7 @@
     const cell = (v, base, lower, d) => v == null ? '—' : `${num(v, d)}${base != null ? ` <span class="${(lower ? v < base : v > base) ? 'good' : v === base ? 'muted' : 'bad'}">${signed(v - base, d)}</span>` : ''}`;
     return `<table><thead><tr><th class="num">#</th><th>candidate</th><th>mode</th><th class="num">score</th><th class="num">tokens</th><th class="num">heartbeats</th><th>compiled</th><th class="num">at</th></tr></thead><tbody>
       <tr><td class="num">0</td><td>original proof</td><td>reference</td><td class="num">${num(data.baseline_proxy, 2)}</td><td class="num">${num(ref.tokens)}</td><td class="num">${num(ref.heartbeats)}</td><td></td><td></td></tr>
-      ${rows.map(r => { const v = r.proxy ?? r.estimated_proxy; return `<tr class="click" data-cand="${esc(r.candidate_id)}"><td class="num">${r.n}</td><td>${esc(lab(r.candidate))}</td><td>${esc(r.mode)}</td><td class="num">${v == null ? '—' : cell(v, data.baseline_proxy, false, 2)}${r.proxy == null && v != null ? ' <span class="muted">est.</span>' : ''}</td>
+      ${rows.map(r => { const v = r.proxy ?? r.estimated_proxy; return `<tr class="click" data-cand="${esc(r.proof_id)}"><td class="num">${r.n}</td><td>${esc(lab(r.candidate))}</td><td>${esc(r.mode)}</td><td class="num">${v == null ? '—' : cell(v, data.baseline_proxy, false, 2)}${r.proxy == null && v != null ? ' <span class="muted">est.</span>' : ''}</td>
         <td class="num">${cell(r.tokens, ref.tokens, true, 0)}</td><td class="num">${cell(r.heartbeats, ref.heartbeats, true, 0)}</td><td>${r.compiled ? 'yes' : badge('no', 'bad')}</td><td class="num">${dur(r.t)}</td></tr>`; }).join('')}</tbody></table>`;
   }
   function spendTable() {

@@ -41,7 +41,7 @@ class VerificationWaitTests(FakeRunCase):
         self.assertEqual(len({row["check_id"] for row in queued}), 1)
         self.assertTrue(all(row["attempt_ids"] for row in queued))
         candidate = next(row for row in campaign._summaries(campaign.events(self.directory))
-                         if row["id"] == result["candidate_id"])
+                         if row["id"] == result["proof_id"])
         inconclusive = {"ok": False, "compat": {}, "tokens": None, "heartbeat": None, "timeout": True}
         with patch.dict(os.environ, {"ARENA_ACTOR_ID": "sol", "ARENA_SESSION_ID": "sol-session", "ARENA_JOB_ID": ""}), patch.object(
             campaign, "_evaluate", return_value=inconclusive,
@@ -66,7 +66,7 @@ class VerificationWaitTests(FakeRunCase):
         history = campaign.events(self.directory)
         terminal = [row for row in orchestration._history(self.directory)
                     if row.get("type") == "verification" and row["state"] == "passed"
-                    and row.get("proof_id") == result["candidate_id"]
+                    and row.get("proof_id") == result["proof_id"]
                     and row.get("evaluation_id") == queued[0]["evaluation_id"]]
         self.assertEqual({row["job_id"] for row in terminal}, {"a", "b"})
         self.assertEqual(len({row["check_id"] for row in terminal}), 1)

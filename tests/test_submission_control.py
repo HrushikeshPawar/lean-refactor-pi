@@ -23,7 +23,7 @@ class SubmissionReceiptTests(unittest.TestCase):
                 "authorization": "candidate",
                 "inputs": {"base": "reference"},
                 "evaluation": {"mode": "fast", "key": "evaluation-1", "state": "queued"},
-                "candidate": {"kind": "candidate", "candidate_id": "proof"},
+                "candidate": {"kind": "candidate", "proof_id": "proof"},
                 **extra,
             }
 
@@ -120,7 +120,7 @@ class SubmissionReceiptTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
-            (directory / "run-config.json").write_text('{"limit_usd": 0.3}')
+            (directory / "run-config.json").write_text('{"run_schema": "v10", "limit_usd": 0.3}')
             view = charge(directory, "0.30")
             self.assertEqual((view["stop_reason"], view["limit_usd"]), ("spend_threshold", "0.3"))
             self.assertEqual(json.loads((directory / "cost.json").read_text())["limit_usd"], "0.3")
@@ -131,5 +131,5 @@ class SubmissionReceiptTests(unittest.TestCase):
             view = charge(directory, "0.30")
             self.assertFalse(view["stopped"])
             self.assertEqual(view["limit_usd"], "2.5")
-            (directory / "run-config.json").write_text('{"limit_usd": 9}')
+            (directory / "run-config.json").write_text('{"run_schema": "v10", "limit_usd": 9}')
             self.assertEqual(run_control.run_threshold(directory), Decimal("2.50"))

@@ -96,7 +96,7 @@ def test_fresh_start_establishes_dispatch_generation(tmp_path):
 
 
 def test_rpc_child_launch_uses_current_generation(tmp_path):
-    (tmp_path / "run-config.json").write_text(json.dumps({"theorem": "demo"}))
+    (tmp_path / "run-config.json").write_text(json.dumps({"run_schema": "v10", "theorem": "demo"}))
     launch = pi_rpc.worker_launch(
         tmp_path, run_id="run", worker_actor_id="worker", worker_session_id="s", job_id="job",
         activation_id="activation", anchor={"node": "n1"}, model="deepseek-v4.1-flash", generation="g",
@@ -175,7 +175,7 @@ def test_jsonl_cache_sees_appends_and_waits_for_a_complete_line(tmp_path):
 
 
 def test_worker_launch_carries_the_run_limit(tmp_path):
-    (tmp_path / "run-config.json").write_text(json.dumps({"theorem": "demo", "limit_usd": 0.25}))
+    (tmp_path / "run-config.json").write_text(json.dumps({"run_schema": "v10", "theorem": "demo", "limit_usd": 0.25}))
     launch = pi_rpc.worker_launch(
         tmp_path, run_id="run", worker_actor_id="worker", worker_session_id="s", job_id="job",
         activation_id="activation", anchor={"node": "n1"}, model="deepseek-v4.1-flash",

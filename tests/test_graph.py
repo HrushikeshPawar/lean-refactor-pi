@@ -35,12 +35,12 @@ class ArchiveTests(unittest.TestCase):
                 else "theorem t : True := by\n  exact True.intro\n"
             )
             proofs[proof_id] = proof
-            history.append({"kind": "candidate", "candidate_id": proof_id, "origin": "model"})
+            history.append({"kind": "candidate", "proof_id": proof_id, "origin": "model"})
             passed = status in ("closed", "sketch")
             history.append(
                 {
                     "kind": "evaluation",
-                    "candidate_id": proof_id,
+                    "proof_id": proof_id,
                     "mode": "fast",
                     "result": {
                         "compat": {"v": {"passed": passed}},
@@ -90,10 +90,10 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(graph_module.stall_fires(graph_module.Graph.from_history([], lambda _: None), 12), [])
         after_fire = [
             *history,
-            {"kind": "candidate", "candidate_id": "n13", "origin": "model"},
+            {"kind": "candidate", "proof_id": "n13", "origin": "model"},
             {
                 "kind": "evaluation",
-                "candidate_id": "n13",
+                "proof_id": "n13",
                 "mode": "fast",
                 "result": {"compat": {"v": {"passed": True}}, "metrics": {"estimated_proxy": 80}},
             },
@@ -190,10 +190,10 @@ class ArchiveTests(unittest.TestCase):
             event
             for proof_id in (f"m{i}" for i in range(1, 13))
             for event in (
-                {"kind": "candidate", "candidate_id": proof_id, "origin": "model"},
+                {"kind": "candidate", "proof_id": proof_id, "origin": "model"},
                 {
                     "kind": "evaluation",
-                    "candidate_id": proof_id,
+                    "proof_id": proof_id,
                     "mode": "fast",
                     "result": {"compat": {"v": {"passed": True}}, "metrics": {"estimated_proxy": 80}},
                 },
@@ -294,8 +294,8 @@ class StepTests(unittest.TestCase):
         passed = {"compat": {"v1": {"passed": True}}, "tokens": 8, "heartbeat": 3, "metrics": {"proxy": 80}}
         history = [
             {"kind": "init", "versions": [["v1", "a"], ["v2", "b"]]},
-            {"kind": "candidate", "candidate_id": a, "origin": "reference"},
-            {"kind": "evaluation", "candidate_id": a, "mode": "fast", "result": passed},
+            {"kind": "candidate", "proof_id": a, "origin": "reference"},
+            {"kind": "evaluation", "proof_id": a, "mode": "fast", "result": passed},
             {"kind": "edge", "proof_id": a, "type": "root", "from": [], "exact": True},
             {
                 "kind": "probe",
@@ -320,8 +320,8 @@ class StepTests(unittest.TestCase):
         proof_id = "a" * 64
         result = {"compat": {"v1": {"passed": True}}, "tokens": 1, "heartbeat": 1, "metrics": {"proxy": 1}}
         history = [
-            {"kind": "candidate", "candidate_id": proof_id},
-            {"kind": "evaluation", "candidate_id": proof_id, "mode": "fast", "result": result},
+            {"kind": "candidate", "proof_id": proof_id},
+            {"kind": "evaluation", "proof_id": proof_id, "mode": "fast", "result": result},
             {"kind": "step_goals", "proof_id": proof_id, "error": "temporary failure"},
             {"kind": "step_goals", "proof_id": proof_id, "goals": [{"id": "s1", "before": "P", "after": None}]},
             {"kind": "step_goals", "proof_id": proof_id, "error": "later failure"},
@@ -334,8 +334,8 @@ class StepTests(unittest.TestCase):
         proof_id = "a" * 64
         result = {"compat": {"v1": {"passed": True}}, "tokens": 1, "heartbeat": 1, "metrics": {"proxy": 1}}
         history = [
-            {"kind": "candidate", "candidate_id": proof_id},
-            {"kind": "evaluation", "candidate_id": proof_id, "mode": "fast", "result": result},
+            {"kind": "candidate", "proof_id": proof_id},
+            {"kind": "evaluation", "proof_id": proof_id, "mode": "fast", "result": result},
             {"kind": "step_goals", "proof_id": proof_id, "error": "temporary failure"},
             {"kind": "step_goals", "proof_id": proof_id, "goals": [{"id": "missing", "before": "P", "after": "Q"}]},
         ]
@@ -367,7 +367,7 @@ class StepTests(unittest.TestCase):
 class GraphCampaignTests(FakeRunCase):
     def setUp(self):
         super().setUp()
-        reference = campaign._candidate_ids(campaign.events(self.directory))[0]
+        reference = campaign._proof_ids(campaign.events(self.directory))[0]
         campaign._append(self.directory, {"kind": "focus", "proof_id": reference, "reason": "start"})
 
     def test_routes_are_filed_synchronously_and_one_line_edit_keeps_parent_route(self):
@@ -378,7 +378,7 @@ class GraphCampaignTests(FakeRunCase):
             for line in (self.directory / "ledger.jsonl").read_bytes().splitlines()
             if json.loads(line).get("kind") == "route"
         )
-        reference = campaign._candidate_ids(campaign.events(self.directory))[0]
+        reference = campaign._proof_ids(campaign.events(self.directory))[0]
         self.evaluate("theorem t := by\n  ref2")
         history = campaign.events(self.directory)
         routes = [event for event in history if event.get("kind") == "route"]
@@ -404,7 +404,7 @@ class GraphCampaignTests(FakeRunCase):
             )
         self.assertEqual(result["node"], "n2")
         edge = result["edge"]
-        parent = campaign._candidate_ids(campaign.events(self.directory))[0]
+        parent = campaign._proof_ids(campaign.events(self.directory))[0]
         self.assertEqual((edge["type"], edge["from"]), ("edited_from", [parent]))
         self.assertEqual((edge["operation"]["type"], edge["operation"]["from"]), ("edited_from", [parent]))
         self.assertIn("construction_digest", edge)
@@ -420,19 +420,19 @@ class GraphCampaignTests(FakeRunCase):
 class StallCampaignTests(FakeRunCase):
     def test_stall_moves_focus_to_another_cell_and_adds_one_state_update(self):
         history = campaign.events(self.directory)
-        root = campaign._candidate_ids(history)[0]
+        root = campaign._proof_ids(history)[0]
 
         def add(proof_id, route, score, parent):
             proof = "theorem t : True := by\n  exact True.intro\n"
             proof_path = self.directory / "proofs" / f"{proof_id}.lean"
             proof_path.parent.mkdir(parents=True, exist_ok=True)
             proof_path.write_text(proof)
-            campaign._append(self.directory, {"kind": "candidate", "candidate_id": proof_id, "origin": "model"})
+            campaign._append(self.directory, {"kind": "candidate", "proof_id": proof_id, "origin": "model"})
             campaign._append(
                 self.directory,
                 {
                     "kind": "evaluation",
-                    "candidate_id": proof_id,
+                    "proof_id": proof_id,
                     "mode": "fast",
                     "result": {
                         "compat": {"v1": {"passed": True}},
@@ -493,7 +493,7 @@ class StallCampaignTests(FakeRunCase):
         self.assertFalse(campaign.state("logic")["updates"])
 
     def test_stall_without_an_other_cell_is_audited_once_without_focus_or_update(self):
-        root = campaign._candidate_ids(campaign.events(self.directory))[0]
+        root = campaign._proof_ids(campaign.events(self.directory))[0]
         proof = "theorem t : True := by\n  exact True.intro\n"
         parent = root
         filed = set()
@@ -502,12 +502,12 @@ class StallCampaignTests(FakeRunCase):
             proof_path = self.directory / "proofs" / f"{proof_id}.lean"
             proof_path.parent.mkdir(parents=True, exist_ok=True)
             proof_path.write_text(proof)
-            campaign._append(self.directory, {"kind": "candidate", "candidate_id": proof_id, "origin": "model"})
+            campaign._append(self.directory, {"kind": "candidate", "proof_id": proof_id, "origin": "model"})
             campaign._append(
                 self.directory,
                 {
                     "kind": "evaluation",
-                    "candidate_id": proof_id,
+                    "proof_id": proof_id,
                     "mode": "fast",
                     "result": {"compat": {"v1": {"passed": True}}, "metrics": {"estimated_proxy": 1}},
                 },
@@ -548,12 +548,12 @@ class StallCampaignTests(FakeRunCase):
         target = "a" * 64
         target_path = self.directory / "proofs" / f"{target}.lean"
         target_path.write_text(proof)
-        campaign._append(self.directory, {"kind": "candidate", "candidate_id": target, "origin": "model"})
+        campaign._append(self.directory, {"kind": "candidate", "proof_id": target, "origin": "model"})
         campaign._append(
             self.directory,
             {
                 "kind": "evaluation",
-                "candidate_id": target,
+                "proof_id": target,
                 "mode": "fast",
                 "result": {"compat": {"v1": {"passed": True}}, "metrics": {"estimated_proxy": 0}},
             },
@@ -572,19 +572,19 @@ class StallCampaignTests(FakeRunCase):
         self.assertFalse(any(item.get("kind") == "focus" and item.get("reason") == "stall" for item in later_history))
 
     def test_stall_records_each_crossing_from_a_multi_threshold_batch(self):
-        root = campaign._candidate_ids(campaign.events(self.directory))[0]
+        root = campaign._proof_ids(campaign.events(self.directory))[0]
 
         def add(proof_id, route, score, parent):
             proof = "theorem t : True := by\n  exact True.intro\n"
             proof_path = self.directory / "proofs" / f"{proof_id}.lean"
             proof_path.parent.mkdir(parents=True, exist_ok=True)
             proof_path.write_text(proof)
-            campaign._append(self.directory, {"kind": "candidate", "candidate_id": proof_id, "origin": "model"})
+            campaign._append(self.directory, {"kind": "candidate", "proof_id": proof_id, "origin": "model"})
             campaign._append(
                 self.directory,
                 {
                     "kind": "evaluation",
-                    "candidate_id": proof_id,
+                    "proof_id": proof_id,
                     "mode": "fast",
                     "result": {"compat": {"v1": {"passed": True}}, "metrics": {"estimated_proxy": score}},
                 },
@@ -639,7 +639,7 @@ class StallCampaignTests(FakeRunCase):
         graph = campaign.graph_state("logic")
         edge = graph["nodes"][-1]["edge"]
         self.assertEqual(edge["type"], "filed_under_focus")
-        self.assertEqual(edge["from"], [campaign._candidate_ids(campaign.events(self.directory))[0]])
+        self.assertEqual(edge["from"], [campaign._proof_ids(campaign.events(self.directory))[0]])
         self.assertEqual(result["candidate"], "#2")
 
         failed = self.evaluate("theorem t := by\n  bad")
@@ -648,7 +648,7 @@ class StallCampaignTests(FakeRunCase):
         self.assertEqual(failed["candidate"], "#3")
 
     def test_probe_batch_files_all_drafts_under_original_focus_then_settles_once(self):
-        reference = campaign._candidate_ids(campaign.events(self.directory))[0]
+        reference = campaign._proof_ids(campaign.events(self.directory))[0]
         compiled = {"ok": True, "tokens": 1, "heartbeat": 1, "compat": {"v1": {"passed": True}}}
         with (
             patch.object(campaign, "normalize_draft", side_effect=lambda _name, proof: proof),
@@ -679,12 +679,12 @@ class StallCampaignTests(FakeRunCase):
         result = campaign.record_evaluation(
             "T", "logic", "theorem t := by\n  ref3", "fast", parents=["#1"], materialize_live=False
         )
-        reference_id = campaign._candidate_ids(campaign.events(self.directory))[0]
-        first_id = campaign._candidate_ids(campaign.events(self.directory))[1]
+        reference_id = campaign._proof_ids(campaign.events(self.directory))[0]
+        first_id = campaign._proof_ids(campaign.events(self.directory))[1]
         event = next(
             item
             for item in campaign.events(self.directory)
-            if item.get("kind") == "edge" and item.get("proof_id") == result["candidate_id"]
+            if item.get("kind") == "edge" and item.get("proof_id") == result["proof_id"]
         )
         self.assertEqual(event["named_parent"], reference_id)
         self.assertEqual(event["from"], [first_id])
@@ -732,7 +732,7 @@ class StallCampaignTests(FakeRunCase):
             for item in campaign.events(self.directory)
             if item.get("kind") == "edge" and item.get("proof_id") == merge_node
         )
-        donor_id = campaign._candidate_ids(campaign.events(self.directory))[3]
+        donor_id = campaign._proof_ids(campaign.events(self.directory))[3]
         self.assertEqual(merge_event["operation"]["take"], [{"from": donor_id, "step": "s2"}])
 
     def test_bad_node_and_step_references_name_the_input(self):
@@ -805,7 +805,7 @@ class FrontierTests(unittest.TestCase):
             },
         ]
         ranked = ranked_frontier(nodes)
-        self.assertEqual(ranked[0]["candidate_id"], "b")
+        self.assertEqual(ranked[0]["proof_id"], "b")
         self.assertIn("saturation", ranked[0]["priority"])
 
 
@@ -911,7 +911,7 @@ class ViewerTests(unittest.TestCase):
         point = baseline_point(payload)
         assert point is not None
         self.assertEqual(
-            (point["number"], point["candidate_id"], point["tokens"], point["local_proxy"]), (0, "ref", 224, 33.33)
+            (point["number"], point["proof_id"], point["tokens"], point["local_proxy"]), (0, "ref", 224, 33.33)
         )
         assert isinstance(point["heartbeat"], (int, float))
         self.assertGreater(point["heartbeat"], 0)

@@ -167,7 +167,7 @@ def attempt_results(history: list[dict]) -> dict[str, tuple[str, dict | None]]:
         if event.get("kind") == "probe":
             found.setdefault(event["proof_id"], ("probe", event.get("result")))
         elif event.get("kind") == "evaluation":
-            found.setdefault(event["candidate_id"], ("candidate", event.get("result")))
+            found.setdefault(event["proof_id"], ("candidate", event.get("result")))
     return found
 
 
@@ -181,8 +181,8 @@ def route_table(history: list[dict]) -> list[dict]:
     origin: dict[str, str] = {}
     for event in history:
         if event.get("kind") == "candidate":
-            labels[event["candidate_id"]] = f"#{len(labels) + 1}"
-            origin[event["candidate_id"]] = event.get("origin", "model")
+            labels[event["proof_id"]] = f"#{len(labels) + 1}"
+            origin[event["proof_id"]] = event.get("origin", "model")
     score: dict[str, tuple[bool, float]] = {}
     for event in history:
         if event.get("kind") != "evaluation":
@@ -191,9 +191,9 @@ def route_table(history: list[dict]) -> list[dict]:
         verified = event.get("mode") == "full" and metrics.get("proxy") is not None
         value = metrics.get("proxy") if verified else metrics.get("estimated_proxy")
         if value is not None and (
-            event["candidate_id"] not in score or (verified, value) > score[event["candidate_id"]]
+            event["proof_id"] not in score or (verified, value) > score[event["proof_id"]]
         ):
-            score[event["candidate_id"]] = (verified, value)
+            score[event["proof_id"]] = (verified, value)
     results = attempt_results(history)
     table: dict[str, dict] = {}
     seen: dict[str, set[str]] = {}

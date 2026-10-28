@@ -77,7 +77,7 @@ class ColdEvidenceTests(unittest.TestCase):
                 identity, _, error = campaign._cold_input(directory, history, "p", 10)
                 self.assertIsNone(error)
                 event = {
-                    "candidate_id": "p",
+                    "proof_id": "p",
                     **identity,
                     "outcome": "passed",
                     "confirmed": True,

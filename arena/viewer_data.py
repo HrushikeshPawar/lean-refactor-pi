@@ -206,7 +206,7 @@ def hub_row(run_id: str, directory: Path, campaign: str | None = None, now: floa
             phase_state[identifier] = event if event.get("status") == "start" else None
         elif event.get("kind") == "job":
             identifier = (
-                event.get("job_id") or f"legacy:{event.get('phase')}:{event.get('job')}:{event.get('candidate_id')}"
+                event.get("job_id") or f"legacy:{event.get('phase')}:{event.get('job')}:{event.get('proof_id')}"
             )
             active_jobs[identifier] = event if event.get("status") == "start" else None
     active_phases = [
@@ -226,7 +226,7 @@ def hub_row(run_id: str, directory: Path, campaign: str | None = None, now: floa
             e
             for e in reversed(lifecycle)
             if e.get("kind") == "job"
-            and active_jobs.get(e.get("job_id") or f"legacy:{e.get('phase')}:{e.get('job')}:{e.get('candidate_id')}")
+            and active_jobs.get(e.get("job_id") or f"legacy:{e.get('phase')}:{e.get('job')}:{e.get('proof_id')}")
         ),
         None,
     )
@@ -338,8 +338,8 @@ def hub_row(run_id: str, directory: Path, campaign: str | None = None, now: floa
 def _candidate_labels(ledger: list[dict]) -> dict[str, str]:
     labels: dict[str, str] = {}
     for event in ledger:
-        if event.get("kind") == "candidate" and event["candidate_id"] not in labels:
-            labels[event["candidate_id"]] = f"#{len(labels) + 1}"
+        if event.get("kind") == "candidate" and event["proof_id"] not in labels:
+            labels[event["proof_id"]] = f"#{len(labels) + 1}"
     return labels
 
 
@@ -365,21 +365,21 @@ def score_timeline(ledger: list[dict], start: float | None) -> list[dict]:
     for event in ledger:
         if event.get("kind") != "evaluation":
             continue
-        candidate_id = event.get("candidate_id")
-        replaced = fast_rows.pop(candidate_id, None) if event.get("mode") == "full" else None
+        proof_id = event.get("proof_id")
+        replaced = fast_rows.pop(proof_id, None) if event.get("mode") == "full" else None
         number = rows[replaced]["n"] if replaced is not None else len(rows) + 1  # one chart point per candidate
         result = event.get("result") or {}
         metrics = result.get("metrics") or {}
         proxy = metrics.get("proxy")
         if event.get("mode") == "full" and metrics.get("compiled") and proxy is not None:
             best = proxy if best is None else max(best, proxy)
-        if event.get("mode") != "full" and candidate_id:
-            fast_rows[candidate_id] = len(rows)
+        if event.get("mode") != "full" and proof_id:
+            fast_rows[proof_id] = len(rows)
         row = {
             "n": number,
             "t": round(event["ts"] - start, 1) if start else None,
-            "candidate": labels.get(event.get("candidate_id")),
-            "candidate_id": event.get("candidate_id"),
+            "candidate": labels.get(event.get("proof_id")),
+            "proof_id": event.get("proof_id"),
             "mode": event.get("mode"),
             "proxy": proxy,
             "estimated_proxy": metrics.get("estimated_proxy"),
@@ -917,7 +917,7 @@ def _lineage_records(directory: Path, proof_id: str | None) -> list[dict]:
     return original_lines(
         directory,
         lambda event: event.get("kind") in ("attempt", "derivation")
-        and (event.get("proof_id") or event.get("candidate_id")) == proof_id,
+        and event.get("proof_id") == proof_id,
     )
 
 
@@ -926,7 +926,7 @@ def _served_lineage(directory: Path, history: list[dict], proof_id: str | None) 
         return {}
     if not any(
         event.get("kind") in ("attempt", "derivation")
-        and (event.get("proof_id") or event.get("candidate_id")) == proof_id
+        and event.get("proof_id") == proof_id
         for event in history
     ):
         return {}
@@ -1081,10 +1081,8 @@ def _creators(history: list[dict]) -> list[dict]:
 
 
 def _event_proof(event: dict) -> str:
-    if event.get("kind") == "probe":
+    if event.get("kind") in ("probe", "candidate"):
         return str(event.get("proof_id") or "")
-    if event.get("kind") == "candidate":
-        return str(event.get("candidate_id") or "")
     return ""
 
 

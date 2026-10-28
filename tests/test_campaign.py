@@ -41,8 +41,8 @@ def write_run(root: Path, run_id: str, proxy_helper: bool):
     directory = root / run_id
     (directory / "proofs").mkdir(parents=True)
     events = [
-        {"kind": "candidate", "candidate_id": "c1", "origin": "original"},
-        {"kind": "candidate", "candidate_id": "c2", "origin": "model"},
+        {"kind": "candidate", "proof_id": "c1", "origin": "original"},
+        {"kind": "candidate", "proof_id": "c2", "origin": "model"},
     ]
     (directory / "ledger.jsonl").write_text("\n".join(json.dumps(e) for e in events))
     (directory / "proofs" / "c2.lean").write_text(
@@ -78,8 +78,8 @@ class RuntimeQueueTests(unittest.TestCase):
                     "\n".join(
                         json.dumps(row)
                         for row in (
-                            {"kind": "candidate", "candidate_id": "candidate-a", "ts": 100.0},
-                            {"kind": "evaluation", "candidate_id": "candidate-a", "mode": "fast", "ts": 120.0},
+                            {"kind": "candidate", "proof_id": "candidate-a", "ts": 100.0},
+                            {"kind": "evaluation", "proof_id": "candidate-a", "mode": "fast", "ts": 120.0},
                         )
                     )
                     + "\n"
@@ -200,13 +200,13 @@ class ColdVerificationTests(unittest.TestCase):
 
             history = [
                 {"kind": "problem", "theorem": "T", "versions": [["v1", "c1"]]},
-                {"kind": "candidate", "candidate_id": "higher", "origin": "model"},
-                {"kind": "evaluation", "candidate_id": "higher", "mode": "full", "result": full(90)},
-                {"kind": "candidate", "candidate_id": "lower", "origin": "model"},
-                {"kind": "evaluation", "candidate_id": "lower", "mode": "full", "result": full(70)},
+                {"kind": "candidate", "proof_id": "higher", "origin": "model"},
+                {"kind": "evaluation", "proof_id": "higher", "mode": "full", "result": full(90)},
+                {"kind": "candidate", "proof_id": "lower", "origin": "model"},
+                {"kind": "evaluation", "proof_id": "lower", "mode": "full", "result": full(70)},
                 {
                     "kind": "cold_verification",
-                    "candidate_id": "lower",
+                    "proof_id": "lower",
                     "confirmed": True,
                     "outcome": "passed",
                     "passed": {"v1": True},
@@ -251,10 +251,10 @@ class ColdVerificationTests(unittest.TestCase):
                 answer = campaign.submission("run")
                 retry = campaign.cold_verify("run", {"id": "higher", "heartbeats": 10})
 
-            self.assertEqual(answer["candidate_id"], "lower")
+            self.assertEqual(answer["proof_id"], "lower")
             self.assertNotIn("rejected_on_cold", answer)
             pending = answer["pending_checks"]
-            self.assertEqual(pending[0]["candidate_id"], "higher")
+            self.assertEqual(pending[0]["proof_id"], "higher")
             self.assertEqual(pending[0]["outcome"], "inconclusive")
             self.assertEqual(pending[0]["cause"], "timeout")
             self.assertEqual(seen, [proof_a, proof_a])

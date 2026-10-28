@@ -19,7 +19,7 @@ def recover(directory: Path, history: list[dict], *, open_sessions: set[str]) ->
 
     evaluations = []
     issues = []
-    candidates = {row["candidate_id"]: row for row in history if row.get("kind") == "candidate"}
+    candidates = {row["proof_id"]: row for row in history if row.get("kind") == "candidate"}
     results = {row["key"]: row for row in history if row.get("kind") == "evaluation" and row.get("key")}
     latest = {}
     for row in history:
@@ -56,11 +56,11 @@ def recover(directory: Path, history: list[dict], *, open_sessions: set[str]) ->
         if candidate.get("origin") == "reference":
             continue
         if candidate.get("session_id") in open_sessions or any(
-            row.get("kind") == "attempt" and (row.get("proof_id") or row.get("candidate_id")) == proof_id
+            row.get("kind") == "attempt" and row.get("proof_id") == proof_id
             and row.get("session_id") in open_sessions for row in history
         ):
             continue
-        candidate_results = [row for row in results.values() if row.get("candidate_id") == proof_id]
+        candidate_results = [row for row in results.values() if row.get("proof_id") == proof_id]
         if candidate_results and proof_id not in eligible:
             continue
         if any(row.get("proof_id") == proof_id for row in pending):
@@ -95,7 +95,7 @@ def _candidate_failure(directory: Path, history: list[dict], candidate: dict | N
     if candidate is None:
         return "candidate_missing"
     name = history[0].get("theorem")
-    proof_id = candidate["candidate_id"]
+    proof_id = candidate["proof_id"]
     path = directory / "proofs" / f"{proof_id}.lean"
     if not name or not path.is_file():
         return "proof_artifact_missing"
@@ -128,9 +128,9 @@ def _recover_findings(directory: Path) -> None:
                 assignment["worker_actor_id"], assignment["worker_session_id"], assignment["job_id"],
             ):
                 continue
-            proof_id = attempt.get("proof_id") or attempt.get("candidate_id")
+            proof_id = attempt.get("proof_id")
             for result in history:
-                if (result.get("kind") != "evaluation" or result.get("candidate_id") != proof_id
+                if (result.get("kind") != "evaluation" or result.get("proof_id") != proof_id
                         or not result.get("key")
                         or campaign._verification_outcome(result.get("result") or {}) != "passed"):
                     continue

@@ -84,7 +84,7 @@ class SubmitTests(unittest.TestCase):
         self.plan.setdefault(proof, {"proxy": proxy, "tokens": tokens, "heartbeats": heartbeats})
         directory = self.runs / run_id
         directory.mkdir(parents=True)
-        candidate_id = f"cand-{run_id}"
+        proof_id = f"cand-{run_id}"
         versions = [list(pair) for pair in self.versions[theorem]]
         if config:
             payload = {
@@ -98,7 +98,7 @@ class SubmitTests(unittest.TestCase):
             (directory / "run-config.json").write_text(json.dumps(payload))
         candidate = {
             "kind": "candidate",
-            "candidate_id": candidate_id,
+            "proof_id": proof_id,
             "origin": origin,
             "source_versions": versions,
             "evaluator_sha256": "e" * 64,
@@ -112,7 +112,7 @@ class SubmitTests(unittest.TestCase):
             candidate,
             {
                 "kind": "evaluation",
-                "candidate_id": candidate_id,
+                "proof_id": proof_id,
                 "mode": "full",
                 "ts": 3,
                 "result": {
@@ -125,11 +125,11 @@ class SubmitTests(unittest.TestCase):
             },
         ]
         if step_goals is not None:
-            ledger.append({"kind": "step_goals", "proof_id": candidate_id, "goals": step_goals})
+            ledger.append({"kind": "step_goals", "proof_id": proof_id, "goals": step_goals})
         (directory / "ledger.jsonl").write_text("\n".join(json.dumps(row) for row in ledger) + "\n")
         proofs = directory / "proofs"
         proofs.mkdir()
-        (proofs / f"{candidate_id}.lean").write_text(proof)
+        (proofs / f"{proof_id}.lean").write_text(proof)
         settles = []
         requests = []
         for index, usd in enumerate(spend):
@@ -145,7 +145,7 @@ class SubmitTests(unittest.TestCase):
             (directory / "trace-journal.jsonl").write_text("\n".join(json.dumps(row) for row in rows) + "\n")
         elif requests:
             (directory / "trace-journal.jsonl").write_text("\n".join(json.dumps(row) for row in requests) + "\n")
-        return candidate_id, proof, directory
+        return proof_id, proof, directory
 
     def build(self, *run_ids, **kwargs):
         return build_submission(
@@ -216,7 +216,7 @@ class SubmitTests(unittest.TestCase):
                             "recorded_proxy": 70.0,
                             "graph_id": "n4",
                             "label": "#4",
-                            "candidate_id": "old",
+                            "proof_id": "old",
                             "spend_usd": 0.3,
                             "contributing_runs": ["gone"],
                         }
@@ -710,7 +710,7 @@ class SubmitTests(unittest.TestCase):
         row = provenance["problems"]["A.one"]
         self.assertEqual(row["graph_id"], "n1")
         self.assertEqual(row["label"], "#1")
-        self.assertEqual(row["candidate_id"], winner)
+        self.assertEqual(row["proof_id"], winner)
         self.assertEqual(row["code"]["commit"], "abc123")
         self.assertEqual(row["tool_call_id"], "call-9")
         self.assertEqual(row["request_id"], "req-1")
@@ -833,7 +833,7 @@ class SubmitTests(unittest.TestCase):
         row = json.loads((result.directory / "proofs.jsonl").read_text())
         self.assertEqual(row, {"name": "A.one", "proof": proof})
         self.assertEqual(
-            json.loads((result.directory / "provenance.json").read_text())["problems"]["A.one"]["candidate_id"],
+            json.loads((result.directory / "provenance.json").read_text())["problems"]["A.one"]["proof_id"],
             proof_id,
         )
         self.assertIn("uv run arena submit --name pack --runs good", (result.directory / "REPRODUCE.md").read_text())

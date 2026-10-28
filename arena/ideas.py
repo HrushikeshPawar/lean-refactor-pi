@@ -184,7 +184,7 @@ def build_rows(history: list[dict], read_text, committed, jobs: dict[str, dict])
     edges: dict[str, dict] = {}
     for event in published:
         kind = event.get("kind")
-        proof_id = event.get("proof_id") or event.get("candidate_id")
+        proof_id = event.get("proof_id")
         if kind in ("probe", "evaluation") and isinstance(event.get("result"), dict):
             results[proof_id] = event["result"]
         if kind in ("probe", "candidate"):

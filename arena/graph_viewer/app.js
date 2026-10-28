@@ -79,7 +79,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
     const width = 90 + (widest - 1) * STEP_X;
     const height = 90 + Math.max(0, ...[...depths.values()]) * STEP_Y;
     graph.dataset.width = width; graph.dataset.height = height;
-    if (!view) focusOn(selected && coords.has(selected) ? selected : data.milestones.at(-1)?.candidate_id ?? data.nodes.at(-1)?.id);
+    if (!view) focusOn(selected && coords.has(selected) ? selected : data.milestones.at(-1)?.proof_id ?? data.nodes.at(-1)?.id);
   }
   function focusOn(id) {
     const point = coords.get(id); if (!point) return fit();
@@ -318,7 +318,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
     bestPath = {nodes: new Set(), edges: new Set()};
     // Every item the best proof came through: real parents, else the focus it was filed under; probes and a
     // scratch experiment promoted into a node on the path count too.
-    let current = data.milestones.at(-1)?.candidate_id;
+    let current = data.milestones.at(-1)?.proof_id;
     while (current && itemOf(current) && !bestPath.nodes.has(current)) {
       bestPath.nodes.add(current);
       const promoted = scratchItems.find(x => x.promotedTo === current);
@@ -331,7 +331,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
   }
   function renderGraph() {
     if (!data) return;
-    const milestone = new Set(data.milestones.map(m => m.candidate_id)), topBest = data.milestones.at(-1)?.candidate_id;
+    const milestone = new Set(data.milestones.map(m => m.proof_id)), topBest = data.milestones.at(-1)?.proof_id;
     const lineage = selected && itemOf(selected) ? lineageOf(selected) : {nodes: new Set(), edgeKeys: new Set()};
     const edges = [], boxes = [], items = allItems();
     for (const it of items) {
@@ -392,7 +392,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
         ${it.headlines?.[0] ? `<div class="tip-note">${esc(clip(it.headlines[0], 160))}</div>` : it.first_goal ? `<div class="tip-note mono">${esc(clip(it.first_goal, 160))}</div>` : ''}`;
     }
     const proxy = it.local_proxy?.toFixed?.(2);
-    return `<div class="tip-head">${esc(nodeLabel(it))} ${stTag(stat(it))}${it.origin === 'auto_merge' ? ' <span class="merge-mark">⊕ merge</span>' : ''}${data.milestones.at(-1)?.candidate_id === it.id ? ' <span class="tag good">best verified</span>' : ''}</div>
+    return `<div class="tip-head">${esc(nodeLabel(it))} ${stTag(stat(it))}${it.origin === 'auto_merge' ? ' <span class="merge-mark">⊕ merge</span>' : ''}${data.milestones.at(-1)?.proof_id === it.id ? ' <span class="tag good">best verified</span>' : ''}</div>
       ${row('Tokens', it.tokens != null ? esc(it.tokens) : null)}${row('Heartbeats', it.heartbeat != null ? esc(it.heartbeat) : null)}${row('Proxy', proxy ? esc(proxy) : null)}
       ${row('Actor', `<i class="sw" data-bg="${actorColor(actorOf(it))}"></i>${esc(actorLabel(actorOf(it)))}`)}
       ${row('Route', route)}${row('Route state', esc(routeState))}${row('Parents', it.parents.length ? it.parents.map(x => esc(numberForId(x))).join(', ') : it.filed_under ? `none · filed under ${esc(numberForId(it.filed_under))}` : 'root')}
@@ -458,7 +458,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
   function overview() {
     const top=data.milestones.at(-1),routes=(data.routes||[]);
     $('detail').innerHTML=`<div class="side"><div class="card sumcard"><h2>Run overview</h2><p class="muted small">Click a node to inspect it; click it again, click empty canvas or press Esc to clear. Hover a legend item to spotlight it.</p>
-      ${facts([['Candidates',esc(data.nodes.length)],['Probes',esc(probeItems.length)],['Best verified',top?`<button data-go="${esc(top.candidate_id)}" class="primary">${esc(numberForId(top.candidate_id))}</button> proxy ${esc(top.local_proxy?.toFixed?.(2)??'—')}, ${esc(top.tokens??'?')} tok`:'<span class="muted">none yet</span>'],...(data.target?[['Best to beat',`<b>${esc(data.target.proxy.toFixed(2))}</b> proxy <span class="muted">· run best ${esc(top?.local_proxy?.toFixed?.(2)??'—')}</span>${deltaHtml(top?.local_proxy,data.target.proxy)}`]]:[]),['Best path',bestPath.nodes.size?`${bestPath.nodes.size} proofs, original to best`:'<span class="muted">n/a</span>']])}</div>
+      ${facts([['Candidates',esc(data.nodes.length)],['Probes',esc(probeItems.length)],['Best verified',top?`<button data-go="${esc(top.proof_id)}" class="primary">${esc(numberForId(top.proof_id))}</button> proxy ${esc(top.local_proxy?.toFixed?.(2)??'—')}, ${esc(top.tokens??'?')} tok`:'<span class="muted">none yet</span>'],...(data.target?[['Best to beat',`<b>${esc(data.target.proxy.toFixed(2))}</b> proxy <span class="muted">· run best ${esc(top?.local_proxy?.toFixed?.(2)??'—')}</span>${deltaHtml(top?.local_proxy,data.target.proxy)}`]]:[]),['Best path',bestPath.nodes.size?`${bestPath.nodes.size} proofs, original to best`:'<span class="muted">n/a</span>']])}</div>
       <div class="card ancard"><h3>Routes (${routes.length})</h3><div class="evals">${routes.map(r=>`<div class="eval-line route-line" data-route-solo="${esc(r.route)}"><i class="sw" data-bg="${routeColor(r.route)}"></i><b>${esc(r.route)}</b><span class="muted">${esc(clip(r.label,52))}</span><span>${esc(r.attempts??0)} att${r.best_proxy!=null?` · ${esc(r.best_proxy.toFixed(1))}`:''}</span>${r.credited?'<span class="tag good">credited</span>':r.explored?'<span class="tag">explored</span>':''}</div>`).join('')||'<p class="muted">No routes recorded.</p>'}</div></div></div>`;
     paintSwatches($('detail'));
     $('detail').querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>select(el.dataset.go));
@@ -689,7 +689,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
       const share=spec.cap?` (${Math.round(100*p.spent_usd/spec.cap)}% of cap)`:'';
       return `<div class="tip-head">${head}</div><div class="tip-row"><span>This request</span><b>${esc(money(p.request_usd))}</b></div><div class="tip-row"><span>Cumulative</span><b>${esc(money(p.spent_usd))}${esc(share)}</b></div><div class="tip-row"><span>Cache hit rate</span><b>${p.reuse_pct==null?'—':esc(p.reuse_pct.toFixed(1))+'%'}</b></div><table class="tip-table"><thead><tr><th></th><th>tokens</th><th>request</th><th>total</th></tr></thead><tbody>${parts}</tbody></table>`;
     }
-    const node=byId.get(p.candidate_id),base=data.baseline||{};
+    const node=byId.get(p.proof_id),base=data.baseline||{};
     const status=p.is_reference?'original proof, every version':p.status==='full'?'passes every version':p.status==='primary'?'primary version only':'failed';
     const title=p.is_reference?'Original proof':`Evaluation ${esc(x)} · #${esc(node?.index??'?')}`;
     rows.push(['Status',esc(status)+(p.mode&&!p.is_reference?` · ${esc(p.mode)} check`:'')]);
@@ -741,7 +741,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
       const rows=points.map(p=>{const t=p.tokens||{};return `<tr><td>${esc(p.number)}</td><td>${esc(money(p.request_usd))}</td><td>${esc(money(p.spent_usd))}</td>${COST_PARTS.map(([k])=>`<td>${esc(t[k] ?? '—')}</td>`).join('')}<td>${p.reuse_pct==null?'—':esc(p.reuse_pct.toFixed(1))+'%'}</td><td>${p.ts?esc(new Date(p.ts*1000).toLocaleTimeString()):'—'}</td></tr>`;}).join('');
       return `<thead><tr><th>Request</th><th>Request $</th><th>Cumulative $</th>${COST_PARTS.map(([,label])=>`<th>${esc(label)} tok</th>`).join('')}<th>Cache hit rate</th><th>Time</th></tr></thead><tbody>${rows}</tbody>`;
     }
-    const rows=points.map((p,i)=>`<tr ${p.candidate_id?`data-candidate="${esc(p.candidate_id)}"`:''}><td>${p.is_reference?'0 (original)':esc(p.number ?? i+1)}</td><td>${p.candidate_id?`${esc(byId.has(p.candidate_id) ? shortLabel(byId.get(p.candidate_id)) : '?')} ${p.is_reference?'original proof':esc(p.candidate_id.slice(0,8))}`:'—'}</td><td>${esc(p[spec.key].toFixed(spec.key==='local_proxy'?2:0))}</td><td>${esc(p.status ?? p.mode ?? '—')}</td><td>${esc(p.tokens ?? '—')}</td><td>${esc(p.heartbeat ?? '—')}</td><td>${esc(p.local_proxy?.toFixed?.(2) ?? '—')}</td><td>${p.ts?esc(new Date(p.ts*1000).toLocaleString()):'—'}</td></tr>`).join('');
+    const rows=points.map((p,i)=>`<tr ${p.proof_id?`data-candidate="${esc(p.proof_id)}"`:''}><td>${p.is_reference?'0 (original)':esc(p.number ?? i+1)}</td><td>${p.proof_id?`${esc(byId.has(p.proof_id) ? shortLabel(byId.get(p.proof_id)) : '?')} ${p.is_reference?'original proof':esc(p.proof_id.slice(0,8))}`:'—'}</td><td>${esc(p[spec.key].toFixed(spec.key==='local_proxy'?2:0))}</td><td>${esc(p.status ?? p.mode ?? '—')}</td><td>${esc(p.tokens ?? '—')}</td><td>${esc(p.heartbeat ?? '—')}</td><td>${esc(p.local_proxy?.toFixed?.(2) ?? '—')}</td><td>${p.ts?esc(new Date(p.ts*1000).toLocaleString()):'—'}</td></tr>`).join('');
     return `<thead><tr><th>${esc(spec.xLabel)}</th><th>Candidate</th><th>Value</th><th>Status / mode</th><th>Tokens</th><th>Heartbeats</th><th>Proxy</th><th>Time</th></tr></thead><tbody>${rows}</tbody>`;
   }
   function openChart(index) {
@@ -753,7 +753,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
       const value=sc.yMax-i*(sc.yMax-sc.yMin)/4,y=sc.sy(value);
       return `<path d="M${box.x0} ${y}H${box.x1}"/><text x="${box.x0-8}" y="${y+4}" text-anchor="end">${esc(spec.unit==='$'?money(value):value.toFixed(spec.key==='local_proxy'?2:0))}</text>`;
     }).join('');
-    const dots=points.map((p,i)=>`<circle class="modal-dot${p.candidate_id&&p.candidate_id===selected?' selected':''}${p.is_best?' best':''}" cx="${sc.sx(sc.xs[i])}" cy="${sc.sy(p[spec.key])}" r="3.5"/>`).join('');
+    const dots=points.map((p,i)=>`<circle class="modal-dot${p.proof_id&&p.proof_id===selected?' selected':''}${p.is_best?' best':''}" cx="${sc.sx(sc.xs[i])}" cy="${sc.sy(p[spec.key])}" r="3.5"/>`).join('');
     const areas=spec.stack?stackedAreas(points,sc.xs,sc.sx,sc.sy,'modal-area'):'';
     const legend=spec.stack?`<div class="modal-legend">${costLegend(spec,points,true)}</div>`:'';
     chartGeometry.set('modal',{spec,points,sc,box,big:true});
@@ -765,9 +765,9 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
   }
   $('chart-dialog').addEventListener('click',e=>{if(e.target===$('chart-dialog'))e.target.close()});
   function renderCharts() {
-    const bestIds=new Set(data.milestones.map(m=>m.candidate_id));
+    const bestIds=new Set(data.milestones.map(m=>m.proof_id));
     // The original proof is evaluation 0, so score charts start from where the run started.
-    const rows=[...(data.baseline&&!hideInit?[data.baseline]:[]),...data.timeline].map(r=>({...r,is_best:bestIds.has(r.candidate_id)}));
+    const rows=[...(data.baseline&&!hideInit?[data.baseline]:[]),...data.timeline].map(r=>({...r,is_best:bestIds.has(r.proof_id)}));
     const pick='Click a candidate row to inspect its proof.',tg=data.target||{};
     $('hide-init').checked=hideInit;
     chartSpecs=[
@@ -800,11 +800,11 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
     const pass=probeItems.filter(p=>p.status==='pass').length,skel=probeItems.filter(p=>p.status==='skeleton').length;
     $('metrics').innerHTML=[['Candidates',data.nodes.length,`${full} verified 3/3 · ${autos} auto merges`],['Probes',probes,`${pass} compiled · ${skel} skeletons · ${probes-pass-skel} failed`],
       ['Routes',routes.length,`${routes.filter(r=>r.attempts).length} with attempts`],['Credited routes',`${rp.credited_routes??0} / ${rp.explored_routes??0}`,'credited / explored'],
-      ['Best proxy',runBest(top),top?`${numberForId(top.candidate_id)} · ${top.tokens??'?'} tokens`:'no verified candidate'],
+      ['Best proxy',runBest(top),top?`${numberForId(top.proof_id)} · ${top.tokens??'?'} tokens`:'no verified candidate'],
       ...(data.target?[['Best to beat',`${data.target.proxy.toFixed(2)} proxy`,`our latest submission (${data.target.submission}) · ${data.target.source}`]]:[]),
       ['Evaluations',data.evaluations,''],['New goal state',rp.new_state_share==null?'—':`${Math.round(100*rp.new_state_share)}%`,'of model attempts'],['Merge checks',data.merge_checks.length,'']]
       .map(([k,v,t])=>`<span class="metric" title="${esc(t)}">${esc(k)} <b>${typeof v==='object'?v.html:esc(v)}</b></span>`).join('');
-        $('frontier').innerHTML=(data.frontier||[]).slice(0,8).map(r=>`<div class="frontier-row"><button data-go="${r.candidate_id}">${esc(numberForId(r.candidate_id))}</button><span>${esc(r.status)} · priority ${esc(r.priority_total)} · ${esc(r.tokens ?? '?')} tokens</span></div>`).join('')||'<p class="muted">No eligible seeds yet.</p>';
+        $('frontier').innerHTML=(data.frontier||[]).slice(0,8).map(r=>`<div class="frontier-row"><button data-go="${r.proof_id}">${esc(numberForId(r.proof_id))}</button><span>${esc(r.status)} · priority ${esc(r.priority_total)} · ${esc(r.tokens ?? '?')} tokens</span></div>`).join('')||'<p class="muted">No eligible seeds yet.</p>';
     $('frontier').querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>select(el.dataset.go));
     // Ledger and Pi now price requests identically; only a real disagreement is worth showing.
     const ledger=data.cost?.spent_usd||0,pi=data.cost?.pi_embedded_usd||0;
@@ -824,7 +824,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
     return null;
   }
   function buildScratch() {
-    const best = byId.get(data.milestones.at(-1)?.candidate_id) || data.nodes[0];
+    const best = byId.get(data.milestones.at(-1)?.proof_id) || data.nodes[0];
     scratchItems = (data.experiments || []).map((e, i) => {
       const at = e.at, promoted = e.promotion?.state === 'promoted' ? nodeByRef(e.promotion.node) || nodeByRef(e.promotion.proof_id) : null;
       let anchor = nodeByRef(typeof at === 'string' ? at : at?.node) || nodeByRef(e.proof_id), note = at ? `at ${typeof at === 'string' ? at : at.node ?? JSON.stringify(at)}` : '';
@@ -903,7 +903,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
       if(revision===lastRevision)return;
       lastRevision=revision;data=next;byId=new Map(data.nodes.map(n=>[n.id,n]));prepare();
       // First visit only: open on the latest milestone. After that an empty selection stays empty.
-      if(!hadStored){hadStored=true;selected=data.milestones.at(-1)?.candidate_id??null;if(selected)store.set('arena-selected',selected);}
+      if(!hadStored){hadStored=true;selected=data.milestones.at(-1)?.proof_id??null;if(selected)store.set('arena-selected',selected);}
       if(selected&&!itemOf(selected)){selected=null;}
       layout();renderGraph();renderLegend();detail();renderCharts();renderMeta();renderCards();
     } catch(error) {$('live').textContent=`Disconnected · ${error.message}`;$('live').classList.remove('ok')}

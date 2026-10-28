@@ -17,10 +17,10 @@ def _history(scores: dict[str, tuple[float, bool]]) -> tuple[list[dict], dict[st
         proofs[name] = f"theorem t : True := by\n  exact {name}\n"
         compat = {"v1": {"passed": True}, "v2": {"passed": ok}}
         history += [
-            {"kind": "candidate", "candidate_id": name, "origin": "model"},
+            {"kind": "candidate", "proof_id": name, "origin": "model"},
             {
                 "kind": "evaluation",
-                "candidate_id": name,
+                "proof_id": name,
                 "mode": "full",
                 "result": {"compat": compat, "tokens": 5, "heartbeat": 1, "metrics": {"proxy": score}},
             },

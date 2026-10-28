@@ -21,7 +21,7 @@ class SubmitError(Exception):
 @dataclass
 class Candidate:
     run_id: str
-    candidate_id: str
+    proof_id: str
     graph_id: str
     label: str
     proof: str
@@ -143,9 +143,9 @@ def load_runs(run_ids: list[str], runs_root: Path) -> tuple[list[LoadedRun], lis
             loaded.append(run)
             continue
         events = {
-            event["candidate_id"]: event
+            event["proof_id"]: event
             for event in history
-            if event.get("kind") == "candidate" and event.get("candidate_id")
+            if event.get("kind") == "candidate" and event.get("proof_id")
         }
 
         def read_text(proof_id: str, directory: Path = directory) -> str | None:
@@ -189,14 +189,14 @@ def pool(theorem: str, runs: list[LoadedRun]) -> list[Candidate]:
 def _rank(candidate: Candidate) -> tuple:
     proxy = candidate.proxy if candidate.proxy is not None else float("-inf")
     tokens = candidate.tokens if candidate.tokens is not None else 10**18
-    return (-proxy, tokens, candidate.run_id, candidate.candidate_id)
+    return (-proxy, tokens, candidate.run_id, candidate.proof_id)
 
 
 def _failure(theorem: str, candidate: Candidate | None, reasons: list[str]) -> dict:
     return {
         "row": theorem,
         "candidate": None if candidate is None else candidate.graph_id,
-        "candidate_id": None if candidate is None else candidate.candidate_id,
+        "proof_id": None if candidate is None else candidate.proof_id,
         "label": None if candidate is None else candidate.label,
         "reasons": reasons,
     }
@@ -215,7 +215,7 @@ def _row_from(theorem: str, candidate: Candidate, cold: dict, run_ids: list[str]
         "name": theorem,
         "source": source,
         "proof": candidate.proof,
-        "candidate_id": candidate.candidate_id,
+        "proof_id": candidate.proof_id,
         "graph_id": candidate.graph_id,
         "label": candidate.label,
         "run_id": candidate.run_id,
@@ -261,7 +261,7 @@ def _previous_row(theorem: str, carried: dict, cold: dict, run_ids: list[str]) -
         "name": theorem,
         "source": "previous",
         "proof": carried["proof"],
-        "candidate_id": carried.get("candidate_id"),
+        "proof_id": carried.get("proof_id"),
         "graph_id": carried.get("graph_id"),
         "label": carried.get("label"),
         "run_id": carried.get("run_id"),
@@ -329,8 +329,8 @@ def select_rows(
                 blocked.append(
                     {
                         "row": theorem,
-                        "candidate": carried.get("graph_id") or carried.get("candidate_id"),
-                        "candidate_id": carried.get("candidate_id"),
+                        "candidate": carried.get("graph_id") or carried.get("proof_id"),
+                        "proof_id": carried.get("proof_id"),
                         "label": carried.get("label"),
                         "reasons": reasons,
                     }

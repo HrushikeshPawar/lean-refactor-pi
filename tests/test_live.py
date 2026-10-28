@@ -76,14 +76,14 @@ def write_run(directory: Path) -> None:
     )
     ledger = [
         {"kind": "init", "theorem": "Fixture.thm", "versions": ["v1"], "ts": 1},
-        {"kind": "candidate", "candidate_id": "ref", "origin": "reference"},
-        {"kind": "evaluation", "candidate_id": "ref", "mode": "full", "result": result(10.0, 900, 5000)},
-        {"kind": "candidate", "candidate_id": "aaa", "origin": "model"},
+        {"kind": "candidate", "proof_id": "ref", "origin": "reference"},
+        {"kind": "evaluation", "proof_id": "ref", "mode": "full", "result": result(10.0, 900, 5000)},
+        {"kind": "candidate", "proof_id": "aaa", "origin": "model"},
         {"kind": "edge", "proof_id": "aaa", "from": ["ref"], "type": "edited_from"},
-        {"kind": "evaluation", "candidate_id": "aaa", "mode": "full", "result": result(42.5, 410, 1234)},
-        {"kind": "candidate", "candidate_id": "bbb", "origin": "model"},
+        {"kind": "evaluation", "proof_id": "aaa", "mode": "full", "result": result(42.5, 410, 1234)},
+        {"kind": "candidate", "proof_id": "bbb", "origin": "model"},
         {"kind": "edge", "proof_id": "bbb", "from": ["aaa"], "type": "edited_from"},
-        {"kind": "evaluation", "candidate_id": "bbb", "mode": "fast", "result": result(None, 300, 900, passed=False)},
+        {"kind": "evaluation", "proof_id": "bbb", "mode": "fast", "result": result(None, 300, 900, passed=False)},
     ]
     (directory / "ledger.jsonl").write_text("\n".join(json.dumps(row) for row in ledger) + "\n")
     for ident in ("ref", "aaa", "bbb"):

@@ -32,8 +32,9 @@ from arena.coordinator import Coordinator
 from arena.engine import ROOT
 from arena.provenance import code_version
 from arena.run_control import run_threshold
+from arena.run_dir import RUN_SCHEMA, RunSchemaError, open_run
 from arena.skill import skill_hash, skill_prompt
-from arena.summary import configured_cap, cost_report_from_ledger, render_text, write_summary
+from arena.summary import cost_report_from_ledger, render_text, write_summary
 from arena.traces import langfuse_environment, langfuse_extension, plugin_problems
 
 SYSTEM_PROMPT = text.render("messages/run.system_prompt")
@@ -384,8 +385,8 @@ def run_models(args, directory: Path) -> list[tuple[str, str]]:
     """(role, model) for each model the run calls: the orchestrator and the worker, from the profile (a resume uses
     the models run-config recorded)."""
     if args.resume_run:
-        recorded = json.loads((directory / "run-config.json").read_text())
-        return [("orchestrator", recorded["model"]), ("worker", recorded["worker_model"])]
+        recorded = open_run(directory)
+        return [("orchestrator", recorded.model), ("worker", recorded.worker_model)]
     return list(zip(model_config.PROFILE_ROLES, model_config.profile_models(args.profile, CONFIG), strict=True))
 
 
@@ -576,6 +577,12 @@ def run(options: RunOptions) -> int:
     if directory.exists() != args.resume_run:
         print("error: --resume-run must be used exactly when the run ID already exists", file=sys.stderr)
         return 2
+    if args.resume_run:
+        try:
+            open_run(directory)
+        except RunSchemaError as error:
+            print(f"error: {error}", file=sys.stderr)
+            return 2
     models = run_models(args, directory)
     args.model, args.worker_model = (name for _role, name in models)
     global _SETUP
@@ -584,24 +591,18 @@ def run(options: RunOptions) -> int:
     if not args.dry_run and not args.no_lean_session:
         start_lean_session(directory, row, args.run_id)
     if args.resume_run:
-        config = json.loads((directory / "run-config.json").read_text())
-        if (config["theorem"], config["profile"], configured_cap(config)) != (
-            args.theorem,
-            args.profile,
-            args.limit_usd,
-        ):
+        config = open_run(directory)
+        if (config.theorem, config.profile, config.limit_usd) != (args.theorem, args.profile, args.limit_usd):
             print("error: resume theorem, profile, or limit differs from the original run", file=sys.stderr)
             return 2
-        if config.get("thinking") not in (None, args.thinking) or (
-            config.get("skill") and config["skill"]["sha256"] != skill_hash()
-        ):
+        if config.thinking not in ("", args.thinking) or (config.skill and config.skill["sha256"] != skill_hash()):
             print("error: resume thinking level or skill differs from the original run", file=sys.stderr)
             return 2
-        if args.cards and not config.get("cards"):
+        if args.cards and not config.cards:
             print("error: resume cards setting differs from the original run", file=sys.stderr)
             return 2
-        args.cards = bool(config.get("cards"))
-        args.code_mode = config.get("code_mode") or "off"
+        args.cards = config.cards
+        args.code_mode = config.code_mode
         prompt = text.render("messages/run.resume")
     else:
         prompt = (
@@ -671,6 +672,7 @@ def run(options: RunOptions) -> int:
         (directory / "run-config.json").write_text(
             json.dumps(
                 {
+                    "run_schema": RUN_SCHEMA,
                     "theorem": args.theorem,
                     "profile": args.profile,
                     "model": args.model,

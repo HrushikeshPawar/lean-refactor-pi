@@ -113,7 +113,7 @@ def build(
         entry = {
             "source": row["source"],
             "run_id": row.get("run_id"),
-            "candidate_id": row.get("candidate_id"),
+            "proof_id": row.get("proof_id"),
             "graph_id": row.get("graph_id"),
             "label": row.get("label"),
             "proof_sha256": None,
@@ -163,7 +163,7 @@ def build(
                 {
                     "row": row["name"],
                     "candidate": row.get("graph_id"),
-                    "candidate_id": row.get("candidate_id"),
+                    "proof_id": row.get("proof_id"),
                     "label": row.get("label"),
                     "reasons": [unknown],
                 }
@@ -177,7 +177,7 @@ def build(
                 {
                     "row": row["name"],
                     "candidate": row.get("graph_id"),
-                    "candidate_id": row.get("candidate_id"),
+                    "proof_id": row.get("proof_id"),
                     "label": row.get("label"),
                     "reasons": [f"spend ${spend:.4f} across {run_list} exceeds the ${ceiling:.2f} per-problem ceiling"],
                 }

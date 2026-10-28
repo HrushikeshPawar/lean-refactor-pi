@@ -23,8 +23,9 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from arena import models
+from arena.run_dir import RUN_SCHEMA, RunConfig, RunSchemaError, open_run
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = RUN_SCHEMA
 _wait_listeners: list = []
 
 _MISSING = ("actor_id", "session_id", "tool_call_id", "operation_id")
@@ -896,8 +897,8 @@ def run_threshold(directory: Path) -> Decimal:
     """The run's one actual-cost threshold: ``limit_usd`` in run-config.json, at most models.yaml's spend_limit_usd."""
     ceiling = Decimal(str(models.load()["spend_limit_usd"]))
     try:
-        value = Decimal(str(json.loads((directory / "run-config.json").read_text()).get("limit_usd")))
-    except (OSError, ValueError, TypeError, InvalidOperation, AttributeError):
+        value = Decimal(str(open_run(directory).limit_usd))
+    except (RunSchemaError, ValueError, TypeError, InvalidOperation):
         return ceiling
     if not value.is_finite() or value <= 0:
         return ceiling
@@ -906,12 +907,12 @@ def run_threshold(directory: Path) -> Decimal:
 
 def _projection(directory: Path, coverage: dict, stopped: bool, stop_reason: str | None) -> None:
     try:
-        config = json.loads((directory / "run-config.json").read_text())
-    except (OSError, ValueError):
-        config = {}
+        config = open_run(directory)
+    except RunSchemaError:  # a run still being set up has no config yet
+        config = RunConfig(run_schema=RUN_SCHEMA)
     report = {
-        "theorem": config.get("theorem"),
-        "model": config.get("model"),
+        "theorem": config.theorem or None,
+        "model": config.model or None,
         "spent_usd": _money(coverage["total"]),
         "limit_usd": _money(run_threshold(directory)),
         "accounting": "unknown" if coverage["unknown"] else "known",
@@ -1103,8 +1104,8 @@ def settle_usage(directory: Path, settlement: dict) -> dict:
             event["reconciles"] = reconciles
         if settlement.get("transport"):
             event["transport"] = settlement["transport"]
-        if settlement.get("candidate_ids"):
-            event["candidate_ids"] = list(settlement["candidate_ids"])
+        if settlement.get("proof_ids"):
+            event["proof_ids"] = list(settlement["proof_ids"])
         _append_control(directory, event)
         rows = _control_rows(directory)
         coverage = _apply_coverage(rows)
@@ -1248,7 +1249,7 @@ def _submit_locked(directory: Path, attempt: dict) -> dict:
 
             history = published_history(directory, events(directory))
             if not any(
-                row.get("kind") == "candidate" and row.get("candidate_id") == attempt["proof_id"] for row in history
+                row.get("kind") == "candidate" and row.get("proof_id") == attempt["proof_id"] for row in history
             ):
                 writer.append_ledger(candidate)
         for event in attempt.get("ledger_events") or []:

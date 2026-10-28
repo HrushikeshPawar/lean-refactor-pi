@@ -260,7 +260,7 @@ def _nodes_body(run: Run, turn: int) -> str:
         history, _proof_reader(run.directory), committed_operations=committed_operation_ids(run.directory)
     )
     ids = {node.proof_id: node.id for node in graph.nodes}
-    evaluated = {event.get("candidate_id") for event in history if event.get("kind") == "evaluation"}
+    evaluated = {event.get("proof_id") for event in history if event.get("kind") == "evaluation"}
     lines = []
     for node in graph.nodes:
         status, tokens, heartbeats, score = node.status, node.tokens, node.heartbeats, node.score
@@ -447,9 +447,7 @@ def _has_tool_call(item: Turn, tool_call: object) -> bool:
 
 
 def _proof_id(event: dict) -> str:
-    if event.get("kind") == "probe":
-        return str(event.get("proof_id") or "")
-    return str(event.get("candidate_id") or "")
+    return str(event.get("proof_id") or "")
 
 
 def _creators(history: list[dict]) -> list[dict]:
@@ -497,7 +495,7 @@ def _parents(history: list[dict], proof_id: str, edge: dict | None) -> list[str]
     if isinstance(edge, dict) and isinstance(edge.get("from"), list) and edge["from"]:
         return [str(parent) for parent in edge["from"]]
     for event in history:
-        if event.get("kind") == "candidate" and event.get("candidate_id") == proof_id:
+        if event.get("kind") == "candidate" and event.get("proof_id") == proof_id:
             parents = event.get("parents") or []
             return [str(parent) for parent in parents] if isinstance(parents, list) else []
         if event.get("kind") == "probe" and event.get("proof_id") == proof_id:

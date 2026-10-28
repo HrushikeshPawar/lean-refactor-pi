@@ -17,11 +17,11 @@ _PROOF = "theorem demo : True ∧ True := by\n  trivial\n  trivial\n"
 
 
 def _seed_parent(directory: Path) -> None:
-    (directory / "run-config.json").write_text(json.dumps({"theorem": "demo", "model": "gpt-6-sol"}))
+    (directory / "run-config.json").write_text(json.dumps({"run_schema": "v10", "theorem": "demo", "model": "gpt-6-sol"}))
     (directory / "proofs").mkdir(parents=True)
     (directory / "proofs" / "parent.lean").write_text(_PROOF)
     (directory / "ledger.jsonl").write_text(
-        json.dumps({"kind": "candidate", "candidate_id": "parent", "origin": "reference"}) + "\n"
+        json.dumps({"kind": "candidate", "proof_id": "parent", "origin": "reference"}) + "\n"
     )
 
 
@@ -166,7 +166,7 @@ class CardDeliveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             now = time.time()
-            history = [{"ts": now - 3600, "kind": "candidate", "candidate_id": "parent"}]
+            history = [{"ts": now - 3600, "kind": "candidate", "proof_id": "parent"}]
             best = _node("n1", "r1", 80.0)
             nodes = {
                 "p-n1": best,

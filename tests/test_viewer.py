@@ -39,7 +39,7 @@ def evaluation(ts, candidate, mode, proxy, path="session", tokens=100, hb=300):
     return {
         "kind": "evaluation",
         "ts": ts,
-        "candidate_id": candidate,
+        "proof_id": candidate,
         "mode": mode,
         "result": {
             "tokens": tokens,
@@ -61,12 +61,12 @@ def make_run(root: Path, run_id: str, finished: bool = True, theorem: str = "Cor
         directory / "ledger.jsonl",
         [
             {"kind": "init", "ts": T0 + 0.0, "theorem": theorem},
-            {"kind": "candidate", "ts": T0 + 0.1, "candidate_id": "ref", "parents": [], "origin": "reference"},
+            {"kind": "candidate", "ts": T0 + 0.1, "proof_id": "ref", "parents": [], "origin": "reference"},
             {"kind": "idea", "ts": T0 + 1, "id": "i1", "title": "Idea one", "hypothesis": "h", "status": "active"},
             {
                 "kind": "candidate",
                 "ts": T0 + 2,
-                "candidate_id": "c2",
+                "proof_id": "c2",
                 "parents": ["ref"],
                 "origin": "model",
                 "idea_id": "i1",
@@ -84,7 +84,7 @@ def make_run(root: Path, run_id: str, finished: bool = True, theorem: str = "Cor
             {
                 "kind": "cold_verification",
                 "ts": T0 + 30,
-                "candidate_id": "c2",
+                "proof_id": "c2",
                 "confirmed": True,
                 "passed": {"v1": True},
                 "recorded_heartbeats": 300,
@@ -227,7 +227,7 @@ class DataTests(unittest.TestCase):
             handle.write(json.dumps({"kind": "phase", "phase": "autocheck", "phase_id": "ac-1", "status": "start", "ts": T0 + 11}) + "\n")
             handle.write(json.dumps({"kind": "phase", "phase": "autocheck", "phase_id": "ac-1", "status": "end", "ts": T0 + 12}) + "\n")
             handle.write(json.dumps({"kind": "phase", "phase": "autocheck", "phase_id": "ac-2", "status": "start", "ts": T0 + 13}) + "\n")
-            handle.write(json.dumps({"kind": "job", "job_id": "j-1", "job": "full", "candidate_id": "x", "status": "start", "ts": T0 + 25}) + "\n")
+            handle.write(json.dumps({"kind": "job", "job_id": "j-1", "job": "full", "proof_id": "x", "status": "start", "ts": T0 + 25}) + "\n")
         row = hub_row("runtime-run", directory, None, now=T0 + 30)
         self.assertEqual(row["phase"], "model")
         self.assertEqual((row["fast_check_age_s"], row["full_check_age_s"]), (10, 15))
@@ -259,7 +259,7 @@ class DataTests(unittest.TestCase):
         ]
         rows = viewer_data.score_timeline(ledger, T0)
         self.assertEqual(
-            [(r["n"], r["candidate_id"], r["mode"], r["proxy"], r["best_verified"]) for r in rows],
+            [(r["n"], r["proof_id"], r["mode"], r["proxy"], r["best_verified"]) for r in rows],
             [(1, "a", "full", 52.0, 52.0), (2, "b", "fast", None, None), (3, "c", "full", 58.0, 58.0)],
         )
 
@@ -276,7 +276,7 @@ class DataTests(unittest.TestCase):
             [(r["mode"], r["proxy"], r["estimated_proxy"], r["best_verified"]) for r in board["scores"]],
             [("full", 60.5, None, 60.5)],
         )
-        self.assertEqual([(r["n"], r["candidate"], r["candidate_id"]) for r in board["scores"]], [(1, "#2", "c2")])
+        self.assertEqual([(r["n"], r["candidate"], r["proof_id"]) for r in board["scores"]], [(1, "#2", "c2")])
         self.assertEqual(board["reference"], None)
         points = board["spend"]["points"]
         self.assertEqual([p["n"] for p in points], [1, 2])
@@ -539,7 +539,7 @@ def _response(request_id: str, ts_ms: int) -> dict:
 
 
 def _candidate(ts: float, ident: str, origin: str, **extra) -> dict:
-    return {"kind": "candidate", "ts": ts, "candidate_id": ident, "origin": origin, "parents": [], **extra}
+    return {"kind": "candidate", "ts": ts, "proof_id": ident, "origin": origin, "parents": [], **extra}
 
 
 class RecordedLineageTests(unittest.TestCase):
@@ -739,7 +739,6 @@ class NodeCallTests(unittest.TestCase):
         sol = {
             "kind": "derivation",
             "proof_id": "c2",
-            "candidate_id": "c2",
             "actor_id": "sol",
             "session_id": "sol-session",
             "parents": ["ref"],
@@ -749,7 +748,6 @@ class NodeCallTests(unittest.TestCase):
         worker = {
             "kind": "derivation",
             "proof_id": "c2",
-            "candidate_id": "c2",
             "actor_id": "worker-a",
             "session_id": "worker-session",
             "parents": ["ref"],
@@ -771,7 +769,7 @@ class NodeCallTests(unittest.TestCase):
                 {
                     "kind": "candidate",
                     "ts": 1.5,
-                    "candidate_id": "ghost",
+                    "proof_id": "ghost",
                     "origin": "model",
                     "operation_id": "uncommitted-op",
                     "parents": ["ref"],
@@ -790,7 +788,6 @@ class NodeCallTests(unittest.TestCase):
                 {
                     "kind": "attempt",
                     "proof_id": "c2",
-                    "candidate_id": "c2",
                     "actor_id": "sol",
                     "session_id": "sol-session",
                     "event_id": "try-sol",
@@ -801,7 +798,6 @@ class NodeCallTests(unittest.TestCase):
                 {
                     "kind": "attempt",
                     "proof_id": "c2",
-                    "candidate_id": "c2",
                     "actor_id": "worker-a",
                     "session_id": "worker-session",
                     "event_id": "try-worker",
@@ -809,9 +805,9 @@ class NodeCallTests(unittest.TestCase):
                     "data": {"relation": "exact"},
                 },
                 worker,
-                {"kind": "job", "job_id": "j-cancel", "status": "cancelled", "actor_id": "worker-a", "candidate_id": "c2"},
-                {"kind": "job", "job_id": "j-fail", "status": "failed", "actor_id": "sol", "candidate_id": "c2"},
-                {"kind": "job", "job_id": "j-dup", "status": "duplicate", "actor_id": "worker-a", "candidate_id": "c2"},
+                {"kind": "job", "job_id": "j-cancel", "status": "cancelled", "actor_id": "worker-a", "proof_id": "c2"},
+                {"kind": "job", "job_id": "j-fail", "status": "failed", "actor_id": "sol", "proof_id": "c2"},
+                {"kind": "job", "job_id": "j-dup", "status": "duplicate", "actor_id": "worker-a", "proof_id": "c2"},
                 {
                     "kind": "scratch",
                     "experiment_id": "ex1",
@@ -824,7 +820,7 @@ class NodeCallTests(unittest.TestCase):
         )
         (self.directory / "cost-ledger.jsonl").write_text(
             '{"kind":"settle","id":"req-1","request_id":"req-1","usd":0.2,"actor_id":"sol","job_id":"j-fail"}\n'
-            '{"kind":"settle","id":"req-1","request_id":"req-1","usd":0.2,"actor_id":"sol","job_id":"j-fail","candidate_ids":["c2","c2b"]}\n'
+            '{"kind":"settle","id":"req-1","request_id":"req-1","usd":0.2,"actor_id":"sol","job_id":"j-fail","proof_ids":["c2","c2b"]}\n'
             '{"kind":"settle","request_id":"req-unknown","usd":9,"usage_known":false}\n'
             '{"kind":"settle","usd":1\n'
         )
@@ -889,7 +885,7 @@ class NodeCallTests(unittest.TestCase):
                 },
                 {
                     "kind": "evaluation",
-                    "candidate_id": "c2",
+                    "proof_id": "c2",
                     "mode": "primary",
                     "ts": 2.8,
                     "result": {"compat": {"v1": {"passed": True}}},

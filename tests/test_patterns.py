@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from arena import context, orchestration, patterns, pi_rpc, team_reply, text
+from arena.run_dir import RUN_SCHEMA
 from arena.steps import split_steps
 from tests.test_text import ROWS
 
@@ -141,7 +142,7 @@ class GoalAwareTests(unittest.TestCase):
 class GatingTests(unittest.TestCase):
     def launch(self, **config):
         with tempfile.TemporaryDirectory() as name:
-            Path(name, "run-config.json").write_text(json.dumps({"theorem": "demo", **config}))
+            Path(name, "run-config.json").write_text(json.dumps({"run_schema": RUN_SCHEMA, "theorem": "demo", **config}))
             return pi_rpc.worker_launch(Path(name), run_id="r", worker_actor_id="w", worker_session_id="s",
                                         job_id="j", activation_id="a", anchor={"node": "n1"},
                                         model="deepseek-v4.1-flash")
@@ -165,9 +166,9 @@ class GatingTests(unittest.TestCase):
 
     def test_run_config_flag(self):
         with tempfile.TemporaryDirectory() as name:
-            Path(name, "run-config.json").write_text(json.dumps({"theorem": "demo"}))
+            Path(name, "run-config.json").write_text(json.dumps({"run_schema": RUN_SCHEMA, "theorem": "demo"}))
             self.assertFalse(orchestration.is_cards(Path(name)))
-            Path(name, "run-config.json").write_text(json.dumps({"theorem": "demo", "cards": True}))
+            Path(name, "run-config.json").write_text(json.dumps({"run_schema": RUN_SCHEMA, "theorem": "demo", "cards": True}))
             self.assertTrue(orchestration.is_cards(Path(name)))
 
     def test_the_tool_is_not_in_any_role_list(self):
@@ -201,7 +202,7 @@ class PacketTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             directory = Path(name, "run")
             directory.mkdir()
-            directory.joinpath("run-config.json").write_text(json.dumps({"theorem": ROWS["ski"], "cards": True}))
+            directory.joinpath("run-config.json").write_text(json.dumps({"run_schema": RUN_SCHEMA, "theorem": ROWS["ski"], "cards": True}))
             # Other test modules replace `orchestration._worker_packet` for the whole session: load a private copy.
             spec = importlib.util.spec_from_file_location("orchestration_unpatched", orchestration.__file__)
             real = importlib.util.module_from_spec(spec)
@@ -215,7 +216,7 @@ class PacketTests(unittest.TestCase):
                 patch("arena.campaign.price_table", return_value={"rows": rows}),
             ):
                 packet = real._worker_packet(directory, stored)
-                directory.joinpath("run-config.json").write_text(json.dumps({"theorem": ROWS["ski"]}))
+                directory.joinpath("run-config.json").write_text(json.dumps({"run_schema": RUN_SCHEMA, "theorem": ROWS["ski"]}))
                 plain = real._worker_packet(directory, stored)
         self.assertIn("(step s2)", packet)
         self.assertNotIn("Reference cards", plain)
@@ -288,7 +289,7 @@ class FloorClaimTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.directory = Path(self.tmp.name)
-        (self.directory / "run-config.json").write_text(json.dumps({"cards": True}))
+        (self.directory / "run-config.json").write_text(json.dumps({"run_schema": RUN_SCHEMA, "cards": True}))
         self.addCleanup(self.tmp.cleanup)
 
     def test_floor_claim_reply_and_receipt_tools(self):

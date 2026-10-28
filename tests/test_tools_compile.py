@@ -427,7 +427,7 @@ class CompileToolTests(CascadeCase):
             self.directory,
             {
                 "kind": "evaluation",
-                "candidate_id": proof_id,
+                "proof_id": proof_id,
                 "key": "background-notification",
                 "mode": "fast",
                 "trigger": "auto",
@@ -466,7 +466,7 @@ class CompileToolTests(CascadeCase):
             self.directory,
             {
                 "kind": "candidate",
-                "candidate_id": child_id,
+                "proof_id": child_id,
                 "parents": [parent_proof],
                 "origin": "assembly",
                 "hypothesis": "",
@@ -484,7 +484,7 @@ class CompileToolTests(CascadeCase):
 
         harness_proof = campaign.normalize_draft("T", "by\n  exact True.intro")
         evaluated = campaign.record_evaluation("T", run_id, harness_proof, "fast", origin="assembly")
-        harness_id = evaluated["candidate_id"]
+        harness_id = evaluated["proof_id"]
         self.assertEqual(campaign.proof_eligibility(campaign.events(self.directory), harness_id), "ineligible")
         with patch.dict(os.environ, {"ARENA_ACTOR_ID": "worker"}):
             adopted = tools.compile_tool("T", run_id, {"drafts": [harness_proof]})

@@ -292,7 +292,7 @@ class SubmissionColdVerificationTests(unittest.TestCase):
         reference = campaign.record_evaluation(
             "T", "cold", "theorem t := by\n  ref", "fast", origin="reference", materialize_live=False
         )
-        campaign._append(self.directory, {"kind": "current", "candidate_id": reference["candidate_id"]})
+        campaign._append(self.directory, {"kind": "current", "proof_id": reference["proof_id"]})
 
     def fake_eval(self, _name, proof, mode, known=None):
         path = "cold" if engine._FORCE_COLD.get() or self.cold_only else "session"

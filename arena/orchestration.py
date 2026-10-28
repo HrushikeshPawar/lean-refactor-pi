@@ -31,30 +31,27 @@ from arena.pi_rpc import (
     worker_launch,
 )
 from arena.run_control import OperationRejected
+from arena.run_dir import RunConfig, open_run
 
 _MODEL_SLOTS = WORKER_SLOTS
 
 
-def _run_config(directory: Path) -> dict:
-    try:
-        return json.loads((Path(directory) / "run-config.json").read_text())
-    except (OSError, json.JSONDecodeError):
-        return {}
+def _run_config(directory: Path) -> RunConfig:
+    return open_run(Path(directory))
 
 
 def worker_model(directory: Path) -> str:
     """The run's worker model, from its run config."""
-    return _run_config(directory)["worker_model"]
+    return _run_config(directory).worker_model
 
 
 def is_cards(directory: Path) -> bool:
-    return bool(_run_config(directory).get("cards"))
+    return _run_config(directory).cards
 
 
 def workers_code_mode(directory: Path) -> bool:
     """Workers get the `run` guidance: code mode for workers."""
-    config = _run_config(directory)
-    return config.get("code_mode") in ("workers", "all")
+    return _run_config(directory).code_mode in ("workers", "all")
 
 
 def worker_tools(directory: Path) -> list[str]:
@@ -529,10 +526,10 @@ def _compile_findings(directory: Path, delegation: dict, record: dict) -> list[d
                 or attempt.get("session_id") != delegation["worker_session_id"]
             ):
                 continue
-            proof_id = attempt.get("proof_id") or attempt.get("candidate_id")
+            proof_id = attempt.get("proof_id")
             evaluation = next((
                 row for row in reversed(history)
-                if row.get("kind") == "evaluation" and row.get("candidate_id") == proof_id
+                if row.get("kind") == "evaluation" and row.get("proof_id") == proof_id
                 and row.get("key") and (row.get("result") or {}).get("ok") is True
             ), None)
             if evaluation is not None:
@@ -1466,14 +1463,14 @@ def _acked(directory: Path, actor_id: str, cursor: str | None) -> set[str] | Non
 def _wait_rows(directory: Path) -> list[dict]:
     rows = list(_history(directory))
     rows.extend(
-        row for row in run_control._control_rows(directory)
+        {**row, "type": "run_stop"} for row in run_control._control_rows(directory)
         if row.get("kind") == "run_stop" and row.get("event_id")
     )
     return rows
 
 
 def _selectable(row: dict, job_ids: list[str] | None) -> bool:
-    kind = row.get("type") or row.get("kind")
+    kind = row.get("type")
     if kind in ("run_stop", "card"):
         return True
     if job_ids is not None and row.get("job_id") not in job_ids:
@@ -1488,7 +1485,7 @@ def _selectable(row: dict, job_ids: list[str] | None) -> bool:
 def _open_checks(directory: Path, job_ids: list[str] | None) -> bool:
     latest: dict[tuple[str, str], str] = {}
     for row in _history(directory):
-        if (row.get("type") or row.get("kind")) != "verification":
+        if row.get("type") != "verification":
             continue
         job_id = row.get("job_id")
         evaluation_id = row.get("evaluation_id")
@@ -1538,7 +1535,7 @@ def _public_event(row: dict) -> dict:
         )
         if row.get(key) is not None
     }
-    event["type"] = row.get("type") or row.get("kind")
+    event["type"] = row.get("type")
     return event
 
 
@@ -2502,7 +2499,7 @@ def _await_results(directory, actor_id, cursor, job_ids, cancel_event, blocked) 
                 fresh = [
                     row for row in _wait_rows(directory)
                     if row.get("event_id") and row["event_id"] not in acked and _selectable(row, job_ids)
-                    and not ((row.get("type") or row.get("kind")) == "card" and row.get("actor_id") == actor_id)
+                    and not (row.get("type") == "card" and row.get("actor_id") == actor_id)
                 ]
                 if fresh:
                     return _commit_delivery(directory, actor_id, fresh, acked, job_ids=job_ids,

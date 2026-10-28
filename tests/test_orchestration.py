@@ -30,11 +30,11 @@ def setUpModule():
 
 
 def _seed_parent(directory: Path) -> None:
-    (directory / "run-config.json").write_text(json.dumps({"theorem": "demo", "model": "gpt-6.1-sol", "worker_model": "deepseek-v4.1-flash"}))
+    (directory / "run-config.json").write_text(json.dumps({"run_schema": "v10", "theorem": "demo", "model": "gpt-6.1-sol","worker_model": "deepseek-v4.1-flash"}))
     (directory / "proofs").mkdir(parents=True)
     (directory / "proofs" / "parent.lean").write_text(_PROOF)
     (directory / "ledger.jsonl").write_text(
-        json.dumps({"kind": "candidate", "candidate_id": "parent", "origin": "reference"}) + "\n"
+        json.dumps({"kind": "candidate", "proof_id": "parent", "origin": "reference"}) + "\n"
     )
 
 
@@ -106,7 +106,7 @@ class V8ControlSmokeTests(unittest.TestCase):
                     "session_id": "worker-session",
                     "job_id": "job-a",
                     "covered_request_ids": ["worker-b", "worker-a"],
-                    "candidate_ids": ["proof-1", "proof-2"],
+                    "proof_ids": ["proof-1", "proof-2"],
                     "state": "known",
                     "amount": "1.00",
                     "usage": {"cost": {"total": 1}},
@@ -727,7 +727,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
                         "tool_call_id": tool_call, "request_id": f"req-{index}",
                     })
                     writer.append_ledger({
-                        "kind": "evaluation", "candidate_id": proof_id, "key": evaluation_id, "mode": "fast",
+                        "kind": "evaluation", "proof_id": proof_id, "key": evaluation_id, "mode": "fast",
                         "result": {"ok": True},
                     })
 
@@ -1029,7 +1029,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
                     "tool_call_id": tool_call, "request_id": "req-late",
                 })
                 writer.append_ledger({
-                    "kind": "evaluation", "candidate_id": proof_id, "key": evaluation_id, "mode": "fast",
+                    "kind": "evaluation", "proof_id": proof_id, "key": evaluation_id, "mode": "fast",
                     "result": {"ok": True},
                 })
 
@@ -1217,7 +1217,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
                     "tool_call_id": tool_call, "request_id": "req-wait",
                 })
                 writer.append_ledger({
-                    "kind": "evaluation", "candidate_id": proof_id, "key": evaluation_id, "mode": "fast",
+                    "kind": "evaluation", "proof_id": proof_id, "key": evaluation_id, "mode": "fast",
                     "result": {"ok": True},
                 })
 
@@ -1764,11 +1764,11 @@ class V8RecoverySmokeTests(unittest.TestCase):
             ledger.write_text(json.dumps({"kind": "init", "theorem": "demo", "versions": pins}) + "\n" + ledger.read_text())
 
             def save_candidate(proof):
-                candidate_id = hashlib.sha256(("demo\0" + proof).encode()).hexdigest()
-                (directory / "proofs" / f"{candidate_id}.lean").write_text(proof)
-                campaign._append(directory, {"kind": "candidate", "candidate_id": candidate_id,
+                proof_id = hashlib.sha256(("demo\0" + proof).encode()).hexdigest()
+                (directory / "proofs" / f"{proof_id}.lean").write_text(proof)
+                campaign._append(directory, {"kind": "candidate", "proof_id": proof_id,
                     "origin": "model", "source_versions": pins, "evaluator_sha256": "evaluator"})
-                return candidate_id
+                return proof_id
 
             pending_candidate = save_candidate("by trivial")
             done_candidate = save_candidate("by exact True.intro")
@@ -1810,12 +1810,12 @@ class V8RecoverySmokeTests(unittest.TestCase):
 
             def record_attempt(writer):
                 writer.append_ledger({
-                    "kind": "attempt", "candidate_id": pending_candidate, "proof_id": pending_candidate,
+                    "kind": "attempt", "proof_id": pending_candidate,
                     "evaluation_id": pending_key,
                 })
 
             run_control.apply_operation(directory, {
-                "operation_id": "attempt-pending", "kind": "attempt", "arguments": {"candidate_id": pending_candidate},
+                "operation_id": "attempt-pending", "kind": "attempt", "arguments": {"proof_id": pending_candidate},
                 **identity,
             }, record_attempt)
 
@@ -1826,12 +1826,12 @@ class V8RecoverySmokeTests(unittest.TestCase):
 
             def record_result(writer):
                 writer.append_ledger({
-                    "kind": "evaluation", "candidate_id": done_candidate, "key": done_key,
+                    "kind": "evaluation", "proof_id": done_candidate, "key": done_key,
                     "mode": "full", "result": {"ok": True, "compat": {"v1": {"passed": True}, "v2": {"passed": True}}},
                 })
 
             recorded = run_control.apply_operation(directory, {
-                "operation_id": "result-done", "kind": "evaluation", "arguments": {"candidate_id": done_candidate},
+                "operation_id": "result-done", "kind": "evaluation", "arguments": {"proof_id": done_candidate},
                 **identity,
             }, record_result)
             done_event = recorded["evidence_refs"][0]["event_id"]
@@ -2724,7 +2724,7 @@ class TokenIslandAnchorTests(unittest.TestCase):
             _seed_parent(directory)
             (directory / "proofs" / "child.lean").write_text(_PROOF)
             with (directory / "ledger.jsonl").open("a") as ledger:
-                ledger.write(json.dumps({"kind": "candidate", "candidate_id": "child", "origin": "model"}) + "\n")
+                ledger.write(json.dumps({"kind": "candidate", "proof_id": "child", "origin": "model"}) + "\n")
             best = SimpleNamespace(id="n2", route="r2", score=80.0)
             with patch.object(orchestration, "run_best", return_value=best):
                 tokens = orchestration._resolve_anchor(directory, "island", None, "tokens")

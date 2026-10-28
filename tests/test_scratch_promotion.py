@@ -98,7 +98,7 @@ class ScratchPromotionBoundaryTests(ToolCase):
             full["compat"]["v2"] = {"passed": False, "exit_code": 1}
             campaign.record_evaluation("T", "logic", child.proof_text, "full", precomputed=full)
             campaign._append(self.directory, {
-                "kind": "cold_verification", "candidate_id": child.proof_id, "confirmed": False,
+                "kind": "cold_verification", "proof_id": child.proof_id, "confirmed": False,
                 "compat": {"v1": {"passed": True}, "v2": {"passed": True}},
             })
             repeated = tools.scratch_tool("T", "logic", {"replacement": "trivial", "at": anchor})["items"][0]

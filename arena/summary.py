@@ -388,8 +388,8 @@ def _edit_classes(ledger: list[dict], directory: Path) -> dict:
     for event in ledger:
         if event.get("kind") != "candidate" or event.get("origin") != "model":
             continue
-        proof_path = directory / "proofs" / f"{event['candidate_id']}.lean"
-        proofs[event["candidate_id"]] = proof_path.read_text() if proof_path.exists() else ""
+        proof_path = directory / "proofs" / f"{event['proof_id']}.lean"
+        proofs[event["proof_id"]] = proof_path.read_text() if proof_path.exists() else ""
         parent = (event.get("parents") or [None])[0]
         if not isinstance(parent, str):
             counts["unclassified"] += 1
@@ -401,7 +401,7 @@ def _edit_classes(ledger: list[dict], directory: Path) -> dict:
         if parent not in proofs:
             counts["unclassified"] += 1
             continue
-        old, new = proofs[parent].splitlines(), proofs[event["candidate_id"]].splitlines()
+        old, new = proofs[parent].splitlines(), proofs[event["proof_id"]].splitlines()
         changed = sum(
             max(a1 - a0, b1 - b0)
             for tag, a0, a1, b0, b1 in SequenceMatcher(None, old, new, autojunk=False).get_opcodes()
@@ -421,7 +421,7 @@ def _progress(ledger: list[dict]) -> dict:
     labels = {}
     for event in ledger:
         if event.get("kind") == "candidate":
-            labels[event["candidate_id"]] = f"#{len(labels) + 1}"
+            labels[event["proof_id"]] = f"#{len(labels) + 1}"
     timeline, best = [], {"tokens": None, "heartbeats": None, "proxy": None, "estimated_proxy": None}
     best_verified_candidate = None
     for event in ledger:
@@ -429,7 +429,7 @@ def _progress(ledger: list[dict]) -> dict:
             continue
         result, metrics = event["result"], event["result"].get("metrics") or {}
         row = {
-            "candidate": labels.get(event["candidate_id"]),
+            "candidate": labels.get(event["proof_id"]),
             "mode": event["mode"],
             "tokens": result.get("tokens"),
             "heartbeats": result.get("heartbeat"),
@@ -552,14 +552,14 @@ def build_summary(directory: Path) -> dict:
     best_verified = progress.get("best_verified_candidate")
     best_at = None
     if best_verified:
-        candidate_ids = [event["candidate_id"] for event in ledger if event.get("kind") == "candidate"]
+        proof_ids = [event["proof_id"] for event in ledger if event.get("kind") == "candidate"]
         try:
-            best_id = candidate_ids[int(best_verified["candidate"].removeprefix("#")) - 1]
+            best_id = proof_ids[int(best_verified["candidate"].removeprefix("#")) - 1]
             best_at = min(
                 event["ts"]
                 for event in ledger
                 if event.get("kind") == "evaluation"
-                and event.get("candidate_id") == best_id
+                and event.get("proof_id") == best_id
                 and event.get("mode") == "full"
                 and (event.get("result", {}).get("metrics") or {}).get("proxy") is not None
             )

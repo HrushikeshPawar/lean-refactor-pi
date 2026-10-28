@@ -142,7 +142,7 @@ def _node_result(run_id: str, proof_id: str) -> dict:
     for event in reversed(history):
         if event.get("proof_id") == proof_id and event.get("kind") == "probe":
             return event.get("result") or {}
-        if event.get("candidate_id") == proof_id and event.get("kind") == "evaluation":
+        if event.get("proof_id") == proof_id and event.get("kind") == "evaluation":
             return event.get("result") or {}
     return {}
 
@@ -488,7 +488,7 @@ def _compile_evidence(name: str, run_id: str, item: dict, history: list[dict], p
                             for job in campaign._autocheck_jobs(campaign._summaries(history))):
         full_status = "pending"
     cold = next((event for event in reversed(history) if event.get("kind") == "cold_verification"
-                 and event.get("candidate_id") == node.proof_id), None)
+                 and event.get("proof_id") == node.proof_id), None)
     cold = campaign._cold_view(campaign.run_dir(run_id), history, cold) if cold else None
     verification = {"primary": primary, "full": full_status,
                     "cold": (cold or {}).get("outcome", "not_checked")}
@@ -498,7 +498,7 @@ def _compile_evidence(name: str, run_id: str, item: dict, history: list[dict], p
         if parent is None:
             continue
         previous = next((event.get("result") for event in reversed(history)
-                         if (event.get("proof_id") or event.get("candidate_id")) == parent.proof_id
+                         if event.get("proof_id") == parent.proof_id
                          and event.get("kind") in ("evaluation", "probe")
                          and next(iter((event.get("result", {}).get("compat") or {}).keys()), None)
                          == next(iter((raw.get("compat") or {}).keys()), None)), None)
@@ -646,7 +646,7 @@ def _compile_item(name: str, run_id: str, node_ref: str, result: dict, filing: s
         1
         for event in _history_rows
         if event.get("kind") in ("probe", "repeat", "candidate")
-        and (event.get("proof_id") or event.get("candidate_id")) == node.proof_id
+        and event.get("proof_id") == node.proof_id
     )
     repeat = attempts > 1
     if repeat:
@@ -2324,7 +2324,7 @@ def _scratch_promote(
             full = "pending"
         node = _node(run_id, result["node"])
         cold = next((row for row in reversed(history) if row.get("kind") == "cold_verification"
-                     and row.get("candidate_id") == node.proof_id), None)
+                     and row.get("proof_id") == node.proof_id), None)
         cold = campaign._cold_view(campaign.run_dir(run_id), history, cold)
         verification = {
             "fast": status if complete else "incomplete",
