@@ -2684,11 +2684,4 @@ def recover_receipts(
     }
 
 
-def join_activation(activation_id: str, timeout: float = 5) -> None:
-    with _readers_guard:
-        thread = _readers.get(activation_id)
-    if thread is not None:
-        thread.join(timeout)
-
-
 run_control.listen_for_wait(_wake)

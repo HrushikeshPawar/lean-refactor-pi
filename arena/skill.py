@@ -3,12 +3,8 @@
 from __future__ import annotations
 
 import hashlib
-from pathlib import Path
 
 from arena.text import render
-
-ROOT = Path(__file__).resolve().parents[1]
-SKILL_DIR = ROOT / "agent-text/skill"
 
 
 def skill_hash() -> str:

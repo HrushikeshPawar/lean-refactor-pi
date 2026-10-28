@@ -51,6 +51,27 @@ def _request(directory: Path, request_id: str, actor_id: str, job_id: str) -> No
     )
 
 
+_ENDED_STATES = ("handled", "completed", "failed", "exhausted", "cancelled")
+
+
+def _wait_until(check, what: str, seconds: float = 5.0):
+    """Poll until check returns a truthy value. Reader threads record each state change, so the jobs view shows it."""
+    deadline = time.monotonic() + seconds
+    while not (found := check()):
+        if time.monotonic() > deadline:
+            raise AssertionError(f"timed out waiting for {what}")
+        time.sleep(0.01)
+    return found
+
+
+def _wait_for_job(directory: Path, job_id: str, states=_ENDED_STATES) -> dict:
+    def reached():
+        job = orchestration.jobs(directory, [job_id])["jobs"][0]
+        return job if job["state"] in states else None
+
+    return _wait_until(reached, f"job {job_id} to reach {states}")
+
+
 class V8ControlSmokeTests(unittest.TestCase):
     def test_v8_shared_settlement(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -391,7 +412,7 @@ class AwaitTimeoutTests(unittest.TestCase):
                                  [(started_rows[0]["wait_id"], "timeout")])
             finally:
                 child._chunks.put(None)
-                orchestration.join_activation(fresh["activation_id"], timeout=2)
+                _wait_for_job(directory, fresh["job_id"])
 
 
 class StreamDeltaTests(unittest.TestCase):
@@ -572,8 +593,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
             }
             child._chunks.put((json.dumps(handled) + "\n").encode())
             child._chunks.put(None)
-            orchestration.join_activation(receipt["activation_id"])
-            settled = orchestration.jobs(directory, [receipt["job_id"]])["jobs"][0]
+            settled = _wait_for_job(directory, receipt["job_id"], ("handled",))
             self.assertEqual(settled["state"], "handled")
 
         # A child may answer before write returns. Exercise both event orders,
@@ -623,7 +643,6 @@ class V8WorkerSmokeTests(unittest.TestCase):
                     "anchor": {"node": "n1", "steps": [1, 2]},
                     "open_child": lambda _launch, child=child: child,
                 })
-                orchestration.join_activation(result["activation_id"])
                 self.assertEqual(result["state"], expected)
                 retry = orchestration.delegate(directory, **{
                     **call,
@@ -669,8 +688,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
             self.assertTrue(json.loads(child.written)["message"].startswith("WORKER PACKET\n"))
             self.assertEqual(flushed, [True])
             child._chunks.put(None)
-            orchestration.join_activation(result["activation_id"])
-            self.assertEqual(orchestration.jobs(directory)["jobs"][0]["state"], "failed")
+            self.assertEqual(_wait_for_job(directory, result["job_id"], ("failed",))["state"], "failed")
 
             # Interrupted ledger writes are not published without their receipt.
             with (directory / "ledger.jsonl").open("a") as ledger:
@@ -792,8 +810,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
                 {"type": "thinking", "thinking": "hidden"}, {"type": "text", "text": "Held: step 2 closes by simp."}]}}
             child._chunks.put((json.dumps(report) + "\n" + json.dumps({"type": "agent_settled"}) + "\n").encode())
             child._chunks.put(None)
-            orchestration.join_activation(fresh["activation_id"])
-            released = orchestration.jobs(directory, [fresh["job_id"]])["jobs"][0]
+            released = _wait_for_job(directory, fresh["job_id"], ("completed",))
             self.assertEqual(released["state"], "completed")
             with patch.object(orchestration, "reconcile", return_value={"status": "running", "generation": "fixture"}):
                 settled = orchestration.await_results(directory, actor_id="sol")
@@ -901,8 +918,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
             self.assertEqual(resumed_finding["request_id"], "req-2")
             follow_child._chunks.put((json.dumps({"type": "assignment_exhausted"}) + "\n").encode())
             follow_child._chunks.put(None)
-            orchestration.join_activation(follow["activation_id"])
-            exhausted = orchestration.jobs(directory, [fresh["job_id"]])["jobs"][0]
+            exhausted = _wait_for_job(directory, fresh["job_id"], ("exhausted",))
             self.assertEqual(exhausted["state"], "exhausted")
             self.assertEqual(exhausted["session_id"], fresh["session_id"])
             self.assertEqual(len(exhausted["findings"]), 2)
@@ -934,7 +950,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
             self.assertEqual(sessions[fresh["job_id"]], fresh["session_id"])
             self.assertEqual(sessions[other["job_id"]], other["session_id"])
             children[2][1]._chunks.put(None)
-            orchestration.join_activation(other["activation_id"])
+            _wait_for_job(directory, other["job_id"])
 
     @patch.object(orchestration, "_MODEL_SLOTS", 2)  # the queue behaviour under test needs a small pool
     def test_v8_cancel_releases_after_exit(self):
@@ -1080,7 +1096,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
 
             child.exit_on_eof = False
             child._chunks.put(None)
-            orchestration.join_activation(first["activation_id"])
+            _wait_until(child._chunks.empty, "the reader to take the closed pipe")
             pipe_closed = {job["job_id"]: job for job in orchestration.jobs(directory)["jobs"]}
             self.assertEqual(pipe_closed[first["job_id"]]["state"], "cancelling")
             self.assertTrue(pipe_closed[first["job_id"]]["occupies_slot"])
@@ -1143,7 +1159,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
                 {"type": "agent_settled"},
             )))
             second_child._chunks.put(None)
-            orchestration.join_activation(second["activation_id"])
+            _wait_for_job(directory, second["job_id"], ("completed",))
             completed = {job["job_id"]: job for job in orchestration.jobs(directory)["jobs"]}
             self.assertEqual(completed[second["job_id"]]["state"], "completed")
             self.assertTrue(completed[second["job_id"]]["occupies_slot"])
@@ -1157,8 +1173,8 @@ class V8WorkerSmokeTests(unittest.TestCase):
             self.assertEqual(len(children), 4)
             children[2][1]._chunks.put(None)
             children[3][1]._chunks.put(None)
-            orchestration.join_activation(admitted_view[third["job_id"]]["activation_id"])
-            orchestration.join_activation(fourth["activation_id"])
+            _wait_for_job(directory, third["job_id"])
+            _wait_for_job(directory, fourth["job_id"])
 
     def test_v8_wait_registration_and_no_work(self):
         """A retained finding is delivered once to each actor. A finished producer yields no_pending_work."""
@@ -1312,7 +1328,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
 
             child._chunks.put((json.dumps({"type": "assignment_exhausted"}) + "\n").encode())
             child._chunks.put(None)
-            orchestration.join_activation(fresh["activation_id"])
+            _wait_for_job(directory, fresh["job_id"])
             finished = await_actor("sol", sol["next_cursor"])
             if finished["wake_reason"] != "no_pending_work":
                 self.assertEqual(finished["wake_reason"], "settled")
@@ -1384,7 +1400,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
             second_child = children[-1][1]
             second_child.exit_on_eof = False
             second_child._chunks.put(None)
-            orchestration.join_activation(second["activation_id"])
+            _wait_for_job(directory, second["job_id"], ("failed",))
             failed = orchestration.await_results(directory, actor_id="sol", job_ids=[second["job_id"]])
             self.assertEqual(failed["wake_reason"], "failed")
             second_child.absent = True
@@ -1422,7 +1438,7 @@ class V8WorkerSmokeTests(unittest.TestCase):
             self.assertEqual(repeated["wake_reason"], "run_stopped")
             self.assertTrue(repeated["evidence_refs"])
             children[-1][1]._chunks.put(None)
-            orchestration.join_activation(stopped_job["activation_id"])
+            _wait_for_job(directory, stopped_job["job_id"])
             self.assertNotIn("dispatch_started", (directory / "control.jsonl").read_text())
 
 
@@ -1938,8 +1954,7 @@ class SettledJobTests(unittest.TestCase):
                 {"type": "agent_settled"},
             ]
             children[0]._chunks.put("".join(json.dumps(frame) + "\n" for frame in frames).encode())
-            orchestration.join_activation(fresh["activation_id"])
-            view = orchestration.jobs(directory)["jobs"][0]
+            view = _wait_for_job(directory, fresh["job_id"], ("failed",))
             self.assertEqual(view["state"], "failed")
             self.assertTrue(view["occupies_slot"])
             shown = team_reply.render("jobs", orchestration.jobs(directory), directory)
@@ -1959,7 +1974,6 @@ class SettledJobTests(unittest.TestCase):
             children[0].absent = True
             self.assertTrue(orchestration.observe_exit(directory, fresh["activation_id"]))
             self.assertEqual(len(children), 2)
-            orchestration.join_activation(fresh["activation_id"])
 
 
 class V8VerificationSmokeTests(FakeRunCase):

@@ -13,7 +13,7 @@ from unittest.mock import patch
 import pytest
 
 from arena import coordinator, orchestration
-from tests.test_orchestration import _HeldChild, _seed_parent
+from tests.test_orchestration import _HeldChild, _seed_parent, _wait_for_job
 
 
 @pytest.fixture(autouse=True)
@@ -76,7 +76,7 @@ print(json.dumps(protocol.run(args)))
                         if process.poll() is None:
                             os.killpg(process.pid, signal.SIGKILL)
                             process.communicate(timeout=2)
-                orchestration.join_activation(activation, timeout=1)
+                _wait_for_job(directory, receipt["job_id"], ("handled",))
                 for _ in range(3):
                     no_work = coordinator.await_results(directory, actor_id="sol")
                     if no_work["wake_reason"] == "no_pending_work":
@@ -108,11 +108,11 @@ print(json.dumps(protocol.run(args)))
                                 pending.communicate(timeout=2)
                 finally:
                     next_child.shutdown()
-                    orchestration.join_activation(next_job["activation_id"], timeout=1)
+                    _wait_for_job(directory, next_job["job_id"])
             assert coordinator.await_results(directory, actor_id="sol")["reason"] == "coordinator_unavailable"
         finally:
             child.shutdown()
-            orchestration.join_activation(activation, timeout=1)
+            _wait_for_job(directory, receipt["job_id"])
 
 
 def test_v8_management_bridge():
@@ -160,7 +160,7 @@ def test_v8_management_bridge():
             for child in opens:
                 child.shutdown()
             if opens:
-                orchestration.join_activation(first.get("activation_id"), timeout=1)
+                _wait_for_job(directory, first["job_id"])
     catalog = json.loads((Path(__file__).parents[1] / "agent-text" / "tool-schemas.json").read_text())
     worker_tools = [name for name in catalog["roles"]["worker"] if catalog["tools"][name].get("handler")]
     sol_tools = [name for name in catalog["roles"]["sol"] if catalog["tools"][name].get("handler")]

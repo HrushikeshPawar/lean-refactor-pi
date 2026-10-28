@@ -13,7 +13,7 @@ from arena import models
 from arena.engine import ROOT, problem, versions
 from arena.index import index_path
 from arena.scoring import exchange_rates
-from arena.skill import SKILL_DIR, skill_hash, skill_prompt
+from arena.skill import skill_hash, skill_prompt
 from tests.pi_support import LIVE_LANGFUSE, NAME, PI_AVAILABLE, AnthropicWire, FakeRun, message_text
 from tests.slow import slow
 
@@ -21,6 +21,7 @@ from tests.slow import slow
 STOP = [{"text": "done"}] * 2
 # Words that name ending the run; none may reach the model before the final tenth of the spend (plan D42).
 STOP_TEXT = re.compile(r"\b(?:finish\w*|stop\w*|threshold\w*|tenth|end(?:s|ing)? the run)\b", re.I)
+SKILL_DIR = ROOT / "agent-text" / "skill"
 
 
 @slow
