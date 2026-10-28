@@ -90,6 +90,11 @@ class FallbackTests(unittest.TestCase):
 
     def setUp(self):
         self.row = {"name": "T", "file_path": "A/B.lean"}
+        tokens = tempfile.mkdtemp(prefix="arena-tokens-")  # the cold path's loader lock is machine-wide otherwise
+        self.addCleanup(shutil.rmtree, tokens, ignore_errors=True)
+        patcher = patch.dict(os.environ, {"ARENA_LEAN_TOKEN_DIR": tokens})
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def run_lean(self, reply, request_class="full_check", **env):
         with (
@@ -962,12 +967,16 @@ class OrphanExitTests(unittest.TestCase):
         directory = Path(tempfile.mkdtemp(prefix="arena-orphan-"))
         self.addCleanup(shutil.rmtree, directory, ignore_errors=True)
         lines: list[str] = []
-        for patcher in (patch.object(lean_session.signal, "signal"), patch.object(lean_session, "_log", lines.append)):
+        for patcher in (
+            patch.object(lean_session.signal, "signal"),
+            patch.object(lean_session, "_log", lines.append),
+            patch.object(lean_session.Session, "log_pss"),  # scans every Lean process on the machine: seconds under load
+        ):
             patcher.start()
             self.addCleanup(patcher.stop)
         thread = threading.Thread(target=lean_session.serve, args=(directory,), daemon=True)
         thread.start()
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + 30
         while not (directory / lean_session.SOCKET_NAME).exists() and time.monotonic() < deadline:
             time.sleep(0.02)
         self.assertTrue((directory / lean_session.SOCKET_NAME).exists())
@@ -976,7 +985,7 @@ class OrphanExitTests(unittest.TestCase):
     def test_the_service_exits_when_its_directory_is_deleted(self):
         directory, thread = self.serve()
         shutil.rmtree(directory)
-        thread.join(5)
+        thread.join(30)
         self.assertFalse(thread.is_alive())
 
     def test_the_service_exits_when_its_socket_is_replaced(self):
@@ -984,6 +993,6 @@ class OrphanExitTests(unittest.TestCase):
         newer = directory / "newer"
         newer.write_text("a newer service's socket")  # created while the old one exists: a distinct inode
         os.replace(newer, directory / lean_session.SOCKET_NAME)
-        thread.join(5)
+        thread.join(30)
         self.assertFalse(thread.is_alive())
         self.assertTrue((directory / lean_session.SOCKET_NAME).exists())  # never removes another service's socket
