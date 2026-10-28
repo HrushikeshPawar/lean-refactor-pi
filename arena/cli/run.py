@@ -24,7 +24,7 @@ from typing import Annotated, Literal, TypedDict
 from cyclopts import Parameter
 from rich.console import Console
 
-from arena import campaign, code_open, lean_health, lean_session, orchestration, run_control, text
+from arena import campaign, lean_health, lean_session, orchestration, run_control, text
 from arena import models as model_config
 from arena.campaign import _runtime_event, autocheck, init, packet, run_dir, submission, write_state
 from arena.cli import live, run_report
@@ -504,8 +504,6 @@ class RunOptions:
     plain: bool = False
     # Code mode: the `run` tool (a JavaScript snippet that calls the Lean tools) for sol, workers, or all. Off by default.
     code_mode: str = "off"
-    # With --code-mode: the program runs on a sandboxed machine of its own (shell, files, network), not the tools alone.
-    code_open: Annotated[bool, Parameter(negative="")] = False
 
 
 def _release_setup() -> None:
@@ -568,9 +566,6 @@ def run(options: RunOptions) -> int:
     if args.code_mode not in CODE_MODES:
         print(f"error: unknown code mode {args.code_mode!r}; choose from {', '.join(CODE_MODES)}", file=sys.stderr)
         return 2
-    if args.code_open and args.code_mode == "off":
-        print("error: --code-open needs --code-mode", file=sys.stderr)
-        return 2
     directory = run_dir(args.run_id)
     if directory.exists() != args.resume_run:
         print("error: --resume-run must be used exactly when the run ID already exists", file=sys.stderr)
@@ -601,7 +596,6 @@ def run(options: RunOptions) -> int:
             return 2
         args.cards = bool(config.get("cards"))
         args.code_mode = config.get("code_mode") or "off"
-        args.code_open = bool(config.get("code_open"))
         prompt = text.render("messages/run.resume")
     else:
         prompt = (
@@ -609,7 +603,7 @@ def run(options: RunOptions) -> int:
             if args.preflight
             else packet(args.theorem, args.model, worker=args.worker_model)
             + ("\n" + text.render("packet/cards-team") + "\n" if args.cards else "")
-            + (code_mode_packet(args.code_mode) if args.code_mode in ("sol", "all") and not args.code_open else "")
+            + (code_mode_packet(args.code_mode) if args.code_mode in ("sol", "all") else "")
         )
     if args.no_langfuse and not args.test_extension:
         print("error: --no-langfuse is only for offline runs with --test-extension", file=sys.stderr)
@@ -681,7 +675,6 @@ def run(options: RunOptions) -> int:
                     "worker_model": args.worker_model,
                     **({"cards": True} if args.cards else {}),
                     **({"code_mode": args.code_mode} if args.code_mode != "off" else {}),
-                    **({"code_open": True} if args.code_open else {}),
                     "skill": {"name": "arena-lean", "sha256": skill_hash()},
                     "code": code_version(),
                 },
@@ -702,9 +695,6 @@ def run(options: RunOptions) -> int:
         env["ARENA_CARDS"] = "1"
     if args.code_mode in ("sol", "all"):
         env["ARENA_CODE_MODE"] = "1"
-    if args.code_open:
-        code_open.prepare(directory, args.theorem)
-        env["ARENA_CODE_OPEN"] = "1"
     env["ARENA_MODEL"] = args.model
     env["ARENA_PI_MODEL_ID"] = CONFIG["models"][args.model].get("id", args.model)
     env["ARENA_MODELS_JSON"] = model_config.pi_json(CONFIG)

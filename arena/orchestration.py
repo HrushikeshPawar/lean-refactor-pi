@@ -52,9 +52,9 @@ def is_cards(directory: Path) -> bool:
 
 
 def workers_code_mode(directory: Path) -> bool:
-    """Workers get the `run` guidance: code mode for workers, and not the open machine (that one comes unguided)."""
+    """Workers get the `run` guidance: code mode for workers."""
     config = _run_config(directory)
-    return config.get("code_mode") in ("workers", "all") and not config.get("code_open")
+    return config.get("code_mode") in ("workers", "all")
 
 
 def worker_tools(directory: Path) -> list[str]:

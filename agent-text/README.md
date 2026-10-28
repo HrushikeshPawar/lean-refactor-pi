@@ -686,8 +686,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/read.params.ref` | 3 | Model tool definitions | every request |
 | `tools/read.params.step` | 9 | Model tool definitions | every request |
 | `tools/read.params.view` | 17 | Model tool definitions | every request |
-| `tools/run.description` | 92 | Model tool definitions | every request |
-| `tools/run.open_description` | 125 | Model tool definitions | every request |
+| `tools/run.description` | 115 | Model tool definitions | every request |
 | `tools/run.params.code` | 6 | Model tool definitions | every request |
 | `tools/scratch.description` | 67 | Model tool definitions | every request |
 | `tools/scratch.params.at` | 40 | Model tool definitions | every request |

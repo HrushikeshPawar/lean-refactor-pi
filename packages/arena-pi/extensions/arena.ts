@@ -806,16 +806,8 @@ export default async function arenaExtension(pi: ExtensionAPI) {
     // Placeholders are filled per call, since the snippet's messages are sync; the markers stand in until then.
     const [countMark, toolsMark, messageMark] = ["\u0001", "\u0002", "\u0003"];
     const fill = (template: string, mark: string) => (value: string) => template.replace(mark, () => value);
-    // --code-open: this actor's programs run on its own sandboxed machine (arena/code_open.py wrote the description).
-    const open = process.env.ARENA_CODE_OPEN === "1" && runDirectory
-      ? JSON.parse(readFileSync(resolve(runDirectory, "code-sandbox.json"), "utf8")) as { argv: string[]; root: string; actor: string; project: string; file: string }
-      : undefined;
-    const actorId = process.env.ARENA_ACTOR_ID || "sol";
-    const sandbox = open?.argv.map(item => item.replaceAll(open.actor, actorId));
-    const project = open?.project.replaceAll(open.actor, actorId);
-    if (open) for (const part of ["upper", "work", "project"]) mkdirSync(resolve(open.root, actorId, part), { recursive: true });
     await registerTool({ name: "run", label: "run",
-      description: open ? await renderText("tools/run.open_description", { file: open.file, project: project! }) : await renderText("tools/run.description"),
+      description: await renderText("tools/run.description"),
       parameters: runParams,
       async execute(_id: string, params: Record<string, unknown>, signal?: AbortSignal) {
         const store = toolContext.getStore()!;
@@ -829,8 +821,8 @@ export default async function arenaExtension(pi: ExtensionAPI) {
           calls: (count: number, tools: string) => callsTemplate.replace(countMark, () => String(count)).replace(toolsMark, () => tools),
         };
         const limits = {
-          maxCalls: open ? Infinity : sharedNumbers.code_mode_max_calls, parallel: open ? Infinity : sharedNumbers.code_mode_parallel,
-          seconds: sharedNumbers.code_mode_seconds, syncMs: sharedNumbers.code_mode_sync_ms,
+          maxCalls: sharedNumbers.code_mode_max_calls, parallel: sharedNumbers.code_mode_parallel,
+          seconds: sharedNumbers.code_mode_seconds,
           outputChars: sharedNumbers.code_mode_output_chars,
         };
         // A snippet edits the source it read: drafts compiled without a base are filed under the last node it read.
@@ -850,7 +842,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
           appendTrace({ kind: "code_mode_call", parent: store.toolCallId, id, tool, arguments: input, ok, text });
           return { ok, text, details: reply.details };
         };
-        const result = await runSnippet(String(params.code ?? ""), call, limits, texts, signal, sandbox);
+        const result = await runSnippet(String(params.code ?? ""), call, limits, texts, signal);
         return { isError: result.isError, content: [{ type: "text" as const, text: result.text }], details: { calls: result.calls } };
       },
     });

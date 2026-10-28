@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:net";
+import type { AddressInfo } from "node:net";
 import test from "node:test";
 import { runSnippet, type CodeCall, type CodeLimits, type CodeTexts } from "./codemode.ts";
 
-const limits: CodeLimits = { maxCalls: 24, parallel: 3, seconds: 5, syncMs: 200, outputChars: 8000 };
+const limits: CodeLimits = { maxCalls: 24, parallel: 3, seconds: 5, outputChars: 8000 };
 const texts: CodeTexts = {
   callCap: "CAP",
   timeout: "TIMEOUT",
@@ -69,14 +71,6 @@ test("thrown and syntax errors give the script error text with printed output be
   assert.doesNotMatch(syntax.text, /\n\s+at /);
 });
 
-test("a synchronous infinite loop stops at syncMs", async () => {
-  const started = Date.now();
-  const outcome = await runSnippet(`while (true) {}`, async () => reply(""), { ...limits, syncMs: 100 }, texts);
-  assert.equal(outcome.isError, true);
-  assert.match(outcome.text, /^ERROR .*timed out/);
-  assert.ok(Date.now() - started < 3000);
-});
-
 test("the wall limit returns without waiting for an in-flight call, which finishes on its own", async () => {
   let finished = false;
   const call: CodeCall = async () => { await sleep(1000); finished = true; return reply("filed"); };
@@ -118,17 +112,64 @@ test("the outer signal stops the run the same way", async () => {
   assert.equal(outcome.text, "TIMEOUT\nCALLS 1 read");
 });
 
-test("require and process are not visible to the snippet", async () => {
-  const outcome = await runSnippet(`return [typeof require, typeof process, typeof setTimeout];`, async () => reply(""), limits, texts);
-  assert.equal(outcome.text, `["undefined","undefined","undefined"]\nCALLS 0 `);
+test("a snippet can require Node built-ins and use a regex", async () => {
+  const code = `
+    const util = require("node:util");
+    const { createHash } = require("node:crypto");
+    return [util.format("%s-%d", "a", 2), "x1y22".replace(/\\d+/g, n => "<" + n + ">"), createHash("sha1").update("a").digest("hex").length];`;
+  const outcome = await runSnippet(code, async () => reply(""), limits, texts);
+  assert.equal(outcome.text, `["a-2","x<1>y<22>",40]\nCALLS 0 `);
 });
 
-test("a snippet that climbs out of the vm still cannot reach processes, files or the network", async () => {
-  const escape = `const P = tools.read.constructor("return process")();`;
-  for (const reach of [`P.getBuiltinModule("child_process").execSync("true")`, `P.getBuiltinModule("fs").readFileSync("/etc/hostname")`,
-    `await fetch("http://127.0.0.1:9")`]) {
-    const outcome = await runSnippet(`${escape}\n${reach};\nreturn "open";`, async () => reply(""), limits, texts);
-    assert.equal(outcome.isError, true, reach);
-    assert.doesNotMatch(outcome.text, /open/);
+test("the program cannot read a file", async () => {
+  const outcome = await runSnippet(`return require("node:fs").readFileSync("/etc/hostname", "utf8");`, async () => reply(""), limits, texts);
+  assert.equal(outcome.isError, true);
+  assert.match(outcome.text, /ERR_ACCESS_DENIED|Access to this API has been restricted/);
+});
+
+test("the program cannot reach the network", async () => {
+  const server = createServer(socket => socket.destroy());
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  let connections = 0;
+  server.on("connection", () => { connections += 1; });
+  const { port } = server.address() as AddressInfo;
+  const reaches = [
+    `await fetch("http://127.0.0.1:${port}")`,
+    `await new Promise((resolve, reject) => { const s = require("node:net").connect(${port}, "127.0.0.1"); s.on("connect", resolve); s.on("error", reject); })`,
+    `await require("node:dns").promises.lookup("example.com")`,
+  ];
+  try {
+    for (const reach of reaches) {
+      const outcome = await runSnippet(`${reach};\nreturn "open";`, async () => reply(""), limits, texts);
+      assert.equal(outcome.isError, true, reach);
+      assert.doesNotMatch(outcome.text, /open/);
+    }
+    assert.equal(connections, 0);
+  } finally {
+    server.close();
   }
+});
+
+test("the program cannot start a process", async () => {
+  const outcome = await runSnippet(`require("node:child_process").execSync("true"); return "open";`, async () => reply(""), limits, texts);
+  assert.equal(outcome.isError, true);
+  assert.doesNotMatch(outcome.text, /open/);
+});
+
+test("the program's environment holds no key-like variable", async () => {
+  process.env.ARENA_TEST_API_KEY = "secret";
+  try {
+    const outcome = await runSnippet(`return Object.keys(process.env).filter(name => /KEY|TOKEN|SECRET/i.test(name));`, async () => reply(""), limits, texts);
+    assert.equal(outcome.text, `[]\nCALLS 0 `);
+  } finally {
+    delete process.env.ARENA_TEST_API_KEY;
+  }
+});
+
+test("a synchronous infinite loop is killed by the wall limit", async () => {
+  const started = Date.now();
+  const outcome = await runSnippet(`while (true) {}`, async () => reply(""), { ...limits, seconds: 0.5 }, texts);
+  assert.ok(Date.now() - started < 2000);
+  assert.equal(outcome.isError, false);
+  assert.equal(outcome.text, "TIMEOUT\nCALLS 0 ");
 });

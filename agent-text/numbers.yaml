@@ -166,7 +166,5 @@ code_mode_max_calls: 24
 code_mode_parallel: 3
 # Wall time for one snippet; on expiry in-flight calls are aborted.
 code_mode_seconds: 900
-# The vm timeout for a snippet's synchronous code.
-code_mode_sync_ms: 2000
 # The most output characters the model sees from one snippet; longer output is cut.
 code_mode_output_chars: 8000
