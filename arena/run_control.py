@@ -1018,6 +1018,24 @@ def _ensure_accounting_failures(directory: Path, rows: list[dict]) -> list[dict]
     return _control_rows(directory) if changed else rows
 
 
+def observed_spend(directory: Path) -> dict | None:
+    """Read-only spend view of control.jsonl.
+
+    None when the run has no control rows, or when run-config.json is not stamped.
+    Unlike read_state, this does not repair a missing stop and does not rewrite cost.json.
+    """
+    try:
+        rows = _control_rows(directory)
+    except OSError:
+        return None
+    if not rows:
+        return None
+    try:
+        return _spend_view(directory, rows)
+    except (OSError, ValueError, RunSchemaError):
+        return None
+
+
 def read_state(directory: Path) -> dict:
     """The shared actual-cost view. Repairs a missing threshold stop, then refreshes cost.json."""
     with control_lock(directory):

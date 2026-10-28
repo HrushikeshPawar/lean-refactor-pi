@@ -9,8 +9,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from arena_dashboard import live
 from rich.console import Console
+
+from arena.cli import live
 
 
 def assistant(output=10, cache_read=0, cache_write=0, input_tokens=5, error=None, stop="toolUse"):
@@ -140,7 +141,7 @@ class RunDirectoryTests(unittest.TestCase):
             view.on_event(event)
         view.add_line("[12:00:00] Pi agent settled")
         view.poll()
-        console = Console(record=True, width=width, color_system=None)
+        console = Console(record=True, width=width, height=40, color_system=None)
         console.print(view.render(width))
         return console.export_text()
 
@@ -171,7 +172,7 @@ class CampaignViewTests(unittest.TestCase):
             view = live.CampaignView("pfx", specs, root, 0.5)
             view.run_started(specs[0])
             view.poll()
-            console = Console(record=True, width=100, color_system=None)
+            console = Console(record=True, width=100, height=40, color_system=None)
             console.print(view.render(100))
             frame = console.export_text()
             self.assertIn("running", frame)
@@ -200,7 +201,7 @@ PLAN = live.CampaignPlan(
 
 
 def frame(view, width: int) -> str:
-    console = Console(record=True, width=width, color_system=None, file=io.StringIO())
+    console = Console(record=True, width=width, height=40, color_system=None, file=io.StringIO())
     console.print(view.render(width))
     return console.export_text()
 
@@ -253,7 +254,7 @@ class CampaignPhaseTests(unittest.TestCase):
     def test_status_vocabulary(self):
         view = self.view
         write_run(self.root / "run")
-        (self.root / "run" / "summary.json").write_text("{}")
+        (self.root / "run" / "result.json").write_text("{}\n")
         for spec in SPECS:
             view.run_started(spec)
         view.run_finished(SPECS[0], 130, stopped=True)  # operator Ctrl+C: the run exits 130 after its summary
@@ -266,7 +267,7 @@ class CampaignPhaseTests(unittest.TestCase):
         self.assertIn("3/3 finished", text)
         self.assertIn("$0.1250", text)
         self.assertIn("n2 42.50", text)
-        self.assertIn(str(self.root / "run" / "summary.json"), text.replace("\n", ""))
+        self.assertIn(str(self.root / "run" / "result.json"), text.replace("\n", ""))
         view.run_finished(SPECS[1], 75)
         self.assertEqual(view.by_id["run2"].status, "skipped")  # Lean unhealthy, no model spend
         view.run_finished(SPECS[1], 0, stopped=True)

@@ -1,9 +1,10 @@
 """Live terminal progress for `arena run` and `arena campaign` (operator-facing only).
 
 The view is on only when stdout is a terminal and neither `--plain` nor ARENA_PLAIN=1 asks for plain lines; piped,
-captured or test output stays exactly the plain lines. Every figure comes from the Pi event stream or from files the
-run already writes (run-config.json, cost-ledger.jsonl, ledger.jsonl): nothing here runs Lean or spends. Any error
-while polling or rendering stops the view and the caller goes back to plain lines; the run itself never notices.
+captured or test output stays exactly the plain lines. Spend and the finished outcome come from result.json, the
+read-only run-control view, and arena.spend. Node rows come from the run ledger. Nothing here runs Lean or spends,
+and nothing reads state.json. Any error while polling or rendering stops the view and the caller goes back to plain
+lines; the run itself never notices.
 """
 
 from __future__ import annotations
@@ -91,6 +92,7 @@ class RunFigures:
     limit_usd: float | None = None
     spent_usd: float = 0.0
     nodes: list[NodeRow] = field(default_factory=list)
+    submitted: NodeRow | None = None  # result.json's chosen submission, once the run has written one
 
     @property
     def reference(self) -> NodeRow | None:
@@ -98,7 +100,9 @@ class RunFigures:
 
     @property
     def best(self) -> NodeRow | None:
-        """The best scored, compiling non-reference node; verified (full check) ranks first, as in `campaign._best`."""
+        """The submission in result.json, else the best scored compiling non-reference node."""
+        if self.submitted is not None:
+            return self.submitted
         pool = [
             node
             for node in self.nodes
@@ -114,6 +118,38 @@ def _settled_usd(path: Path) -> float:
     from arena.spend import ledger_spend
 
     return float(ledger_spend(_jsonl(path))["ledger_settled_usd"])
+
+
+def _result_file(path: Path) -> dict | None:
+    from arena.result import read_result
+
+    try:
+        return read_result(path.parent)
+    except (OSError, ValueError):
+        return None
+
+
+def _control_spend(path: Path) -> dict | None:
+    from arena.run_control import observed_spend
+
+    return observed_spend(path.parent)
+
+
+def _submitted(result: dict) -> NodeRow | None:
+    best = result.get("best")
+    if not isinstance(best, dict) or not best.get("candidate"):
+        return None
+    score = best.get("score")
+    return NodeRow(
+        str(best["candidate"]),
+        "verified" if isinstance(score, (int, float)) else "unchecked",
+        "model",
+        float(score) if isinstance(score, (int, float)) else None,
+        isinstance(score, (int, float)),
+        best.get("tokens") if isinstance(best.get("tokens"), int) else None,
+        best.get("heartbeats") if isinstance(best.get("heartbeats"), int) else None,
+        None,
+    )
 
 
 def _nodes(path: Path) -> list[NodeRow]:
@@ -160,20 +196,38 @@ class RunDirPoller:
         self.config = _Stamped(self.directory / "run-config.json", _config)
         self.spend = _Stamped(self.directory / "cost-ledger.jsonl", _settled_usd)
         self.ledger = _Stamped(self.directory / "ledger.jsonl", _nodes)
+        self.result = _Stamped(self.directory / "result.json", _result_file)
+        self.control = _Stamped(self.directory / "control.jsonl", _control_spend)
 
     def poll(self) -> RunFigures:
-        from arena_legacy_runs.summary import configured_cap
-
         config = self.config.get()
         config = config if isinstance(config, dict) else {}
-        spent = self.spend.get()
+        result = self.result.get()
+        result = result if isinstance(result, dict) else {}
+        state = self.control.get()
+        state = state if isinstance(state, dict) else {}
+        spent_ledger = self.spend.get()
         nodes = self.ledger.get()
+        if isinstance(result.get("spent_usd"), (int, float)):
+            spent = float(result["spent_usd"])
+        elif isinstance(state.get("total"), (int, float)):
+            spent = float(state["total"])
+        else:
+            spent = float(spent_ledger) if isinstance(spent_ledger, (int, float)) else 0.0
+        if isinstance(result.get("limit_usd"), (int, float)):
+            limit = float(result["limit_usd"])
+        elif isinstance(state.get("limit_usd"), (int, float)):
+            limit = float(state["limit_usd"])
+        else:
+            raw = config.get("limit_usd")
+            limit = float(raw) if isinstance(raw, (int, float)) else None
         return RunFigures(
-            config.get("theorem"),
+            config.get("theorem") or result.get("theorem"),
             config.get("model"),
-            configured_cap(config),
-            float(spent) if isinstance(spent, (int, float)) else 0.0,
+            limit,
+            spent,
             list(nodes) if isinstance(nodes, list) else [],
+            _submitted(result),
         )
 
 
@@ -308,6 +362,7 @@ class RunView:
                 figures.limit_usd or self.figures.limit_usd,
                 figures.spent_usd,
                 figures.nodes,
+                figures.submitted,
             )
             self.tripped = tripped
 
@@ -576,6 +631,16 @@ def start_run(
     return display.start()
 
 
+def print_result(result: dict, console: Console | None = None) -> None:
+    """The finished run's result.json, as a panel. Plain output prints the same lines without the frame."""
+    from arena.result import render_lines
+
+    title = str(result.get("theorem") or "run")
+    (console or Console()).print(
+        Panel(Text(render_lines(result).rstrip("\n")), title=title, title_align="left", border_style="green")
+    )
+
+
 # ---- campaign view -----------------------------------------------------------------------------------------------
 
 PLAN_COMMANDS = 6  # planned `arena run` lines the live plan shows before "... N more"
@@ -605,15 +670,17 @@ class CampaignPlan:
     limit_usd: float
     planned_usd: float
     commands: list[str] = field(default_factory=list)
+    lanes: list[dict] = field(default_factory=list)  # {name, agent_dir} for each lane the campaign runs
 
 
 def plan_panel(prefix: str, plan: CampaignPlan, commands: int | None = PLAN_COMMANDS) -> Panel:
     """The plan: run counts, limit and planned spend, then the `arena run` commands dimmed (`commands` of them, or
     all for None)."""
+    pace = f"{len(plan.lanes)} lane(s) at a time" if plan.lanes else f"{plan.jobs} at a time"
     parts: list[RenderableType] = [
         Text.assemble(
             (f"{plan.runs} runs", "bold"),
-            f" ({plan.rows} rows x {plan.replicates} replicates, profile {plan.profile}, {plan.jobs} at a time)",
+            f" ({plan.rows} rows x {plan.replicates} replicates, profile {plan.profile}, {pace})",
             ("  limit ", "dim"),
             (f"${plan.limit_usd:g}", "bold"),
             (" each", "dim"),
@@ -621,6 +688,13 @@ def plan_panel(prefix: str, plan: CampaignPlan, commands: int | None = PLAN_COMM
             (f"${plan.planned_usd:.2f}", "bold green"),
         )
     ]
+    if plan.lanes:
+        lanes = Table(box=None, pad_edge=False, show_edge=False, expand=True)
+        lanes.add_column("lane", style="bold", no_wrap=True)
+        lanes.add_column("agent dir", overflow="ellipsis", no_wrap=True)
+        for lane in plan.lanes:
+            lanes.add_row(str(lane.get("name", "")), str(lane.get("agent_dir", "")))
+        parts.append(lanes)
     shown = plan.commands if commands is None else plan.commands[:commands]
     # Live: one dimmed line each, cut at the edge; a dry run (all of them) wraps so every command reads in full.
     parts += [Text(line, style="dim", no_wrap=commands is not None, overflow="ellipsis") for line in shown]
@@ -754,7 +828,7 @@ class CampaignView:
 
         run = self.by_id[spec["run_id"]]
         self._poll_one(run)
-        summary = self.runs_root / spec["run_id"] / "summary.json"
+        result_path = self.runs_root / spec["run_id"] / "result.json"
         with self.lock:
             if exit_code == 0:
                 run.status = "done"
@@ -765,7 +839,7 @@ class CampaignView:
             else:
                 run.status = "failed"
             run.exit_code, run.ended = exit_code, self.clock()
-            run.summary = summary if summary.is_file() else None
+            run.summary = result_path if result_path.is_file() else None
 
     def run_skipped(self, spec: dict) -> None:
         """Never launched (the campaign was stopped first)."""
@@ -830,6 +904,8 @@ class CampaignView:
         for name, justify in (
             ("theorem", "left"),
             ("model", "left"),
+            ("lane", "left"),
+            ("agent dir", "left"),
             ("r", "right"),
             ("status", "left"),
             ("spend", "right"),
@@ -837,12 +913,14 @@ class CampaignView:
             ("nodes", "right"),
             ("elapsed", "right"),
         ):
-            table.add_column(name, justify=justify, no_wrap=name != "theorem", overflow="ellipsis")
+            table.add_column(name, justify=justify, no_wrap=name not in ("theorem", "agent dir"), overflow="ellipsis")
         for run in self.runs:
             best = run.figures.best
             table.add_row(
                 run.spec["row"],
                 run.spec["model"],
+                str(run.spec.get("lane") or "-"),
+                str(run.spec.get("agent_dir") or "-"),
                 str(run.spec.get("replicate", "")),
                 self._status(run),
                 "-" if run.started is None else f"${run.figures.spent_usd:.4f}",
@@ -862,9 +940,15 @@ class CampaignView:
     def _run_line(self, run: CampaignRun, marker: str, style: str) -> RenderableType:
         best = run.figures.best
         limit = run.figures.limit_usd or self.limit_usd
+        lane = run.spec.get("lane")
+        where = f"  lane {lane}" if lane else ""
+        agent = run.spec.get("agent_dir")
+        if agent:
+            where += f"  {agent}"
         line = Text.assemble(
             (marker + " ", style),
             (run.spec["run_id"], "bold"),
+            where,
             f"  ${run.figures.spent_usd:.4f}/${limit:.2f}",
             f"  {len(run.figures.nodes)} nodes",
             f"  best {best.id} {_score(best.score)}" if best else "  no scored node yet",
@@ -874,7 +958,7 @@ class CampaignView:
         )
         if run.summary is None:
             return line
-        return Group(line, Text(f"  summary {_shown_path(run.summary)}", style="dim", overflow="fold"))
+        return Group(line, Text(f"  result {_shown_path(run.summary)}", style="dim", overflow="fold"))
 
     def render(self, width: int = 120) -> RenderableType:
         with self.lock:

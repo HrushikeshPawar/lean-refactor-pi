@@ -14,4 +14,4 @@ Reads, never writes: `ledger.jsonl`, `cost-ledger.jsonl`, `control.jsonl`, `run-
 
 Core API it reads: `arena.campaign` (`run_dir`, `events`, `state`, `proof_eligibility`), `arena.graph.Graph`, `arena.run_control`, `arena.routes`, `arena.orchestration`, `arena.spend` and `arena.scoring.reference`. It also uses the addon `arena_legacy_runs` (`summary`, `replay`) for old-run views.
 
-`best`, `leading_unverified` and `checking` come from `campaign.state(run_id)`, because the core no longer writes `state.json`. `arena_dashboard/live.py` is the old terminal board and nothing calls it.
+`best`, `leading_unverified` and `checking` come from `campaign.state(run_id)`, because the core no longer writes `state.json`. The terminal board lives in `arena/cli/live.py`.

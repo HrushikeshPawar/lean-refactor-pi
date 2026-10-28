@@ -41,6 +41,7 @@ from rich.table import Table
 
 from arena import engine, lean_session, scheduler
 from arena import models as model_config
+from arena.cli import live
 from arena.cli.run import CONFIG, PROFILES, RunSettings
 from arena.engine import ROOT, RUNS_ROOT
 from arena.run_dir import RunSchemaError, open_run
@@ -67,26 +68,86 @@ def stamped(message: str) -> str:
     return f"{time.strftime('%H:%M:%S')} {message}"
 
 
+class CampaignLog:
+    """Append-only plain log of every progress line, flushed after each line so `tail -f` works."""
+
+    def __init__(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.path = path
+        self._file = path.open("a", encoding="utf-8")
+
+    def line(self, text: str) -> None:
+        self._file.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}\n")
+        self._file.flush()
+
+    def close(self) -> None:
+        self._file.close()
+
+
 class Progress:
-    """Where campaign progress goes: plain lines on stdout (pipes, tests and terminals alike)."""
+    """Where campaign progress goes: the live view when one is up, else the plain lines (pipes, tests and
+    `--plain`). Each plain line is also appended to the campaign log. Each method falls back to its plain line
+    when the view is off or has just failed."""
+
+    def __init__(self, board: live.CampaignDisplay | None = None, log: CampaignLog | None = None):
+        self.board = board
+        self.log = log
+        self._pending: list[str] = []
+        self._owns_log = False
+
+    def record(self, text: str) -> None:
+        if self.log is None:
+            self._pending.append(text)
+        else:
+            self.log.line(text)
+
+    def attach(self, log: CampaignLog) -> None:
+        """Open the campaign log once the campaign directory is allowed to exist, and flush lines held until then."""
+        self.log = log
+        self._owns_log = True
+        pending, self._pending = self._pending, []
+        for text in pending:
+            log.line(text)
 
     def event(self, message: str) -> None:
         """A timestamped event line (start, cleanup, done)."""
-        print(stamped(message), flush=True)
+        line = stamped(message)
+        self.record(line)
+        if not (self.board and self.board.log(message)):
+            print(line, flush=True)
 
     def note(self, message: str) -> None:
-        print(message, flush=True)
+        self.record(message)
+        if not (self.board and self.board.log(message, stamp=False)):
+            print(message, flush=True)
 
     def step_begin(self, key: str, label: str, detail: str, plain: str | None, **match) -> None:
         if plain is not None:
+            self.record(plain)
+        if not (self.board and self.board.step_begin(key, label, detail, **match)) and plain is not None:
             print(plain, flush=True)
 
     def step_end(self, key: str, ok: bool, detail: str, plain: str | None) -> None:
         if plain is not None:
+            self.record(plain)
+        if not (self.board and self.board.step_end(key, ok, detail)) and plain is not None:
             print(plain, flush=True)
 
+    @property
+    def showing(self) -> bool:
+        return self.board is not None and self.board.active
+
     def plain(self, message: str) -> None:
-        print(message, flush=True)
+        """A line only the plain output has (the live view shows the same thing as a step or on the board)."""
+        self.record(message)
+        if not self.showing:
+            print(message, flush=True)
+
+    def close(self) -> None:
+        """Stop the live view (last frame drawn, cursor back); later output is plain."""
+        board, self.board = self.board, None
+        if board is not None:
+            board.stop()
 
 
 class StopControl:
@@ -749,7 +810,8 @@ def execute(
         prewarm.started(spec)
     if sampler:
         sampler.run_started()
-    progress.event(f"start  {spec['run_id']} (row {spec['row']})")
+    where = f"row {spec['row']}" + (f", lane {spec['lane']}" if spec.get("lane") else "")
+    progress.event(f"start  {spec['run_id']} ({where})")
     try:
         with (logs / f"{spec['run_id']}.log").open("w") as log:
             proc = run_fn(
@@ -775,8 +837,9 @@ def execute(
     packet_sha = json.loads(config_path.read_text()).get("packet_sha256") if config_path.exists() else None
     result = result_fn(directory) if directory.exists() else None
     row = run_row(spec, result, proc.returncode, packet_sha, expected, directory if directory.exists() else None)
+    where = f"row {spec['row']}" + (f", lane {spec['lane']}" if spec.get("lane") else "")
     progress.event(
-        f"{verb} {spec['run_id']} (row {spec['row']}, exit {proc.returncode}): "
+        f"{verb} {spec['run_id']} ({where}, exit {proc.returncode}): "
         f"stop reason {row['stop_reason'] or 'none'}, spend ${row['spent_usd'] or 0:.4f}"
     )
     if proc.returncode == LEAN_UNHEALTHY_EXIT:
@@ -876,24 +939,23 @@ def cli_execute(options: CampaignOptions) -> int:
         specs = assign_lanes(specs, lanes)
     orchestrator, worker = model_config.profile_models(args.profile, CONFIG)
     models = [orchestrator]  # the models a campaign compares: the profile's orchestrator
-    profile_line = f"profile {args.profile}: orchestrator {orchestrator}, worker {worker}"
-    print(profile_line)
-    planned = f"planned spend ${worst_case_usd(specs, args.limit_usd):.2f}"
-    if args.resume:
-        print(f"{len(specs)} resumed runs, profile {args.profile}, {len(lanes)} lane(s) at a time; {planned}")
-    else:
-        print(
-            f"{len(specs)} runs ({len(rows)} rows x {args.replicates} replicates, profile {args.profile}, "
-            f"{len(lanes)} lane(s) at a time); limit ${args.limit_usd:g} each; {planned}"
-        )
-    print("lanes:")
-    for lane in lanes:
-        print(f"  {lane['name']} -> {lane['agent_dir']}")
-    for lane in lanes:
-        print(f"lane {lane['name']}:")
-        for spec in (spec for spec in specs if spec["lane"] == lane["name"]):
-            print("  arena run " + shlex.join(command(spec, spec.get("limit_usd", args.limit_usd), args.thinking, run_flags)[4:]))
+    lines = plain_plan(args, rows, lanes, specs, run_flags, orchestrator, worker)
+    overview = campaign_plan(args, rows, lanes, specs, run_flags)
+    if args.dry_run and live.enabled(args.plain):
+        # The panel is the plan, including the lane table and every command.
+        print(lines[0])
+        Console().print(live.plan_panel(args.prefix, overview, commands=None))
+    elif not live.enabled(args.plain):
+        for line in lines:
+            print(line)
     if args.dry_run:
+        # A dry run never reaches the pre-spend gates, and the operator still gets the plan on disk.
+        log = CampaignLog(RUNS / f"{args.prefix}-campaign" / "campaign.log")
+        try:
+            for line in lines:
+                log.line(line)
+        finally:
+            log.close()
         return 0
     clashes = [] if args.resume else [spec["run_id"] for spec in specs if (RUNS / spec["run_id"]).exists()]
     if clashes:
@@ -906,24 +968,115 @@ def cli_execute(options: CampaignOptions) -> int:
         print(error, file=sys.stderr)
         return 1
     try:
-        return _run_campaign(args, rows, models, specs, run_flags, lock_info)
+        return _run_campaign(args, rows, models, specs, run_flags, lock_info, pending=lines)
     finally:
         lock.release()
 
 
-def _run_campaign(args, rows, models, specs, run_flags, lock_info, run_fn=run_child) -> int:
-    """Pre-spend checks, then the runs, then the report; progress prints as plain lines."""
-    progress = Progress()
+def summary_lines(prefix: str, report: dict) -> list[str]:
+    """The final table as plain lines for the campaign log."""
+    return [
+        f"Campaign {prefix}",
+        *(
+            f"{group['row']} {group['model']} runs {group['replicates']} "
+            f"verified {group['verified_runs']} spend ${group['spent_usd']['total']:.4f}"
+            for group in report["groups"]
+        ),
+    ]
+
+
+def plain_plan(args, rows, lanes, specs, run_flags, orchestrator, worker) -> list[str]:
+    """The plain plan lines. A terminal dry run shows the same facts as a panel; these lines stay the `--plain` output."""
+    planned = f"planned spend ${worst_case_usd(specs, args.limit_usd):.2f}"
+    if args.resume:
+        count = f"{len(specs)} resumed runs, profile {args.profile}, {len(lanes)} lane(s) at a time; {planned}"
+    else:
+        count = (
+            f"{len(specs)} runs ({len(rows)} rows x {args.replicates} replicates, profile {args.profile}, "
+            f"{len(lanes)} lane(s) at a time); limit ${args.limit_usd:g} each; {planned}"
+        )
+    lane_blocks = [
+        [
+            f"lane {lane['name']}:",
+            *("  " + run_command(spec, args, run_flags) for spec in specs if spec["lane"] == lane["name"]),
+        ]
+        for lane in lanes
+    ]
+    return [
+        f"profile {args.profile}: orchestrator {orchestrator}, worker {worker}",
+        count,
+        "lanes:",
+        *(f"  {lane['name']} -> {lane['agent_dir']}" for lane in lanes),
+        *(line for block in lane_blocks for line in block),
+    ]
+
+
+def run_command(spec: dict, args, run_flags: list[str]) -> str:
+    return "arena run " + shlex.join(command(spec, spec.get("limit_usd", args.limit_usd), args.thinking, run_flags)[4:])
+
+
+def campaign_plan(args, rows, lanes, specs, run_flags) -> live.CampaignPlan:
+    return live.CampaignPlan(
+        runs=len(specs),
+        rows=len(rows),
+        profile=args.profile,
+        replicates=args.replicates,
+        jobs=args.jobs,
+        limit_usd=args.limit_usd,
+        planned_usd=worst_case_usd(specs, args.limit_usd),
+        commands=[run_command(spec, args, run_flags) for spec in specs],
+        lanes=lanes,
+    )
+
+
+def _run_campaign(
+    args,
+    rows,
+    models,
+    specs,
+    run_flags,
+    lock_info,
+    run_fn=run_child,
+    console: Console | None = None,
+    log=None,
+    pending: list[str] | None = None,
+) -> int:
+    """Pre-spend checks, then the runs, then the report. A terminal shows one live view; otherwise plain lines."""
+    board = live.start_campaign(
+        args.prefix,
+        specs,
+        RUNS,
+        args.limit_usd,
+        plan=campaign_plan(args, rows, _lanes_of(specs), specs, run_flags),
+        plain=getattr(args, "plain", False),
+        console=console,
+    )
+    progress = Progress(board, log)
+    for line in pending or []:
+        progress.record(line)
     stop = StopControl(progress)
     try:
         return _campaign_body(args, rows, models, specs, run_flags, lock_info, run_fn, progress, stop)
     finally:
         stop.restore()
+        progress.close()
+        if progress._owns_log and progress.log is not None:
+            progress.log.close()
+
+
+def _lanes_of(specs: list[dict]) -> list[dict]:
+    seen = []
+    for spec in specs:
+        lane = {"name": spec.get("lane", ""), "agent_dir": spec.get("agent_dir", "")}
+        if spec.get("lane") and lane not in seen:
+            seen.append(lane)
+    return seen
 
 
 def _campaign_body(
     args, rows, models, specs, run_flags, lock_info, run_fn, progress: Progress, stop: StopControl
 ) -> int:
+    board = progress.board
     out = RUNS / f"{args.prefix}-campaign"
     settings = {
         "prefix": args.prefix,
@@ -948,12 +1101,20 @@ def _campaign_body(
         check_indexes(rows)
         expected = check_packets(rows, progress=progress, team=model_config.profile_models(args.profile, CONFIG))
     except CampaignAbort as error:
+        progress.record(f"aborted before any paid run: {error}")
+        progress.close()
         print(f"aborted before any paid run: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
+        if board is not None:
+            board.steps_interrupted()
+        progress.record("interrupted before any paid run; nothing was launched")
+        progress.close()
         print("interrupted before any paid run; nothing was launched", file=sys.stderr)
         return 130
-    out.mkdir(parents=True)
+    out.mkdir(parents=True, exist_ok=True)
+    if progress.log is None:
+        progress.attach(CampaignLog(out / "campaign.log"))
     campaign_path = out / "campaign.json"
     campaign_path.write_text(json.dumps({"settings": settings}, indent=2) + "\n")
     row_order = list(dict.fromkeys(spec["row"] for spec in specs))
@@ -1017,9 +1178,14 @@ def _campaign_body(
 
         def tracked(spec):
             if stop.requested:
+                if board:
+                    board.run_skipped(spec)
                 return None
+            if board:
+                board.run_started(spec)
+            exit_code, launched = None, True
             try:
-                return execute(
+                row = execute(
                     spec,
                     args.limit_usd,
                     args.thinking,
@@ -1035,7 +1201,16 @@ def _campaign_body(
                     stop=stop,
                 )
             except NotLaunched:
+                launched = False
                 return None
+            else:
+                exit_code = row["exit_code"]
+                return row
+            finally:
+                if board and launched:
+                    board.run_finished(spec, exit_code, stopped=stop.requested)
+                elif board:
+                    board.run_skipped(spec)
 
         # The runs' own stdout goes to their log files.
         lane_names = list(dict.fromkeys(spec.get("lane") for spec in specs))
@@ -1061,6 +1236,8 @@ def _campaign_body(
             retries = requeue_specs(specs, results) if not stop.requested else []
             for spec in retries:
                 progress.event(f"requeue {spec['run_id']}: Lean refused the first attempt before any spend")
+                if board:
+                    board.add_run(spec)
             results += run_batch(pool, retries) if retries else []
             planned = len(specs) + len(retries)
         runs = [row for row in results if row is not None]
@@ -1078,7 +1255,11 @@ def _campaign_body(
             f"stopped by operator: {len(stopped)} run(s) stopped, {planned - len(runs)} never launched, "
             f"${sum(row['spent_usd'] or 0 for row in runs):.4f} spent"
         )
-        print(message + (f"; results: {', '.join(result_paths)}" if result_paths else ""), flush=True)
+        shown = message + (f"; results: {', '.join(result_paths)}" if result_paths else "")
+        progress.record(shown)
+        if not (board is not None and board.set_notice(message)):
+            print(shown, flush=True)
+    progress.close()
     report: dict = {
         "limit_usd": args.limit_usd,
         "prefix": args.prefix,
@@ -1091,8 +1272,12 @@ def _campaign_body(
     campaign_path.write_text(json.dumps(report, indent=2) + "\n")
     (out / "campaign.txt").write_text(render(report))
     if args.json:
-        print(json.dumps(report, ensure_ascii=False))
+        encoded = json.dumps(report, ensure_ascii=False)
+        progress.record(encoded)
+        print(encoded)
     else:
+        for line in summary_lines(args.prefix, report):
+            progress.record(line)
         table = Table(title=f"Campaign {args.prefix}")
         table.add_column("Row")
         table.add_column("Model")
@@ -1111,6 +1296,7 @@ def _campaign_body(
     if stop.requested:
         return 130
     if not report["identical_packets"]:
+        progress.record("Packets differ between runs; the comparison is not valid.")
         print("Packets differ between runs; the comparison is not valid.", file=sys.stderr)
         return 1
     return 0
