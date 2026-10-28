@@ -2073,12 +2073,14 @@ def _scratch_form(request: dict) -> str:
 
 def _rename_target_header(code: str, start: int, statement: str) -> str | None:
     """A theorem or lemma whose type is the target's, rewritten so the header is the target statement."""
-    target = re.match(r"(?:theorem|lemma)\s+\S+\s*:\s*([\s\S]*)", statement.strip())
-    header = re.match(r"(?:theorem|lemma)\s+\S+\s*:\s*", code[start:])
+    name = r"(?:theorem|lemma)\s+[^\s:(){}\[\]]+\s*"
+    target = re.match(name + r"([\s\S]*)", statement.strip())
+    header = re.match(name, code[start:])
     if target is None or header is None or not target.group(1).strip():
         return None
     rest = code[start + header.end():]
-    matched = re.match(re.escape(target.group(1).strip()) + r"\s*:=", rest)
+    words = [re.escape(word) for word in target.group(1).split()]
+    matched = re.match(r"\s*".join(words) + r"\s*:=", rest)
     if matched is None:
         return None
     return code[:start] + statement + " :=" + rest[matched.end():]

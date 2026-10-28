@@ -34,5 +34,48 @@ class RenamedHeaderTests(ToolCase):
         self.assertEqual(item["promotion"]["reason"], "ambiguous_snippet")
 
 
+class RenameTargetHeaderTests(unittest.TestCase):
+    def test_binders_on_one_line(self):
+        code = "theorem zzz (x : Nat) : x + 0 = x := by simp"
+        self.assertEqual(
+            tools._rename_target_header(code, 0, "theorem foo (x : Nat) : x + 0 = x"),
+            "theorem foo (x : Nat) : x + 0 = x := by simp",
+        )
+
+    def test_binders_reflowed_over_two_lines(self):
+        code = "lemma zzz (x : Nat)\n    (y : Nat) : x + y = y + x := by\n  omega"
+        self.assertEqual(
+            tools._rename_target_header(code, 0, "theorem foo (x : Nat) (y : Nat) :\n    x + y = y + x"),
+            "theorem foo (x : Nat) (y : Nat) :\n    x + y = y + x := by\n  omega",
+        )
+
+    def test_implicit_and_instance_binders(self):
+        statement = "theorem foo {α : Type*} [inst : Foo α] (a : α) : bar a = a"
+        code = "theorem zzz {α : Type*} [inst : Foo α]\n    (a : α) : bar a = a := by\n  simp"
+        self.assertEqual(
+            tools._rename_target_header(code, 0, statement),
+            statement + " := by\n  simp",
+        )
+
+    def test_benchmark_header_with_measure_binders(self):
+        statement = (
+            "lemma fundamental_theorem_of_variational_calculus' {f : Y → V}\n"
+            "    (μ : Measure Y) [IsFiniteMeasureOnCompacts μ] [μ.IsOpenPosMeasure]\n"
+            "    [OpensMeasurableSpace Y]\n"
+            "    (hf : Continuous f) (hg : ∀ g, IsTestFunction g → ∫ x, ⟪f x, g x⟫_ℝ ∂μ = 0) :\n"
+            "    f = 0"
+        )
+        code = (
+            "lemma zzz {f : Y → V} (μ : Measure Y) [IsFiniteMeasureOnCompacts μ] [μ.IsOpenPosMeasure]\n"
+            "    [OpensMeasurableSpace Y] (hf : Continuous f)\n"
+            "    (hg : ∀ g, IsTestFunction g → ∫ x, ⟪f x, g x⟫_ℝ ∂μ = 0) : f = 0 := by\n  sorry"
+        )
+        self.assertEqual(tools._rename_target_header(code, 0, statement), statement + " := by\n  sorry")
+
+    def test_mismatched_binder_stays_unpromoted(self):
+        code = "theorem zzz (x : Int) : x + 0 = x := by simp"
+        self.assertIsNone(tools._rename_target_header(code, 0, "theorem foo (x : Nat) : x + 0 = x"))
+
+
 if __name__ == "__main__":
     unittest.main()
