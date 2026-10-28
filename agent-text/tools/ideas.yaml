@@ -1,5 +1,6 @@
-description: "Look up what the team already tried on a step: each distinct change, how often it was tried, its best measured effect in tokens and heartbeats, whether it was kept, won, failed or is a dead end, and the attempt ids. Send nothing to get the board: the run best's costliest steps with tokens and heartbeats, and per step the attempts, best gain, open hypotheses, dead ends, and which are untried; use it to pick where the remaining points are. Send node with step to look up that step, tactic to look up a tactic word, or both. The harness writes the log; it also sends you new bests, wins and dead ends in your context, so look up a step before you spend a compile on it."
+description: "The team's board of lines of work (I1, I2, ...). Every attempt is counted toward one line, with its best, status and measured effect. Send nothing for your own view in full: what your role needs to see, then the run best's costliest steps with the attempts, open lines and dead ends on each. Send only the line-of-work parameter, an id such as I3, to look up that line and its newest attempts. Send node with step to look up what was tried on that step, tactic to look up a tactic word, or both. The harness keeps the board and shows you what changed in your context."
 params:
   node: "Node id. Send with step; default: your focus."
   step: "Step id such as s2, in that node's outline."
   tactic: "A tactic word to look up, such as the first word of a tactic line."
+  idea: "A line of work id such as I3."

@@ -56,8 +56,10 @@ def render(action: str, result: dict, directory: Path) -> str:
         else:
             line = _render("delegate_started", job=job(result.get("job_id")), state=state,
                            scope=result.get("scope", "?"), anchor=_anchor(result.get("anchor")))
-        hyp = ideas.hypothesis_id(orchestration._history(directory), result.get("operation_id"))
-        return f"{line} {text.render('replies/ideas.hyp_noted', id=hyp)}" if hyp else line
+        history = orchestration._history(directory)
+        found = ideas.idea_for_operation(ideas.derive(history, ideas.sync(directory), ideas.job_table(history)),
+                                         result.get("operation_id"))
+        return f"{line} {text.render('replies/ideas.noted', id=found)}" if found else line
     if action == "card":
         saved = _render("card_saved", version=result.get("version"))
         return f"{saved} {orchestration.card_floor_text(result.get('unmeasured') or [])}" if result.get("floor") else saved
@@ -81,9 +83,9 @@ def _take(sent: dict, kind: str, fingerprint: object, calls: int) -> bool:
 
 
 def notices(directory: Path, bucket: dict, action: str | None) -> tuple[list[str], list[str]]:
-    """The merge-started, shorter-node and attempt log notices new for sol since its last tool call, as (kinds, lines).
+    """The merge-started, shorter-node and idea board notices new for sol since its last tool call, as (kinds, lines).
 
-    The attempt log digest (see ideas.digest) is the delta since sol's previous digest, so each change is said once."""
+    The idea board view (see ideas.lines_from) is the delta since sol's previous turn, so each change is said once."""
     sent = bucket.setdefault("notices", {})
     calls = bucket.get("calls", 0)
     kinds: list[str] = []

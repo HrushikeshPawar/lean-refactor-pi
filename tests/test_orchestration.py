@@ -2233,7 +2233,7 @@ class SteerAndNoteTests(unittest.TestCase):
             self.assertEqual([(row["job_id"], row["text"]) for row in rows], [(started["job_id"], "new best is n9")])
             self.assertIn("will read this after its current step", team_reply.render("delegate", reply, directory))
 
-    def test_expect_is_kept_with_the_message_and_the_reply_names_the_hypothesis(self):
+    def test_expect_is_kept_with_the_message_and_the_reply_names_the_idea(self):
         with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
@@ -2244,8 +2244,8 @@ class SteerAndNoteTests(unittest.TestCase):
                 expect="s2  -1000 HB " + "x" * 100)
             rows = [row for row in orchestration._history(directory) if row.get("type") == "job_message"]
             self.assertEqual(rows[0]["expect"], ("s2 -1000 HB " + "x" * 100)[: text.numbers()["hyp_expect_chars"]])
-            self.assertIn("Recorded as H2.", team_reply.render("delegate", reply, directory))
-            self.assertIn("Recorded as H1.", team_reply.render("delegate", started, directory))
+            self.assertIn("Recorded as I1.", team_reply.render("delegate", reply, directory))  # no `idea`: same line of work
+            self.assertIn("Recorded as I1.", team_reply.render("delegate", started, directory))
             self.assertEqual(coordinator._rejected_delegate({"task": "t", "job_id": "j", "expect": 5})["reason"], "expect")
 
     def _save(self, directory, actor, job_id, op, **fields):

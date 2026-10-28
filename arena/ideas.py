@@ -1,19 +1,19 @@
-"""The idea log: one row per evaluated attempt in the run's `ideas.jsonl`, and what each actor reads from it.
+"""The idea board: ideas derived from the run's history, and what each actor reads from it.
 
-Only the harness writes the file. `build_rows` derives every row from the run's history alone (the graph, the notes
-filed with each node, the profiles), so the log can be rebuilt at any point of a run; `sync` keeps the file current.
-A row is the change one attempt made to its parent (the steps that differ), its measured effect, its outcome and the
-actor's `move` and `when`. Its status is computed again whenever the run changes: kept (in the lineage of the current
-run best), win (better than its parent on the actor's objective), failed, or dead (the same change failed
-`idea_dead_failures` compiles and never won; drafts from one compile count once).
+Only the harness keeps the books. The model names (an `idea` on a compile, a scratch or a message to a job; a
+delegation's task is a label); `derive` makes the ideas (I1, I2, ...) and gives every attempt call exactly one,
+deterministically, from the history alone. An idea has a kind (structure, step, tighten, merge), an owner (Sol or a
+job), a measure (tokens or heartbeats for an axis island, score otherwise), its best, its attempt calls and a status:
+proposed, trying, promising, in_best, refuted (`idea_refuted_attempts` calls without a gain) or parked (its job was
+cancelled). `build_rows` still derives one row per graph edge (the change one attempt made, its measured effect and
+outcome) as the evidence; a step-signature dead end is kept only for step and tighten ideas.
 
-Every delegation and every message to a running job is a hypothesis (H1, H2, ...; the task and the optional `expect`),
-and each row links to the hypothesis its job held when the row was saved. Actors read the log three ways, all
-delta-only per actor: `push` (trim and merge hear new bests, other actors' wins and dead ends; the token, heartbeat and
-family islands hear which structures were already tried; a job stalled on one step hears that once), `digest` (the
-orchestrator's one line per hypothesis whose measurements changed, a silent hypothesis, each structure's best, a line
-when the best has no structure challenger, its dead ends and job status, and the untried costly steps) and the `ideas`
-tool (`query`, or the `board` of the run best's steps when called with nothing). Wording lives in agent-text/replies/ideas.yaml.
+Each actor reads its own view, delta-only through its delivery state (a line counts as sent only when shown; lines
+over `idea_push_lines` wait for the next turn): Sol the portfolio of structure ideas, the gaps (see `gaps`), the
+costliest steps nobody tried and refuted ideas; trim the newest best and what others gained or lost on steps; merge
+the closed nodes of different ideas and the steps each closes cheapest; token and heartbeat islands their own best
+against the run best and the structures already covered; family islands those structures and their own attempts.
+The `ideas` tool gives the whole view, or one idea or step. Wording lives in agent-text/replies/ideas.yaml.
 """
 
 from __future__ import annotations
@@ -22,11 +22,10 @@ import difflib
 import fcntl
 import hashlib
 import json
-import math
 import os
 import re
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 from arena import campaign, text
@@ -66,35 +65,22 @@ def _signed(value: int) -> str:
 
 
 def job_table(published: list[dict]) -> dict[str, dict]:
-    """Job id to {label, scope, objective, actor, role, hyps}, labelled `jobN` in delegation order (as orchestration
-    does). `hyps` are the job's hypotheses in order, numbered H1, H2... across the run: each delegation and each message
-    sent to a running job that the orchestrator wrote (a job the harness started has none until it is messaged)."""
+    """Job id to {label, scope, objective, actor, role, state}, labelled `jobN` in delegation order (as orchestration
+    does). `state` is the job's newest assignment state."""
     jobs: dict[str, dict] = {}
-    count = 0
-    limit = text.numbers()["hyp_text_chars"]
     for row in published:
+        if row.get("type") == "assignment_state" and row.get("job_id") in jobs:
+            jobs[row["job_id"]]["state"] = row.get("state")
         if row.get("type") not in ("delegation", "job_message") or not row.get("job_id"):
             continue
         if row["type"] == "job_message" and (row["job_id"] not in jobs or row.get("disposition") != "sent"):
             continue
         job = jobs.setdefault(row["job_id"], {
             "label": f"job{len(jobs) + 1}", "scope": row.get("scope"), "objective": row.get("objective"),
-            "actor": row.get("worker_actor_id"), "hyps": [],
+            "actor": row.get("worker_actor_id"),
         })
         job["role"] = job["objective"] or ("family" if job["scope"] == "island" else job["scope"])
-        if row.get("creator") == "harness":
-            continue
-        count += 1
-        task = " ".join(str(row.get("task") or row.get("text") or "").split())
-        job["hyps"].append({"id": f"H{count}", "ts": row.get("ts", 0.0), "operation_id": row.get("operation_id"),
-                            "task": task[:limit], "expect": row.get("expect") or ""})
     return jobs
-
-
-def hypothesis_id(published: list[dict], operation_id: str | None) -> str | None:
-    """The H id the harness gave the delegation or message made by this operation, or None."""
-    return next((hyp["id"] for job in job_table(published).values() for hyp in job["hyps"]
-                 if operation_id and hyp["operation_id"] == operation_id), None)
 
 
 def _first_error(result: dict | None) -> str:
@@ -181,6 +167,8 @@ def build_rows(history: list[dict], read_text, committed, jobs: dict[str, dict])
     results: dict[str, dict] = {}
     moves: dict[str, str] = {}
     whens: dict[str, str] = {}
+    idea_names: dict[str, str] = {}
+    wholes: set[str] = set()
     profiles: dict[str, dict] = {}
     full_at: dict[str, float] = {}
     verified_at: dict[str, float] = {}
@@ -197,6 +185,10 @@ def build_rows(history: list[dict], read_text, committed, jobs: dict[str, dict])
                 moves[proof_id] = move
             if event.get("when") and proof_id not in whens:
                 whens[proof_id] = event["when"]
+            if event.get("idea") and proof_id not in idea_names:
+                idea_names[proof_id] = event["idea"]
+            if event.get("whole"):
+                wholes.add(proof_id)
         elif kind == "profile" and isinstance(event.get("result"), dict):
             profiles[proof_id] = event["result"]
         elif kind == "edge":
@@ -233,8 +225,6 @@ def build_rows(history: list[dict], read_text, committed, jobs: dict[str, dict])
                 parent, change = closest, other
         attempt = child.attempts[0] if child.attempts else {}
         job = jobs.get(attempt.get("job_id")) or {}
-        # The hypothesis the job held when the attempt was saved: its newest one sent before that moment.
-        held = [hyp["id"] for hyp in job.get("hyps") or [] if hyp["ts"] <= edge["ts"]]
         before, after = _heads(change["old"]), _heads(change["new"])
         removed, added = sorted(before - after), sorted(after - before)
         harness = edge.get("type") == "salvaged_from" or child.origin != "model"
@@ -243,7 +233,7 @@ def build_rows(history: list[dict], read_text, committed, jobs: dict[str, dict])
         new_text = "\n".join(s.text for s in change["new"])
         fingerprint = hashlib.sha1(new_text.encode()).hexdigest()[:8]
         anchors = [anchor.lstrip("+") for anchor in change["anchors"]]
-        signature = None if harness or not change["anchors"] \
+        signature = None if harness or not change["anchors"] or proof_id in wholes \
             else "+".join(change["anchors"]) + "|" + ",".join(removed) + "|" + ",".join(added)
         if signature is not None and not removed and not added:
             signature += "|" + fingerprint
@@ -251,7 +241,8 @@ def build_rows(history: list[dict], read_text, committed, jobs: dict[str, dict])
         d_hb = child.heartbeats - parent.heartbeats if closed and child.heartbeats and parent.heartbeats else None
         row = {
             "id": f"i{len(rows) + 1}", "ts": edge["ts"], "actor": attempt.get("actor_id"), "job": job.get("label"),
-            "hyp": held[-1] if held else None,
+            "proof": proof_id, "idea_ref": idea_names.get(proof_id, ""),
+            "whole": proof_id in wholes,
             "role": job.get("role", "sol"), "node": child.id, "parent": parent.id,
             "steps": [s.id for s in (change["new"] or change["old"])],
             "pstep": (change["old"] or change["new"] or [None])[0].id if (change["old"] or change["new"]) else None,
@@ -446,205 +437,487 @@ def dead_line(rows: list[dict], sig: str) -> str:
                  _change(first) or tactics, _render("fails", count=len(group)), _render("error", error=error) if error else "")
 
 
-# --- push and digest ----------------------------------------------------------------------------------------------
+# --- the board ----------------------------------------------------------------------------------------------------
+
+_ID = re.compile(r"I[1-9][0-9]*")
+_KINDS = {"tokens": "structure", "heartbeats": "structure", "family": "structure", "proof": "structure",
+          "trim": "tighten", "merge": "merge", "step": "step"}
+_DONE = frozenset(("handled", "completed", "failed", "exhausted", "cancelled"))  # the job states orchestration ends a job in
+_NEW = re.compile(r"new\s*:\s*", re.I)
 
 
-def _cut(items: list[tuple], state: dict) -> list[str]:
-    """Items as (priority, rank, key, line, number) become at most `idea_push_lines` lines, the overflow one "+N more" line.
-    Only the lines shown are marked sent. The rest stay unsent and can be delivered on a later turn."""
-    cap = text.numbers()["idea_push_lines"]
-    items = sorted(items, key=lambda item: (item[0], -item[1]))
-    shown = items if len(items) <= cap else items[: cap - 1]
-    withheld = items[len(shown):]
-    state["sent"] = sorted({*state.get("sent", []), *(item[2] for item in shown)})
-    state["last"] = {"shown": [item[2] for item in shown], "more": [item[2] for item in withheld]}
-    lines = [item[3] for item in shown]
-    return lines + ([_render("more", count=len(withheld))] if withheld else [])
+def _clean(value) -> str:
+    return " ".join(str(value or "").split())[: text.numbers()["idea_label_chars"]]
 
 
-def stall(rows: list[dict], job: str) -> dict | None:
-    """The job's trailing run of settled attempts that all changed one step with no win or kept row, once it holds
-    `stall_same_step` of them: {key, step, count, dead, node, proof}; `key` is fixed for the streak's life."""
-    streak: list[dict] = []
-    for row in reversed([r for r in rows if r["job"] == job and not r["harness"] and r["settled"] and r["pstep"]
-                         and r.get("kind") != "structure"]):
-        if row["status"] in ("win", "kept") or (streak and row["pstep"] != streak[0]["pstep"]):
-            break
-        streak.append(row)
-    if len(streak) < text.numbers()["stall_same_step"]:
+def _measure(role: str) -> str:
+    return role if role in ("tokens", "heartbeats") else "score"
+
+
+def _value(row: dict, measure: str) -> float | None:
+    """The row's standing on a measure, higher is better (tokens and heartbeats count down); None unless it is a
+    verified closed proof."""
+    if not row["closed"] or not row["verified"]:
         return None
-    newest, oldest = streak[0], streak[-1]
-    return {"key": f"s:{job}:{oldest['id']}", "step": newest["pstep"], "count": len(streak), "node": newest["parent"],
-            "proof": newest["from"][0], "dead": sum(row["status"] == "dead" for row in streak)}
+    value = {"tokens": row["tokens"], "heartbeats": row["hb"], "score": row["score"]}[measure]
+    return None if value is None else -value if measure != "score" else value
 
 
-def _next_steps(found: dict, costs) -> str:
-    """The costliest other steps of the stalled job's base node, as `stall_step` items; "" when no price is known."""
+def _call_key(call: str, fallback: str) -> str:
+    """One compile call is one attempt: code-mode inner calls share their outer call's id up to a `-c<N>` suffix."""
+    return re.sub(r"-c\d+$", "", call) if call else fallback
+
+
+def derive(published: list[dict], rows: list[dict], jobs: dict[str, dict]) -> dict:
+    """The idea board of a run, derived from its history alone: {ideas (in id order), by_id, run (the best verified
+    row), trunk (the id of the structure idea that started the run best's lineage, or None), operations (operation id
+    to idea id for each delegation and message), unlabelled, ended (labels of ended jobs)}. Sets `idea` on every row.
+
+    Every model attempt call (compile calls with their rows, scratch calls, rejected calls) attaches to exactly one
+    idea: the call's own `idea`, else the idea the job holds now, else Sol's previous one; Sol's first unlabelled call
+    opens an unlabelled idea. A delegation opens an idea (the task is its label) and a message naming one opens or
+    switches it. Harness rows (salvage, assembly) take the idea of their first source."""
+    ideas: dict[str, dict] = {}
+    labels: dict[tuple[str, str], str] = {}
+    current: dict[str, str] = {}
+    operations: dict[str, str] = {}
+    calls: dict[str, dict] = {}
+    stream: list[tuple] = []
+    cancelled: set[str] = set()
+
+    def label_of(job_id) -> str | None:
+        return jobs[job_id]["label"] if job_id in jobs else None
+
+    def note(key: str, ts: float, actor, job, raw: str, whole: bool, found: list[dict], order: int) -> None:
+        call = calls.setdefault(key, {"key": key, "ts": ts, "actor": actor, "job": job, "raw": "", "whole": False,
+                                      "rows": [], "order": order})
+        call["ts"] = min(call["ts"], ts)
+        call["raw"] = call["raw"] or raw
+        call["whole"] = call["whole"] or whole
+        call["rows"] += found
+        call["job"] = call["job"] or job
+
+    for order, event in enumerate(published):
+        kind, typ = event.get("kind"), event.get("type")
+        if typ == "delegation" and event.get("job_id") in jobs:
+            stream.append((event["ts"], 0, order, "delegation", event))
+        elif typ == "job_message" and event.get("job_id") in jobs and event.get("disposition") == "sent":
+            stream.append((event["ts"], 0, order, "message", event))
+        elif typ == "assignment_state" and event.get("state") == "cancelled" and event.get("job_id") in jobs:
+            cancelled.add(label_of(event["job_id"]))
+        elif kind == "scratch" and event.get("phase") == "accepted":
+            note(_call_key(event.get("tool_call_id") or "", f"scratch:{order}"), event["ts"], event.get("actor_id"),
+                 label_of(event.get("job_id")), _clean(event.get("idea")), False, [], order)
+        elif kind == "rejected" and event.get("tool") in ("compile", "scratch"):
+            arguments = event.get("arguments") if isinstance(event.get("arguments"), dict) else {}
+            note(f"rejected:{order}", event.get("ts", 0.0), event.get("actor"), label_of(event.get("job")),
+                 _clean(arguments.get("idea")), "drafts" in arguments, [], order)
+    for number, row in enumerate(rows):
+        row["idea"] = None
+        if not row["harness"]:
+            note(_call_key(row.get("call") or "", f"row:{row['id']}"), row["ts"], row["actor"], row["job"],
+                 row.get("idea_ref") or "", row["sig"] is None or row["whole"], [row], len(published) + number)
+    stream += [(call["ts"], 1, call["order"], "call", call) for call in calls.values()]
+
+    def new(kind: str, label: str, owner: str, measure: str, ts: float, unlabelled: bool = False) -> str:
+        idea = {"id": f"I{len(ideas) + 1}", "kind": kind, "label": label, "owner": owner, "measure": measure, "ts": ts,
+                "calls": [], "unlabelled": unlabelled}
+        ideas[idea["id"]] = idea
+        labels.setdefault((owner, label.casefold()), idea["id"])
+        return idea["id"]
+
+    def named(raw: str, owner: str, kind: str, measure: str, ts: float, fallback: str = "") -> str:
+        """An existing id, else the idea with that label for this owner (opened when new). Never rejects."""
+        if _ID.fullmatch(raw) and raw in ideas:
+            return raw
+        label = _clean(fallback) if raw.casefold() == "new" else _NEW.sub("", raw)
+        label = label or raw
+        return labels.get((owner, label.casefold())) or new(kind, label, owner, measure, ts)
+
+    sol_last: list[str] = []
+    for ts, _rank, _order, kind, item in sorted(stream, key=lambda entry: entry[:3]):
+        if kind in ("delegation", "message"):
+            job = jobs[item["job_id"]]
+            owner = job["label"]
+            if owner not in current:
+                current[owner] = new(_KINDS.get(job["role"], "step"), _clean(item.get("task") or item.get("text")), owner,
+                                     _measure(job["role"]), ts)
+            elif item.get("idea"):
+                held = ideas[current[owner]]
+                current[owner] = named(_clean(item["idea"]), owner, held["kind"], held["measure"], ts,
+                                       item.get("task") or item.get("text") or "")
+            if item.get("operation_id"):
+                operations[item["operation_id"]] = current[owner]
+            continue
+        owner = item["job"] if item["job"] in current else None
+        if owner is not None:
+            held = ideas[current[owner]]
+            chosen = named(item["raw"], owner, held["kind"], held["measure"], ts) if item["raw"] else current[owner]
+        else:
+            shape = "structure" if item["whole"] else "step"
+            if item["raw"]:
+                chosen = named(item["raw"], "sol", shape, "score", ts)
+            elif sol_last:
+                chosen = sol_last[0]
+            else:
+                chosen = new(shape, _render("unlabelled"), "sol", "score", ts, unlabelled=True)
+            sol_last[:] = [chosen]
+        item["idea"] = chosen
+        ideas[chosen]["calls"].append(item)
+        for row in item["rows"]:
+            row["idea"] = chosen
+    by_proof = {row["proof"]: row for row in rows if row.get("proof")}
+    for row in rows:
+        if row["harness"]:
+            source = next((by_proof[proof] for proof in row["sources"] if proof in by_proof), None)
+            row["idea"] = source["idea"] if source else None
+
+    ended = {job["label"] for job in jobs.values() if job.get("state") in _DONE}
+    verified = [row for row in rows if row["closed"] and row["verified"] and row["score"] is not None]
+    run = max(verified, key=lambda row: row["score"], default=None)
+    lineage = [row for row in rows if row["kept"] and not row["harness"] and row["idea"]
+               and ideas[row["idea"]]["kind"] == "structure"]
+    trunk = min(lineage, key=lambda row: row["ts"])["idea"] if lineage else None
+    numbers = text.numbers()
+    for idea in ideas.values():
+        _standing(idea, [row for row in rows if row["idea"] == idea["id"] and not row["harness"]], run,
+                  idea["owner"] in cancelled, numbers)
+    return {"ideas": list(ideas.values()), "by_id": ideas, "run": run, "trunk": trunk, "operations": operations,
+            "unlabelled": any(idea["unlabelled"] for idea in ideas.values()), "ended": ended}
+
+
+def _standing(idea: dict, mine: list[dict], run: dict | None, parked: bool, numbers: dict) -> None:
+    """Set best_row, best, attempts, stale and status on one idea from its rows and calls."""
+    measure = idea["measure"]
+    scored = [(_value(row, measure), row) for row in mine if _value(row, measure) is not None]
+    best = max(scored, key=lambda pair: pair[0], default=(None, None))[1]
+    running, stale, improved = None, 0, 0
+    for call in sorted(idea["calls"], key=lambda call: call["ts"]):
+        if not call["rows"] or any(not row["settled"] for row in call["rows"]):
+            continue
+        value = max((v for v in (_value(row, measure) for row in call["rows"]) if v is not None), default=None)
+        if value is not None and (running is None or value > running + 1e-9):
+            improved += running is not None
+            running, stale = value, 0
+        else:
+            stale += 1
+    near = measure == "score" and run is not None and best is not None \
+        and run["score"] - best["score"] <= numbers["idea_promising_points"]
+    idea.update(
+        rows=mine, best_row=best, attempts=len(idea["calls"]), stale=stale,
+        best=None if best is None else best["tokens"] if measure == "tokens" else best["hb"] if measure == "heartbeats"
+        else round(best["score"], 2))
+    idea["status"] = ("in_best" if any(row["kept"] for row in mine) else "parked" if parked
+                      else "refuted" if stale >= numbers["idea_refuted_structure_attempts" if idea["kind"] == "structure"
+                                                         else "idea_refuted_attempts"]
+                      else "promising" if improved or near else "trying" if idea["calls"] else "proposed")
+
+
+def idea_for_operation(board: dict, operation_id: str | None) -> str | None:
+    """The idea id the delegation or message made by this operation holds, or None."""
+    return board["operations"].get(operation_id) if operation_id else None
+
+
+def _open(board: dict, idea: dict) -> bool:
+    return idea["status"] not in ("refuted", "parked") and idea["owner"] not in board["ended"]
+
+
+def _merged(rows: list[dict], first: dict, second: dict) -> bool:
+    """True when some saved node was built from nodes of both ideas."""
+    one, two = ({row["proof"] for row in idea["rows"]} for idea in (first, second))
+    return any(set(row["from"]) & one and set(row["from"]) & two for row in rows)
+
+
+def board_gaps(board: dict, rows: list[dict]) -> list[dict]:
+    """The gaps in the portfolio now, as {kind, ideas}: `structure` when the run has a best and no structure idea
+    besides the trunk is open; `merge` for the first two closed structure ideas of different owners that no saved
+    node combines."""
+    found = []
+    structures = [idea for idea in board["ideas"] if idea["kind"] == "structure"]
+    if board["run"] is not None and not any(_open(board, idea) and idea["id"] != board["trunk"] for idea in structures):
+        found.append({"kind": "structure", "ideas": [idea["id"] for idea in structures]})
+    closed = [idea for idea in structures if idea["best_row"] is not None]
+    pair = next(((a, b) for n, a in enumerate(closed) for b in closed[n + 1:]
+                 if a["owner"] != b["owner"] and not _merged(rows, a, b)), None)
+    if pair:
+        found.append({"kind": "merge", "ideas": [pair[0]["id"], pair[1]["id"]]})
+    return found
+
+
+def sol_requests(directory: Path) -> int:
+    """How many model requests Sol has made: the distinct requests behind its usage_evidence rows in the run's
+    cost-ledger.jsonl (one row per model response, written when the response ends)."""
     try:
-        priced = costs(found["proof"]) if costs else []
-    except (OSError, ValueError, KeyError):
-        priced = []
-    others = [row for row in priced if row["step"] != found["step"]][: text.numbers()["stall_next_steps"]]
-    return ", ".join(_render("stall_step", step=row["step"], tokens=row["tokens"] if row["tokens"] is not None else "-",
-                             heartbeats=row["heartbeats"] if row["heartbeats"] is not None else "-") for row in others)
+        lines = (directory / "cost-ledger.jsonl").read_text().splitlines()
+    except FileNotFoundError:
+        return 0
+    found = {row.get("request_id") for row in (json.loads(line) for line in lines if line.strip())
+             if row.get("kind") == "usage_evidence" and row.get("actor_id") == "sol"}
+    return len(found - {None})
 
 
-def stall_line(found: dict, costs) -> str:
-    steps = _next_steps(found, costs)
-    return _line(_render("stall", count=found["count"], step=found["step"], node=found["node"], dead=found["dead"]),
-                 _render("stall_next", node=found["node"], steps=steps) if steps else "")
+# --- views --------------------------------------------------------------------------------------------------------
 
 
-def _reached(rows: list[dict], state: dict) -> int:
-    """The newest row id number up to which every row is settled."""
-    return _advance_cursor(rows, set())
+def _ref(idea: dict) -> str:
+    return _render("idea_ref", id=idea["id"], label=idea["label"])
 
 
-def _advance_cursor(rows: list[dict], withheld: set[int]) -> int:
-    """The newest settled row number before an unsettled row or a line the cap held back."""
-    reached = 0
+def _owner(idea: dict) -> str:
+    return _render("role_sol") if idea["owner"] == "sol" else idea["owner"]
+
+
+def _score(idea: dict) -> object:
+    row = idea["best_row"]
+    return "-" if row is None else round(row["score"], 2)
+
+
+def _standing_text(row: dict | None, measure: str) -> str:
+    if row is None:
+        return _render("island_none")
+    value = row["tokens"] if measure == "tokens" else row["hb"] if measure == "heartbeats" else round(row["score"], 2)
+    return _render(f"island_best_{measure}", node=row["node"], value=value)
+
+
+def _item(priority: int, order: float, key: str, fingerprint, line: str, gap: str | None = None) -> tuple:
+    return priority, order, key, fingerprint, line, gap
+
+
+def _sol_items(board: dict, rows: list[dict], state: dict, best_of, costs) -> list[tuple]:
+    """Sol's view: the portfolio of structure ideas, the gaps, the costliest steps nobody tried, refuted ideas."""
+    items = []
+    for number, gap in enumerate(board_gaps(board, rows)):
+        refs = ", ".join(_ref(board["by_id"][name]) for name in gap["ideas"])
+        items.append(_item(0, number, f"g:{gap['kind']}", gap["ideas"] if gap["kind"] == "merge" else True,
+                           _render(f"gap_{gap['kind']}", ideas=refs), gap["kind"]))
+    if board["unlabelled"]:
+        items.append(_item(1, 0, "g:label", True, _render("label_compiles")))
+    now = time.time()
+    wait = text.numbers()["idea_silent_minutes"] * 60
+    for idea in board["ideas"]:
+        number = int(idea["id"][1:])
+        if idea["owner"] != "sol" and not idea["calls"] and _open(board, idea) and now - idea["ts"] >= wait:
+            items.append(_item(1, number, f"s:{idea['id']}", True,
+                               _render("idea_silent", id=idea["id"], owner=_owner(idea), minutes=int((now - idea["ts"]) // 60))))
+        if idea["kind"] == "structure":
+            items.append(_item(2, number, f"p:{idea['id']}", [_score(idea), idea["status"]],
+                               _render("portfolio", idea=_ref(idea), score=_score(idea),
+                                       status=_render(f"idea_status_{idea['status']}"))))
+        if idea["status"] == "refuted":
+            items.append(_item(3, number, f"r:{idea['id']}", True, _render("refuted", idea=_ref(idea), count=idea["stale"])))
+    return items + _untried_items(rows, board, state, best_of, costs)
+
+
+def _untried_items(rows: list[dict], board: dict, state: dict, best_of, costs) -> list[tuple]:
+    """The costliest steps of the run best that nobody tried, named once. The board costs a graph build, so it is
+    rebuilt only when the rows changed."""
+    stamp = [len(rows), sum(1 for row in rows if row["verified"])]
+    if best_of is None or costs is None:
+        return []
+    if state.get("board_at") != stamp:
+        state["board_at"] = stamp
+        state["untried"] = None
+        node = best_of()
+        if node is not None:
+            numbers = text.numbers()
+            entries = board_entries(rows, board, node, costs(node.proof_id))
+            names = [entry for entry in entries[: numbers["board_digest_rank"]] if not entry["tries"]][: numbers["board_digest_steps"]]
+            if names:
+                steps = ", ".join(_render("board_untried_step", step=entry["step"],
+                                          cost=_render("effect_hb", value=entry["heartbeats"]) if entry["heartbeats"] is not None
+                                          else _render("effect_tok", value=_shown(entry["tokens"]))) for entry in names)
+                state["untried"] = [names[0]["hash"], _render("board_untried_line", node=node.id, steps=steps)]
+    found = state.get("untried")
+    return [_item(4, 0, f"u:{found[0]}", True, found[1])] if found else []
+
+
+def _trim_items(board: dict, rows: list[dict], job: str | None, since: float) -> list[tuple]:
+    """Trim's view: the newest best other actors made, what they gained on steps and what died there."""
+    items = []
+    bests = [row for row in rows if row["new_best"] and row["job"] != job and row["best_ts"] > since]
+    if bests:
+        newest = max(bests, key=lambda row: row["best_ts"])
+        items.append(_item(0, 0, f"b:{newest['id']}", True, best_line(newest)))
     for row in rows:
-        number = int(row["id"][1:])
-        if not row["settled"] or number in withheld:
-            break
-        reached = number
-    return reached
-
-
-def push(rows: list[dict], role: str, job: str | None, state: dict, costs=None) -> list[str]:
-    """Lines for one actor's next turn, and its cursor moved past them (`state` is the actor's delivery bucket entry).
-
-    Trim and merge get each new run best, other actors' significant wins as technique lines, and dead ends. Token,
-    heartbeat and family islands get the structure labels already tried. A worker whose last attempts all changed one
-    step without a gain gets one stall line per streak (see stall; `costs(proof_id)` prices the base node's steps).
-    A change reaches an actor once."""
-    first = "cursor" not in state
-    sent = set(state.get("sent", []))
-    if first:  # a new actor's packet already names the run best
-        state["since"] = max((row["best_ts"] for row in rows if row["new_best"]), default=0.0)
-    cursor = state.get("cursor", 0)
-    items: list[tuple] = []
-    for row in rows:
-        number = int(row["id"][1:])
-        if row["new_best"] and role in ("trim", "merge") and row["job"] != job and f"b:{number}" not in sent \
-                and row["best_ts"] > state["since"]:
-            items.append((0, row["best_ts"], f"b:{number}", best_line(row), number))
-        if number <= cursor or row["harness"] or not row["settled"] or row["sig"] is None:
+        if row["harness"] or not row["settled"] or row["sig"] is None or row["job"] == job:
             continue
         sig = row["sig"]
-        if role not in ("trim", "merge"):
-            continue
-        if row["dead_trigger"] and f"d:{sig}" not in sent:
-            group = [other for other in rows if other["sig"] == sig and other["status"] in ("failed", "dead")]
-            items.append((1, len(group), f"d:{sig}", dead_line(rows, sig), number))
-        elif row["job"] != job and row["status"] in ("win", "kept") \
-                and row["closed"] and _significant(row) and (_bare(row["move"]) or row["change"]) \
-                and f"t:{sig}" not in sent \
+        kind = (board["by_id"].get(row["idea"]) or {}).get("kind")
+        number = int(row["id"][1:])
+        if row["dead_trigger"] and kind in ("step", "tighten"):
+            items.append(_item(1, number, f"d:{sig}", True, dead_line(rows, sig)))
+        elif row["status"] in ("win", "kept") and row["closed"] and _significant(row) \
+                and (_bare(row["move"]) or row["change"]) \
                 and not any(other["sig"] == sig and other["status"] == "dead" for other in rows):
-            items.append((2, _gain(row), f"t:{sig}", technique_line(row), number))
+            items.append(_item(2, -_gain(row), f"t:{sig}", True, technique_line(row)))
+    return items
+
+
+def _merge_items(board: dict, costs) -> list[tuple]:
+    """Merge's view: each closed structure idea's best node and the steps it closes most cheaply, when closed nodes
+    of different owners exist."""
+    closed = [idea for idea in board["ideas"] if idea["kind"] == "structure" and idea["best_row"] is not None]
+    if len({idea["owner"] for idea in closed}) < 2:
+        return []
+    items = []
+    for idea in closed:
+        row = idea["best_row"]
+        priced = [entry for entry in (costs(row["proof"]) if costs else []) if entry["heartbeats"] is not None]
+        cheapest = sorted(priced, key=lambda entry: (entry["heartbeats"], entry["tokens"] or 0))[: text.numbers()["board_digest_steps"]]
+        steps = ", ".join(_render("stall_step", step=entry["step"], tokens=_shown(entry["tokens"]),
+                                  heartbeats=entry["heartbeats"]) for entry in cheapest)
+        items.append(_item(0, int(idea["id"][1:]), f"m:{idea['id']}", [row["node"], steps],
+                           _render("merge_closed", idea=_ref(idea), node=row["node"], steps=steps or "-")))
+    return items
+
+
+def _island_items(board: dict, role: str, job: str | None) -> list[tuple]:
+    """An island's view. Token and heartbeat islands: their own best against the run best on their measure, and the
+    structures already covered. Family islands: those structures and their own attempts."""
+    items = []
+    own = [idea for idea in board["ideas"] if idea["owner"] == job]
+    others = [idea for idea in board["ideas"] if idea["kind"] == "structure" and idea["owner"] != job]
+    if role in ("tokens", "heartbeats"):
+        best = max((idea["best_row"] for idea in own if idea["best_row"] is not None),
+                   key=lambda row: _value(row, role), default=None)
+        if any(idea["calls"] for idea in own):
+            items.append(_item(0, 0, "o", [best["node"] if best else None, (board["run"] or {}).get("node")],
+                               _render("own_vs_run", own=_standing_text(best, role), run=_standing_text(board["run"], role))))
+    else:
+        items += [_item(0, int(idea["id"][1:]), f"a:{idea['id']}", [idea["attempts"], _score(idea)],
+                        _render("own_attempts", idea=_ref(idea), count=idea["attempts"], score=_score(idea)))
+                  for idea in own if idea["calls"]]
+    covered = [_ref(idea) for idea in others]
+    items.append(_item(1, 0, "c", covered, _render("covered", ideas=", ".join(covered) or "none")))
+    return items
+
+
+def _items(board: dict, rows: list[dict], jobs: dict[str, dict], role: str, job: str | None, state: dict, best_of, costs,
+           since: float) -> list[tuple]:
+    if role == "sol":
+        return _sol_items(board, rows, state, best_of, costs)
+    if role == "trim":
+        return _trim_items(board, rows, job, since)
+    if role == "merge":
+        return _merge_items(board, costs)
     if role in ("tokens", "heartbeats", "family"):
-        labels: list[str] = []
-        seen_labels: set[str] = set()
-        for row in rows:
-            label = row.get("move") or ""
-            if row.get("kind") == "structure" and label and label not in seen_labels:
-                seen_labels.add(label)
-                labels.append(label)
-        key = "g:" + "\n".join(labels)
-        if key not in sent:
-            items.append((3, len(labels), key, _render("structures_tried", labels=", ".join(labels) if labels else "none"), None))
-    found = stall(rows, job) if job else None
-    if found and found["key"] not in sent:
-        items.append((-1, found["count"], found["key"], stall_line(found, costs), None))
-    # Several wins of one change in the same turn: keep the best one.
-    kept: dict[str, tuple] = {}
-    for item in items:
-        if item[2] not in kept or (item[0], -item[1]) < (kept[item[2]][0], -kept[item[2]][1]):
-            kept[item[2]] = item
-    # A newer run best makes the older ones moot: say the newest, and count the rest as sent.
-    bests = sorted((item for item in kept.values() if item[0] == 0), key=lambda item: item[1])
-    superseded = [item[2] for item in bests[:-1]]
-    for key in superseded:
-        del kept[key]
-    lines = _cut(list(kept.values()), state)
-    state["sent"] = sorted({*state["sent"], *superseded})
+        return _island_items(board, role, job)
+    return []
+
+
+def _deliver(items: list[tuple], state: dict) -> list[str]:
+    """The items whose fingerprint differs from the one last sent, at most `idea_push_lines` lines, the overflow one
+    "+N more" line. Only the lines shown are marked sent; the rest come back on a later turn."""
+    sent = state.setdefault("sent", {})
+    fresh = sorted((item for item in items if sent.get(item[2]) != item[3]), key=lambda item: (item[0], item[1]))
+    cap = text.numbers()["idea_push_lines"]
+    shown = fresh if len(fresh) <= cap else fresh[: cap - 1]
+    withheld = fresh[len(shown):]
+    for item in shown:
+        sent[item[2]] = item[3]
+    state["last"] = {"shown": [item[2] for item in shown], "more": [item[2] for item in withheld]}
+    return [item[4] for item in shown] + ([_render("more", count=len(withheld))] if withheld else [])
+
+
+def _track_gaps(items: list[tuple], state: dict, requests: int) -> None:
+    """Record, for each gap now open, when it appeared and the Sol request count at which its line was first shown;
+    a gap that closed is forgotten (it is told again if it returns)."""
+    gaps = state.setdefault("gaps", {})
+    open_now = {item[5]: item for item in items if item[5]}
+    for kind in [kind for kind in gaps if kind not in open_now]:
+        del gaps[kind]
+        state.get("sent", {}).pop(f"g:{kind}", None)
     shown = set(state["last"]["shown"])
-    withheld = {item[4] for item in kept.values() if item[2] not in shown and item[4] is not None}
-    state["cursor"] = max(cursor, _advance_cursor(rows, withheld))
-    state["last"]["superseded"] = superseded
-    return lines
+    for kind, item in open_now.items():
+        entry = gaps.setdefault(kind, {"since_ts": time.time(), "shown": None})
+        if entry["shown"] is None and item[2] in shown:
+            entry["shown"] = requests
 
 
-_EXPECT = re.compile(r"(\d[\d,]*)[\s-]*(tok|tokens|hb|heartbeats)\b", re.I)  # log: matches a number with its unit
+def lines_from(board: dict, rows: list[dict], jobs: dict[str, dict], actor: str, bucket: dict, costs=None, best=None,
+               requests: int = 0) -> tuple[str, list[str]]:
+    """(role, lines): an actor's board lines for this turn (see the views above), its delivery state kept in `bucket`."""
+    state = bucket.setdefault("ideas", {})
+    job = next((item for item in jobs.values() if item["actor"] == actor), None)
+    if job is None and actor != "sol":
+        return "sol", []
+    role = job["role"] if job and actor != "sol" else "sol"
+    if "since" not in state:  # a new actor's packet already names the run best
+        state["since"] = max((row["best_ts"] for row in rows if row["new_best"]), default=0.0)
+    items = _items(board, rows, jobs, role, job["label"] if job else None, state, best, costs, state["since"])
+    lines = _deliver(items, state)
+    if role == "sol":
+        _track_gaps(items, state, requests)
+    return role, lines
 
 
-def expected(expect: str) -> dict[str, int]:
-    """The gain a hypothesis expects, as {tokens, heartbeats} magnitudes; a figure with no unit is not read."""
-    found: dict[str, int] = {}
-    for number, unit in _EXPECT.findall(expect or ""):
-        found.setdefault("tokens" if unit.lower().startswith("tok") else "heartbeats", int(number.replace(",", "")))
-    return found
+def _snapshot(directory: Path) -> tuple[list[dict], dict[str, dict], dict]:
+    rows = sync(directory)
+    published = published_history(directory, campaign.events(directory))
+    jobs = job_table(published)
+    return rows, jobs, derive(published, rows, jobs)
 
 
-def outcomes(rows: list[dict], jobs: dict[str, dict]) -> list[dict]:
-    """One measured outcome per hypothesis that has settled attempts, in hypothesis order: {hyp, job, task, expect,
-    tries, best (the closed row that saved the most, or None), kept, verdict}. The verdict compares the measurements
-    with `expect`: confirmed (a row met it; with no figure expected, a row that saved tokens or heartbeats is in the
-    run best), partly (a gain, a win or a place in the run best, short of that), refuted (`hyp_refuted_tries` attempts
-    and none of those), open."""
-    linked: dict[str, list[dict]] = {}
-    for row in rows:
-        if row.get("hyp") and not row["harness"] and row["settled"]:
-            linked.setdefault(row["hyp"], []).append(row)
-    refuted = text.numbers()["hyp_refuted_tries"]
-    found = []
-    for job in jobs.values():
-        for hyp in job.get("hyps") or []:
-            group = linked.get(hyp["id"])
-            if not group:
-                continue
-            gains = [row for row in group if row["closed"] and _gain(row) > 0]
-            best = max(gains, key=_gain, default=None)
-            kept = any(row["status"] == "kept" for row in group)
-            goal = expected(hyp["expect"])
-            met = any(row["closed"] and any(_gain(row, axis) >= size for axis, size in goal.items()) for row in group)
-            win = kept or any(row["status"] == "win" for row in group)
-            verdict = "confirmed" if (met if goal else kept and best is not None) else "partly" if best or win else \
-                "refuted" if len(group) >= refuted else "open"
-            found.append({**hyp, "job": job["label"], "tries": len(group), "best": best, "kept": kept, "verdict": verdict})
-    return found
+def lines_for(directory: Path, actor: str, bucket: dict) -> tuple[str, list[str]]:
+    """lines_from for the run as it stands in `directory`; nothing when the run cannot be read."""
+    try:
+        rows, jobs, board = _snapshot(directory)
+        from arena import orchestration
+
+        return lines_from(board, rows, jobs, actor, bucket, lambda proof_id: campaign.step_costs(directory, proof_id),
+                          lambda: orchestration.run_best(directory), sol_requests(directory) if actor == "sol" else 0)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as error:
+        # The board never breaks a tool call, but the failure is on record.
+        with suppress(OSError):
+            campaign._append(directory, {"kind": "lines_error", "actor": actor,
+                                         "error_type": type(error).__name__, "message": str(error)[:300]})
+        return "sol", []
+
+
+def gaps(directory: Path) -> list[dict]:
+    """The portfolio gaps open now, for the harness to act on: [{kind: structure|merge, since_ts, shown_at_sol_request}].
+    `since_ts` is when Sol's board first saw the gap and `shown_at_sol_request` the number of Sol model requests made
+    (see sol_requests) when its line was first shown to Sol, None while it has not been shown."""
+    rows, _jobs, board = _snapshot(directory)
+    from arena import reply
+
+    try:
+        kept = json.loads((directory / reply.DELIVERY_FILE).read_text())["actors"]["sol"]["ideas"]["gaps"]
+    except (OSError, ValueError, KeyError, TypeError):
+        kept = {}
+    return [{"kind": gap["kind"], "since_ts": (kept.get(gap["kind"]) or {}).get("since_ts", time.time()),
+             "shown_at_sol_request": (kept.get(gap["kind"]) or {}).get("shown")} for gap in board_gaps(board, rows)]
+
+
+# --- steps of the best --------------------------------------------------------------------------------------------
 
 
 def _best_text(row: dict | None) -> str:
     """A best row's gain and where it was made (a whole-proof heartbeat figure names no step)."""
     if row is None:
-        return _render("hyp_no_gain")
+        return _render("no_gain")
     if row["step_hb"] is None and row["d_hb"] is not None:
-        return _render("hyp_best_proof", effect=_effect(row))
-    return _render("hyp_best", effect=_effect(row), step=row["pstep"])
+        return _render("best_proof", effect=_effect(row))
+    return _render("best_on", effect=_effect(row), step=row["pstep"])
 
 
-def hypothesis_line(item: dict) -> str:
-    task = _render("hyp_task", task=item["task"], expect=_render("hyp_expect", expect=item["expect"]) if item["expect"] else "")
-    return _render("hyp_line", id=item["id"], job=item["job"], task=task,
-                   tries=_render("hyp_tries" if item["tries"] > 1 else "hyp_try", count=item["tries"]),
-                   best=_best_text(item["best"]),
-                   kept=_render("hyp_kept_yes" if item["kept"] else "hyp_kept_no"),
-                   verdict=_render(f"verdict_{item['verdict']}"))
+def _shown(value) -> str:
+    return "-" if value is None else str(value)
 
 
-def board(rows: list[dict], jobs: dict[str, dict], node, priced: list[dict]) -> list[dict]:
+def board_entries(rows: list[dict], board: dict, node, priced: list[dict]) -> list[dict]:
     """The run best's costliest steps (`priced` is campaign.step_costs of it), each with its attempts so far (every
-    attempt on that step text, in any node), the best gain, its open hypotheses and its dead ends. `tries` 0 is untried."""
+    attempt on that step text, in any node), the best gain, the open ideas that tried it and its dead ends. `tries`
+    0 is untried."""
     hashes = {step.id: step.hash for step in node.steps}
-    open_ids = {item["id"] for item in outcomes(rows, jobs) if item["verdict"] == "open"}
     entries = []
     for cost in priced[: text.numbers()["board_steps"]]:
         tried = [row for row in rows if not row["harness"] and hashes.get(cost["step"]) in row["anchors"]]
         gains = [row for row in tried if row["closed"] and _gain(row) > 0]
+        open_ids = {row["idea"] for row in tried if row["idea"] and _open(board, board["by_id"][row["idea"]])}
         entries.append({**cost, "hash": hashes.get(cost["step"]), "tries": len(tried),
                         "best": max(gains, key=_gain, default=None),
-                        "open": sorted({row["hyp"] for row in tried if row["hyp"] in open_ids}, key=lambda h: int(h[1:])),
+                        "open": sorted(open_ids, key=lambda name: int(name[1:])),
                         "dead": len({row["sig"] for row in tried if row["status"] == "dead"})})
     return entries
 
@@ -661,216 +934,6 @@ def board_lines(entries: list[dict], node) -> list[str]:
         lines.append(_render("board_row", step=entry["step"], tokens=_shown(entry["tokens"]),
                              heartbeats=_shown(entry["heartbeats"]), state=state))
     return lines
-
-
-def _structure_lines(rows: list[dict], state: dict) -> list[str]:
-    """One line per whole-proof structure that is new or whose best score changed, at most `idea_digest_lines` per
-    digest (the rest wait): `structure <label>: best <score>, <n> attempts`."""
-    groups: dict[str, list[dict]] = {}
-    order: list[str] = []
-    for row in rows:
-        if row.get("kind") != "structure":
-            continue
-        label = row.get("move") or ""
-        if not label:
-            continue
-        if label not in groups:
-            order.append(label)
-            groups[label] = []
-        groups[label].append(row)
-    remembered = state.setdefault("structures", {})
-    limit = text.numbers()["idea_digest_lines"]
-    lines = []
-    for label in order:
-        group = groups[label]
-        scored = [row["score"] for row in group if row.get("closed") and row.get("score") is not None]
-        score = round(max(scored), 2) if scored else "-"
-        mark = [None if score == "-" else score, len(group)]
-        if label in remembered and remembered[label][0] == mark[0]:
-            remembered[label] = mark
-            continue
-        if len(lines) >= limit:
-            continue
-        remembered[label] = mark
-        lines.append(_render("structure", label=label, score=score, count=len(group)))
-    return lines
-
-
-def _shown(value) -> str:
-    return "-" if value is None else str(value)
-
-
-def untried_line(entries: list[dict], node, state: dict) -> list[str]:
-    """One line naming the costliest steps nobody has tried, when the first of them was not said before (a step text is named once)."""
-    numbers = text.numbers()
-    names = [entry for entry in entries[: numbers["board_digest_rank"]] if not entry["tries"]][: numbers["board_digest_steps"]]
-    told = set(state.get("untried", []))
-    state["untried"] = sorted({*told, *(entry["hash"] for entry in names)})
-    if not names or names[0]["hash"] in told:
-        return []
-    steps = ", ".join(_render("board_untried_step", step=entry["step"],
-                              cost=_render("effect_hb", value=entry["heartbeats"]) if entry["heartbeats"] is not None
-                              else _render("effect_tok", value=_shown(entry["tokens"]))) for entry in names)
-    return [_render("board_untried_line", node=node.id, steps=steps)]
-
-
-def _island_status(rows: list[dict], job: str, role: str) -> tuple[dict | None, int]:
-    """The job's best closed row on its objective and the number of its rows since the last one that improved it."""
-    def measure(row: dict) -> float | None:
-        value = row["tokens"] if role == "tokens" else row["hb"] if role == "heartbeats" else row["score"]
-        return None if value is None or not row["closed"] or not row["verified"] else \
-            (-value if role in ("tokens", "heartbeats") else value)
-
-    best, stale = None, 0
-    for row in (row for row in rows if row["job"] == job and not row["harness"]):
-        value = measure(row)
-        if value is not None and (best is None or value > measure(best) + 1e-9):
-            best, stale = row, 0
-        else:
-            stale += 1
-    return best, stale
-
-
-def _silent_lines(rows: list[dict], jobs: dict[str, dict], state: dict) -> list[str]:
-    """One line per hypothesis with no compiled attempt after `hyp_silent_minutes`, said once."""
-    attempted = {row["hyp"] for row in rows if row.get("hyp") and not row["harness"]}
-    told = set(state.get("silent", []))
-    now = time.time()
-    wait = text.numbers()["hyp_silent_minutes"] * 60
-    lines = []
-    for job in jobs.values():
-        for hyp in job.get("hyps") or []:
-            if hyp["id"] in attempted or hyp["id"] in told:
-                continue
-            age = now - float(hyp["ts"])
-            if age < wait:
-                continue
-            told.add(hyp["id"])
-            lines.append(_render("hyp_silent", id=hyp["id"], role=_render(f"role_{job['role']}"),
-                                 minutes=int(age // 60)))
-    state["silent"] = sorted(told)
-    return lines
-
-
-def _structure_gap_line(rows: list[dict], jobs: dict[str, dict], state: dict) -> list[str]:
-    """One line when a verified best has no open structure hypothesis and no structure on another node: said when the
-    gap appears, quiet while it lasts, said again if it clears and returns."""
-    scored = [row for row in rows if row.get("verified") and row.get("closed") and row.get("score") is not None
-              and not row.get("harness")]
-    best = max(scored, key=lambda row: row["score"], default=None)
-    structure_ids = {row["hyp"] for row in rows if row.get("kind") == "structure" and row.get("hyp")}
-    gap = best is not None \
-        and not any(item["verdict"] == "open" and item["id"] in structure_ids for item in outcomes(rows, jobs)) \
-        and not any(row.get("kind") == "structure" and row.get("closed") and row.get("node") != best["node"]
-                    for row in rows)
-    told = bool(state.get("structure_gap"))
-    state["structure_gap"] = gap
-    return [_render("structure_gap")] if gap and not told else []
-
-
-def digest(rows: list[dict], jobs: dict[str, dict], state: dict, costs=None, best_of=None) -> list[str]:
-    """The orchestrator's lines since its previous turn: one per hypothesis whose measurements changed, a line when a
-    hypothesis has had no compiled attempt, dead ends, one status line per active job, each structure's best score, a
-    line when no structure hypothesis is open and the best has no structure challenger, and the costly steps nobody
-    has tried (`best_of()` is the run best node)."""
-    limit = text.numbers()["idea_digest_lines"]
-    sent = set(state.get("sent", []))
-    cursor = state.get("cursor", 0)
-    fresh = [row for row in rows if int(row["id"][1:]) > cursor and not row["harness"]]
-    dead = []
-    for row in fresh:
-        if row["dead_trigger"] and f"d:{row['sig']}" not in sent and row["settled"]:
-            dead.append((f"d:{row['sig']}", dead_line(rows, row["sig"])))
-    # A hypothesis is said again only when its best gain doubled, its place in the run best or its verdict changed.
-    seen = state.setdefault("hyps", {})
-    changed = []
-    for item in outcomes(rows, jobs):
-        mark = [int(math.log2(_gain(item["best"]) + 1)) if item["best"] else None, item["kept"], item["verdict"]]
-        if seen.get(item["id"], [None, False, "open"]) != mark:
-            changed.append((item, mark))
-    changed.sort(key=lambda pair: -(_gain(pair[0]["best"]) if pair[0]["best"] else 0))
-    top = changed[: text.numbers()["hyp_digest_lines"]]
-    for item, mark in top:
-        seen[item["id"]] = mark
-    lines = [hypothesis_line(item) for item, _ in top]
-    if len(top) < len(changed):
-        lines.append(_render("more", count=len(changed) - len(top)))
-    lines += [line for _, line in dead[:limit]]
-    if len(dead) > limit:
-        lines.append(_render("more", count=len(dead) - limit))
-    for job_id, job in jobs.items():
-        if job["role"] not in ("tokens", "heartbeats", "family", "trim", "merge") \
-                or not any(row["job"] == job["label"] for row in fresh):
-            continue
-        best, stale = _island_status(rows, job["label"], job["role"])
-        # Say it when its best moved, then again each `island_stale_turns` attempts without a gain.
-        mark = [best["node"] if best else None, stale // text.numbers()["island_stale_turns"]]
-        if state.setdefault("islands", {}).get(job["label"], [object()])[0:2] == mark:
-            continue
-        state["islands"][job["label"]] = mark
-        if best is None:
-            shown = _render("island_none")
-        else:
-            axis = job["role"] if job["role"] in ("tokens", "heartbeats") else "score"
-            value = best["tokens"] if axis == "tokens" else best["hb"] if axis == "heartbeats" else round(best["score"], 2)
-            shown = _render(f"island_best_{axis}", node=best["node"], value=value)
-        lines.append(_line(_render("island", job=job["label"], role=_render(f"role_{job['role']}"), best=shown),
-                           _render("island_stale", count=stale)))
-    told = set(state.get("stalled", []))
-    for job in jobs.values():
-        found = stall(rows, job["label"]) if job["role"] != "sol" else None
-        if found and found["key"] not in told:
-            told.add(found["key"])
-            steps = _next_steps(found, costs)
-            lines.append(_line(_render("stall_sol", job=job["label"], count=found["count"], step=found["step"],
-                                       node=found["node"]), _render("stall_sol_next", steps=steps) if steps else ""))
-    state["stalled"] = sorted(told)
-    lines += _structure_lines(rows, state)
-    state["sent"] = sorted({*sent, *(key for key, _ in dead)})
-    state["cursor"] = max(cursor, _reached(rows, state))
-    # The board costs a graph build: only when the log changed.
-    stamp = [len(rows), sum(1 for row in rows if row["verified"])]
-    if best_of is not None and costs is not None and state.get("board_at") != stamp:
-        state["board_at"] = stamp
-        try:
-            node = best_of()
-            if node is not None:
-                lines += untried_line(board(rows, jobs, node, costs(node.proof_id)), node, state)
-        except (OSError, ValueError, KeyError):
-            pass
-    lines += _silent_lines(rows, jobs, state)
-    lines += _structure_gap_line(rows, jobs, state)
-    return lines
-
-
-def lines_from(rows: list[dict], jobs: dict[str, dict], actor: str, bucket: dict, costs=None,
-               best=None) -> tuple[str, list[str]]:
-    """(role, lines): an actor's attempt log lines for this turn (see push and digest), its cursor kept in `bucket`."""
-    state = bucket.setdefault("ideas", {})
-    if actor == "sol":
-        return "sol", digest(rows, jobs, state, costs, best)
-    job = next((item for item in jobs.values() if item["actor"] == actor), None)
-    role = job["role"] if job else "sol"
-    return role, push(rows, role, job["label"] if job else None, state, costs)
-
-
-def lines_for(directory: Path, actor: str, bucket: dict) -> tuple[str, list[str]]:
-    """lines_from for the run as it stands in `directory`; nothing when the run cannot be read."""
-    try:
-        rows = sync(directory)
-        jobs = job_table(published_history(directory, campaign.events(directory)))
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as error:
-        # The log never breaks a tool call, but the failure is on record.
-        try:
-            campaign._append(directory, {"kind": "lines_error", "actor": actor,
-                                         "error_type": type(error).__name__, "message": str(error)[:300]})
-        except OSError:
-            pass
-        return "sol", []
-    from arena import orchestration
-
-    return lines_from(rows, jobs, actor, bucket, lambda proof_id: campaign.step_costs(directory, proof_id),
-                      lambda: orchestration.run_best(directory))
 
 
 # --- the ideas tool -----------------------------------------------------------------------------------------------
@@ -908,16 +971,53 @@ def query(rows: list[dict], anchor: str | None, tactic: str | None) -> list[str]
     return lines
 
 
-def ideas_tool(run_id: str, request: dict) -> dict:
-    """The `ideas` tool: what was tried on a step (node + step, default node: the caller's focus) and/or a tactic word."""
-    from arena import tools
+def lookup(board: dict, name: str) -> list[str]:
+    """One idea: its kind, owner, status, attempts and best, then its newest attempts."""
+    idea = board["by_id"].get(name.strip().upper())
+    if idea is None:
+        return [_render("idea_unknown", target=name)]
+    limit = text.numbers()["idea_query_rows"]
+    lines = [_render("idea_line", idea=_ref(idea), kind=idea["kind"], owner=_owner(idea),
+                     status=_render(f"idea_status_{idea['status']}"), count=idea["attempts"],
+                     best=_standing_text(idea["best_row"], idea["measure"]))]
+    attempts = [row for row in idea["rows"] if not row["harness"]]
+    lines += [_render("idea_attempt", node=row["node"], outcome=row["outcome"], effect=_effect(row) or "-")
+              for row in attempts[-limit:]]
+    return lines
 
-    step, tactic, node_ref = request.get("step"), request.get("tactic"), request.get("node")
+
+def full_view(directory: Path, actor: str) -> list[str]:
+    """The actor's whole view as it stands, with no delivery state: every line its role can see, then the steps of
+    the run best."""
+    from arena import orchestration
+
+    rows, jobs, board = _snapshot(directory)
+    job = next((item for item in jobs.values() if item["actor"] == actor), None)
+    role = job["role"] if job and actor != "sol" else "sol"
+    costs = lambda proof_id: campaign.step_costs(directory, proof_id)  # noqa: E731
+    items = _items(board, rows, jobs, role, job["label"] if job else None, {}, lambda: orchestration.run_best(directory),
+                   costs, 0.0)
+    lines = [item[4] for item in sorted(items, key=lambda item: (item[0], item[1]))]
+    node = orchestration.run_best(directory)
+    if node is not None:
+        lines += board_lines(board_entries(rows, board, node, costs(node.proof_id)), node)
+    return lines or [_render("view_none")]
+
+
+def ideas_tool(run_id: str, request: dict) -> dict:
+    """The `ideas` tool: nothing sent gives the caller's whole view; `idea` (an id such as I3) looks one idea up;
+    `step` (node + step, default node: the caller's focus) and/or `tactic` look up what was tried there."""
+    from arena import reply, tools
+
+    directory = campaign.run_dir(run_id)
     if not request:
-        return board_tool(run_id)
-    if set(request) - {"node", "step", "tactic"} or not (step or tactic) \
-            or not all(isinstance(value, str) or value is None for value in (step, tactic, node_ref)):
+        return {"ok": True, "text": "\n".join(full_view(directory, reply.current_actor()))}
+    step, tactic, node_ref, name = (request.get(key) for key in ("step", "tactic", "node", "idea"))
+    if set(request) - {"node", "step", "tactic", "idea"} or not (step or tactic or name) or (name and (step or tactic or node_ref)) \
+            or not all(isinstance(value, str) or value is None for value in (step, tactic, node_ref, name)):
         return {"ok": False, "category": "invalid_input", "text": _render("query_bad")}
+    if name:
+        return {"ok": True, "text": "\n".join(lookup(_snapshot(directory)[2], name))}
     anchor = target = None
     if step:
         try:
@@ -927,20 +1027,7 @@ def ideas_tool(run_id: str, request: dict) -> dict:
             return {"ok": False, "category": "invalid_input",
                     "text": _render("query_unknown", target=f"{node_ref or ''} {step}".strip())}
         target = f"{node.id} {step}"
-    lines = query(sync(campaign.run_dir(run_id)), anchor, tactic)
+    lines = query(sync(directory), anchor, tactic)
     if not lines:
         return {"ok": True, "text": _render("query_none")}
     return {"ok": True, "text": "\n".join([_render("query_head", target=target or tactic), *lines])}
-
-
-def board_tool(run_id: str) -> dict:
-    """The `ideas` tool with nothing sent: the run best's costliest steps and what was tried on each."""
-    from arena import orchestration
-
-    directory = campaign.run_dir(run_id)
-    node = orchestration.run_best(directory)
-    if node is None:
-        return {"ok": True, "text": _render("board_none")}
-    entries = board(sync(directory), job_table(published_history(directory, campaign.events(directory))), node,
-                    campaign.step_costs(directory, node.proof_id))
-    return {"ok": True, "text": "\n".join(board_lines(entries, node))}

@@ -822,10 +822,12 @@ def _idea_label(request: object) -> str:
 def compile_tool(theorem: str, run_id: str, request: dict) -> dict:
     token = campaign._IDEA_WHEN.set(_idea_field(request.get("when")) if isinstance(request, dict) else "")
     idea_token = campaign._IDEA.set(_idea_label(request))
+    whole_token = campaign._IDEA_WHOLE.set(isinstance(request, dict) and bool(request.get("drafts")))
     try:
         with campaign.compile_authorization():
             return _compile_tool(theorem, run_id, request)
     finally:
+        campaign._IDEA_WHOLE.reset(whole_token)
         campaign._IDEA.reset(idea_token)
         campaign._IDEA_WHEN.reset(token)
 

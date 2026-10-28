@@ -479,6 +479,10 @@
         "tactic": {
           "type": "string",
           "description": "tactic"
+        },
+        "idea": {
+          "type": "string",
+          "description": "idea"
         }
       }
     },
