@@ -20,7 +20,6 @@ from arena import tools as v7_tools
 from arena.campaign import (
     autocheck,
     frontier,
-    init,
     run_dir,
     state,
     submission,
@@ -30,7 +29,6 @@ from arena.memory import memory
 from arena.run_dir import Identity
 
 ACTIONS = (
-    "init",
     "frontier",
     "autocheck",
     "state",
@@ -85,8 +83,6 @@ def _run(args: SimpleNamespace) -> dict:
         }[args.action]
         # The outer call counts this tool call for a worker's compile nudge; the handler's own attach does not.
         return tool_reply.attach_context(args.run_id, handler(args.theorem, args.run_id, request), action=args.action)
-    if args.action == "init":
-        return init(args.theorem, args.run_id)
     if args.action == "frontier":
         return frontier(args.run_id)
     if args.action == "autocheck":

@@ -32,7 +32,7 @@ from arena.coordinator import Coordinator
 from arena.engine import ROOT
 from arena.provenance import code_version
 from arena.run_control import run_threshold
-from arena.run_dir import RUN_SCHEMA, RunSchemaError, open_run
+from arena.run_dir import RunSchemaError, open_run
 from arena.skill import skill_hash, skill_prompt
 from arena.summary import cost_report_from_ledger, render_text, write_summary
 from arena.traces import langfuse_environment, langfuse_extension, plugin_problems
@@ -671,27 +671,25 @@ def run(options: RunOptions) -> int:
     # Workers get their own identity from pi_rpc.
     os.environ.update({"ARENA_ACTOR_ID": "sol", "ARENA_SESSION_ID": args.run_id})
     if not args.resume_run:
-        init(args.theorem, args.run_id, model=args.model, worker=args.worker_model)
-        (directory / "run-config.json").write_text(
-            json.dumps(
-                {
-                    "run_schema": RUN_SCHEMA,
-                    "theorem": args.theorem,
-                    "profile": args.profile,
-                    "model": args.model,
-                    "pi_model": model_config.pi_model(args.model, CONFIG),
-                    "limit_usd": args.limit_usd,
-                    "packet_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
-                    "thinking": args.thinking,
-                    "worker_model": args.worker_model,
-                    **({"cards": True} if args.cards else {}),
-                    **({"code_mode": args.code_mode} if args.code_mode != "off" else {}),
-                    "skill": {"name": "arena-lean", "sha256": skill_hash()},
-                    "code": code_version(),
-                },
-                indent=2,
-            )
-            + "\n"
+        init(
+            args.theorem,
+            args.run_id,
+            {
+                "theorem": args.theorem,
+                "profile": args.profile,
+                "model": args.model,
+                "pi_model": model_config.pi_model(args.model, CONFIG),
+                "limit_usd": args.limit_usd,
+                "packet_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
+                "thinking": args.thinking,
+                "worker_model": args.worker_model,
+                **({"cards": True} if args.cards else {}),
+                **({"code_mode": args.code_mode} if args.code_mode != "off" else {}),
+                "skill": {"name": "arena-lean", "sha256": skill_hash()},
+                "code": code_version(),
+            },
+            model=args.model,
+            worker=args.worker_model,
         )
     health = lean_gate(args.theorem, directory)
     if health is not None and health["verdict"] != "healthy":

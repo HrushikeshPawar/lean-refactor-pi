@@ -892,8 +892,8 @@ def _copy_tracked(project: Path, shadow: Path) -> None:
         shutil.copy2(source, target)
 
 
-def init(name: str, run_id: str, model: str | None = None, worker: str | None = None) -> dict:
-    """Start a run from the pinned reference proof."""
+def init(name: str, run_id: str, config: dict, model: str | None = None, worker: str | None = None) -> dict:
+    """Start a run from the pinned reference proof; `config` becomes the stamped run-config.json."""
     directory = run_dir(run_id)
     # The runner may already have started the run's Lean session here; nothing else counts as a run.
     if directory.exists() and any(
@@ -904,6 +904,8 @@ def init(name: str, run_id: str, model: str | None = None, worker: str | None = 
     version, commit = versions(row)[0]
     project = workspace(row, version, commit)
     directory.mkdir(parents=True, exist_ok=True)
+    # Written first: filing the baseline below reads the run's spend limit from it.
+    (directory / "run-config.json").write_text(json.dumps({"run_schema": RUN_SCHEMA, **config}, indent=2) + "\n")
     text = packet(name, model, worker)
     (directory / "packet.txt").write_text(text)
     shadow = directory / "scratch" / "project"

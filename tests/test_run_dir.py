@@ -42,8 +42,9 @@ class RunSchemaTests(unittest.TestCase):
             open_run(self.directory)
         self.assertIn("corrupt", str(caught.exception))
 
-    def test_init_stamps_the_first_ledger_row(self):
+    def test_init_stamps_the_config_before_filing_the_baseline_and_the_first_ledger_row(self):
         row = {"name": "demo", "src": "theorem t : True := trivial"}
+        seen = []
         with (
             patch.object(campaign, "run_dir", return_value=self.directory / "run"),
             patch.object(campaign, "problem", return_value=row),
@@ -53,11 +54,12 @@ class RunSchemaTests(unittest.TestCase):
             patch.object(campaign, "_copy_tracked"),
             patch.object(Path, "symlink_to"),
             patch.object(campaign, "_snapshot"),
-            patch.object(campaign, "_file_node"),
+            patch.object(campaign, "_file_node", side_effect=lambda directory, *_, **__: seen.append(open_run(directory))),
             patch.object(campaign, "materialize"),
             patch.object(campaign, "events", return_value=[]),
         ):
-            campaign.init("demo", "run")
+            campaign.init("demo", "run", {"theorem": "demo", "limit_usd": 1.0})
+        self.assertEqual(seen[0].limit_usd, 1.0)
         first = (self.directory / "run" / "ledger.jsonl").read_text().splitlines()[0]
         self.assertEqual(json.loads(first)["run_schema"], RUN_SCHEMA)
 
