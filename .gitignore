@@ -1,16 +1,30 @@
-workspaces/
-runs/
-.pi/mcp.json
-
 # Local evaluation state
 runs/
 workspaces/
+
+# Agent and tool state
+.pi/mcp.json
+.pi/
+.claude/
+.codex/
+accounts.yaml
+AGENTS.md
+CLAUDE.md
+
+# Live outputs of a running watcher
+experiments/openrouter-price-watch/prices.jsonl
+experiments/openrouter-price-watch/watch.log
 
 # Python/runtime
 .venv/
 __pycache__/
 .pytest_cache/
+.ruff_cache/
 *.pyc
+
+# Dependencies
+node_modules/
+vendor/
 
 # Scratch / backups
 *.bak
