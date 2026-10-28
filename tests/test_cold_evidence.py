@@ -72,6 +72,7 @@ class ColdEvidenceTests(unittest.TestCase):
             with (
                 patch.object(campaign, "problem", return_value={"name": "T"}),
                 patch.object(campaign, "versions", return_value=[("v", "c")]),
+                patch.object(campaign, "run_versions", return_value=[("v", "c")]),
                 patch.object(campaign, "_evaluator_sha", return_value="evaluator"),
             ):
                 identity, _, error = campaign._cold_input(directory, history, "p", 10)

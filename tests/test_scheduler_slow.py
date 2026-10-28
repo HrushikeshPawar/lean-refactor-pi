@@ -30,7 +30,6 @@ class SchedulerWarmIntegrationTests(unittest.TestCase):
                     "run_id": run_id,
                     "pid": os.getpid(),
                     "primary": primary,
-                    "others": [],
                 },
                 5,
                 socket_path,

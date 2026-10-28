@@ -1,5 +1,5 @@
-queued: "Versions queued for checking: {count}."
+queued: "Verification on the measurement version is queued."
 could_not_run: "{node} version check did not run: {error}"
-passed: "{node} compiles on all {total} versions; score {score}."
-failed: "{node} fails on {failing}; {passed} of {total} versions compile: {reason}"
+passed: "{node} compiles on the measurement version; score {score}."
+failed: "{node} fails on the measurement version {failing}: {reason}"
 diagnostic: "line {file_line} (proof line {proof_line}): {message}"

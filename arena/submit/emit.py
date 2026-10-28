@@ -44,6 +44,7 @@ def manifest_document(
             "tokens": row.get("tokens"),
             "heartbeats": row.get("heartbeats"),
             "cold": row.get("passed") or {},
+            "versions": row.get("versions") or {},
             "spend_usd": problem["spend_usd"],
             "contributing_runs": problem["run_ids"],
         }
@@ -71,7 +72,12 @@ def _markdown(document: dict) -> str:
     for row in document["rows"]:
         axes = row.get("axes") or {}
         parts = ", ".join(f"{key} {value}" for key, value in axes.items()) or "unrecorded"
-        cold = ", ".join(f"{version} {'pass' if ok else 'fail'}" for version, ok in (row.get("cold") or {}).items())
+        cold = ", ".join(
+            f"{version} {state}"
+            for version, state in (
+                row.get("versions") or {v: "pass" if ok else "fail" for v, ok in (row.get("cold") or {}).items()}
+            ).items()
+        )
         code = row["code"]["commit"] if isinstance(row.get("code"), dict) and row["code"].get("commit") else "absent"
         lines.extend(
             [

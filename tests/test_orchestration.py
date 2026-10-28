@@ -1779,6 +1779,7 @@ class V8RecoverySmokeTests(unittest.TestCase):
             pins = [["v1", "pin1"], ["v2", "pin2"]]
             for seam in (patch.object(campaign, "problem", return_value=theorem),
                          patch.object(campaign, "versions", return_value=pins),
+                         patch.object(campaign, "run_versions", return_value=pins),
                          patch.object(campaign, "_evaluator_sha", return_value="evaluator"),
                          patch.object(campaign, "run_dir", return_value=directory)):
                 seam.start()

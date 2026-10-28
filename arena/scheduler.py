@@ -103,19 +103,13 @@ def row_group(row: dict) -> tuple:
 
 
 def row_projects(row: dict, *, workspace_fn=None) -> list[Path]:
-    if workspace_fn is None:
-        from arena import engine
+    """The one project a run of `row` uses: the measurement pin's checkout (none when it is not provisioned)."""
+    from arena import engine
 
-        workspace_fn = engine.workspace
-    projects = []
-    for version, commit in ((v, c) for pair in row["version_info"] for v, c in pair.items()):
-        try:
-            project = workspace_fn(row, version, commit)
-        except (FileNotFoundError, ValueError):
-            continue
-        if project is not None and project not in projects:
-            projects.append(project)
-    return projects
+    try:
+        return [(workspace_fn or engine.workspace)(row, *engine.measure_version(row))]
+    except (FileNotFoundError, ValueError):
+        return []
 
 
 class HoldError(RuntimeError):

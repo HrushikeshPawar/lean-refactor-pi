@@ -3,7 +3,6 @@ import shutil
 import unittest
 import uuid
 from pathlib import Path
-from unittest.mock import patch
 
 from arena import campaign, engine
 from arena.engine import (
@@ -45,19 +44,6 @@ class EvaluatorBoundaryTests(unittest.TestCase):
             validate_proof(self.row, drifted)
         with self.assertRaisesRegex(ValueError, "second top-level command"):
             validate_proof(self.row, self.row["src"] + "\ntheorem Extra : True := by trivial")
-
-    def test_fast_checks_one_version_and_full_checks_all(self):
-        with patch("arena.engine.compile_version", return_value={"passed": True, "heartbeats": 4399}) as compile_mock:
-            fast = evaluate(self.row["name"], self.row["src"], "fast")
-            self.assertEqual(compile_mock.call_count, 1)
-            self.assertEqual(fast["tokens"], 224)
-            self.assertEqual(fast["heartbeat"], 4399)
-            compile_mock.reset_mock()
-            full = evaluate(self.row["name"], self.row["src"], "full")
-            self.assertEqual(compile_mock.call_count, 3)
-            self.assertIsNone(full["score"])
-        self.assertEqual(full["local_proxy"], 32.17)
-
 
 class NewestMeasurementVersionTests(unittest.TestCase):
     def test_all_benchmark_rows_measure_on_the_newest_listed_toolchain(self):

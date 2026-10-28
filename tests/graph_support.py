@@ -34,6 +34,7 @@ class FakeRunCase(unittest.TestCase):
             patch.object(campaign, "problem", return_value={"name": "T"}),
             patch.object(campaign, "validate_proof"),
             patch.object(campaign, "versions", return_value=[("v1", "a"), ("v2", "b")]),
+            patch.object(campaign, "run_versions", return_value=[("v1", "a"), ("v2", "b")]),
             patch.object(campaign, "materialize", return_value={"candidate_path": "s.lean"}),
             patch.object(campaign, "evaluate", side_effect=self.fake_eval),
         ]

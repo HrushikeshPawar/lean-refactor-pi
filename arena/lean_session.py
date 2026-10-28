@@ -890,24 +890,12 @@ class Session:
         return str(Path(project).resolve())
 
     def _referenced_locked(self, name: str) -> bool:
-        return any(name == lease["primary"] or name in lease["others"] for lease in self.leases.values()) or any(
+        return any(name == lease["primary"] for lease in self.leases.values()) or any(
             name in hold["projects"] for hold in self.holds.values()
         )
 
     def _is_adhoc(self, entry: _Entry) -> bool:
         return not entry.was_referenced
-
-    def _lane(self, project: Path, entry: _Entry, requested: str) -> str:
-        if requested == "background":
-            return "background"
-        name = self._name(project)
-        with self.lock:
-            only_other = (
-                any(name in lease["others"] and name != lease["primary"] for lease in self.leases.values())
-                and not any(name == lease["primary"] for lease in self.leases.values())
-                and not any(name in hold["projects"] for hold in self.holds.values())
-            )
-        return "background" if only_other and not self._is_adhoc(entry) else "model"
 
     def _claim(self, names: list[str]) -> None:
         """A new lease or hold stops its projects' grace countdown; they are never ad hoc again. Caller holds the lock."""
@@ -933,10 +921,9 @@ class Session:
         if not run_id or not self._pid_alive(pid):
             return {"ok": False, "reason": "lease pid is not alive"}
         primary = self._name(request["primary"])
-        others = [self._name(project) for project in request.get("others", [])]
         with self.lock:
-            self.leases[run_id] = {"pid": pid, "primary": primary, "others": others}
-            self._claim([primary, *others])
+            self.leases[run_id] = {"pid": pid, "primary": primary}
+            self._claim([primary])
         return {"ok": True}
 
     def hold(self, request: dict) -> dict:
@@ -956,7 +943,7 @@ class Session:
         """Drop a lease. Projects nothing else references close after RELEASE_GRACE_S (`closing`)."""
         with self.lock:
             lease = self.leases.pop(run_id, None)
-            closing = self._unclaim([lease["primary"], *lease["others"]]) if lease else []
+            closing = self._unclaim([lease["primary"]]) if lease else []
         return {"ok": True, "closing": closing}
 
     def unhold(self, owner: str) -> dict:
@@ -1011,7 +998,7 @@ class Session:
             self.leases = {key: value for key, value in self.leases.items() if self._pid_alive(value["pid"])}
             self.holds = {key: value for key, value in self.holds.items() if self._pid_alive(value["pid"])}
             for item in dead:
-                self._unclaim([item["primary"], *item["others"]] if "primary" in item else item["projects"])
+                self._unclaim([item["primary"]] if "primary" in item else item["projects"])
 
     # slots
     def _entry(self, project: Path, key: dict) -> _Entry:
@@ -1342,7 +1329,6 @@ class Session:
         try:
             entry = self._entry(project, key)
             self._guard_prefix(entry, request)
-            lane = self._lane(project, entry, lane)
             # The wait for a worker has its own limit; the check's timeout starts once the worker is held.
             queue = MODEL_QUEUE_TIMEOUT if lane == "model" else timeout + OPEN_TIMEOUT
             request_class = normalize_request_class(request.get("request_class"))
@@ -1435,7 +1421,6 @@ class Session:
         try:
             entry = self._entry(project, request["fingerprint"])
             self._guard_prefix(entry, request)
-            lane = self._lane(project, entry, lane)
             hole = request["hole"]
             header_end = request.get("header_end")
             header = request["text"][:header_end] if isinstance(header_end, int) else None
@@ -1506,25 +1491,11 @@ class Session:
         finally:
             self._release(entry, slot)
 
-    def _warm_unwaited(self, request: dict) -> None:
-        """A warm-up nobody waits for: its reply is dropped, so a failure goes to the service log."""
-        reply = self.warm(request)
-        if not reply.get("ok") or reply.get("failed"):
-            _log(
-                f"background warm-up {Path(request['project']).name} failed: "
-                f"{reply.get('reason') or '; '.join(map(str, reply.get('failed') or []))}"
-            )
-
     def warm(self, request: dict) -> dict:
         """Open up to `slots` model-lane workers on one project, each loaded with the header only, in parallel.
         With `"lane": "background"` it warms that toolchain's background worker (one) instead."""
         if request.get("protocol") != PROTOCOL:
             return {"ok": False, "reason": "protocol mismatch"}
-        if request.get("wait", True) is False:
-            threading.Thread(
-                target=self._warm_unwaited, args=({**request, "wait": True},), daemon=True, name="lean-background-warm"
-            ).start()
-            return {"ok": True, "started": True}
         project = Path(request["project"]).resolve()
         key = request["fingerprint"]
         if key.get("code") != code_sha():
@@ -1541,7 +1512,7 @@ class Session:
             return _admission_reply(error)
         except OSError as error:
             return _denied(f"cannot start Lean: {error}")
-        lane = self._lane(project, entry, request.get("lane", "model"))
+        lane = "background" if request.get("lane") == "background" else "model"
         allowed = OTHER_WORKERS if lane == "background" else PRIMARY_MAX_WORKERS
         wanted = max(0, min(int(request.get("slots", 1)), allowed))
         seconds: list[float] = []

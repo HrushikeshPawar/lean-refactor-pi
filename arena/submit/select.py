@@ -10,7 +10,7 @@ from arena.campaign import _graph_node_id, _update_id, node_label, proof_eligibi
 from arena.graph import Graph, Node
 from arena.package import RUNS, _json, _jsonl
 from arena.run_control import committed_operation_ids
-from arena.submit.gates import cold_gate, static_gate
+from arena.submit.gates import cold_gate, static_gate, version_status
 
 
 class SubmitError(Exception):
@@ -191,8 +191,9 @@ def _rank(candidate: Candidate) -> tuple:
     return (-proxy, tokens, candidate.run_id, candidate.proof_id)
 
 
-def _failure(theorem: str, candidate: Candidate | None, reasons: list[str]) -> dict:
+def _failure(theorem: str, candidate: Candidate | None, reasons: list[str], versions: dict | None = None) -> dict:
     return {
+        "versions": versions or {},
         "row": theorem,
         "candidate": None if candidate is None else candidate.graph_id,
         "proof_id": None if candidate is None else candidate.proof_id,
@@ -209,7 +210,7 @@ def _checked(checker: Callable[[str, str], dict], name: str, proof: str) -> dict
     return dict(result) if isinstance(result, dict) else {"error": "cold check returned no result", "passed": {}}
 
 
-def _row_from(theorem: str, candidate: Candidate, cold: dict, run_ids: list[str], source: str) -> dict:
+def _row_from(theorem: str, benchmark: dict, candidate: Candidate, cold: dict, run_ids: list[str], source: str) -> dict:
     return {
         "name": theorem,
         "source": source,
@@ -226,6 +227,7 @@ def _row_from(theorem: str, candidate: Candidate, cold: dict, run_ids: list[str]
         "proxy": cold.get("proxy"),
         "axes": cold.get("axes") or {},
         "passed": cold.get("passed") or {},
+        "versions": version_status(benchmark, cold),
         "steps": candidate.steps,
         "config": candidate.config,
         "directory": str(candidate.directory),
@@ -280,9 +282,9 @@ def select_rows(
             if reasons:
                 if progress:
                     progress({"row": theorem, "candidate": candidate.graph_id, "phase": "fail", "reasons": reasons})
-                failures.append(_failure(theorem, candidate, reasons))
+                failures.append(_failure(theorem, candidate, reasons, version_status(benchmark, cold)))
                 continue
-            chosen = _row_from(theorem, candidate, cold, named, "run")
+            chosen = _row_from(theorem, benchmark, candidate, cold, named, "run")
             break
         if chosen is None:
             blocked.extend(failures)

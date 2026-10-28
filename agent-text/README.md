@@ -155,7 +155,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/price-table.row` | 11 | Prices action replies | when the table is requested |
 | `packet/price-table.row_no_hb` | 9 | Prices action replies | when the table is requested |
 | `packet/price-table.summary` | 28 | Prices action replies | when the table is requested |
-| `packet/scoring` | 144 | Initial theorem packet | once per run |
+| `packet/scoring` | 155 | Initial theorem packet | once per run |
 | `packet/search` | 190 | Initial theorem packet | once per run |
 | `packet/sections.fixed.anchor_best` | 13 | Initial theorem packet | once per run |
 | `packet/sections.fixed.anchor_hole` | 9 | Initial theorem packet | once per run |
@@ -252,9 +252,9 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/cancel.ownership` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/check.could_not_run` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/check.diagnostic` | 6 | Tool replies | when the matching tool result occurs |
-| `replies/check.failed` | 10 | Tool replies | when the matching tool result occurs |
+| `replies/check.failed` | 8 | Tool replies | when the matching tool result occurs |
 | `replies/check.passed` | 8 | Tool replies | when the matching tool result occurs |
-| `replies/check.queued` | 5 | Tool replies | when the matching tool result occurs |
+| `replies/check.queued` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.active` | 16 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.actor` | 6 | Tool replies | when the matching tool result occurs |
 | `replies/delegate.anchor_proof` | 29 | Tool replies | when the matching tool result occurs |

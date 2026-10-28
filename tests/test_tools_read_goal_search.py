@@ -29,6 +29,9 @@ class ToolCase(FakeRunCase):
             item = patch.object(campaign, target, return_value=value)
             item.start()
             self.addCleanup(item.stop)
+        pin = patch.object(tools.engine, "run_versions", return_value=[("v1", "a")])
+        pin.start()
+        self.addCleanup(pin.stop)
 
 
 class ScratchResultTests(ToolCase):
@@ -36,6 +39,7 @@ class ScratchResultTests(ToolCase):
         built = {"path": "p", "text": "", "head": 0, "start_line": 1, "end_line": 1, "offset": 0}
         with (
             patch.object(tools.engine, "versions", return_value=[("v", "c")]),
+            patch.object(tools.engine, "run_versions", return_value=[("v", "c")]),
             patch("arena.scoring.reference", return_value=(1000, 10000)),
             patch.object(tools.engine, "candidate_file", return_value=built),
             patch.object(tools.engine, "run_lean", return_value=None if output is None else (0, output)),
@@ -64,6 +68,7 @@ class ScratchResultTests(ToolCase):
         code = "#check Nat.add_comm\n"
         with (
             patch.object(tools.engine, "versions", return_value=[("v", "c")]),
+            patch.object(tools.engine, "run_versions", return_value=[("v", "c")]),
             patch.object(tools.engine, "candidate_file", side_effect=RuntimeError("fixture context unavailable")),
         ):
             result = tools.scratch_tool("T", "logic", {"code": code})
@@ -77,6 +82,7 @@ class ScratchResultTests(ToolCase):
         lean = patch.object(tools.engine, "run_lean", side_effect=AssertionError("lean must not run"))
         with (
             patch.object(tools.engine, "versions", return_value=[("v", "c")]),
+            patch.object(tools.engine, "run_versions", return_value=[("v", "c")]),
             patch.object(tools.engine, "candidate_file", side_effect=RuntimeError("fixture context unavailable")),
             lean,
         ):
@@ -101,6 +107,7 @@ class ScratchResultTests(ToolCase):
         built = {"path": "p", "text": "", "head": 0, "offset": 0, "start_line": 1}
         with (
             patch.object(tools.engine, "versions", return_value=[("v", "c")]),
+            patch.object(tools.engine, "run_versions", return_value=[("v", "c")]),
             patch.object(tools.engine, "candidate_file", return_value=built) as build,
             patch.object(tools.engine, "run_lean", return_value=(1, "process failed without a Lean diagnostic")) as run,
         ):
@@ -188,6 +195,7 @@ class ScratchResultTests(ToolCase):
         built = {"path": "p", "text": "", "head": 0, "offset": 0, "start_line": 1}
         with (
             patch.object(tools.engine, "versions", return_value=[("v", "c")]),
+            patch.object(tools.engine, "run_versions", return_value=[("v", "c")]),
             patch.object(tools.engine, "candidate_file", return_value=built),
             patch.object(tools.engine, "run_lean", return_value=(0, "")),
         ):
@@ -714,6 +722,7 @@ class ScratchRealLeanTests(ToolCase):
 
         with (
             patch.object(tools.engine, "versions", return_value=[("v", "c")]),
+            patch.object(tools.engine, "run_versions", return_value=[("v", "c")]),
             patch("arena.scoring.reference", return_value=(1000, 10000)),
             patch.object(tools.engine, "candidate_file", side_effect=candidate),
             patch.object(tools.engine, "run_lean", side_effect=run),

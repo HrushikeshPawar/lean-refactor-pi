@@ -19,7 +19,7 @@ from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated, Literal
 
 from cyclopts import Parameter
 
@@ -43,7 +43,7 @@ MODELS = model_config.models()
 PROFILES = model_config.profile_names()
 # --code-mode: which actors get the `run` tool. "off" adds nothing to any run.
 CODE_MODES = ("off", "sol", "workers", "all")
-# After Pi exits, pending background full checks get this long before the submission is chosen.
+# After Pi exits, pending full checks get this long before the submission is chosen.
 DRAIN_S = 180  # wall-clock cap on the closing drain; candidates left unchecked are recorded in the summary
 # How long Pi gets to finish an in-flight evaluation and write cost.json after a stop request.
 STOP_GRACE_S = 45
@@ -211,55 +211,12 @@ def log_event(event: dict) -> None:
 _LEAN: dict = {"socket": None, "run_id": None, "directory": None}
 
 
-class BackgroundChecks(TypedDict):
-    thread: threading.Thread | None
-    stop: threading.Event
-    failed: threading.Event
-
-
-_BACKGROUND: BackgroundChecks = {"thread": None, "stop": threading.Event(), "failed": threading.Event()}
-
-
-def start_background_checks(
-    theorem: str, directory: Path, report: dict | None, check_fn=None
-) -> threading.Thread | None:
-    """Check pending toolchains after the primary gate, without delaying the model."""
-    if not report or not report.get("pending"):
-        return None
-
-    def check() -> None:
-        kwargs = {"cancelled": _BACKGROUND["stop"].is_set}
-        if check_fn is not None:
-            kwargs["check_fn"] = check_fn
-        failed = lean_health.check_others(theorem, directory, **kwargs)
-        if any(not item.get("passed") for item in failed) or lean_health.tripped(directory) is not None:
-            _BACKGROUND["failed"].set()
-
-    thread = threading.Thread(target=check, name="arena-lean-background-checks", daemon=True)
-    _BACKGROUND["thread"] = thread
-    thread.start()
-    return thread
-
-
 def reference_failure_message(directory: Path) -> str:
     marker = lean_health.tripped(directory) or {}
     return (
         f"Lean unhealthy on {marker.get('version', 'unknown')}: "
         f"{marker.get('detail') or 'reference check failed'}; stopping before further spend"
     )
-
-
-def watch_background_failure(failed: threading.Event, directory: Path, stop_fn) -> threading.Thread:
-    """Stop Pi once a background reference check records an unhealthy toolchain."""
-
-    def watch() -> None:
-        if not failed.wait():
-            return
-        stop_fn(reference_failure_message(directory))
-
-    thread = threading.Thread(target=watch, name="arena-lean-failure-watcher", daemon=True)
-    thread.start()
-    return thread
 
 
 def run_models(args, directory: Path) -> list[tuple[str, str]]:
@@ -272,14 +229,14 @@ def run_models(args, directory: Path) -> list[tuple[str, str]]:
 
 
 def start_lean_session(directory: Path, row: dict, run_id: str) -> str | None:
-    """Lease this run's toolchains on the shared Lean service; returns the failure reason, or None when leased."""
+    """Lease this run's measurement project on the shared Lean service; returns the failure reason, or None when leased."""
     try:
         from arena import engine
 
         _LEAN["directory"] = directory
         path = lean_session.ensure_service()
         os.environ[lean_session.ENV] = path
-        primary, others = engine.lease_projects(row)
+        primary = engine.lease_projects(row)
         reply = lean_session.request(
             {
                 "op": "lease",
@@ -287,7 +244,6 @@ def start_lean_session(directory: Path, row: dict, run_id: str) -> str | None:
                 "run_id": run_id,
                 "pid": os.getpid(),
                 "primary": primary,
-                "others": others,
             },
             5,
             path,
@@ -317,8 +273,7 @@ def lean_gate(theorem: str, directory: Path, gate_fn=None) -> dict | None:
         return None
     slots = lean_session.PRIMARY_MIN_WORKERS
     print(
-        f"Lean health gate: warming {slots} primary workers and checking its reference proof first; "
-        "other toolchains are checked in the background",
+        f"Lean health gate: warming {slots} workers and checking the reference proof on the measurement toolchain",
         flush=True,
     )
     report = (gate_fn or lean_health.gate)(theorem, slots, directory)
@@ -412,7 +367,6 @@ def execute(options: RunOptions) -> int:
         return 130
     finally:
         campaign.RUNTIME_SINK = None
-        _BACKGROUND["stop"].set()
         stop_lean_session()
 
 
@@ -420,9 +374,6 @@ def run(options: RunOptions) -> int:
     global _request_count, _tool_result_count, _retry_count
     _tool_started.clear()
     _request_count = _tool_result_count = _retry_count = 0
-    _BACKGROUND["stop"].clear()
-    _BACKGROUND["failed"].clear()
-    _BACKGROUND["thread"] = None
     args = SimpleNamespace(**asdict(options))
     if args.profile not in PROFILES:
         print(f"error: unknown profile {args.profile!r}; choose from {', '.join(PROFILES)}", file=sys.stderr)
@@ -566,7 +517,6 @@ def run(options: RunOptions) -> int:
     health = lean_gate(args.theorem, directory)
     if health is not None and health["verdict"] != "healthy":
         return stop_unhealthy(args, directory, health["reasons"])
-    start_background_checks(args.theorem, directory, health)
     shadow = directory / "scratch" / "project"
     env = os.environ.copy()
     env["ARENA_BUDGET_REQUIRED"] = "1"
@@ -676,8 +626,6 @@ def run(options: RunOptions) -> int:
             target=drain_pi_stderr, args=(process.stderr, directory / "pi-stderr.log"), daemon=True
         )
         stderr_reader.start()
-        if _BACKGROUND["thread"] is not None:
-            watch_background_failure(_BACKGROUND["failed"], directory, stop_pi)
         if state["signal"] is not None:
             process.terminate()
         assert process.stdout is not None
@@ -724,7 +672,6 @@ def run(options: RunOptions) -> int:
         state["timer"].cancel()
     # Lean servers and evaluations Pi started share its process group.
     kill_group(process, signal.SIGTERM)
-    _BACKGROUND["stop"].set()
     return finish(
         args,
         directory,

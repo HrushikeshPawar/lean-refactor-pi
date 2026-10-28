@@ -57,7 +57,8 @@ budget:
   # 1170: compact writing joins items with hyphens and writes changes as saved or added.
   # 1220: guide a job the digest reports as stalled before the orchestrator's own next compile; the harness starts the merge job.
   # 1330: missions are stated as hypotheses with an expected effect; the digest reports hypothesis outcomes and the board of costly steps.
-  packet_words: 1330
+  # 1340: the scoring lines say a run compiles only the measurement version.
+  packet_words: 1340
   # 215: the worker packet explains the card (what to write, what arrives in replies).
   # 240: read a definition's source before using it instead of reconstructing it (GLM trace analysis 2026-10-23).
   # 260: short card fields, only what is new or still true.

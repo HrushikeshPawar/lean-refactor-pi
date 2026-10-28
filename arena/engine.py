@@ -85,6 +85,11 @@ def versions(row: dict) -> list[tuple[str, str]]:
     return [(version, commit) for pair in row["version_info"] for version, commit in pair.items()]
 
 
+def run_versions(row: dict) -> list[tuple[str, str]]:
+    """The toolchains a run compiles on: the measurement pin alone. Every listed pin is checked at submit time."""
+    return [measure_version(row)]
+
+
 class ProofValidityError(ValueError):
     """The submitted target text violates the proof validity rules."""
 
@@ -131,19 +136,9 @@ def workspace(row: dict, version: str, commit: str) -> Path:
     return environments.resolve(row["source"], version, commit)
 
 
-def lease_projects(row: dict) -> tuple[str, list[str]]:
-    """The workspaces a run of `row` leases on the Lean service: the measuring toolchain's, then every other
-    provisioned one. An unprovisioned toolchain is left out; calls on it are inconclusive."""
-    primary_version = measure_version(row)
-    others = []
-    for version, commit in versions(row):
-        if (version, commit) == primary_version:
-            continue
-        try:
-            others.append(str(workspace(row, version, commit)))
-        except FileNotFoundError:
-            continue
-    return str(workspace(row, *primary_version)), others
+def lease_projects(row: dict) -> str:
+    """The one workspace a run of `row` leases on the Lean service: the measurement pin's."""
+    return str(workspace(row, *measure_version(row)))
 
 
 def source_path(row: dict) -> str:
@@ -700,7 +695,7 @@ def run_lean(
 
 
 def warm_session(
-    row: dict, version: str, commit: str, slots: int, lane: str = "model", wait: bool = True
+    row: dict, version: str, commit: str, slots: int, lane: str = "model"
 ) -> dict | None:
     """Ask the run's Lean session to load the file header into `slots` workers, in parallel, before anything is
     checked. Builds the candidate file as `run_lean` does (the reference proof stands in for a draft). None when no
@@ -717,7 +712,6 @@ def warm_session(
         "slots": slots,
         "timeout": lean_session.OPEN_TIMEOUT,
         "lane": lane,
-        "wait": wait,
         "request_class": "opportunistic",
     }
     if run_id := os.environ.get(lean_session.RUN_ID_ENV):
@@ -904,17 +898,10 @@ def evaluate(
         length = validate_proof(row, proof, allow_sorry=probe)
     except ValueError as error:
         raise ProofValidityError(str(error)) from error
-    targets = versions(row)
-    if not targets:
-        raise ValueError(text.render("messages/errors.toolchains_missing"))
+    targets = run_versions(row)
     request_class = request_class or "opportunistic"
-    measured_on = measure_version(row)
-    checked = targets if mode == "full" else targets[:1]
-    if mode == "fast" and measured_on != targets[0]:
-        checked = [targets[0], measured_on]
-    # Only the primary version's file is materialized for goal lookups; every
-    # version's diagnostics are reported in that file's line numbers.
-    primary_start = candidate_file(row, proof, *targets[0])["start_line"] if len(checked) > 1 else None
+    measured_on = targets[0]
+    checked = targets
     compat = {}
     for version, commit in checked:
         if known and version in known:
@@ -927,7 +914,6 @@ def evaluate(
             commit,
             measure=(version, commit) == measured_on and not probe,
             probe=probe,
-            report_start_line=primary_start,
             lane=lane,
             request_class=request_class,
         )

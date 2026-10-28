@@ -54,6 +54,7 @@ class ColdOutcomeTests(unittest.TestCase):
             admit_fixture_proof(directory, "lower")
             for name, value in (("run_dir", directory), ("problem", benchmark), ("_evaluator_sha", "evaluator")):
                 stack.enter_context(mock.patch.object(campaign, name, return_value=value))
+            stack.enter_context(mock.patch.object(campaign, "run_versions", return_value=[("v1", "pin1")]))
             stack.enter_context(mock.patch.object(campaign.lean_health, "tripped", return_value=None))
             stack.enter_context(
                 mock.patch.object(campaign, "lean_lock", side_effect=lambda *_: contextlib.nullcontext())

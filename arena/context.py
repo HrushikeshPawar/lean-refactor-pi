@@ -24,6 +24,7 @@ from arena.engine import (
     measure_version,
     problem,
     run_lean,
+    run_versions,
     versions,
 )
 from arena.prices import rates as price_rates
@@ -1012,10 +1013,10 @@ def packet_sections(
     table = step_table(
         row["src"],
         prof,
-        price_rates(*scoring_reference(name), len(targets)),
+        price_rates(*scoring_reference(name), len(run_versions(row))),
         row["proof_length"],
         prof.get("measured_total"),
-        f"{len(targets)}/{len(targets)}",
+        f"{len(run_versions(row))}/{len(run_versions(row))}",
     )
     table["total"]["proxy"] = REFERENCE_SCORE
     price_lines = _reference_price_table(table, row["src"], prof)

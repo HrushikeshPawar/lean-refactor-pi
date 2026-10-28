@@ -1122,12 +1122,6 @@ def _warm_row(name: str) -> None:
     result = engine.warm_session(row, primary_version, primary_commit, slots=1, lane="model")
     if _warm_refused(result):
         print(f"pre-warm {name}: {result}", flush=True)
-    for version, commit in engine.versions(row):
-        if version == primary_version:
-            continue
-        result = engine.warm_session(row, version, commit, 1, lane="background", wait=False)
-        if _warm_refused(result):
-            print(f"pre-warm {name} {version}: {result}", flush=True)
 
 
 def _warm_refused(result: dict | None) -> bool:

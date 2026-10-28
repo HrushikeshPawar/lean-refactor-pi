@@ -164,16 +164,6 @@ class PrewarmTests(unittest.TestCase):
 
 
 class HoldAndResourceTests(unittest.TestCase):
-    def test_row_projects_skips_unprovisioned_versions(self):
-        row = {"version_info": [{"v1": "c1"}, {"v2": "c2"}]}
-
-        def workspace(_row, version, _commit):
-            if version == "v2":
-                raise FileNotFoundError
-            return Path("/workspace/v1")
-
-        self.assertEqual(scheduler.row_projects(row, workspace_fn=workspace), [Path("/workspace/v1")])
-
     def test_holds_cover_unfinished_rows_and_narrow_after_row_finishes(self):
         sent = []
         keeper = scheduler.HoldKeeper("owner", 7, lambda payload, _timeout: sent.append(payload) or {"ok": True})

@@ -42,6 +42,61 @@ def _wait_for_memory(reader: MemoryReader, minimum: float, sleep: Callable[[floa
         waited += 1.0
 
 
+def _unprovisioned(name: str) -> list[str]:
+    """Listed versions of row `name` whose workspace is missing. An unknown row is left to `evaluate` to reject."""
+    from arena import engine
+
+    try:
+        row = engine.problem(name)
+    except ValueError:
+        return []
+    missing = []
+    for version, commit in engine.versions(row):
+        try:
+            engine.workspace(row, version, commit)
+        except FileNotFoundError:
+            missing.append(version)
+    return missing
+
+
+def _all_versions(name: str, proof: str, result: dict, known: dict) -> dict:
+    """Runs verify the primary toolchain only; submit compiles the rest here and rescores on all of them.
+
+    `known` holds the unprovisioned versions, which are never compiled. A row `evaluate` already
+    covered on every version comes back unchanged.
+    """
+    from arena import engine
+    from arena.scoring import local_proxy, metrics
+
+    try:
+        row = engine.problem(name)
+    except ValueError:
+        return result
+    listed = engine.versions(row)
+    done = result.get("compat") or {}
+    if all(version in done for version, _commit in listed):
+        return result
+    measured = engine.measure_version(row)
+    compat = {}
+    for version, commit in listed:
+        if version in done:
+            compat[version] = done[version]
+        elif version in known:
+            compat[version] = known[version]
+        else:
+            compat[version] = engine.compile_version(
+                row, proof, version, commit, measure=(version, commit) == measured, request_class="full_check"
+            )
+    heartbeat = (compat.get(measured[0]) or {}).get("heartbeats")
+    proxy = local_proxy(name, result["tokens"], heartbeat, compat) if heartbeat is not None else None
+    return {
+        **result,
+        "compat": compat,
+        "local_proxy": proxy,
+        "metrics": metrics(name, result["tokens"], heartbeat, compat, "full", len(listed)),
+    }
+
+
 def cold_check(
     name: str,
     proof: str,
@@ -72,8 +127,12 @@ def cold_check(
                 "error": f"free memory stayed below {minimum:g} GB for {memory_timeout:g} s",
             }
         try:
+            unchecked = _unprovisioned(name)
+            # An unprovisioned version is never compiled: it is pre-filled as failed and reported unchecked.
+            known = {version: {"passed": False, "outcome": "unchecked"} for version in unchecked}
             with force_cold():
-                result = evaluate(name, proof, "full", request_class="full_check")
+                result = evaluate(name, proof, "full", known=known, request_class="full_check")
+                result = _all_versions(name, proof, result, known)
         except Exception as error:
             return {
                 "passed": {},
@@ -90,6 +149,10 @@ def cold_check(
             axes[key] = info.get("contribution")
     return {
         "passed": {version: bool(info.get("passed")) for version, info in compat.items()},
+        "versions": {
+            version: "unchecked" if version in unchecked else ("pass" if info.get("passed") else "fail")
+            for version, info in compat.items()
+        },
         "tokens": result.get("tokens"),
         "heartbeats": result.get("heartbeat"),
         "proxy": result.get("local_proxy"),
@@ -115,20 +178,36 @@ def static_gate(row: dict, proof: str) -> list[str]:
     return reasons
 
 
-def cold_gate(row: dict, cold: dict) -> list[str]:
-    """Gates (d)-(e): the cold result passed every listed toolchain and agrees with the record."""
-    reasons: list[str] = []
+def version_status(row: dict, cold: dict) -> dict[str, str]:
+    """Each listed version as pass, fail or unchecked. A version the cold check did not report is fail,
+    unless the check marked it unchecked (workspace not provisioned)."""
     try:
         listed = [version for version, _commit in versions(row)]
     except (KeyError, TypeError):
         listed = []
+    marked = cold.get("versions") or {}
     passed = cold.get("passed") or {}
+    return {
+        version: marked.get(version) or ("pass" if passed.get(version) else "fail") for version in listed
+    }
+
+
+def cold_gate(row: dict, cold: dict) -> list[str]:
+    """Gates (d)-(e): the cold result passed every listed toolchain and agrees with the record.
+
+    A version that failed or was unchecked fails the gate, so the candidate does not count as verified.
+    """
+    reasons: list[str] = []
+    status = version_status(row, cold)
     if cold.get("error"):
         reasons.append(f"cold compile failed: {cold['error']}")
     else:
-        failed = [version for version in listed if not passed.get(version)]
-        if failed or not listed:
+        failed = [version for version, state in status.items() if state == "fail"]
+        unchecked = [version for version, state in status.items() if state == "unchecked"]
+        if failed or (not status):
             reasons.append("cold compile failed on " + ", ".join(failed or ["no toolchain"]))
+        if unchecked:
+            reasons.append("cold compile unchecked on " + ", ".join(unchecked) + " (workspace not provisioned)")
     recorded = cold.get("recorded_proxy")
     measured = cold.get("proxy")
     if (

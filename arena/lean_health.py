@@ -3,7 +3,7 @@
 v6cov spent hours of model money on rows where every Lean check timed out (a fresh worker needed ~175 s to import
 Mathlib from NTFS against a 180 s budget). Two protections, both free of model calls:
 
-* `gate(theorem, slots)` warms the run's Lean session, checks the reference proof on every listed version and decides
+* `gate(theorem, slots)` warms the run's Lean session, checks the reference proof on the measurement version and decides
   the row's per-check limit (`ARENA_LEAN_TIMEOUT`). An unhealthy row is refused before spending.
 * `streak` / `trip_if_unhealthy` count consecutive model-lane checks that timed out or could not run Lean at all
   (compile errors in the proof do not count; a check that got an answer resets the count). At `BREAKER_LIMIT` the run
@@ -50,20 +50,19 @@ def _say(log, message: str) -> None:
 
 
 def gate_versions(row: dict) -> list[tuple[str, str]]:
-    """The measure version first, then every other listed version."""
+    """The measurement version, the only one a run warms and compiles."""
     from arena import engine
 
-    first = engine.measure_version(row)
-    return [first] + [pair for pair in engine.versions(row) if pair != first]
+    return engine.run_versions(row)
 
 
-def _warm(row: dict, version: str, commit: str, slots: int, lane: str = "model", wait: bool = True) -> dict | None:
+def _warm(row: dict, version: str, commit: str, slots: int, lane: str = "model") -> dict | None:
     from arena import engine
 
     warm = getattr(engine, "warm_session", None)
     if not warm:
         return None
-    return warm(row, version, commit, slots, lane=lane, wait=wait)
+    return warm(row, version, commit, slots, lane=lane)
 
 
 def _reference_check(row: dict, version: str, commit: str, timeout: int = LIMIT_CAP, lane: str = "model") -> dict:
@@ -125,7 +124,7 @@ def gate(
     sleep_fn=time.sleep,
     room_wait_s: float = ROOM_WAIT_S,
 ) -> dict:
-    """Warm and check the primary version, starting other toolchain warm-ups in the background.
+    """Warm and check the measurement version.
 
     Blocking and free of model calls. The four functions are injected in tests. Persists `lean-health.json` in
     `directory` when given. Returns {"verdict": "healthy"|"unhealthy", "timeout": int, "reasons": [...],
@@ -147,7 +146,7 @@ def gate(
     room_deadline = time.monotonic() + room_wait_s
     while True:
         try:
-            warmed = warm_fn(row, version, commit, slots, lane="model", wait=True)
+            warmed = warm_fn(row, version, commit, slots, lane="model")
         except Exception as error:
             warmed = {"ok": False, "workers": 0, "seconds": [], "failed": [f"{type(error).__name__}: {error}"]}
         refused = isinstance(warmed, dict) and not warmed.get("workers") and memory_refused(*warmed.get("failed", []))
@@ -191,27 +190,6 @@ def gate(
         f"reference {version}: {checked['seconds']:.0f} s "
         + ("passed" if checked["passed"] else f"FAILED ({entry['detail'][:100]})"),
     )
-    pending = []
-    for other_version, other_commit in targets[1:]:
-        pending.append(other_version)
-        try:
-            warmed = warm_fn(row, other_version, other_commit, 1, lane="background", wait=False)
-        except Exception as error:
-            warmed = {"ok": False, "workers": 0, "seconds": [], "failed": [f"{type(error).__name__}: {error}"]}
-        warm_result = warmed if isinstance(warmed, dict) else {}
-        seconds_value = warm_result.get("seconds")
-        seconds = [float(s) for s in seconds_value] if isinstance(seconds_value, list) else []
-        failed_value = warm_result.get("failed")
-        failed = [str(item) for item in failed_value] if isinstance(failed_value, list) else []
-        report["versions"][other_version] = {
-            "warmup": "background",
-            "checked": False,
-            "workers": warm_result.get("workers"),
-            "header_seconds": round(max(seconds), 1) if seconds else None,
-            "warm_failed": failed,
-            "warm_ok": bool(warm_result.get("ok")),
-        }
-    report["pending"] = pending
     slowest = float(entry["check_seconds"])
     limit = choose_limit(slowest)
     reasons = []
@@ -253,58 +231,8 @@ def trip_unhealthy(directory: Path, version: str, detail: str, now_fn=time.time)
     return marker
 
 
-def check_others(
-    theorem: str,
-    directory: Path,
-    *,
-    row_fn=None,
-    versions_fn=None,
-    check_fn=None,
-    cancelled=lambda: False,
-    log=print,
-    now_fn=time.time,
-) -> list[dict]:
-    """Run pending cross-version reference checks serially and trip on the first failure."""
-    report = read_health(directory)
-    if report is None:
-        return []
-    if row_fn is None:
-        from arena import engine
-
-        row_fn = engine.problem
-    row = row_fn(theorem)
-    targets = (versions_fn or gate_versions)(row)
-    check_fn = check_fn or _reference_check
-    completed = []
-    for version, commit in targets[1:]:
-        if cancelled():
-            break
-        entry = report.get("versions", {}).get(version, {})
-        if entry.get("checked"):
-            continue
-        check = check_fn(row, version, commit, lane="background")
-        entry.update(
-            checked=True,
-            check_seconds=check["seconds"],
-            passed=bool(check["passed"]),
-            timed_out=bool(check.get("timed_out")),
-            detail=check.get("detail", ""),
-            path=check.get("path"),
-        )
-        report["versions"][version] = entry
-        report["pending"] = [pending for pending in report.get("pending", []) if pending != version]
-        _write_health(directory, report)
-        completed.append({"version": version, **entry})
-        if not entry["passed"]:
-            outcome = "timed out" if entry["timed_out"] else "failed"
-            trip_unhealthy(directory, version, entry["detail"] or outcome, now_fn=now_fn)
-            break
-        _say(log, f"reference {version}: {entry['check_seconds']:.0f} s passed")
-    return completed
-
-
 def _write_health(directory: Path, report: dict) -> None:
-    """Replace lean-health.json whole: check_others rewrites it while the run may be reading it."""
+    """Replace lean-health.json whole: the run may be reading it."""
     path = Path(directory) / HEALTH_FILE
     temporary = path.with_name(f".{HEALTH_FILE}.{os.getpid()}.tmp")
     with contextlib.suppress(OSError):

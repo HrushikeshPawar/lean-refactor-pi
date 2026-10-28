@@ -29,6 +29,7 @@ from arena.engine import (
     force_cold,
     measure_version,
     problem,
+    run_versions,
     source_path,
     validate_proof,
     versions,
@@ -896,7 +897,7 @@ def init(name: str, run_id: str, config: dict, model: str | None = None, worker:
     ):
         raise ValueError(agent_text.render("messages/errors.run_exists", directory=directory))
     row = problem(name)
-    version, commit = versions(row)[0]
+    version, commit = run_versions(row)[0]
     project = workspace(row, version, commit)
     directory.mkdir(parents=True, exist_ok=True)
     # Written first: filing the baseline below reads the run's spend limit from it.
@@ -914,7 +915,7 @@ def init(name: str, run_id: str, config: dict, model: str | None = None, worker:
             "theorem": name,
             "version": version,
             "commit": commit,
-            "versions": versions(row),
+            "versions": run_versions(row),
             "packet_sha256": hashlib.sha256(text.encode()).hexdigest(),
         },
     )
@@ -968,7 +969,7 @@ def _evaluator_sha() -> str:
 def materialize(name: str, run_id: str, proof: str) -> dict:
     """Write the exact file the evaluator compiles (minus the heartbeat wrapper)."""
     row = problem(name)
-    version, commit = versions(row)[0]
+    version, commit = run_versions(row)[0]
     built = candidate_file(row, proof, version, commit)
     path = run_dir(run_id) / "scratch" / "project" / source_path(row)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -1747,7 +1748,7 @@ def _model_view(result: dict) -> dict:
 
 
 def _evaluation_key(proof_id: str, mode: str, row: dict) -> str:
-    return hashlib.sha256((proof_id + mode + _evaluator_sha() + json.dumps(versions(row))).encode()).hexdigest()
+    return hashlib.sha256((proof_id + mode + _evaluator_sha() + json.dumps(run_versions(row))).encode()).hexdigest()
 
 
 def _compiled_versions(history: list[dict], proof_id: str, row: dict) -> dict:
@@ -1871,7 +1872,7 @@ def record_evaluation(
         history = _published_events(directory)
         if not history or history[0].get("theorem") != name:
             raise ValueError(text.render("messages/errors.run_theorem_mismatch"))
-        if history[0].get("versions") and history[0]["versions"] != [list(pair) for pair in versions(row)]:
+        if history[0].get("versions") and history[0]["versions"] != [list(pair) for pair in run_versions(row)]:
             raise ValueError(text.render("messages/errors.source_versions_changed"))
         known = set(_proof_ids(history))
         explicit: list[str] = []
@@ -2128,7 +2129,7 @@ def record_evaluation(
             # The model sees graph ids (nK) everywhere else; stored labels (#k, pK) stay internal.
             row["label"] = _update_id(history, node.proof_id)
             row["parent_label"] = _update_id(history, parent_node.proof_id) if parent_node else None
-            total_versions = len(versions(problem(name)))
+            total_versions = len(run_versions(problem(name)))
             row["versions"] = _versions_text(node.versions, total_versions)
             reply["price_row"] = render_price_row(row, parent_node is None, parent_node is best_node)
     if not prior:
@@ -2167,7 +2168,7 @@ def evaluate_request(
 
 
 def _full_check_status(history: list[dict], proof_id: str) -> str | None:
-    """What the model needs to know about the other toolchains, without asking for it."""
+    """What the model needs to know about its candidate's verification, without asking for it."""
     rows = {r["id"]: r for r in _summaries(history)}
     row = rows.get(proof_id)
     if not row or row["status"] == "fail":
@@ -2176,7 +2177,7 @@ def _full_check_status(history: list[dict], proof_id: str) -> str | None:
     done = next((e for e in reversed(row["evaluations"]) if e["mode"] == "full"), None)
     if done:
         return _check_text(_update_id(history, proof_id), done["result"], total)
-    return text.render("replies/check.queued", count=total - 1)
+    return text.render("replies/check.queued")
 
 
 # Results compiled ahead of time for the current batch, keyed by normalized draft text.
@@ -2805,7 +2806,7 @@ def cost_tree(name: str, run_id: str, reference: str, page: int = 1, page_size: 
             profile = None
     from arena.scoring import reference as scoring_reference
 
-    price_rates = rates(*scoring_reference(name), len(versions(problem(name))))
+    price_rates = rates(*scoring_reference(name), len(run_versions(problem(name))))
     lines = node.proof_text.splitlines()
     rows = []
     for entry in (profile or {}).get("entries") or []:
@@ -2878,7 +2879,7 @@ def price_table(name: str, run_id: str, reference: str | None = None) -> dict:
     from arena.scoring import reference as scoring_reference
 
     reference_tokens, reference_heartbeats = scoring_reference(name)
-    total_versions = len(versions(problem(name)))
+    total_versions = len(run_versions(problem(name)))
     price_rates = rates(reference_tokens, reference_heartbeats, total_versions)
     profiles = _cached_profiles(name, history)
     profiled = node.proof_id in profiles
@@ -3039,15 +3040,13 @@ def _check_text(node: str, result: dict, total: int) -> str:
     failing = [version for version, info in compat.items() if not info.get("passed")]
     if not failing and len(compat) == total:
         score = (result.get("metrics") or {}).get("proxy", result.get("local_proxy"))
-        return text.render("replies/check.passed", node=node, total=total, score=score)
+        return text.render("replies/check.passed", node=node, score=score)
     first = compat[failing[0]]
     reason = (first.get("error_headlines") or [first.get("error") or "compile failed"])[0]
     return text.render(
         "replies/check.failed",
         node=node,
         failing=", ".join(failing),
-        passed=len(compat) - len(failing),
-        total=total,
         reason=str(reason)[:160],
     )
 
@@ -4189,7 +4188,7 @@ def _cold_input(
         context["benchmark_sha256"] = hashlib.sha256(
             json.dumps(benchmark, sort_keys=True, ensure_ascii=False).encode()
         ).hexdigest()
-        if json.loads(json.dumps(versions(benchmark))) != json.loads(json.dumps(context["pins"])):
+        if json.loads(json.dumps(run_versions(benchmark))) != json.loads(json.dumps(context["pins"])):
             errors.append("saved toolchain pins do not match the current benchmark")  # log: internal error # not-model-facing
     except Exception as error:
         errors.append(str(error))

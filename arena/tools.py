@@ -1174,7 +1174,7 @@ def goal_tool(theorem: str, run_id: str, request: dict) -> dict:
                 ]
             )
         row = campaign.problem(theorem)
-        version, commit = engine.versions(row)[0]
+        version, commit = engine.run_versions(row)[0]
         built = engine.candidate_file(row, proof, version, commit)
         file_line = built["start_line"] + proof_line - 1
         position = {"line": file_line - 1, "column": 0}
@@ -2316,7 +2316,7 @@ def _scratch_promote(
         history = _history(run_id)
         full_result = result.get("full_result")
         full = campaign._verification_outcome(full_result) if isinstance(full_result, dict) else "not_checked"
-        if full == "passed" and len(full_result.get("compat") or {}) != len(campaign.versions(campaign.problem(theorem))):
+        if full == "passed" and len(full_result.get("compat") or {}) != len(engine.run_versions(campaign.problem(theorem))):
             full = "inconclusive"
         if full_result is None and any(
             job["id"] == result.get("proof_id") for job in campaign._autocheck_jobs(campaign._summaries(history))
@@ -2582,7 +2582,7 @@ def _scratch_check(theorem, run_id, code, helpers, accepted, earlier, started, e
         )
     checked_code = helper_prefix + code
     row = campaign.problem(theorem)
-    version, commit = engine.versions(row)[0]
+    version, commit = engine.run_versions(row)[0]
     context = {
         "theorem_run": run_id,
         "version": version,
@@ -2732,7 +2732,7 @@ def _scratch_check(theorem, run_id, code, helpers, accepted, earlier, started, e
     if measured_starts and output is not None:
         from arena.scoring import reference as scoring_reference
 
-        price_rates = rates(*scoring_reference(theorem), len(engine.versions(row)))
+        price_rates = rates(*scoring_reference(theorem), len(engine.run_versions(row)))
         for start, end in spans:
             hb = heartbeats.get(start)
             if hb is None:

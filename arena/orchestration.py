@@ -1913,7 +1913,7 @@ def island_status(directory: Path, job_id: str) -> dict | None:
     `score` and `node` are the best of those nodes, `closed` their count. `route` is the route of that best node,
     or of its first closed node when none scored. None when the job has no closed node of its own yet.
     An axis island (objective tokens or heartbeats) takes its best as the node with the fewest of that measure,
-    ignoring score, but only among nodes that compile on every toolchain version (the main best's rule), and also returns `tokens` and `heartbeats` of that node.
+    ignoring score, but only among nodes verified on the measurement version (the main best's rule), and also returns `tokens` and `heartbeats` of that node.
     A token island's nodes count only within the heartbeat ceiling (see heartbeat_limit)."""
     everything = proof_nodes(directory)
     own = [node for node in everything.values() if _closed(node) and node_author_job(node) == job_id]

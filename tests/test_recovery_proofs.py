@@ -18,7 +18,7 @@ def test_recover_proof_intents_and_unacknowledged_findings():
         pins = [["v1", "pin1"], ["v2", "pin2"]]
         with patch.object(campaign, "problem", return_value=theorem), patch.object(
             campaign, "versions", return_value=pins,
-        ), patch.object(campaign, "_evaluator_sha", return_value="evaluator"), patch.object(
+        ), patch.object(campaign, "run_versions", return_value=pins), patch.object(campaign, "_evaluator_sha", return_value="evaluator"), patch.object(
             campaign, "run_dir", return_value=directory,
         ):
             campaign._append(directory, {"kind": "init", "theorem": "demo", "versions": pins})

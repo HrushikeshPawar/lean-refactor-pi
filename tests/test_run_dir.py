@@ -49,6 +49,7 @@ class RunSchemaTests(unittest.TestCase):
             patch.object(campaign, "run_dir", return_value=self.directory / "run"),
             patch.object(campaign, "problem", return_value=row),
             patch.object(campaign, "versions", return_value=[("v", "c")]),
+            patch.object(campaign, "run_versions", return_value=[("v", "c")]),
             patch.object(campaign, "workspace", return_value=self.directory),
             patch.object(campaign, "packet", return_value="packet"),
             patch.object(campaign, "_copy_tracked"),

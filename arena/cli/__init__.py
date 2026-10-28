@@ -122,6 +122,10 @@ def submit(
     except SubmitError as error:
         print(f"submit: {error}", file=sys.stderr)
         return 2
+    if not json_output:
+        for item in [*result.rows, *({"name": b["row"], **b} for b in result.blocked if b.get("versions"))]:
+            states = " ".join(f"{version} {state}" for version, state in (item.get("versions") or {}).items())
+            print(f"{item['name']}: {states}", file=sys.stderr)
     if json_output:
         print(
             json.dumps(

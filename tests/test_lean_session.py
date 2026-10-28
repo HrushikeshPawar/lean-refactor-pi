@@ -219,7 +219,6 @@ class DaemonTests(unittest.TestCase):
                     "run_id": "gone",
                     "pid": parent.pid,
                     "primary": "/not-opened",
-                    "others": [],
                 },
                 5,
                 path,
@@ -269,6 +268,7 @@ class SubmissionColdVerificationTests(unittest.TestCase):
             patch.object(campaign, "problem", return_value={"name": "T"}),
             patch.object(campaign, "validate_proof"),
             patch.object(campaign, "versions", return_value=[("v1", "a"), ("v2", "b")]),
+            patch.object(campaign, "run_versions", return_value=[("v1", "a"), ("v2", "b")]),
             patch.object(campaign, "materialize", return_value={"candidate_path": "s.lean"}),
             patch.object(campaign, "evaluate", side_effect=self.fake_eval),
         ]
@@ -363,9 +363,6 @@ class SessionHarness:
         cls.version, cls.commit = versions(cls.row)[0]
         cls.run_id = f"test-{os.getpid()}-{cls.name}"
         primary = str(engine.workspace(cls.row, cls.version, cls.commit))
-        others = [
-            str(engine.workspace(cls.row, v, c)) for v, c in versions(cls.row) if (v, c) != (cls.version, cls.commit)
-        ]
         reply = lean_session.request(
             {
                 "op": "lease",
@@ -373,7 +370,6 @@ class SessionHarness:
                 "run_id": cls.run_id,
                 "pid": os.getpid(),
                 "primary": primary,
-                "others": others,
             },
             5,
             cls.socket,
@@ -474,7 +470,6 @@ class CoreSessionTests(SessionHarness, unittest.TestCase):
                 "run_id": next_run,
                 "pid": os.getpid(),
                 "primary": project,
-                "others": [],
             },
             5,
             self.socket,
@@ -494,7 +489,6 @@ class CoreSessionTests(SessionHarness, unittest.TestCase):
                 "run_id": self.run_id,
                 "pid": os.getpid(),
                 "primary": project,
-                "others": [],
             },
             5,
             self.socket,
@@ -689,7 +683,6 @@ class LifecycleTests(unittest.TestCase):
                 "run_id": run_id,
                 "pid": pid,
                 "primary": str(project),
-                "others": [],
             },
             5,
             socket_,
@@ -803,7 +796,7 @@ class RunnerSessionTests(unittest.TestCase):
         probes = [e for e in run.jsonl("ledger.jsonl") if e.get("kind") == "probe"]
         self.assertEqual(len(probes), 1, run.stdout[-1000:])
         self.assertEqual(probes[0]["result"]["compat"]["v4.29.1"]["lean"]["path"], "session")
-        # The gate decides the primary toolchain itself (check_seconds, passed); only check_others sets "checked".
+        # The gate decides the primary toolchain itself (check_seconds, passed).
         primary = json.loads((run.directory / "lean-health.json").read_text())["versions"]["v4.29.1"]
         self.assertIsNotNone(primary.get("check_seconds"))
         self.assertTrue(primary["passed"])

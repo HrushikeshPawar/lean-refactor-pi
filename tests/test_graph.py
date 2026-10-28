@@ -802,6 +802,7 @@ class WorkerTests(unittest.TestCase):
             patch.object(campaign, "problem", return_value={"name": "T"}),
             patch.object(campaign, "validate_proof"),
             patch.object(campaign, "versions", return_value=[("v1", "a")]),
+            patch.object(campaign, "run_versions", return_value=[("v1", "a")]),
             patch.object(
                 campaign,
                 "evaluate",

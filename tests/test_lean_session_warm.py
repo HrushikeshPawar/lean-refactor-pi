@@ -355,7 +355,7 @@ class LaneTests(Base):
     def test_goal_asks_the_worker_that_checked_the_text_and_sends_the_text_once(self):
         session = self.session()
         primary = str(self.dir / "proj")
-        self.assertTrue(session.lease({"run_id": "run", "pid": os.getpid(), "primary": primary, "others": []})["ok"])
+        self.assertTrue(session.lease({"run_id": "run", "pid": os.getpid(), "primary": primary})["ok"])
         session.warm({**self.request(), "run_id": "run", "slots": lean_session.PRIMARY_MIN_WORKERS, "timeout": 30})
         text = HEADER + "theorem t : True := by\n  sorry\n"
         reply = session.goal({**self.request(), "text": text, "position": {"line": 3, "column": 2}, "op": "goal"})
@@ -463,7 +463,7 @@ class BackgroundWorkerTests(Base):
     def test_cross_version_warmup_with_no_memory_never_closes_primary_workers(self):
         session = self.session(limit=8)
         primary = str(self.dir / "proj")
-        self.assertTrue(session.lease({"run_id": "run", "pid": os.getpid(), "primary": primary, "others": []})["ok"])
+        self.assertTrue(session.lease({"run_id": "run", "pid": os.getpid(), "primary": primary})["ok"])
         self.assertEqual(
             session.warm({**self.request(), "run_id": "run", "slots": lean_session.PRIMARY_MIN_WORKERS})["workers"],
             2,
@@ -502,7 +502,7 @@ class BackgroundWorkerTests(Base):
     def test_model_request_is_refused_instead_of_evicting_a_running_runs_primary_worker(self):
         session = self.session(limit=1)
         primary = self.request()["project"]
-        self.assertTrue(session.lease({"run_id": "run", "pid": os.getpid(), "primary": primary, "others": []})["ok"])
+        self.assertTrue(session.lease({"run_id": "run", "pid": os.getpid(), "primary": primary})["ok"])
         self.assertEqual(session.warm({**self.request(), "slots": 1})["workers"], 1)
         reply = session.check({**self.request(), "project": self.other("v2")})
         self.assertFalse(reply["ok"])
@@ -567,25 +567,6 @@ class AsyncWarmAndPssTests(Base):
         self.assertEqual(entry.worker_gb, lean_session.WORKER_GB)
         self.assertEqual(entry.worker_gb_source, "fallback")
         self.assertEqual(entry.worker_gb_samples, 0)
-
-    def test_nonblocking_warm_returns_before_header_open_finishes(self):
-        session = self.session()
-        started = time.monotonic()
-        reply = session.warm({**self.request(), "slots": 1, "wait": False})
-        self.assertEqual(reply, {"ok": True, "started": True})
-        self.assertLess(time.monotonic() - started, 0.25)
-        self.assertEqual(self.settled("didOpen", 1), 1)
-
-    def test_a_failed_warm_up_nobody_waits_for_is_logged(self):
-        session = self.session()
-        logged = []
-        with patch.object(lean_session, "_log", logged.append):
-            stale = {**self.request(), "fingerprint": {"code": "old"}, "slots": 1, "wait": False}
-            self.assertEqual(session.warm(stale), {"ok": True, "started": True})
-            deadline = time.monotonic() + 3
-            while not logged and time.monotonic() < deadline:
-                time.sleep(0.02)
-        self.assertTrue(any(line.startswith("background warm-up proj failed: stale") for line in logged), logged)
 
     def test_status_names_each_workers_lane_by_the_document_it_serves_not_by_pid_order(self):
         documents = {}
@@ -796,8 +777,8 @@ class ServiceLeaseTests(Base):
             time.sleep(0.05)
         return project not in session.entries
 
-    def lease(self, session, run_id, primary, others=()):
-        reply = session.lease({"run_id": run_id, "pid": os.getpid(), "primary": primary, "others": list(others)})
+    def lease(self, session, run_id, primary):
+        reply = session.lease({"run_id": run_id, "pid": os.getpid(), "primary": primary})
         self.assertTrue(reply["ok"], reply)
 
     def test_the_next_run_of_a_row_finds_its_workers_warm_and_they_close_after_the_grace(self):
@@ -852,39 +833,6 @@ class ServiceLeaseTests(Base):
         self.assertIn(project, session.close_idle()["closed"])
         self.assertNotIn(project, session.entries)
 
-    def test_a_project_another_lease_or_a_hold_names_stays_open(self):
-        session = self.session()
-        project, other = str(self.dir / "proj"), str(self.dir / "v2")
-        (self.dir / "v2").mkdir()
-        self.lease(session, "first", project)
-        self.lease(session, "second", other, others=[project])
-        self.assertTrue(session.check(self.request(run_id="first"))["ok"])
-        session.release("first")
-        with patch.object(lean_session, "RELEASE_GRACE_S", 0):
-            self.assertFalse(self.reap(session, project, closed=False, within=0.25))  # in the second run's others
-            self.assertTrue(session.hold({"owner": "queue", "pid": os.getpid(), "projects": [project]})["ok"])
-            session.release("second")
-            self.assertFalse(self.reap(session, project, closed=False, within=0.25))  # a queued row holds it
-            session.unhold("queue")
-            self.assertTrue(self.reap(session, project))
-
-    def test_model_request_for_other_project_uses_background_while_a_hold_stays_model(self):
-        session = self.session(limit=8)
-        primary, other = str(self.dir / "proj"), str(self.dir / "v2")
-        (self.dir / "v2").mkdir()
-        self.lease(session, "run", primary, [other])
-        request = {**self.request(), "project": other, "lane": "model", "run_id": "run"}
-        reply = session.check(request)
-        self.assertTrue(reply["ok"], reply)
-        self.assertEqual(reply["lane"], "background")
-        entry = session.entries[other]
-        self.assertEqual((len(entry.lane_slots("model")), len(entry.lane_slots("background"))), (0, 1))
-        held = str(self.dir / "v3")
-        (self.dir / "v3").mkdir()
-        session.hold({"owner": "queued", "pid": os.getpid(), "projects": [held]})
-        held_reply = session.check({**request, "project": held})
-        self.assertEqual(held_reply["lane"], "model")
-
     def test_dead_pids_are_refused_and_their_leases_and_holds_dropped(self):
         session = self.session()
         project = str(self.dir / "proj")
@@ -892,7 +840,7 @@ class ServiceLeaseTests(Base):
         self.assertTrue(session.hold({"owner": "queue", "pid": os.getpid(), "projects": [project]})["ok"])
         self.assertTrue(session.check(self.request(run_id="run"))["ok"])
         with patch.object(session, "_pid_alive", return_value=False):
-            self.assertFalse(session.lease({"run_id": "x", "pid": 1, "primary": project, "others": []})["ok"])
+            self.assertFalse(session.lease({"run_id": "x", "pid": 1, "primary": project})["ok"])
             self.assertFalse(session.hold({"owner": "y", "pid": 1, "projects": [project]})["ok"])
             session.reap_dead()
         self.assertEqual((session.leases, session.holds), ({}, {}))
@@ -904,7 +852,7 @@ class ServiceLeaseTests(Base):
         with patch.object(lean_session, "SERVICE_LINGER_S", 0.1):
             session.last_active = time.monotonic() - 1
             self.assertTrue(session.should_exit())
-            session.leases["active"] = {"pid": os.getpid(), "primary": "p", "others": []}
+            session.leases["active"] = {"pid": os.getpid(), "primary": "p"}
             self.assertFalse(session.should_exit())
             session.leases.clear()
 

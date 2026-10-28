@@ -1,7 +1,7 @@
 Score: the mean of three percentages: token reduction, heartbeat reduction and compatibility.
 Token reduction: percent fewer tokens than the reference proof ({reference_tokens} tokens).
 Heartbeat reduction: percent fewer heartbeats than the reference proof ({reference_heartbeats} heartbeats).
-Compatibility: percent of the listed versions on which the proof compiles.
+Compatibility: percent of the listed versions on which the proof compiles. A run compiles only the measurement version; submit checks the rest.
 A proof that does not compile scores zero.
 Rates: 1 token = {points_per_token} points; 100 heartbeats = {points_per_100_heartbeats} points; 1 version = {points_per_lost_version} points.
 Token count: proof text after `:=`, without comments and attributes.
