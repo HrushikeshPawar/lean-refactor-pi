@@ -1,0 +1,415 @@
+diff --git a/arena/campaign.py b/arena/campaign.py
+index 1946038a..06fbac02 100644
+--- a/arena/campaign.py
++++ b/arena/campaign.py
+@@ -57,6 +57,7 @@ from arena.run_dir import RUN_SCHEMA, Identity
+ from arena.salvage import fill_cost, fill_text
+ from arena.salvage import holes as find_holes
+ from arena.salvage import salvage as salvage_proof
++from arena.steps import split_branches
+ from arena.traces import call_context
+ 
+ 
+@@ -2944,9 +2945,11 @@ def map_view_from(history: list[dict], directory: Path, focus: str | None = None
+     return view
+ 
+ 
+-def step_costs(directory: Path, proof_id: str) -> list[dict]:
+-    """A saved node's steps, costliest first: `{step, tokens, heartbeats, points}`. Cached data only, never Lean;
+-    heartbeats and points are None for a step with no profile."""
++def step_costs(directory: Path, proof_id: str, branches: bool = False) -> list[dict]:
++    """A saved node's steps, costliest first: `{step, tokens, heartbeats, points}`. Cached data
++    only, never Lean; heartbeats and points are None for a step with no profile. With `branches`, the case branches
++    nested in the steps follow as `s<top>.<n>` rows (see steps.split_branches): tokens as the step table counts them,
++    heartbeats the profile's own heartbeats on the branch's lines (None without a profile), no points."""
+     history = events(directory)
+     graph = Graph.from_history(
+         history, _proof_reader(directory), committed_operations=committed_operation_ids(directory)
+@@ -2962,10 +2965,28 @@ def step_costs(directory: Path, proof_id: str) -> list[dict]:
+         price_rates = rates(*scoring_reference(name), total_versions)
+     except ValueError:
+         return []
+-    table = _table_for_node(name, node, _cached_profiles(name, history), price_rates, total_versions)
++    profiles = _cached_profiles(name, history)
++    table = _table_for_node(name, node, profiles, price_rates, total_versions)
+     rows = [{"step": row["id"], "tokens": row["tokens"], "heartbeats": row["incl_hb"], "points": row["pts_if_gone"]}
+             for row in table["rows"]]
+-    return sorted(rows, key=lambda row: (-(row["points"] or 0), -(row["tokens"] or 0)))
++    rows.sort(key=lambda row: (-(row["points"] or 0), -(row["tokens"] or 0)))
++    return rows + (branch_costs(node.proof_text, profiles.get(node.proof_id)) if branches else [])
++
++
++def branch_costs(proof: str, profile: dict | None) -> list[dict]:
++    """The `step_costs` rows of a proof's nested case branches, in source order."""
++    entries = (profile or {}).get("entries") or []
++    line_tokens = (profile or {}).get("line_tokens")
++    can_attribute = bool((profile or {}).get("token_attribution_available")) and isinstance(line_tokens, dict)
++    rows = []
++    for branch in split_branches(proof):
++        lines = range(branch.first_line, branch.last_line + 1)
++        spent = [int(item["self_hb"]) for item in entries
++                 if item.get("proof_line") in lines and item.get("self_hb") is not None]
++        tokens = (sum(int(line_tokens.get(line, line_tokens.get(str(line), 0)) or 0) for line in lines)
++                  if can_attribute else snippet_tokens(branch.text))
++        rows.append({"step": branch.id, "tokens": tokens, "heartbeats": sum(spent) if spent else None, "points": None})
++    return rows
+ 
+ 
+ # Rows in each of the best node's two line lists.
+diff --git a/arena/graph.py b/arena/graph.py
+index 61a8fe27..28917e7b 100644
+--- a/arena/graph.py
++++ b/arena/graph.py
+@@ -198,6 +198,7 @@ class Node:
+     proof_text: str
+     attempts: list[dict] = field(default_factory=list)
+     derivations: list[dict] = field(default_factory=list)
++    branch_goals: dict[str, str] = field(default_factory=dict)  # nested case branch id (s4.2) -> goals before its first tactic
+ 
+ 
+ @dataclass
+@@ -343,6 +344,8 @@ class Graph:
+                     proof,
+                     attempts.get(proof_id) or [_missing_attempt()],
+                     _edge_derivations(edge) + derivations.get(proof_id, []),
++                    {goal["id"]: goal["before"] for goal in step_goals.get(proof_id, [])
++                     if "." in goal["id"] and goal.get("before")},
+                 )
+             )
+         closing_fills: dict[tuple[str, str], list[Node]] = {}
+diff --git a/arena/ideas.py b/arena/ideas.py
+index 534e46c7..274b8077 100644
+--- a/arena/ideas.py
++++ b/arena/ideas.py
+@@ -94,10 +94,11 @@ def shape_of(steps: list) -> tuple[str, str]:
+     return hashlib.sha1(shape.encode()).hexdigest()[:8], shape
+ 
+ 
+-def _goal_hashes(steps: list) -> dict[str, str]:
+-    """Step id to a hash of the goal state before the step, for the steps whose goal the harness has recorded."""
+-    return {step.id: hashlib.sha1(" ".join(step.before.split()).encode()).hexdigest()[:10]
+-            for step in steps if step.before}
++def _goal_hashes(steps: list, branches: dict[str, str]) -> dict[str, str]:
++    """Step id to a hash of the goal state before the step, for the steps whose goal the harness has recorded; the
++    nested case branches (`branches`, id to goal state) join the top-level steps."""
++    goals = {step.id: step.before for step in steps if step.before} | branches
++    return {name: hashlib.sha1(" ".join(goal.split()).encode()).hexdigest()[:10] for name, goal in goals.items()}
+ 
+ 
+ def _signed(value: int) -> str:
+@@ -292,7 +293,7 @@ def build_rows(history: list[dict], read_text, committed, jobs: dict[str, dict])
+             d_hb = step_hb = None
+         shape, shape_text = shape_of(child.steps)
+         row = {
+-            "shape": shape, "shape_text": shape_text, "goals": _goal_hashes(child.steps),
++            "shape": shape, "shape_text": shape_text, "goals": _goal_hashes(child.steps, child.branch_goals),
+             "id": f"i{len(rows) + 1}", "ts": edge["ts"], "actor": attempt.get("actor_id"), "job": job.get("label"),
+             "proof": proof_id, "idea_ref": idea_names.get(proof_id, ""),
+             "whole": proof_id in wholes,
+@@ -717,8 +718,8 @@ def _merged(rows: list[dict], first: set[str], second: set[str]) -> bool:
+ 
+ 
+ def _goal_steps(row: dict, costs, cache: dict) -> dict[str, dict]:
+-    """Goal hash to the cheapest step of a node that closes that goal: {step, tokens, heartbeats}. The cost rows come
+-    from `costs` (campaign.step_costs); a node with no recorded goals has none."""
++    """Goal hash to the cheapest step or nested case branch of a node that closes that goal: {step, tokens, heartbeats}.
++    The cost rows come from `costs` (campaign.step_costs with branches); a node with no recorded goals has none."""
+     if not row["goals"]:
+         return {}
+     if row["proof"] not in cache:
+@@ -747,6 +748,12 @@ def _saves(here: dict, there: dict) -> tuple[int, int] | None:
+     return None
+ 
+ 
++def _innermost(found: list[dict]) -> list[dict]:
++    """`found` (takes or gives) without any step that encloses another one: where a step and a branch inside it both
++    closed a goal cheaper, the branch is the finer take and the step would replace the same text again."""
++    return [item for item in found if not any(other["step"].startswith(item["step"] + ".") for other in found)]
++
++
+ def compare_goals(base: dict, other: dict, costs, cache: dict) -> tuple[list[dict], list[dict]]:
+     """Per goal that both nodes close (matched by the goal state before the step, never by step number): (takes, gives).
+     `takes` are the goals the other node closes significantly cheaper than the base, `gives` those the base closes
+@@ -762,7 +769,7 @@ def compare_goals(base: dict, other: dict, costs, cache: dict) -> tuple[list[dic
+     order = {goal: number for number, goal in enumerate(base["goals"].values())}
+     for found in (takes, gives):
+         found.sort(key=lambda item: order[item["goal"]])
+-    return takes, gives
++    return _innermost(takes), _innermost(gives)
+ 
+ 
+ def _difference(first: str, second: str) -> float:
+@@ -938,7 +945,9 @@ def _merge_items(board: dict, costs) -> list[tuple]:
+         for take in compare_goals(base, other, costs, cache)[0]:
+             if take["goal"] not in best or _price_saved(take) > _price_saved(best[take["goal"]]["take"]):
+                 best[take["goal"]] = {"take": take, "row": other}
+-    ordered = sorted(best.values(), key=lambda item: int(item["take"]["step"][1:]))
++    kept = {id(take) for take in _innermost([item["take"] for item in best.values()])}
++    ordered = sorted((item for item in best.values() if id(item["take"]) in kept),
++                     key=lambda item: tuple(int(part) for part in item["take"]["step"][1:].split(".")))
+     if not ordered:
+         return []
+     items = []
+@@ -1068,7 +1077,7 @@ def lines_for(directory: Path, actor: str, bucket: dict) -> tuple[str, list[str]
+         rows, jobs, board = _snapshot(directory)
+         from arena import orchestration
+ 
+-        return lines_from(board, rows, jobs, actor, bucket, lambda proof_id: campaign.step_costs(directory, proof_id),
++        return lines_from(board, rows, jobs, actor, bucket, lambda proof_id: campaign.step_costs(directory, proof_id, True),
+                           lambda: orchestration.run_best(directory), sol_requests(directory) if actor == "sol" else 0)
+     except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as error:
+         # The board never breaks a tool call, but the failure is on record.
+@@ -1092,7 +1101,7 @@ def gaps(directory: Path) -> list[dict]:
+     except (OSError, ValueError, KeyError, TypeError):
+         kept = {}
+     found = []
+-    costs = lambda proof_id: campaign.step_costs(directory, proof_id)  # noqa: E731
++    costs = lambda proof_id: campaign.step_costs(directory, proof_id, True)  # noqa: E731
+     for gap in board_gaps(board, rows, costs):
+         entry = kept.get(gap["kind"]) or {}
+         found.append({
+@@ -1120,12 +1129,12 @@ def _shown(value) -> str:
+ 
+ 
+ def board_entries(rows: list[dict], board: dict, node, priced: list[dict]) -> list[dict]:
+-    """The run best's costliest steps (`priced` is campaign.step_costs of it), each with its attempts so far (every
++    """The run best's costliest top-level steps (`priced` is campaign.step_costs of it), each with its attempts so far (every
+     attempt on that step text, in any node), the best gain, the open ideas that tried it and its dead ends. `tries`
+     0 is untried."""
+     hashes = {step.id: step.hash for step in node.steps}
+     entries = []
+-    for cost in priced[: text.numbers()["board_steps"]]:
++    for cost in [cost for cost in priced if cost["step"] in hashes][: text.numbers()["board_steps"]]:
+         tried = [row for row in rows if not row["harness"] and hashes.get(cost["step"]) in row["anchors"]]
+         gains = [row for row in tried if row["closed"] and _gain(row) > 0]
+         open_ids = {row["idea"] for row in tried if row["idea"] and _open(board, board["by_id"][row["idea"]])}
+@@ -1208,7 +1217,7 @@ def full_view(directory: Path, actor: str) -> list[str]:
+     rows, jobs, board = _snapshot(directory)
+     job = next((item for item in jobs.values() if item["actor"] == actor), None)
+     role = job["role"] if job and actor != "sol" else "sol"
+-    costs = lambda proof_id: campaign.step_costs(directory, proof_id)  # noqa: E731
++    costs = lambda proof_id: campaign.step_costs(directory, proof_id, True)  # noqa: E731
+     items = _items(board, rows, jobs, role, job["label"] if job else None, {}, lambda: orchestration.run_best(directory),
+                    costs, 0.0)
+     lines = [item[4] for item in sorted(items, key=lambda item: (item[0], item[1]))]
+diff --git a/arena/lean/steps.lean b/arena/lean/steps.lean
+index ffd81a9f..90520058 100644
+--- a/arena/lean/steps.lean
++++ b/arena/lean/steps.lean
+@@ -7,8 +7,10 @@ elab "arena_steps " cmd:command : command => do
+   | none => throwError m!"Target declaration {targetName} did not elaborate"
+   | some _ => pure ()
+   let fm ← getFileMap
+-  let emit (line endLine : Nat) (text : String) : CommandElabM Unit := do
+-    let fields := [("line", toJson line), ("endLine", toJson endLine), ("text", toJson text)]
++  let wanted : Array Nat := #[@@LINES@@]
++  let emit (line endLine col : Nat) (top : Bool) (text : String) : CommandElabM Unit := do
++    let fields := [("line", toJson line), ("endLine", toJson endLine), ("col", toJson col), ("top", toJson top),
++      ("text", toJson text)]
+     logInfo m!"ARENA_STEPS {(Lean.Json.mkObj fields).compress}"
+   let rec findBy : Nat → Lean.Syntax → Option Lean.Syntax
+     | 0, _ => none
+@@ -26,7 +28,7 @@ elab "arena_steps " cmd:command : command => do
+         | some p, some q => topLevel := topLevel.push (p, q)
+         | _, _ => pure ()
+   | none => pure ()
+-  let seen ← IO.mkRef (#[] : Array (Nat × Nat))
++  let seen ← IO.mkRef (#[] : Array (Nat × Nat × Nat))
+   let rec visit : Nat → Option ContextInfo → InfoTree → CommandElabM Unit
+     | 0, _, _ => pure ()
+     | fuel + 1, context?, .context parent tree => visit fuel (parent.mergeIntoOuter? context?) tree
+@@ -35,18 +37,20 @@ elab "arena_steps " cmd:command : command => do
+       | some context, .ofTacticInfo tactic =>
+         match tactic.stx.getPos?, tactic.stx.getTailPos? with
+         | some p, some q =>
+-          if topLevel.any (fun (a, b) => a == p && b == q) then
+-            let line := (fm.toPosition p).line
++          let top := topLevel.any (fun (a, b) => a == p && b == q)
++          let pos := fm.toPosition p
++          if top || wanted.contains pos.line then
++            let line := pos.line
+             let endLine := (fm.toPosition q).line
+-            unless (← seen.get).contains (line, endLine) do
+-              seen.modify (·.push (line, endLine))
++            unless (← seen.get).contains (line, pos.column, endLine) do
++              seen.modify (·.push (line, pos.column, endLine))
+               let mut text := ""
+               for goal in tactic.goalsBefore do
+                 try
+                   let formatted ← ({ context with mctx := tactic.mctxBefore } : ContextInfo).runMetaM {} (ppGoal goal)
+                   text := text ++ toString formatted ++ "\n"
+                 catch _ => pure ()
+-              emit line endLine text
++              emit line endLine pos.column top text
+         | _, _ => pure ()
+       | _, _ => pure ()
+       for child in children do visit fuel context? child
+diff --git a/arena/step_goals.py b/arena/step_goals.py
+index aae83af0..a20d7821 100644
+--- a/arena/step_goals.py
++++ b/arena/step_goals.py
+@@ -1,4 +1,4 @@
+-"""Capture the goal state before each top-level proof step."""
++"""Capture the goal state before each top-level proof step and each case branch nested in one."""
+ 
+ from __future__ import annotations
+ 
+@@ -7,7 +7,7 @@ import re
+ from pathlib import Path
+ 
+ from arena.engine import candidate_file, measure_version, problem, run_lean
+-from arena.steps import split_steps
++from arena.steps import split_branches, split_steps
+ 
+ LEAN_FILE = Path(__file__).with_name("lean") / "steps.lean"
+ STEP_TIMEOUT = 60
+@@ -21,18 +21,29 @@ def _lean_name(name: str) -> str:
+     return result
+ 
+ 
++def _wanted_lines(proof: str) -> list[int]:
++    """The proof lines the wrapper reports nested tactics on: every line of every nested case branch."""
++    return sorted({line for branch in split_branches(proof) for line in range(branch.first_line, branch.last_line + 1)})
++
++
+ def parse_step_goals(output: str, proof: str, shift: int = 0, start_line: int = 1) -> list[dict]:
+-    """Map wrapper records to proof steps and carry each state to the preceding step."""
+-    records: dict[int, str | None] = {}
++    """Map wrapper records to proof steps and carry each state to the preceding step. Top-level steps come first as
++    s1..sN; each nested case branch follows as `s<top>.<n>` with the goals before its first tactic (after its head, whose
++    own record lists every open goal) and no `after`."""
++    top: dict[int, str | None] = {}
++    inner: list[tuple[int, int, str | None]] = []
+     for raw in _RECORD.findall(output):
+         record = json.loads(raw)
+         proof_line = record["line"] - shift - start_line + 1
+         text = record.get("text", "").strip() or None
+-        records[proof_line] = text
++        if record["top"]:
++            top[proof_line] = text
++        else:
++            inner.append((proof_line, record["col"], text))
+ 
+     steps = split_steps(proof)
+-    before = [records.get(step.first_line) for step in steps]
+-    return [
++    before = [top.get(step.first_line) for step in steps]
++    found = [
+         {
+             "id": step.id,
+             "before": before[index],
+@@ -40,6 +51,11 @@ def parse_step_goals(output: str, proof: str, shift: int = 0, start_line: int =
+         }
+         for index, step in enumerate(steps)
+     ]
++    for branch in split_branches(proof):
++        reached = [item for item in inner if (item[0], item[1]) > (branch.first_line, branch.indent) and item[0] <= branch.last_line]
++        first = min(reached, default=None, key=lambda item: item[:2])
++        found.append({"id": branch.id, "before": first[2] if first else None, "after": None})
++    return found
+ 
+ 
+ def step_goals(name: str, proof: str, lane: str = "background") -> list[dict]:
+@@ -47,8 +63,10 @@ def step_goals(name: str, proof: str, lane: str = "background") -> list[dict]:
+     row = problem(name)
+     version, commit = measure_version(row)
+     source = LEAN_FILE.read_text()
+-    inserted = source.replace("@@TARGET@@", _lean_name(name))
+     built = candidate_file(row, proof, version, commit)
++    shift = source.count("\n")
++    wanted = ", ".join(str(line + shift + built["start_line"] - 1) for line in _wanted_lines(proof))
++    inserted = source.replace("@@TARGET@@", _lean_name(name)).replace("@@LINES@@", wanted)
+     text = built["text"][: built["head"]] + inserted + built["text"][built["head"] :]
+     result = run_lean(
+         row,
+diff --git a/arena/steps.py b/arena/steps.py
+index 69835ae9..623a9411 100644
+--- a/arena/steps.py
++++ b/arena/steps.py
+@@ -6,6 +6,7 @@ import hashlib
+ import re
+ from dataclasses import dataclass
+ 
++from arena.case_bodies import _START as _BRANCH_START
+ from arena.routes import proof_body
+ 
+ 
+@@ -136,6 +137,35 @@ def split_steps(proof: str) -> list[Step]:
+     return [_step(body, "s1", first_line, last_line, indent)]
+ 
+ 
++def split_branches(proof: str) -> list[Step]:
++    """The case branches nested in the top-level steps (a line starting `·`, `case`, `next` or `|`, at any depth), as
++    steps in source order. An id is its enclosing step's or branch's id and a number, `s4.2` or `s4.2.1`, so one
++    encloses another exactly when its id is a prefix of the other's. Lines and text are the proof's."""
++    lines = proof.split("\n")
++    branches: list[Step] = []
++    if parse(lines) is None:
++        return branches
++
++    counts: dict[str, int] = {}
++
++    def walk(nodes: list[StepNode], owner: str) -> None:
++        for node in nodes:
++            ident = owner
++            if _BRANCH_START.match(lines[node.start].lstrip()):
++                counts[owner] = counts.get(owner, 0) + 1
++                ident = f"{owner}.{counts[owner]}"
++                end = node.end
++                while end > node.start and not lines[end - 1].strip():
++                    end -= 1
++                branches.append(_step("\n".join(lines[node.start:end]), ident, node.start + 1, end,
++                                      _indent(lines[node.start])))
++            walk(node.kids, ident)
++
++    for top in split_steps(proof):
++        walk(build(lines, top.first_line, top.last_line, None), top.id)
++    return branches
++
++
+ def step_range(steps: list[Step], spec: str) -> tuple[Step, Step]:
+     valid = f"s1-s{len(steps)}" if steps else "none"
+     match = re.fullmatch(r"(s[1-9][0-9]*)(?:-(s[1-9][0-9]*))?", spec)
+diff --git a/tests/test_branch_goals.py b/tests/test_branch_goals.py
+new file mode 100644
+index 00000000..0746e675
+--- /dev/null
++++ b/tests/test_branch_goals.py
+@@ -0,0 +1,37 @@
++"""Nested case branches: step-goal parsing and the per-goal comparison that now reaches into a case split."""
++
++import json
++import unittest
++
++from arena import ideas, step_goals, steps
++
++PROOF = "theorem t : P := by\n  intro x\n  cases x with\n    | inl h =>\n      simp\n    | inr h =>\n      · ring\n      · simp"
++
++
++def _record(line, col, text, top=False):
++    payload = {"line": line, "endLine": line, "col": col, "top": top, "text": text}
++    return "ARENA_STEPS " + json.dumps(payload)
++
++
++class BranchGoalTests(unittest.TestCase):
++    def test_branches_get_hierarchical_ids_and_their_own_goals(self):
++        self.assertEqual([branch.id for branch in steps.split_branches(PROOF)], ["s2.1", "s2.2", "s2.2.1", "s2.2.2"])
++        output = "\n".join([_record(3, 2, "top goal", True), _record(5, 6, "inl goal"), _record(7, 6, "all goals"),
++                            _record(7, 8, "first goal"), _record(8, 8, "second goal")])
++        found = {entry["id"]: entry["before"] for entry in step_goals.parse_step_goals(output, PROOF)}
++        self.assertEqual(found["s2"], "top goal")
++        self.assertEqual({key: found[key] for key in ("s2.1", "s2.2", "s2.2.1", "s2.2.2")},
++                         {"s2.1": "inl goal", "s2.2": "all goals", "s2.2.1": "first goal", "s2.2.2": "second goal"})
++
++    def test_a_cheaper_branch_is_taken_and_not_its_enclosing_step(self):
++        base = {"proof": "pA", "goals": {"s2": "g", "s2.1": "ga", "s2.2": "gb"}}
++        other = {"proof": "pB", "goals": {"s2": "g", "s2.1": "ga", "s2.2": "gb"}}
++        table = {"pA": {"s2": (200, 0), "s2.1": (80, 0), "s2.2": (90, 0)},
++                 "pB": {"s2": (120, 0), "s2.1": (30, 0), "s2.2": (90, 0)}}
++
++        def costs(proof):
++            return [{"step": s, "tokens": t, "heartbeats": h, "points": None} for s, (t, h) in table[proof].items()]
++
++        takes, gives = ideas.compare_goals(base, other, costs, {})
++        self.assertEqual([(take["step"], take["tokens"]) for take in takes], [("s2.1", 50)])
++        self.assertEqual(gives, [])
