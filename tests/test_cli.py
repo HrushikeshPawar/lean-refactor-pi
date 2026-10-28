@@ -61,6 +61,8 @@ class CommandTreeTests(unittest.TestCase):
             status = app(
                 [
                     "campaign",
+                    "--agent-dir",
+                    "/tmp",
                     "--prefix",
                     "t",
                     "--rows",

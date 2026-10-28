@@ -7,7 +7,7 @@ import time
 import unittest
 from pathlib import Path
 
-from arena import codex_limits as cl
+from arena_accounts import codex_limits as cl
 
 SNAP = {"primary": {"used_percent": 23.0, "window_minutes": 300, "resets_at": 4102444800},
         "secondary": {"used_percent": 34.0, "window_minutes": 10080, "resets_at": 4102444900}}

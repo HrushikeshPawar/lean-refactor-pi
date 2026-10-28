@@ -141,6 +141,10 @@ export default function fakeProvider(pi: ExtensionAPI) {
           }
           if (process.env.ARENA_FAKE_CRASH === "1") process.exit(23);
           if (process.env.ARENA_FAKE_ERROR === "1") throw new Error("Offline provider failure with unknown usage");
+          // ARENA_FAKE_USAGE_LIMIT_AT=N: request N (0-based index) fails like a spent subscription window.
+          if (process.env.ARENA_FAKE_USAGE_LIMIT_AT !== undefined && index === Number(process.env.ARENA_FAKE_USAGE_LIMIT_AT)) {
+            throw new Error("You have hit your ChatGPT usage limit (offline fixture)");
+          }
           if (step?.delay_ms) await new Promise(done => setTimeout(done, step.delay_ms));
           if (step?.error) {
             const billed = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, ...step.usage };
@@ -148,6 +152,7 @@ export default function fakeProvider(pi: ExtensionAPI) {
               cost: costOf(billed) } : { ...billed, totalTokens: 0, cost: zeroCost };
             stream.push({ type: "error", reason: "error", error: {
               role: "assistant", content: [], api: model.api, provider: model.provider, model: model.id,
+              responseId: `fake-resp-${process.pid}-${index}`,
               usage, stopReason: "error", errorMessage: step.error, timestamp: Date.now() } });
             return;
           }
@@ -159,6 +164,7 @@ export default function fakeProvider(pi: ExtensionAPI) {
             type: "toolCall", id: `fake-${index}-${number}`, name: call.name, arguments: call.arguments }));
           const usage = { input: 100, output: 10, cacheRead: 0, cacheWrite: 0, ...step?.usage };
           const message = { role: "assistant" as const, content: content as never, api: model.api,
+            responseId: `fake-resp-${process.pid}-${index}`,  // lets a resumed run correlate session usage with requests
             provider: model.provider, model: model.id,
             usage: { ...usage, totalTokens: usage.input + usage.output + usage.cacheRead + usage.cacheWrite,
               cost: costOf(usage) },

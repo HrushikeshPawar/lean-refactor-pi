@@ -1,0 +1,16 @@
+# Copy to accounts.yaml (git-ignored). Paths are placeholders; keys stay inside each agent dir, never here.
+accounts:
+  - name: go1
+    kind: opencode-go
+    agent_dir: ~/.pi/agent-go1
+    limits: {five_hour: 12, weekly: 30, monthly: 60}   # USD billed, peak 2x applied
+  - name: go2
+    kind: opencode-go
+    agent_dir: ~/.pi/agent-go2
+    limits: {five_hour: 12, weekly: 30, monthly: 60}
+  - name: codex
+    kind: codex
+    agent_dir: ~/.pi/agent-codex
+    codex_home: ~/.codex
+    limits: {five_hour: 95, weekly: 95}                # percent used
+# run_accounts: {some-run-id: go1}   # only for runs whose run-config.json has no agent_dir

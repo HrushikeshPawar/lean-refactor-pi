@@ -5,6 +5,7 @@ import io
 import re
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 from unittest import mock
 
 run_module = importlib.import_module("arena.cli.run")
@@ -67,7 +68,7 @@ class PlainOutputTests(unittest.TestCase):
             mock.patch.object(run_module, "stop_lean_session") as release,
             redirect_stderr(errors),
         ):
-            code = run_module.execute(run_module.RunOptions(profile="openrouter", theorem="t", run_id="r"))
+            code = run_module.execute(run_module.RunOptions(agent_dir=Path("/tmp"), profile="openrouter", theorem="t", run_id="r"))
         self.assertEqual(code, 130)
         release.assert_called_once()
         self.assertIn("interrupted before Pi started", errors.getvalue())

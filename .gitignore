@@ -35,3 +35,5 @@ vendor/
 
 # Session handoffs (local only)
 handoffs/
+# Account names and agent dirs for addons/accounts; accounts.yaml.example is tracked.
+addons/accounts/accounts.yaml

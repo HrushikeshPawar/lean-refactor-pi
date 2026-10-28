@@ -18,7 +18,7 @@ from pathlib import Path
 
 from arena import lean_session
 from arena.engine import ROOT
-from tests.pi_support import PI_AVAILABLE
+from tests.pi_support import AGENT_DIR, PI_AVAILABLE
 from tests.slow import slow
 from tests.test_runner import SPEND_90_PCT, cheap_tool
 
@@ -54,6 +54,8 @@ class CampaignHandoffTests(unittest.TestCase):
             "-m",
             "arena.cli",
             "campaign",
+            "--agent-dir",
+            str(AGENT_DIR),
             "--prefix",
             cls.prefix,
             "--rows",

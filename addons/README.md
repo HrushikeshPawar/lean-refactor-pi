@@ -8,3 +8,4 @@ Operator tooling kept outside the core harness. Each is a uv workspace member wi
 - `lean-bench/`: Lean speed bench and load test against the shared Lean service.
 - `check/`: Operator checks: certify, check, smoke, evaluate, tool schema and text budget.
 - `hybrids/`: Cross-run proof recombination and the --previous submission diff.
+- `accounts/`: Account quota, lane files and resume of usage-limited runs across Pi agent dirs.

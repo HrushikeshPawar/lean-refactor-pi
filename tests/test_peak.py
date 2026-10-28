@@ -4,7 +4,7 @@ import copy
 import importlib
 import json
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 from arena import models
 
@@ -15,7 +15,7 @@ SOL = "gpt-6.1-sol"
 SOL_OR = "gpt-6.1-sol-or"  # OpenRouter Sol: no peak block
 FLASH_OR = "deepseek-v4.1-flash-or"  # OpenRouter DeepSeek: billed at peak in the same windows
 THEOREM = "Core.InitsUpdatesComm"
-UTC = timezone.utc
+UTC = UTC
 MON_PEAK = datetime(2026, 10, 26, 2, 0, tzinfo=UTC)  # Monday 02:00 UTC: inside 01:00-04:00
 SAT_OFF = datetime(2026, 10, 24, 7, 0, tzinfo=UTC)  # Saturday: off-peak all day
 

@@ -20,7 +20,7 @@ class FailedLeaseTests(unittest.TestCase):
     def test_a_failed_lease_stops_the_run_before_pi_with_no_spend(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / "run"
-            options = run_cli.RunOptions(profile="openrouter", theorem=THEOREM, run_id="lease-fail-test",
+            options = run_cli.RunOptions(agent_dir=Path("/tmp"), profile="openrouter", theorem=THEOREM, run_id="lease-fail-test",
                                          limit_usd=1.0, plain=True)
             err = io.StringIO()
             real_popen = run_cli.subprocess.Popen

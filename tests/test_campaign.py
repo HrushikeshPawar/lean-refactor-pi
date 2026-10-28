@@ -92,6 +92,7 @@ class PlanTests(unittest.TestCase):
         ):
             code = rc.cli_execute(
                 rc.CampaignOptions(
+                    agent_dir=Path("/tmp"),
                     prefix="p",
                     rows="A.b,C.d",
                     profile="openrouter",
@@ -281,7 +282,7 @@ class GateTests(unittest.TestCase):
                 contextlib.redirect_stderr(err),
             ):
                 code = rc.cli_execute(
-                    rc.CampaignOptions(prefix="zz-offline-test", rows="A", profile="openrouter", replicates=1)
+                    rc.CampaignOptions(agent_dir=Path("/tmp"), prefix="zz-offline-test", rows="A", profile="openrouter", replicates=1)
                 )
             self.assertFalse((runs / "zz-offline-test-campaign").exists())
             execute.assert_not_called()
@@ -303,7 +304,7 @@ class GateTests(unittest.TestCase):
                 contextlib.redirect_stderr(err),
             ):
                 code = rc.cli_execute(
-                    rc.CampaignOptions(prefix="zz-offline-test", rows="A,B", profile="openrouter", replicates=1)
+                    rc.CampaignOptions(agent_dir=Path("/tmp"), prefix="zz-offline-test", rows="A,B", profile="openrouter", replicates=1)
                 )
             self.assertFalse((runs / "zz-offline-test-campaign").exists())
             execute.assert_not_called()
@@ -394,13 +395,16 @@ class ExecuteAndReportTests(unittest.TestCase):
 # Plain (non-TTY) output captured before the live campaign view existed; it must stay byte-identical.
 PLAIN_DRY_RUN = (
     "profile openrouter: orchestrator gpt-6.1-sol-or, worker deepseek-v4.1-flash-or\n"
-    "6 runs (2 rows x 3 replicates, profile openrouter, 1 at a time); limit $0.1 each; planned spend $0.60\n"
-    "  arena run --profile openrouter --theorem A.b --run-id p-A.b-gpt-6.1-sol-or-r1 --limit-usd 0.1 --thinking high\n"
-    "  arena run --profile openrouter --theorem A.b --run-id p-A.b-gpt-6.1-sol-or-r2 --limit-usd 0.1 --thinking high\n"
-    "  arena run --profile openrouter --theorem A.b --run-id p-A.b-gpt-6.1-sol-or-r3 --limit-usd 0.1 --thinking high\n"
-    "  arena run --profile openrouter --theorem C.d --run-id p-C.d-gpt-6.1-sol-or-r1 --limit-usd 0.1 --thinking high\n"
-    "  arena run --profile openrouter --theorem C.d --run-id p-C.d-gpt-6.1-sol-or-r2 --limit-usd 0.1 --thinking high\n"
-    "  arena run --profile openrouter --theorem C.d --run-id p-C.d-gpt-6.1-sol-or-r3 --limit-usd 0.1 --thinking high\n"
+    "6 runs (2 rows x 3 replicates, profile openrouter, 1 lane(s) at a time); limit $0.1 each; planned spend $0.60\n"
+    "lanes:\n"
+    "  default -> /tmp\n"
+    "lane default:\n"
+    "  arena run --profile openrouter --theorem A.b --run-id p-A.b-gpt-6.1-sol-or-r1 --limit-usd 0.1 --thinking high --agent-dir /tmp\n"
+    "  arena run --profile openrouter --theorem A.b --run-id p-A.b-gpt-6.1-sol-or-r2 --limit-usd 0.1 --thinking high --agent-dir /tmp\n"
+    "  arena run --profile openrouter --theorem A.b --run-id p-A.b-gpt-6.1-sol-or-r3 --limit-usd 0.1 --thinking high --agent-dir /tmp\n"
+    "  arena run --profile openrouter --theorem C.d --run-id p-C.d-gpt-6.1-sol-or-r1 --limit-usd 0.1 --thinking high --agent-dir /tmp\n"
+    "  arena run --profile openrouter --theorem C.d --run-id p-C.d-gpt-6.1-sol-or-r2 --limit-usd 0.1 --thinking high --agent-dir /tmp\n"
+    "  arena run --profile openrouter --theorem C.d --run-id p-C.d-gpt-6.1-sol-or-r3 --limit-usd 0.1 --thinking high --agent-dir /tmp\n"
 )
 PLAIN_FAKE_RUN = (
     "packet 1/2 A: building (Lean context; cached rows are quick, new rows take minutes)\n"
@@ -509,6 +513,7 @@ class PlainOutputTests(unittest.TestCase):
         ):
             code = rc.cli_execute(
                 rc.CampaignOptions(
+                    agent_dir=Path("/tmp"),
                     prefix="p", rows="A.b,C.d", profile="openrouter", limit_usd=0.1, dry_run=True
                 )
             )
@@ -630,7 +635,7 @@ class CampaignRunOptionsTests(unittest.TestCase):
         def plan(*extra):
             out = io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-                code = app(["campaign", "--dry-run", "--plain", "--prefix", "t06", "--rows", "Core.InitsUpdatesComm",
+                code = app(["campaign", "--agent-dir", "/tmp", "--dry-run", "--plain", "--prefix", "t06", "--rows", "Core.InitsUpdatesComm",
                             "--profile", "subscription", "--replicates", "1", "--limit-usd", "2.5", *extra],
                            exit_on_error=False, print_error=False)
             return code, out.getvalue()

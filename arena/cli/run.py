@@ -128,7 +128,11 @@ def seed_agent_dir(target: Path, source: Path, provider: str, model_id: str, max
     if source.is_dir():
         for entry in source.iterdir():
             link = target / entry.name
-            if entry.name != "models.json" and not link.exists() and not link.is_symlink():
+            if entry.name == "models.json":
+                continue
+            if link.is_symlink() and link.resolve() != entry.resolve():
+                link.unlink()  # a resume on another agent dir must not keep the old links
+            if not link.exists() and not link.is_symlink():
                 link.symlink_to(entry)
     user = source / "models.json"
     merged = json.loads(user.read_text()) if user.is_file() else {}
@@ -388,6 +392,7 @@ class RunOptions(RunSettings):
     profile: Literal[PROFILES]  # models.yaml `profiles`: the run's orchestrator and worker models
     theorem: str
     run_id: str
+    agent_dir: Path  # the source Pi agent dir (auth.json, settings, plugins); each run seeds its own copy from it
     limit_usd: float = CONFIG["spend_limit_usd"]
     no_lean_session: Annotated[bool, Parameter(negative="")] = False
     preflight: bool = False
@@ -444,6 +449,9 @@ def run(options: RunOptions) -> int:
 
     if args.code_mode not in CODE_MODES:
         print(f"error: unknown code mode {args.code_mode!r}; choose from {', '.join(CODE_MODES)}", file=sys.stderr)
+        return 2
+    if not Path(args.agent_dir).is_dir():
+        print(f"error: --agent-dir {args.agent_dir} is not a directory", file=sys.stderr)
         return 2
     directory = run_dir(args.run_id)
     if directory.exists() != args.resume_run:
@@ -537,6 +545,7 @@ def run(options: RunOptions) -> int:
             args.run_id,
             {
                 "theorem": args.theorem,
+                "agent_dir": str(args.agent_dir),
                 "profile": args.profile,
                 "model": args.model,
                 "pi_model": model_config.pi_model(args.model, CONFIG),
@@ -590,7 +599,7 @@ def run(options: RunOptions) -> int:
     env["PI_CODING_AGENT_DIR"] = str(
         seed_agent_dir(
             directory / "pi-agent",
-            Path(os.environ.get("PI_CODING_AGENT_DIR") or Path.home() / ".pi/agent"),
+            Path(args.agent_dir),
             model_config.provider(args.model, CONFIG),
             selected_model.get("id", args.model),
             selected_model["request_output_tokens"],
@@ -742,8 +751,8 @@ def stamp_tool_event(line: str) -> str:
     return line
 
 
-def _stopped_on_purpose(directory: Path) -> bool:
-    """True when the cost ledger's last control row says the run ended by its spend limit."""
+def _ledger_stop(directory: Path) -> str | None:
+    """The stop the Pi extension recorded in its last cost-ledger control row, if any."""
     controls = []
     with contextlib.suppress(OSError, ValueError):
         controls = [
@@ -751,7 +760,12 @@ def _stopped_on_purpose(directory: Path) -> bool:
             for row in map(json.loads, (directory / "cost-ledger.jsonl").read_text().splitlines())
             if row.get("kind") == "control"
         ]
-    return bool(controls) and controls[-1].get("stop") == "limit_reached"
+    return controls[-1].get("stop") if controls else None
+
+
+def _stopped_on_purpose(directory: Path) -> bool:
+    """True when the cost ledger's last control row says the run ended by its spend limit."""
+    return _ledger_stop(directory) == "limit_reached"
 
 
 def kill_group(process: subprocess.Popen, number: int) -> None:
@@ -831,11 +845,13 @@ def finish(
                 },
             )
         print(f"Choosing the submission failed: {error}", file=sys.stderr)
+    ledger_stop = _ledger_stop(directory)  # usage_limit, provider_unreachable, error_loop: result.json names them
     try:
         written = write_result(
             directory,
             "interrupted" if interrupted is not None and not tripped
-            else lean_health.STOP_REASON if tripped else None,
+            else lean_health.STOP_REASON if tripped
+            else ledger_stop if ledger_stop not in (None, "limit_reached") else None,
         )
         print(render_lines(written), end="", flush=True)
     except Exception as error:  # a result failure must never hide the run's own outcome

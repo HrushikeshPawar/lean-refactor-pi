@@ -47,7 +47,7 @@ revision = "a2372caad69ab61a42a0e997106b87e00d9d7d65"
 
 [tool.uv.workspace]
 # Operator tooling outside the core; addons/README.md lists them. The core never imports an addon.
-members = ["addons/dashboard", "addons/langfuse", "addons/legacy-runs", "addons/lean-bench", "addons/check", "addons/hybrids"]
+members = ["addons/dashboard", "addons/langfuse", "addons/legacy-runs", "addons/lean-bench", "addons/check", "addons/hybrids", "addons/accounts"]
 
 [tool.uv.sources]
 arena-dashboard = { workspace = true }
@@ -56,6 +56,7 @@ arena-legacy-runs = { workspace = true }
 arena-lean-bench = { workspace = true }
 arena-check = { workspace = true }
 arena-hybrids = { workspace = true }
+arena-accounts = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -65,6 +66,7 @@ dev = [
     "arena-lean-bench",
     "arena-check",
     "arena-hybrids",
+    "arena-accounts",
     "pytest>=8",
     "pytest-xdist>=3.8.0",
     "ruff>=0.17.0",

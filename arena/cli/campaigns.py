@@ -26,15 +26,16 @@ import subprocess
 import sys
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Annotated, Any, Literal  # noqa: F401  (Annotated: inherited RunSettings hints resolve here)
+from typing import Annotated, Any, Literal
 
-from cyclopts import Parameter  # noqa: F401  (inherited RunSettings hints resolve here)
+from cyclopts import Parameter
 from rich.console import Console
 from rich.table import Table
 
@@ -42,6 +43,7 @@ from arena import engine, lean_session, scheduler
 from arena import models as model_config
 from arena.cli.run import CONFIG, PROFILES, RunSettings
 from arena.engine import ROOT, RUNS_ROOT
+from arena.run_dir import RunSchemaError, open_run
 
 RUNS = RUNS_ROOT / "pi-budget"
 HELPER_DECL = re.compile(r"(?m)^\s*(?:private\s+|protected\s+)?(?:theorem|lemma)\s+\S+")
@@ -176,6 +178,78 @@ def slug(text: str, limit: int = 40) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "-", text)[:limit].strip("-._") or "row"
 
 
+def read_lanes_single(agent_dir: Path) -> list[dict]:
+    """`--agent-dir` alone: one lane."""
+    if not Path(agent_dir).is_dir():
+        raise ValueError(f"--agent-dir {agent_dir} is not a directory")
+    return [{"name": "default", "agent_dir": str(agent_dir)}]
+
+
+def read_lanes(path: Path) -> list[dict]:
+    """A lanes file: a YAML list of `{name, agent_dir}`. Strict: both keys, distinct names, existing directories."""
+    from arena import models as yaml_subset
+
+    items: list[dict] = []
+    for raw in Path(path).read_text().splitlines():
+        line = yaml_subset._strip_comment(raw).strip()
+        if not line:
+            continue
+        if line.startswith("- "):
+            line = line[2:].strip()
+            items.append({})
+            if line.startswith("{"):
+                items[-1].update(yaml_subset._value(line))
+                continue
+        key, colon, rest = line.partition(":")
+        if not items or not colon or not rest.strip():
+            raise ValueError(f"{path}: cannot read line {raw.strip()!r}")
+        items[-1][key.strip()] = yaml_subset._value(rest)
+    lanes = []
+    for item in items:
+        if set(item) != {"name", "agent_dir"}:
+            raise ValueError(f"{path}: each lane needs exactly name and agent_dir, got {sorted(item)}")
+        if not isinstance(item["name"], str) or not isinstance(item["agent_dir"], str) or not item["name"]:
+            raise ValueError(f"{path}: lane name and agent_dir must be non-empty text, got {item!r}")
+        lanes.append({"name": item["name"], "agent_dir": str(Path(item["agent_dir"]).expanduser())})
+    if not lanes:
+        raise ValueError(f"{path}: no lanes")
+    if len({lane["name"] for lane in lanes}) != len(lanes):
+        raise ValueError(f"{path}: lane names must be distinct")
+    for lane in lanes:
+        if not Path(lane["agent_dir"]).is_dir():
+            raise ValueError(f"{path}: lane {lane['name']!r}: agent_dir {lane['agent_dir']} is not a directory")
+    return lanes
+
+
+def assign_lanes(specs: list[dict], lanes: list[dict]) -> list[dict]:
+    """Rows go to lanes in turn (all replicates of a row stay on its lane); specs keep their planned order."""
+    lane_of = {row: lanes[number % len(lanes)] for number, row in enumerate(dict.fromkeys(s["row"] for s in specs))}
+    return [{**spec, "lane": lane_of[spec["row"]]["name"], "agent_dir": lane_of[spec["row"]]["agent_dir"]} for spec in specs]
+
+
+def resume_specs(run_ids: list[str], lanes: list[dict]) -> list[dict]:
+    """One resume spec per run, from its own run-config.json (same schema only), spread over the lanes in turn."""
+    specs = []
+    for number, run_id in enumerate(run_ids):
+        config = open_run(RUNS / run_id)
+        lane = lanes[number % len(lanes)]
+        specs.append(
+            {
+                "row": config.theorem,
+                "profile": config.profile,
+                "model": model_config.profile_models(config.profile, CONFIG)[0],
+                "replicate": 0,
+                "run_id": run_id,
+                "resume": True,
+                "limit_usd": config.limit_usd,
+                "thinking": config.thinking,
+                "lane": lane["name"],
+                "agent_dir": lane["agent_dir"],
+            }
+        )
+    return specs
+
+
 def plan(prefix: str, rows: list[str], profile: str, replicates: int, group_of=None) -> list[dict]:
     """Plan row-major specs, optionally grouping rows by a stable cache key. Run IDs and reports name the profile's
     orchestrator model."""
@@ -205,7 +279,7 @@ def plan(prefix: str, rows: list[str], profile: str, replicates: int, group_of=N
 
 def worst_case_usd(specs: list[dict], limit: float) -> float:
     """The planned spend: every run's limit. A run's last call may overshoot its limit."""
-    return round(len(specs) * limit, 6)
+    return round(sum(spec.get("limit_usd", limit) for spec in specs), 6)
 
 
 def command(spec: dict, limit: float, thinking: str, run_flags: list[str]) -> list[str]:
@@ -214,6 +288,7 @@ def command(spec: dict, limit: float, thinking: str, run_flags: list[str]) -> li
         "-m",
         "arena.cli",
         "run",
+        *(["--resume-run"] if spec.get("resume") else []),
         "--profile",
         spec["profile"],
         "--theorem",
@@ -223,8 +298,9 @@ def command(spec: dict, limit: float, thinking: str, run_flags: list[str]) -> li
         "--limit-usd",
         f"{limit:g}",
         "--thinking",
-        thinking,
+        spec.get("thinking") or thinking,
         *run_flags,
+        *(["--agent-dir", spec["agent_dir"]] if "agent_dir" in spec else []),  # a campaign always sets it
     ]
 
 
@@ -711,7 +787,10 @@ def execute(
 @dataclass(frozen=True, kw_only=True)
 class CampaignOptions(RunSettings):  # thinking, cards, code_mode: forwarded to every run
     prefix: str
-    profile: Literal[PROFILES]  # models.yaml `profiles`: every run's orchestrator and worker models
+    profile: Literal[PROFILES] | None = None  # models.yaml `profiles`: every run's orchestrator and worker models
+    agent_dir: Path | None = None  # one lane: the source Pi agent dir every run seeds from
+    lanes: Path | None = None  # a YAML list of `{name, agent_dir}`; lanes run concurrently, rows split across them
+    resume: Annotated[list[str], Parameter(consume_multiple=True, negative=())] = field(default_factory=list)
     rows: str | None = None
     replicates: int | None = None
     limit_usd: float | None = None
@@ -738,8 +817,26 @@ def cli_execute(options: CampaignOptions) -> int:
     for name, default in (("replicates", 3), ("limit_usd", CONFIG["spend_limit_usd"]), ("jobs", 1)):
         if getattr(args, name) is None:
             setattr(args, name, default)
-    if not args.rows:
+    if bool(args.agent_dir) == bool(args.lanes):
+        print("give exactly one of --agent-dir PATH (one lane) or --lanes FILE", file=sys.stderr)
+        return 2
+    try:
+        lanes = read_lanes(args.lanes) if args.lanes else read_lanes_single(args.agent_dir)
+    except (ValueError, OSError) as error:
+        print(error, file=sys.stderr)
+        return 2
+    if args.lanes and args.jobs > 1:
+        print("--jobs does not combine with --lanes: each lane runs one run at a time", file=sys.stderr)
+        return 2
+    if args.resume:
+        if args.rows or args.profile:
+            print("--resume takes its rows and profile from the runs themselves; drop --rows and --profile", file=sys.stderr)
+            return 2
+    elif not args.rows:
         print("--rows is required", file=sys.stderr)
+        return 2
+    elif not args.profile:
+        print("--profile is required", file=sys.stderr)
         return 2
     if not 0 < args.limit_usd <= CONFIG["spend_limit_usd"]:
         print(f"--limit-usd must be above 0 and at most {CONFIG['spend_limit_usd']:g}", file=sys.stderr)
@@ -750,35 +847,55 @@ def cli_execute(options: CampaignOptions) -> int:
     if args.prewarm_minutes < 0:
         print("--prewarm-minutes must be at least 0", file=sys.stderr)
         return 2
-    rows = [r for r in args.rows.split(",") if r]
-    try:
-        specs = plan(
-            args.prefix,
-            rows,
-            args.profile,
-            args.replicates,
-            # Rows sharing toolchains run next to each other.
-            group_of=lambda name: scheduler.row_group(engine.problem(name)),
-        )
-    except ValueError as error:
-        print(error, file=sys.stderr)
-        return 2
+    if args.resume:
+        try:
+            specs = resume_specs(args.resume, lanes)
+        except (RunSchemaError, OSError) as error:
+            print(f"error: {error}", file=sys.stderr)
+            return 2
+        if len({spec["profile"] for spec in specs}) != 1 or len(set(args.resume)) != len(args.resume):
+            print("--resume needs distinct runs that share one profile", file=sys.stderr)
+            return 2
+        args.profile = specs[0]["profile"]
+        rows = list(dict.fromkeys(spec["row"] for spec in specs))
+        args.replicates = max(Counter(spec["row"] for spec in specs).values())
+    else:
+        rows = [r for r in args.rows.split(",") if r]
+        try:
+            specs = plan(
+                args.prefix,
+                rows,
+                args.profile,
+                args.replicates,
+                # Rows sharing toolchains run next to each other.
+                group_of=lambda name: scheduler.row_group(engine.problem(name)),
+            )
+        except ValueError as error:
+            print(error, file=sys.stderr)
+            return 2
+        specs = assign_lanes(specs, lanes)
     orchestrator, worker = model_config.profile_models(args.profile, CONFIG)
     models = [orchestrator]  # the models a campaign compares: the profile's orchestrator
-    commands = [
-        "arena run " + shlex.join(command(spec, args.limit_usd, args.thinking, run_flags)[4:]) for spec in specs
-    ]
     profile_line = f"profile {args.profile}: orchestrator {orchestrator}, worker {worker}"
     print(profile_line)
-    print(
-        f"{len(specs)} runs ({len(rows)} rows x {args.replicates} replicates, profile {args.profile}, {args.jobs} at a time); "
-        f"limit ${args.limit_usd:g} each; planned spend ${worst_case_usd(specs, args.limit_usd):.2f}"
-    )
-    for line in commands:
-        print("  " + line)
+    planned = f"planned spend ${worst_case_usd(specs, args.limit_usd):.2f}"
+    if args.resume:
+        print(f"{len(specs)} resumed runs, profile {args.profile}, {len(lanes)} lane(s) at a time; {planned}")
+    else:
+        print(
+            f"{len(specs)} runs ({len(rows)} rows x {args.replicates} replicates, profile {args.profile}, "
+            f"{len(lanes)} lane(s) at a time); limit ${args.limit_usd:g} each; {planned}"
+        )
+    print("lanes:")
+    for lane in lanes:
+        print(f"  {lane['name']} -> {lane['agent_dir']}")
+    for lane in lanes:
+        print(f"lane {lane['name']}:")
+        for spec in (spec for spec in specs if spec["lane"] == lane["name"]):
+            print("  arena run " + shlex.join(command(spec, spec.get("limit_usd", args.limit_usd), args.thinking, run_flags)[4:]))
     if args.dry_run:
         return 0
-    clashes = [spec["run_id"] for spec in specs if (RUNS / spec["run_id"]).exists()]
+    clashes = [] if args.resume else [spec["run_id"] for spec in specs if (RUNS / spec["run_id"]).exists()]
     if clashes:
         print(f"run IDs already exist: {', '.join(clashes)}", file=sys.stderr)
         return 2
@@ -815,6 +932,7 @@ def _campaign_body(
         "models": models,
         "replicates": args.replicates,
         "jobs": args.jobs,
+        "lanes": {spec["lane"]: spec["agent_dir"] for spec in specs if "lane" in spec},
         "limit_usd": args.limit_usd,
         "thinking": args.thinking,
         "min_free_gb": args.min_free_gb,
@@ -857,6 +975,7 @@ def _campaign_body(
         else None
     )
     completed: dict[str, int] = dict.fromkeys(rows, 0)
+    planned_per_row = Counter(spec["row"] for spec in specs)
     finished_lock = threading.Lock()
     hold = None
     stop_helpers = threading.Event()
@@ -892,7 +1011,7 @@ def _campaign_body(
         def finished(spec):
             with finished_lock:
                 completed[spec["row"]] += 1
-                last = completed[spec["row"]] == args.replicates * len(models)
+                last = completed[spec["row"]] == planned_per_row[spec["row"]]
             if last and hold:
                 hold.row_finished(spec["row"])
 
@@ -919,14 +1038,30 @@ def _campaign_body(
                 return None
 
         # The runs' own stdout goes to their log files.
-        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            results = list(pool.map(tracked, specs))
+        lane_names = list(dict.fromkeys(spec.get("lane") for spec in specs))
+
+        def run_batch(pool, batch):
+            """One lane: its runs in turn, up to --jobs at a time. Several lanes: each lane one run at a time,
+            the lanes side by side."""
+            if len(lane_names) == 1:
+                return list(pool.map(tracked, batch))
+            per_lane = [[spec for spec in batch if spec.get("lane") == name] for name in lane_names]
+            futures = [pool.submit(lambda items: [tracked(spec) for spec in items], items) for items in per_lane]
+            done = {
+                spec["run_id"]: result
+                for items, future in zip(per_lane, futures, strict=True)
+                for spec, result in zip(items, future.result(), strict=True)
+            }
+            return [done[spec["run_id"]] for spec in batch]
+
+        with ThreadPoolExecutor(max_workers=args.jobs if len(lane_names) == 1 else len(lane_names)) as pool:
+            results = run_batch(pool, specs)
             # A row the Lean gate refused before any model spend (memory, a cold toolchain) gets one more turn at
             # the end of the queue, when the machine is quieter; its first attempt stays in the report.
             retries = requeue_specs(specs, results) if not stop.requested else []
             for spec in retries:
                 progress.event(f"requeue {spec['run_id']}: Lean refused the first attempt before any spend")
-            results += list(pool.map(tracked, retries))
+            results += run_batch(pool, retries) if retries else []
             planned = len(specs) + len(retries)
         runs = [row for row in results if row is not None]
     finally:

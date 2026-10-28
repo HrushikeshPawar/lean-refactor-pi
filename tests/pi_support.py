@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import shutil
@@ -33,6 +34,9 @@ def merge(into, changes):
 merge(models.load(), json.loads(os.environ['ARENA_TEST_CONFIG']))
 main()
 """
+# The source Pi agent dir every fake run seeds from: an empty temp dir (no auth.json is needed offline).
+AGENT_DIR = Path(tempfile.mkdtemp(prefix="arena-test-agent-"))
+atexit.register(shutil.rmtree, AGENT_DIR, ignore_errors=True)
 PI_AVAILABLE = shutil.which("pi") is not None and (ROOT / "workspaces/strata-v4.29.1").is_dir()
 
 
@@ -70,6 +74,7 @@ class FakeRun:
         allow_internal_error: bool = False,
         compaction: dict | None = None,
         config: dict | None = None,
+        agent_dir: Path | None = None,
     ):
         # Only a test that injects an internal error on purpose may opt out of the health guard (see health_problems).
         self.allow_internal_error = allow_internal_error
@@ -98,6 +103,8 @@ class FakeRun:
             self.run_id,
             "--limit-usd",
             limit,
+            "--agent-dir",
+            str(agent_dir or AGENT_DIR),
             "--test-extension",
             str(FAKE),
             *([] if session else ["--no-lean-session"]),

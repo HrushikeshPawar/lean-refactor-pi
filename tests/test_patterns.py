@@ -265,8 +265,8 @@ class RunFlagTests(unittest.TestCase):
         import io
 
         run_cli = importlib.import_module("arena.cli.run")
-        self.assertFalse(run_cli.RunOptions(profile="openrouter", theorem="t", run_id="r").cards)
-        options = run_cli.RunOptions(profile="openrouter", theorem="Core.InitsUpdatesComm", run_id="cards-dry-run-test",
+        self.assertFalse(run_cli.RunOptions(agent_dir=Path("/tmp"), profile="openrouter", theorem="t", run_id="r").cards)
+        options = run_cli.RunOptions(agent_dir=Path("/tmp"), profile="openrouter", theorem="Core.InitsUpdatesComm", run_id="cards-dry-run-test",
                                      limit_usd=1.0, cards=True, dry_run=True, plain=True)
         # The packet profiles the row in Lean; the flag under test never reads it.
         with patch.object(run_cli, "packet", return_value="packet"), contextlib.redirect_stdout(io.StringIO()):

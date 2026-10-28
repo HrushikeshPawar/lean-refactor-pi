@@ -393,7 +393,7 @@ def version_failed(versions: dict[str, bool]) -> bool:
     return any(not passed for passed in versions.values())
 
 
-def shown_status(node: "Node") -> str:
+def shown_status(node: Node) -> str:
     """A node's status as the map and replies show it: a proof failing a required version is never "closed"."""
     return "ineligible" if node.status == "closed" and version_failed(node.versions) else node.status
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 
@@ -241,7 +241,7 @@ def profile_models(name: str, config: dict | None = None) -> tuple[str, str]:
 def _utc(when: datetime) -> datetime:
     if when.tzinfo is None:
         raise ValueError("peak pricing needs a timezone-aware time")
-    return when.astimezone(timezone.utc)
+    return when.astimezone(UTC)
 
 
 def in_peak(name: str, when: datetime, config: dict | None = None) -> bool:

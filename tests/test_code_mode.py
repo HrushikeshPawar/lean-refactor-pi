@@ -12,8 +12,8 @@ from arena.run_dir import RUN_SCHEMA
 
 class CodeModeOptionTests(unittest.TestCase):
     def test_option_is_off_by_default_and_unknown_values_are_refused(self):
-        self.assertEqual(RunOptions(profile="openrouter", theorem="t", run_id="r").code_mode, "off")
-        options = RunOptions(profile="openrouter", theorem="Core.InitsUpdatesComm", run_id="code-mode-bad",
+        self.assertEqual(RunOptions(agent_dir=Path("/tmp"), profile="openrouter", theorem="t", run_id="r").code_mode, "off")
+        options = RunOptions(agent_dir=Path("/tmp"), profile="openrouter", theorem="Core.InitsUpdatesComm", run_id="code-mode-bad",
                              code_mode="everyone", dry_run=True, plain=True)
         self.assertEqual(run(options), 2)
 

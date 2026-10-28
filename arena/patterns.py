@@ -24,7 +24,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 from arena import text
@@ -88,7 +88,7 @@ def position(index: int, count: int) -> str:
 GOAL_WEIGHT = 2
 
 
-@lru_cache(maxsize=None)
+@cache
 def _goal_pattern(tag: str) -> re.Pattern:
     if not re.search(r"\w", tag):
         return re.compile(re.escape(tag))
@@ -103,7 +103,7 @@ def goal_hits(card: dict, goal_text: str) -> int:
     return sum(1 for tag in card.get("goal_tags", ()) if _goal_pattern(tag).search(goal_text))
 
 
-@lru_cache(maxsize=None)
+@cache
 def _moves(card_id: str) -> tuple[frozenset, frozenset]:
     """(tags the card's after introduces, tags its before removes), from the cards' tag vocabulary."""
     card = next(item for item in load_cards() if item["id"] == card_id)
@@ -111,7 +111,7 @@ def _moves(card_id: str) -> tuple[frozenset, frozenset]:
     return frozenset(after - before), frozenset(before - after)
 
 
-@lru_cache(maxsize=None)
+@cache
 def _replaces(card_id: str) -> tuple[re.Pattern, ...]:
     card = next(item for item in load_cards() if item["id"] == card_id)
     return tuple(re.compile(pattern) for pattern in card.get("replaces", ()))
