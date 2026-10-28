@@ -7,6 +7,7 @@ import tempfile
 import textwrap
 import threading
 import time
+import types
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -79,7 +80,8 @@ FAKE = textwrap.dedent("""
             threading.Thread(target=waiter, args=(p["uri"], p["version"], m["id"]), daemon=True).start()
 """)
 
-HEADER = "import X\n-- IMPORT 0.3\n"
+IMPORT_S = 0.05  # the fake's header import; each fresh worker pays it once
+HEADER = f"import X\n-- IMPORT {IMPORT_S}\n"
 
 
 class FakeLean(lean_session.LeanServer):
@@ -115,6 +117,15 @@ class Base(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.sessions = []
         self.addCleanup(lambda: [s.shutdown() for s in self.sessions])
+        # The module's own poll loops (gate retries, memory waits) sleep 0.05-1 s between looks: look every 20 ms
+        # instead. Only the module's clock is swapped, so a test's own sleeps and deadlines keep their length.
+        real_sleep = time.sleep
+        clock = types.SimpleNamespace(
+            monotonic=time.monotonic, time=time.time, strftime=time.strftime, sleep=lambda s: real_sleep(min(s, 0.02))
+        )
+        patcher = patch.object(lean_session, "time", clock)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def session(self, name="run", limit=6, **options):
         max_slots = options.pop("max_slots", None)
@@ -145,28 +156,34 @@ class Base(unittest.TestCase):
             return []
         return [r for r in rows if method is None or r["method"] == method]
 
+    def wait_for(self, method, expected=1, within=5.0):
+        """Block until the fake has logged `expected` events of `method` (a request is then in flight on a worker)."""
+        deadline = time.monotonic() + within
+        while len(self.events(method)) < expected and time.monotonic() < deadline:
+            time.sleep(0.01)
+
     def settled(self, method, expected, within=3.0):
         """The fake logs asynchronously: the count of `method` events once it reaches `expected` (or the deadline)."""
         deadline = time.monotonic() + within
         while len(self.events(method)) < expected and time.monotonic() < deadline:
             time.sleep(0.02)
-        time.sleep(0.1)  # and nothing more arrives
+        time.sleep(0.05)  # and nothing more arrives
         return len(self.events(method))
 
 
 class HeaderFirstTests(Base):
     def test_the_header_open_is_not_charged_to_the_request_timeout(self):
         session = self.session()
-        reply = session.check(self.request("-- PROOF 0.1\n", timeout=0.6))
+        reply = session.check(self.request("-- PROOF 0.03\n", timeout=0.6))
         self.assertTrue(reply["ok"], reply)
         self.assertNotIn("timeout", reply)
-        self.assertGreaterEqual(reply["header_seconds"], 0.3)
+        self.assertGreaterEqual(reply["header_seconds"], IMPORT_S)
         self.assertLess(reply["seconds"], 0.6)
         self.assertEqual([e["method"] for e in self.events()], ["didOpen", "didChange"])
         self.assertEqual(self.events("didOpen")[0]["size"], len(HEADER))
 
     def test_without_a_header_end_the_whole_text_is_opened_at_once(self):
-        reply = self.session().check({**self.request("-- PROOF 0.1\n", timeout=5), "header_end": None})
+        reply = self.session().check({**self.request("-- PROOF 0.03\n", timeout=5), "header_end": None})
         self.assertTrue(reply["ok"], reply)
         self.assertIsNone(reply["header_seconds"])
         # a successful check may start background pre-warming of other slots: look at the checked document only
@@ -177,13 +194,13 @@ class HeaderFirstTests(Base):
 class WarmTimeoutTests(Base):
     def test_a_timeout_keeps_the_worker_warm_and_the_next_check_does_not_reopen(self):
         session = self.session()
-        slow = session.check(self.request("-- PROOF 30\n", timeout=0.4))
+        slow = session.check(self.request("-- PROOF 30\n", timeout=0.1))
         self.assertEqual((slow["ok"], slow["timeout"], slow["warm_kept"]), (True, True, True))
-        self.assertGreaterEqual(slow["header_seconds"], 0.3)
+        self.assertGreaterEqual(slow["header_seconds"], IMPORT_S)
         started = time.monotonic()
         fast = session.check(self.request("-- PROOF 0.05\n", timeout=5))
         self.assertTrue(fast["ok"] and not fast.get("timeout"), fast)
-        self.assertLess(time.monotonic() - started, 0.9)  # no second 1 s import
+        self.assertLess(time.monotonic() - started, 6 * IMPORT_S)  # no second import
         self.assertIsNone(fast["header_seconds"])
         self.assertFalse(fast["new_worker"])
         self.assertEqual(len(self.events("didOpen")), 1)
@@ -196,7 +213,7 @@ class WarmTimeoutTests(Base):
 
     def test_a_timeout_without_a_known_header_closes_the_document(self):
         session = self.session()
-        reply = session.check({**self.request("-- PROOF 30\n", timeout=0.4), "header_end": None})
+        reply = session.check({**self.request("-- PROOF 30\n", timeout=0.1), "header_end": None})
         self.assertEqual((reply["ok"], reply["timeout"], reply["warm_kept"]), (True, True, False))
         self.assertEqual(self.settled("didOpen", 1), 1)
         self.assertEqual(self.settled("didClose", 1), 1)
@@ -208,7 +225,7 @@ class WarmTimeoutTests(Base):
         doc = server.doc("file:///x.lean")
         server.check(doc, "a\n-- PROOF 0\n", 5, 2)
         server.check(doc, "b\n-- PROOF 0\n", 5, 2)
-        time.sleep(0.3)
+        self.wait_for("didClose")
         self.assertEqual(len(self.events("didClose")), 1)
         self.assertEqual(len(self.events("didOpen")), 2)  # reopened for the new header
 
@@ -221,7 +238,7 @@ class WarmOpTests(Base):
         took = time.monotonic() - started
         self.assertEqual((reply["ok"], reply["workers"], reply["failed"]), (True, 3, []))
         self.assertEqual(len(reply["seconds"]), 3)
-        self.assertGreaterEqual(took, 0.9)  # three 0.3 s imports, one at a time (WorkerBudget.opening)
+        self.assertGreaterEqual(took, 3 * IMPORT_S)  # three imports, one at a time (WorkerBudget.opening)
         self.assertEqual([e["size"] for e in self.events("didOpen")], [len(HEADER)] * 3)
         followup = session.check(self.request("-- PROOF 0\n", timeout=5))
         self.assertTrue(followup["ok"] and not followup["new_worker"], followup)
@@ -265,11 +282,11 @@ class LaneTests(Base):
         outcome = {}
 
         def model():
-            outcome["model"] = session.check(self.request("-- PROOF 1.5\n", timeout=10))
+            outcome["model"] = session.check(self.request("-- PROOF 0.4\n", timeout=10))
 
         thread = threading.Thread(target=model)
         thread.start()
-        time.sleep(0.3)  # the model request holds the only model slot
+        self.wait_for("didChange")  # the model request holds the only model slot
         started = time.monotonic()
         background = session.check(self.request("-- PROOF 0.05\n", timeout=10, lane="background"))
         self.assertTrue(background["ok"], background)
@@ -287,7 +304,7 @@ class LaneTests(Base):
 
     def test_a_background_timeout_keeps_its_slot_warm(self):
         session = self.session()
-        reply = session.check(self.request("-- PROOF 30\n", timeout=0.4, lane="background"))
+        reply = session.check(self.request("-- PROOF 30\n", timeout=0.1, lane="background"))
         self.assertTrue(reply["timeout"] and reply["warm_kept"])
         again = session.check(self.request("-- PROOF 0\n", timeout=5, lane="background"))
         self.assertTrue(again["ok"] and not again["new_worker"])
@@ -311,7 +328,7 @@ class LaneTests(Base):
 
     def test_timeout_returns_partial_diagnostics_and_progress_but_keeps_worker(self):
         session = self.session()
-        reply = session.check(self.request("-- PROOF 30\n", timeout=0.4))
+        reply = session.check(self.request("-- PROOF 30\n", timeout=0.1))
         self.assertTrue(reply["timeout"] and reply["warm_kept"])
         self.assertEqual(reply["partial"][0]["message"], "partial")
         self.assertEqual(reply["progress_line"], 3)
@@ -344,7 +361,7 @@ class LaneTests(Base):
         reply = session.goal({**self.request(), "text": text, "position": {"line": 3, "column": 2}, "op": "goal"})
         self.assertEqual(reply["goals"], ["h : True\n⊢ True"])
         self.assertEqual(self.settled("didOpen", lean_session.PRIMARY_MIN_WORKERS), lean_session.PRIMARY_MIN_WORKERS)
-        time.sleep(1)
+        time.sleep(0.15)
         self.assertEqual(len(self.events("didOpen")), lean_session.PRIMARY_MIN_WORKERS)
         sent = [e["uri"] for e in self.events() if e["method"] in ("didOpen", "didChange") and e["size"] == len(text)]
         asked = {e["uri"] for e in self.events("goal_position")}
@@ -357,7 +374,7 @@ class LaneTests(Base):
             **self.request("sorry\n"),
             "hole": {"line": 2, "column": 0, "end_line": 2, "end_column": 6},
             "snippets": ["-- PROOF 1.0\n", "exact True\n"],
-            "timeout": 0.4,
+            "timeout": 0.1,
         }
         reply = session.try_snippets(request)
         self.assertTrue(reply["ok"], reply)
@@ -423,15 +440,15 @@ class BackgroundWorkerTests(Base):
         outcome = {}
         project = self.other("v2")
         thread = threading.Thread(
-            target=lambda: outcome.update(first=self.background(session, project, "-- PROOF 1.5\n"))
+            target=lambda: outcome.update(first=self.background(session, project, "-- PROOF 0.4\n"))
         )
         thread.start()
-        time.sleep(0.4)
+        self.wait_for("didChange")
         started = time.monotonic()
         second = self.background(session, project)
         thread.join()
         self.assertTrue(outcome["first"]["ok"] and second["ok"], (outcome, second))
-        self.assertGreater(time.monotonic() - started, 0.8)  # it queued behind the first instead of failing
+        self.assertGreater(time.monotonic() - started, 0.15)  # it queued behind the first instead of failing
 
     def test_background_never_evicts_a_model_worker_even_with_no_machine_room(self):
         first = self.session("a", limit=1)
@@ -627,25 +644,25 @@ class QueueTests(Base):
         session = self.session(max_slots=1)
         outcome = {}
         thread = threading.Thread(
-            target=lambda: outcome.update(first=session.check(self.request("-- PROOF 1.5\n", timeout=10)))
+            target=lambda: outcome.update(first=session.check(self.request("-- PROOF 0.5\n", timeout=10)))
         )
         thread.start()
-        time.sleep(0.3)
+        self.wait_for("didChange")
         started = time.monotonic()
         with patch.object(lean_session, "MODEL_QUEUE_TIMEOUT", 10):
-            second = session.check(self.request("-- PROOF 0.05\n", timeout=0.6))
+            second = session.check(self.request("-- PROOF 0.05\n", timeout=0.25))
         thread.join()
-        self.assertGreater(time.monotonic() - started, 0.6)  # it waited longer than its own check timeout
+        self.assertGreater(time.monotonic() - started, 0.25)  # it waited longer than its own check timeout
         self.assertTrue(second["ok"], second)
         self.assertNotIn("timeout", second)  # the check clock started only once it held the worker
-        self.assertLess(second["seconds"], 0.6)
+        self.assertLess(second["seconds"], 0.25)
 
     def test_the_queue_has_its_own_limit(self):
         session = self.session(max_slots=1)
-        thread = threading.Thread(target=lambda: session.check(self.request("-- PROOF 2\n", timeout=10)))
+        thread = threading.Thread(target=lambda: session.check(self.request("-- PROOF 0.5\n", timeout=10)))
         thread.start()
-        time.sleep(0.3)
-        with patch.object(lean_session, "MODEL_QUEUE_TIMEOUT", 0.5):
+        self.wait_for("didChange")
+        with patch.object(lean_session, "MODEL_QUEUE_TIMEOUT", 0.2):
             reply = session.check(self.request("-- PROOF 0\n", timeout=10))
         thread.join()
         self.assertFalse(reply["ok"])
@@ -654,9 +671,9 @@ class QueueTests(Base):
     def test_waiters_are_served_in_arrival_order(self):
         session = self.session(max_slots=1)
         order = []
-        first = threading.Thread(target=lambda: session.check(self.request("-- PROOF 1\n", timeout=10)))
+        first = threading.Thread(target=lambda: session.check(self.request("-- PROOF 0.4\n", timeout=10)))
         first.start()
-        time.sleep(0.3)
+        self.wait_for("didChange")
 
         def waiter(name):
             session.check(self.request(f"-- PROOF 0.05\n-- {name}\n", timeout=10))
@@ -667,7 +684,7 @@ class QueueTests(Base):
             thread = threading.Thread(target=waiter, args=(name,))
             thread.start()
             threads.append(thread)
-            time.sleep(0.1)
+            time.sleep(0.05)
         for thread in [first, *threads]:
             thread.join()
         self.assertEqual(order, ["a", "b", "c"])
@@ -847,10 +864,10 @@ class ServiceLeaseTests(Base):
         self.assertTrue(session.check(self.request(run_id="first"))["ok"])
         session.release("first")
         with patch.object(lean_session, "RELEASE_GRACE_S", 0):
-            self.assertFalse(self.reap(session, project, closed=False, within=0.5))  # in the second run's others
+            self.assertFalse(self.reap(session, project, closed=False, within=0.25))  # in the second run's others
             self.assertTrue(session.hold({"owner": "queue", "pid": os.getpid(), "projects": [project]})["ok"])
             session.release("second")
-            self.assertFalse(self.reap(session, project, closed=False, within=0.5))  # a queued row holds it
+            self.assertFalse(self.reap(session, project, closed=False, within=0.25))  # a queued row holds it
             session.unhold("queue")
             self.assertTrue(self.reap(session, project))
 
@@ -917,7 +934,7 @@ class EnsureServiceTests(unittest.TestCase):
             patch.object(lean_session, "request", side_effect=shutdown) as request,
             patch.object(lean_session.subprocess, "Popen") as start,
         ):
-            return lean_session.ensure_service(self.directory, wait=0.5), start, request
+            return lean_session.ensure_service(self.directory, wait=0.2), start, request
 
     def test_a_service_with_current_code_is_reused(self):
         path, start, _ = self.ensure([self.status()])
@@ -1000,12 +1017,12 @@ class OpeningGateTests(Base):
         for thread in threads:
             thread.join()
         self.assertTrue(all(r["ok"] for r in replies), replies)
-        self.assertGreaterEqual(time.monotonic() - started, 0.6)  # two 0.3 s imports, one after the other
+        self.assertGreaterEqual(time.monotonic() - started, 2 * IMPORT_S)  # two imports, one after the other
 
     def test_a_header_load_waits_for_memory_and_then_gives_up(self):
         budget = lean_session.WorkerBudget(self.dir / "tokens", 8)
         with patch.object(lean_session, "_available_gb", return_value=lean_session.RESERVE_GB + 1.0):
-            with self.assertRaisesRegex(lean_session.SessionError, "no memory"), budget.opening(2.0, 0.5):
+            with self.assertRaisesRegex(lean_session.SessionError, "no memory"), budget.opening(2.0, 0.2):
                 pass
             with budget.opening(0.5, 0.5) as waited:
                 self.assertLess(waited, 0.5)
@@ -1015,7 +1032,7 @@ class OpeningGateTests(Base):
         with (
             budget.opening(0.0, 1.0),
             self.assertRaisesRegex(lean_session.SessionError, "still loading"),
-            budget.opening(0.0, 0.3),
+            budget.opening(0.0, 0.1),
         ):
             pass
         with budget.opening(0.0, 0.5):
