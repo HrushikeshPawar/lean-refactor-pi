@@ -667,6 +667,9 @@ def run(options: RunOptions) -> int:
         print("Pi's catalog prices differ from models.yaml; the spend stop would be wrong:", file=sys.stderr)
         print("\n".join(price_problems), file=sys.stderr)
         return 1
+    # This process files the baseline and launches Pi as the orchestrator: "sol" internally whatever model it runs.
+    # Workers get their own identity from pi_rpc.
+    os.environ.update({"ARENA_ACTOR_ID": "sol", "ARENA_SESSION_ID": args.run_id})
     if not args.resume_run:
         init(args.theorem, args.run_id, model=args.model, worker=args.worker_model)
         (directory / "run-config.json").write_text(
@@ -699,9 +702,6 @@ def run(options: RunOptions) -> int:
     env["ARENA_BUDGET_REQUIRED"] = "1"
     env["ARENA_AUTOCONTINUE"] = "0" if args.preflight else "1"
     env["ARENA_RUN_ID"] = args.run_id
-    # The orchestrator names itself: "sol" internally whatever model it runs. Workers get theirs from pi_rpc.
-    env["ARENA_ACTOR_ID"] = "sol"
-    env["ARENA_SESSION_ID"] = args.run_id
     if args.cards:
         env["ARENA_CARDS"] = "1"
     if args.code_mode in ("sol", "all"):
