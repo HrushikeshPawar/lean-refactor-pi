@@ -2,7 +2,7 @@ description: "Run an isolated Lean experiment, or submit an exact target replace
 params:
   code: "Lean commands that take the target declaration's place; no import lines. sorry is allowed here. Unicode and line endings are kept exactly."
   replacement: "Exact proof-local replacement for the anchored steps or hole. Mutually exclusive with code."
-  at: "Saved parent node plus steps [first,last] counted from 1 (s2-s3 is [2,3]), or hole. Omit only when the job's anchor is a step range or hole. For a whole-proof anchor send code with the full theorem, or use compile drafts."
+  at: "Saved node plus steps [first,last]: step numbers as read view prices lists them (s2-s3 is [2,3]), never source line numbers; or hole. Omit only when the job's anchor is a step range or hole."
   from: "Node or nodes this experiment was built from or tests a piece of, such as [\"n7\"] or [\"n7\",\"n12\"]; [\"new\"] for a free-standing probe. Required with code, and the parent of a complete theorem that is saved. With replacement, at names the node: send from only to repeat it."
   helpers: "Optional experiment ids whose recorded snippets this call depends on. Only named helpers and their recorded dependencies are included. Diagnostic lines use that combined source."
   at_hole: "Open hole id of that node, such as n3.h1. Exclusive with steps."

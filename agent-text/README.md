@@ -713,7 +713,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/run.description` | 115 | Model tool definitions | every request |
 | `tools/run.params.code` | 6 | Model tool definitions | every request |
 | `tools/scratch.description` | 67 | Model tool definitions | every request |
-| `tools/scratch.params.at` | 40 | Model tool definitions | every request |
+| `tools/scratch.params.at` | 34 | Model tool definitions | every request |
 | `tools/scratch.params.at_hole` | 12 | Model tool definitions | every request |
 | `tools/scratch.params.code` | 22 | Model tool definitions | every request |
 | `tools/scratch.params.from` | 48 | Model tool definitions | every request |
