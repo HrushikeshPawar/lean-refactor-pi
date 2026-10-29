@@ -37,7 +37,7 @@ Parameters:
       --code-mode STR               [default: off]
       --pi-extension PATH...        [default: []]
         --empty-pi-extension
-   *  --profile CHOICE              [choices: subscription, openrouter] [required]
+   *  --profile CHOICE              [choices: subscription, openrouter, deepseek] [required]
    *  --theorem STR                 [required]
    *  --run-id STR                  [required]
    *  --agent-dir PATH              [required]
@@ -63,7 +63,7 @@ Parameters:
       --pi-extension PATH...   [default: []]
         --empty-pi-extension
    *  --prefix STR             [required]
-      --profile CHOICE         [choices: subscription, openrouter]
+      --profile CHOICE         [choices: subscription, openrouter, deepseek]
       --agent-dir PATH
       --lanes PATH
       --resume STR...          [default: []]

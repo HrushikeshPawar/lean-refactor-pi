@@ -124,6 +124,7 @@ class ProfileTests(unittest.TestCase):
         expected = {
             "subscription": ("gpt-6.1-sol", "deepseek-v4.1-flash"),
             "openrouter": ("gpt-6.1-sol-or", "deepseek-v4.1-flash-or"),
+            "deepseek": ("deepseek-v4.1-flash", "deepseek-v4.1-flash"),
         }
         self.assertEqual(models.profile_names(), tuple(expected))
         for name, pair in expected.items():
