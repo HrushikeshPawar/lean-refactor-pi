@@ -1,0 +1,3 @@
+    simp [← Time.deriv_eq]
+  trace_state
+  sorry

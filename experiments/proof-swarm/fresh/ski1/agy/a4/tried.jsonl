@@ -1,0 +1,19 @@
+{"hash": "ab1b0fb55d17af370f3a9bf87049897ec4f1fdfedec9242a632c2c9a028216e5", "lane": "D", "cand": "cand-4.lean", "idea": "induction hab cases hac try aesop"}
+{"hash": "2138a6c49f7fa5f23ce9bb71f4252d1a462a5b56a60cd595ecc3a1956a9cf6f5", "lane": "D", "cand": "cand-5.lean", "idea": "explicit induction and obtain irreducible"}
+{"hash": "be6ea255d7cedef595ef874a8c9cf5cbbef7c446a981f79f2191fad446205c66", "lane": "D", "cand": "cand-6.lean", "idea": "explicit induction and obtain irreducible with intro hac"}
+{"hash": "0bcbc50d2a400eef5201872ce7f9ce474d78c7fa0be6cf0400548a20485c529c", "lane": "D", "cand": "cand-7.lean", "idea": "explicit induction with distinct variable z"}
+{"hash": "8bce6d7c4ea182d3d1f46dddec48dd17d88ccdc5f92e2e452bf308e9b7c0ce3d", "lane": "D", "cand": "cand-8.lean", "idea": "explicit induction full proof"}
+{"hash": "9eb74ff56945ef93927ed084b76811da0557f67b8d79397e6a8d9dfabc36da70", "lane": "D", "cand": "cand-11.lean", "idea": "factor out refl and same-constructor with try constructor"}
+{"hash": "788c15159e3d405f33bc5bf01f617333babe1780726b8167da59ee1704745aa7", "lane": "D", "cand": "cand-12.lean", "idea": "cases h2 with try constructor closing refl and head"}
+{"hash": "75b4586997dd0243ea483910d66618e52de381cde230dd250d606756dd8861a1", "lane": "D", "cand": "cand-13.lean", "idea": "or-pattern refl and red_X with by constructor"}
+{"hash": "8f2a0c8283fc538cbf1594e19e7567219207b0a0ac50aab497dc0eb0f568b599", "lane": "D", "cand": "cand-14.lean", "idea": "wildcards in red_X patterns and witnesses"}
+{"hash": "98aa6e2f6fa80d63ccc95ec08e58187d3fe8dce700eddb74a705bc8f1729fb14", "lane": "D", "cand": "cand-15.lean", "idea": "wildcards in red_X and witnesses"}
+{"hash": "3be50ce589e74cd15c15644082ec2afae75360df6e6fe4feaa5b0dc02d98e42a", "lane": "D", "cand": "cand-16.lean", "idea": "wildcard catchall in red_X cases and cases I_irreducible"}
+{"hash": "8f5a938a412862422a5c9ddf87d03dbbbfb7ad6d87db363921bb3dda1c3dfa07", "lane": "D", "cand": "cand-17.lean", "idea": "cases hI without lemma and anonymous witnesses"}
+{"hash": "fecc45fe178b3eef35fece3cb7c6ec06b142ab9c725c96e1ed0eeca49da672ed", "lane": "D", "cand": "cand-18.lean", "idea": "omit arguments in red_I, red_K, red_S branches"}
+{"hash": "5d25d884ef1a7edc7520350aa1e5e4a8afb634c1b6393b57516ca20ce584f0ea", "lane": "D", "cand": "cand-21.lean", "idea": "induction h1 generalizing z h2 eliminates all intro h2"}
+{"hash": "6a187f3f73cd79317a9fb3b8d1065be416eb86c5c93b24e9f4a6a5515e807637", "lane": "D", "cand": "cand-22.lean", "idea": "intro h2 upfront and auto generalized"}
+{"hash": "2e26165f4ba95306fd559d21b0235cd056918cffdbfe2f361b7342b172428a8d", "lane": "D", "cand": "cand-23.lean", "idea": "omit unused trailing binder in red_K"}
+{"hash": "d3ef7be846057af98cccfc19cad1468b785caabef3bd76472a6880284db08ca2", "lane": "D", "cand": "cand-25.lean", "idea": "use .. in red_K and red_S constructors"}
+{"hash": "24c376b3509c128b988fa3be320d799249caf0db8bbf906c644b31b2f52c8e7e", "lane": "D", "cand": "cand-27.lean", "idea": "or-pattern red_I red_K red_S with first tactic in both levels"}
+{"hash": "a34eddd8ed361867b571c0d18729af4cfb18d52675bd8585816046208a87d0ae", "lane": "D", "cand": "cand-28.lean", "idea": "head or-pattern with first and explicit par branches with .. and cases ha"}

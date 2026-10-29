@@ -1,0 +1,6 @@
+  have hX j := Space.space_deriv_differentiable_time (i := j) (hB j) x
+  have hY := LorentzCurrentDensity.currentDensity_apply_differentiable_time (c := 𝓕.c) hJd x i
+  conv_lhs =>
+    rw [Time.deriv_eq, fderiv_fun_sub ((Differentiable.fun_sum fun j _ => hX j).const_mul _).differentiableAt (hY.const_mul _).differentiableAt, fderiv_const_mul (Differentiable.fun_sum fun j _ => hX j).differentiableAt, fderiv_const_mul hY.differentiableAt, fderiv_fun_sum fun j _ => (hX j).differentiableAt]
+  trace_state
+  sorry

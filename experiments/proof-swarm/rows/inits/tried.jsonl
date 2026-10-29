@@ -1,0 +1,4 @@
+{"hash": "357dd7191d64baa796b297ef783421385bd47497bfd7127a1612b0765bd5bb68", "lane": "D", "cand": "cand-D-0.lean", "idea": "baseline from v10-submission-a"}
+{"hash": "96c61ea09206ab9e0d472a3e587f5bd4db499917aeae7fcbd2983f7a5e0bc14b", "lane": "D", "cand": "cand-D-1.lean", "idea": "apply updatedStatesInit this instead of assumption"}
+{"hash": "8cdb3385eab23912767ab3d262b653bb90bc6a17e20be2432da0c353120fbbc0", "lane": "R", "cand": "cand-R-1.lean", "idea": "reorder cases and let to head of proof"}
+{"hash": "288d58eed91bd09b7ec6a325598520365f3138a7cd2b1b8fe1e942344415b341", "lane": "R", "cand": "cand-R-3.lean", "idea": "apply updatedStatesInit this and swap cases order"}

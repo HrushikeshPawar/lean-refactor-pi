@@ -1,0 +1,23 @@
+{"hash": "61aecd5574ba97876f27ed1dd0c4267cedcf371dea894f89322a3a8999710da1", "lane": "D", "cand": "cand-3.lean", "idea": "induction h1 generalizing c h2 with cases h2"}
+{"hash": "54853a75261aeb68627f96604279b03454e74d8d899af5e8421c7a95de494e8b", "lane": "D", "cand": "cand-4.lean", "idea": "induction h1 with cases h2 on all branches"}
+{"hash": "d3c1af6e512cbe8b0c6625ba58e42da6ca76c5c88d0318c59daca52dc7b0c94a", "lane": "D", "cand": "cand-7.lean", "idea": "streamline constructors and use cases I_irreducible"}
+{"hash": "1427d6a9c9d2d5c2d2488445d1394c994d118c8ec457b8124f72ab45303e4b0e", "lane": "D", "cand": "cand-8.lean", "idea": "use .. in irreducible lemmas"}
+{"hash": "0dd1479ac748efb7d5079d5d1afe55628d7900166c7dc37ec792e1dc56869f78", "lane": "D", "cand": "cand-9.lean", "idea": "Ka_irreducible .. and Sab_irreducible .."}
+{"hash": "b3fbd8fc01226a00aa442b683a55f01270e162b6f2c6ccbf4efe435977ecf17e", "lane": "D", "cand": "cand-10.lean", "idea": "combine refl and head reduction cases with by constructor"}
+{"hash": "4218a00fd6b4f82e7c0d6283673613e59c485280f215097ac3359c3af2bcaaf0", "lane": "D", "cand": "cand-11.lean", "idea": "generalizing h2 and rcases iha, ihb"}
+{"hash": "89327fa4be527e0caaae14cb2810bd386b2878026867f3b5f011d01f7c944bca", "lane": "D", "cand": "cand-12.lean", "idea": "remove generalizing, use rcases on iha and ihb"}
+{"hash": "18190d2bb0b668d656ee1767808936ead7852b225c4a58f0c36cd6d39c731343", "lane": "D", "cand": "cand-13.lean", "idea": "generalizing c with rcases on pairs iha ihb"}
+{"hash": "fa7e0183e200876730d5ac3c4e0c95874ced68fcdda9b4f6b9ed9fdf5f243c39", "lane": "D", "cand": "cand-14.lean", "idea": "rcases with anonymous witness for Ka_irreducible"}
+{"hash": "c701caaa42bdf0e6cdfd9b902781f75fd249b03ee8d2c66371821f91ce60c79d", "lane": "D", "cand": "cand-15.lean", "idea": "wildcard for term witnesses in obtain and exact"}
+{"hash": "0c376b53fcdf4fc64c1a1dc0b4d62c75393f670f76ac6f32fbf45a86ddaaab9b", "lane": "D", "cand": "cand-16.lean", "idea": "wildcard catchall in cases h2"}
+{"hash": "6b0aab46bb1a5b58eccb65720a7379fd8f1b9bea4cd8799c0571af386e3f0b5c", "lane": "D", "cand": "cand-18.lean", "idea": "have with pair pattern match"}
+{"hash": "91070d9214b57e4d8fbfa67a4310c38154d8dd8f75cd43fe7326732742c78b54", "lane": "D", "cand": "cand-19.lean", "idea": "cases on I reduction directly without lemma"}
+{"hash": "387fbcbc4e9a980532c87133b8cde9ca804c88e8802844c6af30dca5267245af", "lane": "D", "cand": "cand-20.lean", "idea": "use h1 in par.refl case"}
+{"hash": "e2af155b87eeabc48b49981219c78422e9a1e9f46c21e1080c70a9799fc4dbc1", "lane": "D", "cand": "cand-25.lean", "idea": "or-pattern red_I red_K red_S with first tactic"}
+{"hash": "2b28acc4ee6f7642675b7d277a8c2f82b73bb6fc4df64f71c5f11209996547e4", "lane": "D", "cand": "cand-26.lean", "idea": "or-pattern red_I red_K red_S in both induction and cases"}
+{"hash": "bdcb7e7b759ae29835a1b5b39e16df532b9a522030dd13724876febd83c520a2", "lane": "D", "cand": "cand-27.lean", "idea": "dot notation for .par across proof and omit trailing binder in red_K"}
+{"hash": "2e46d53936092dd20a0be67355a1f9a2d7efb5eee6ba410e646fd9588bea52ce", "lane": "D", "cand": "cand-28.lean", "idea": "cases I_irreducible instead of cases h1 in first"}
+{"hash": "a4b6afcbc615d41110492e84fb6c9b4340ae7a288a821f1a4f7e6c9c937e40b6", "lane": "D", "cand": "cand-29.lean", "idea": "rcases instead of obtain in first block"}
+{"hash": "6b400eec20b803cfaf1a6636f96df20b18bd505f76cf527b40ba3c1870892a53", "lane": "D", "cand": "cand-30.lean", "idea": "reverse order in first block"}
+{"hash": "a78e7dbcfc8115eb991e89cb48c57067aaebe034a415785e4484b4b1631201f1", "lane": "D", "cand": "cand-31.lean", "idea": "rcases in par branch for Ka and Sab"}
+{"hash": "914a41a1192ed5e7a7837741ebe0ba2df69ba171202b8aca14efa2782cf58149", "lane": "D", "cand": "cand-39.lean", "idea": "replace semicolons with indentation in first block"}

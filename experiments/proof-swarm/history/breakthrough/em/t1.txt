@@ -1,0 +1,5 @@
+  have hd := (((HasFDerivAt.fun_sum
+      (fun j _ => (Space.space_deriv_differentiable_time (hB j) x t).hasFDerivAt)).const_mul _).fun_sub
+      ((LorentzCurrentDensity.currentDensity_apply_differentiable_time
+        hJd x i t).hasFDerivAt.const_mul _)).fderiv
+  sorry

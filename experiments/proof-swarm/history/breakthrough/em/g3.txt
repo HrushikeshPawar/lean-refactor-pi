@@ -1,0 +1,5 @@
+  simp only [div_eq_mul_inv,
+    fderiv_fun_sum (fun j _ => (hEd j j).differentiableAt),
+    fderiv_mul_const (LorentzCurrentDensity.chargeDensity_differentiable_space
+      hJd t).differentiableAt] at gauss
+  sorry

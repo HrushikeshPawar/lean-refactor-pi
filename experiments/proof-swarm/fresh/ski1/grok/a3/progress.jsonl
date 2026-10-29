@@ -1,0 +1,15 @@
+{"ts": "2026-10-29T23:05:55", "epoch": 1793295355, "lane": "D", "kind": "diag", "details": {"cand": "cand-1.lean", "secs": 20.5, "messages": 6, "top": []}}
+{"ts": "2026-10-29T23:06:45", "epoch": 1793295405, "lane": "D", "kind": "diag", "details": {"cand": "cand-1.lean", "secs": 9.2, "messages": 6, "top": []}}
+{"ts": "2026-10-29T23:09:46", "epoch": 1793295586, "lane": "D", "kind": "diag", "details": {"cand": "cand-2.lean", "secs": 5.2, "messages": 11, "top": []}}
+{"ts": "2026-10-29T23:10:01", "epoch": 1793295601, "lane": "D", "kind": "compile", "details": {"cand": "cand-1.lean", "idea": "term rec on one step, match the other, irreducible lemmas and subst", "ok": true, "tokens": 493, "hb": 1100, "proxy": 33.11, "error": null, "warnings": 6, "secs": 1.7}}
+{"ts": "2026-10-29T23:10:01", "epoch": 1793295601, "lane": "D", "kind": "newbest", "details": {"cand": "cand-1.lean", "idea": "term rec on one step, match the other, irreducible lemmas and subst", "tokens": 493, "hb": 1100, "proxy": 33.11, "prev_proxy": -1}}
+{"ts": "2026-10-29T23:16:26", "epoch": 1793295986, "lane": "D", "kind": "diag", "details": {"cand": "cand-3.lean", "secs": 16.1, "messages": 1, "top": []}}
+{"ts": "2026-10-29T23:17:27", "epoch": 1793296047, "lane": "D", "kind": "diag", "details": {"cand": "cand-3.lean", "secs": 22.0, "messages": 25, "top": []}}
+{"ts": "2026-10-29T23:19:55", "epoch": 1793296195, "lane": "D", "kind": "diag", "details": {"cand": "cand-4.lean", "secs": 12.7, "messages": 2, "top": []}}
+{"ts": "2026-10-29T23:22:04", "epoch": 1793296324, "lane": "D", "kind": "compile", "details": {"cand": "cand-4.lean", "idea": "casesOn both steps with eq motive, noConfusion clashes, Join helper", "ok": true, "tokens": 846, "hb": 973, "proxy": 7.26, "error": null, "warnings": 8, "secs": 2.4}}
+{"ts": "2026-10-29T23:23:57", "epoch": 1793296437, "lane": "D", "kind": "diag", "details": {"cand": "cand-5.lean", "secs": 4.6, "messages": 4, "top": []}}
+{"ts": "2026-10-29T23:24:17", "epoch": 1793296457, "lane": "D", "kind": "diag", "details": {"cand": "cand-5.lean", "secs": 8.6, "messages": 2, "top": []}}
+{"ts": "2026-10-29T23:24:31", "epoch": 1793296471, "lane": "D", "kind": "compile", "details": {"cand": "cand-5.lean", "idea": "term rec plus match, Join helper, holes for par witnesses", "ok": true, "tokens": 457, "hb": 1024, "proxy": 37.89, "error": null, "warnings": 1, "secs": 1.9}}
+{"ts": "2026-10-29T23:24:31", "epoch": 1793296471, "lane": "D", "kind": "newbest", "details": {"cand": "cand-5.lean", "idea": "term rec plus match, Join helper, holes for par witnesses", "tokens": 457, "hb": 1024, "proxy": 37.89, "prev_proxy": 33.11}}
+{"ts": "2026-10-29T23:29:14", "epoch": 1793296754, "lane": "D", "kind": "diag", "details": {"cand": "cand-6.lean", "secs": 173.1, "messages": 10, "top": []}}
+{"ts": "2026-10-29T23:31:07", "epoch": 1793296867, "lane": "D", "kind": "diag", "details": {"cand": "cand-7.lean", "secs": 21.0, "messages": 2, "top": []}}

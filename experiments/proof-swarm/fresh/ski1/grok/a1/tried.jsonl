@@ -1,0 +1,26 @@
+{"hash": "cb551095dcca8a93e8521d452a71e600c2b05e67e605257f3fac44eadaee2a5d", "lane": "D", "cand": "cand-1.lean", "idea": "explicit double induction on both parallel reductions"}
+{"hash": "207a1fe63677212ebb1d875aa031f33bcabff8a6476e82b65acc8d39af97d51d", "lane": "D", "cand": "cand-6.lean", "idea": "one script: subst redexes then constructor race on both join sides"}
+{"hash": "d5a29170c3f60d6b5fffd2babad3ad4e912a9f884748b9481d8488fefe4dbf76", "lane": "D", "cand": "cand-6.lean", "idea": "subst redex lemmas then race constructors; par.par via IH"}
+{"hash": "882aa9ead2a0ce830e34ccdab88947597fe7f7ef5d93ed0ecd53110249fb0908", "lane": "D", "cand": "cand-7.lean", "idea": "cheap constructor pass then redex subst only on survivors"}
+{"hash": "12fc50148f7ab1f0f37288226b84b49e8e9dd957c3f5cb7db1a8b923e0c34a75", "lane": "D", "cand": "cand-7.lean", "idea": "two-pass close: cheap constructors, then subst only leftovers"}
+{"hash": "5cb398bb301a9c7aaccf99d41c4cf47eeaafdc8444e0a044ed67182416ac37df", "lane": "D", "cand": "cand-9.lean", "idea": "explicit redex joins, cheap constructor race on the rest"}
+{"hash": "9725e4d19b96760ccad4aaf33418efdeab32ea9bae802285c752427cce09cd72", "lane": "D", "cand": "cand-9.lean", "idea": "critical cases explicit; refl ellipsis closes the disjoint ones"}
+{"hash": "6cfd101a474059b326d0716692f34f145e1bbf4ab4bf4f5e5745268da3ce1788", "lane": "D", "cand": "cand-10.lean", "idea": "merge mirror redex cases with first; race the rest"}
+{"hash": "aa1d82bcd51e2fc86bea2a86bfa0cef302f7ee57b4617f57c85047616d87c592", "lane": "D", "cand": "cand-10.lean", "idea": "parenthesized first for mirrored S joins"}
+{"hash": "ff80e24b99c9f3f6ae01db34a6565293b1301cd2efa445342653af0aaa8ec9c0", "lane": "D", "cand": "cand-10.lean", "idea": "red_S branch before nested par in the mirror"}
+{"hash": "86cba50e074697acb29ae064c45562f9477e12d3580dec4d6455dfcf3bb1c628", "lane": "D", "cand": "cand-11.lean", "idea": "refine join mvars so refl is not racing a witness goal"}
+{"hash": "ab5fe1355effc92ebc5d7aa5950abc423dad50f6ef8d2c5f9ed640680373649b", "lane": "D", "cand": "cand-11.lean", "idea": "exact join with two by-first sides, no witness goal"}
+{"hash": "a8e6c77f39f00ae9ff49864962af57fec50e0f185da0be994e788b758bff730f", "lane": "D", "cand": "cand-13.lean", "idea": "use for joins, drop unused binders, ellipsis on K and S"}
+{"hash": "100e25749e41845966acb6f7b87fe100418121ab7f8a5bec45876d37312b779d", "lane": "D", "cand": "cand-13.lean", "idea": "use tactic for every join witness"}
+{"hash": "8dbfa7f8669070a336bc046fbb3d10699e78acc38c2a97b6c648f42d82b049a1", "lane": "D", "cand": "cand-14.lean", "idea": "open ParallelReduction; named use; dot only refl"}
+{"hash": "b4948359b11219d01fb9e49f10546acce7bd8ac44b56fad33de67fe3fffa711f", "lane": "D", "cand": "cand-15.lean", "idea": "named induction, omit unused binders, rcases on redexes, dot constructors"}
+{"hash": "8b2d275dd44b05bb670b8a9a033cfcb16e7613197cbbe7340f760a52ff6726e1", "lane": "D", "cand": "cand-15.lean", "idea": "intro only proofs; rcases both induction hypotheses"}
+{"hash": "39748b6ed18829ad72d5940d0d341df1e29e9559668b0038bae00f8b733f3e01", "lane": "D", "cand": "cand-18.lean", "idea": "cases on I proofs instead of I_irreducible; rcases both IHs"}
+{"hash": "41f18dd6472bcfa2c17bf0c189a135e25cf03518399ea768ad16c91ccd8b0708", "lane": "D", "cand": "cand-18.lean", "idea": "apply Sab at hyp; drop unused S binders"}
+{"hash": "e57eb0c37fd83704301583b107d3e83060a1932bff89511893e6d18c7405f648", "lane": "D", "cand": "cand-19.lean", "idea": "use for hole joins except the I-par witness"}
+{"hash": "abb45c9ff73e2097c4f1d66a9c8fc5bf33c13fad3364e0af40b02fcef4add166", "lane": "D", "cand": "cand-19.lean", "idea": "use where a side determines the witness"}
+{"hash": "89e013e9f17243e2c10190395d5e89935025340dcbc2d192caa13b972b1caed4", "lane": "D", "cand": "cand-19.lean", "idea": "use on par.refl and par.red_I only"}
+{"hash": "80df8d5699bbb4b272c62835ac3c12111155b003cf91093983a16a02be399156", "lane": "D", "cand": "cand-21.lean", "idea": "one have destructs both induction hypotheses"}
+{"hash": "37786eb07ec1a83a1a3a9f34a2b95d6151cff9d9afcbca98e5d80f71d68421c2", "lane": "D", "cand": "cand-22.lean", "idea": "catchall non-par redex; first picks refl or the rule"}
+{"hash": "0e3b54fff5bd5843f74c6ab50a75d30492a57e291d7722e0bf59b85718a9ddf3", "lane": "D", "cand": "cand-23.lean", "idea": "apply dot constructors inside the catch-all first"}
+{"hash": "e9013990ecfd288aef16205ffbd40a888a468da950fc982f47cc617ba49620ec", "lane": "D", "cand": "cand-23.lean", "idea": "apply refl in the catch-all, exact the redex rule"}

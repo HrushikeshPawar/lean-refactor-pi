@@ -1,0 +1,7 @@
+  have hX j := Space.space_deriv_differentiable_time (i := j) (hB j) x
+  have hY := LorentzCurrentDensity.currentDensity_apply_differentiable_time (c := 𝓕.c) hJd x i
+  have : DifferentiableAt ℝ (fun s => ∑ j, Space.deriv j (fun x => magneticFieldMatrix 𝓕.c A s x (j, i)) x) t := by
+    fun_prop
+  have : DifferentiableAt ℝ (fun s => (LorentzCurrentDensity.currentDensity 𝓕.c J s x).ofLp i) t := by
+    fun_prop
+  sorry

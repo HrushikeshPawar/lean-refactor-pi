@@ -1,0 +1,11 @@
+{"hash": "ed42675d643b4927fab2dbafa21caa25f6103bd884f760b381290f9104e4ef4a", "lane": "D", "cand": "cand-D-0.lean", "idea": "baseline from v10-submission-a"}
+{"hash": "b08b1c40119e71816da9350161c55a07c8917dd66d8deecc6973b9b283b15531", "lane": "D", "cand": "cand-D-1.lean", "idea": "replace apply_rfl with rfl"}
+{"hash": "49f295e05ad590e81779f1a3018354e9a8cc5f9e324bd58d5cdfa15a622f6d42", "lane": "D", "cand": "cand-D-2.lean", "idea": "replace apply_rfl with refl"}
+{"hash": "1029a7e7f251434f4e67723bcb613fe1ae1e6108ea1854151162c53f2361ad33", "lane": "D", "cand": "cand-D-3.lean", "idea": "replace wildcard binder y with _ in imp"}
+{"hash": "02e0cdd4457454a783c84a1cc2586b410ac6f974f7bb75bd73663056ea1189aa", "lane": "D", "cand": "cand-D-4.lean", "idea": "explicit ChoiceBisim instead of wildcard relation in symm_simulation"}
+{"hash": "7c4b5b8c6043c3bf88c37b74394cb168514314034d560590fd5a412ba9c06be9", "lane": "D", "cand": "cand-D-5.lean", "idea": "replace all_goals expose_names with cases <;> expose_names"}
+{"hash": "607d1079a4612b83a7d5cb5bc12d0998694d48d35cfa4c058468028760d2ca81", "lane": "D", "cand": "cand-D-6.lean", "idea": "replace both all_goals expose_names with cases <;> expose_names"}
+{"hash": "07c0e79d223d97fe1f663f43e4ee4437999e50f8a14a77b2e8904502ce279baf", "lane": "R", "cand": "cand-R-2.lean", "idea": "cases_type LTS.Tr to eliminate redundant all_goals expose_names with anonymous binders in imp"}
+{"hash": "239db888e3b8709d89bedfa00eb95c270f98934383f52003c18cc87930d8804a", "lane": "R", "cand": "cand-R-4.lean", "idea": "cases_type LTS.Tr with exists instead of use"}
+{"hash": "3621e16c755caf42346a581e7a4b9b943a31a3efecfc473679530a10bb177686", "lane": "R", "cand": "cand-R-5.lean", "idea": "cases_type LTS.Tr with one anonymous binder in second imp"}
+{"hash": "32f977a356e04c7131673c3f61dd842cba8ff3e7d2d7643f23e1c75e8e707dfa", "lane": "R", "cand": "cand-R-7.lean", "idea": "cases_type LTS.Tr with explicit ChoiceBisim.bisim constructor"}

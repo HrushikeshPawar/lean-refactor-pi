@@ -1,0 +1,33 @@
+theorem parallelReduction_diamond : Diamond ParallelReduction := by
+  intro _ _ y h g
+  induction h generalizing y
+  · use y, g, .refl _
+  all_goals cases g
+  case red_I.par | par.red_I | red_K.par | par.red_K =>
+    first
+      | obtain rfl := I_irreducible _ ‹_›
+      | choose u hu h using Ka_irreducible .. ‹_›
+        subst h
+    constructor
+    constructor
+    any_goals assumption
+    constructor
+  case red_S.par | par.red_S =>
+    choose u v hu hv h using Sab_irreducible .. ‹_›
+    subst h
+    constructor
+    constructor
+    any_goals apply ParallelReduction.red_S
+    apply ParallelReduction.par <;> constructor <;> assumption
+  case par.par p q _ _ hp hq =>
+    choose u hu hv using p hp
+    choose v hw hz using q hq
+    constructor
+    constructor
+    any_goals apply ParallelReduction.par
+    all_goals assumption
+  all_goals
+    constructor
+    constructor
+    all_goals constructor
+    all_goals assumption

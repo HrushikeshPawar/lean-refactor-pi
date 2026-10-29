@@ -1,0 +1,9 @@
+{"hash": "8a6d41c6cf2d62224748267097832be6a828ed0ceb6bc9f61a6c9dd3aad6748f", "lane": "D", "cand": "cand-D-0.lean", "idea": "baseline from v10-submission-a"}
+{"hash": "f6b1baddf263f151390fda7eb4390561bee73cfaaea04c82c2261ffcafd5853c", "lane": "D", "cand": "cand-D-1.lean", "idea": "dotdot-elide fiberwiseDistance and is_fiber args"}
+{"hash": "fbaa79d9d3f6319357726f543230b171137a1a877a3243863011ba6301eab082", "lane": "D", "cand": "cand-D-2.lean", "idea": "drop open Nat/Finset/Code prefixes; rw not conv"}
+{"hash": "8952b17784702f28251180911f4c5eebc5361dfa6d5e117358a674e881877350", "lane": "D", "cand": "cand-D-3.lean", "idea": "drop non-protected Nat/Finset/Code prefixes; rw not conv"}
+{"hash": "180dcd23d5c69fed19aa3cc30c774c0f80dbe633ce3308af9aacdae93f625567", "lane": "D", "cand": "cand-D-4.lean", "idea": "qualify only ambiguous mul_le_mul_left; drop other prefixes; rw"}
+{"hash": "c77e03e3289112ac0335a3c3e83a8a9bb6c0af1a274c68c65f3f06923c612158", "lane": "D", "cand": "cand-D-5.lean", "idea": "rw not conv; name distFromCode args f and \u2191g"}
+{"hash": "a6a2c6a1e219fb975e03725630d748efae3c49041a5ad9b2806732a58e6d468d", "lane": "D", "cand": "cand-D-6.lean", "idea": "name distFromCode args f and \u2191g"}
+{"hash": "5c1b08396d3ce3de005dd0657d27adcc8fd8ec21c745289e6792036f3921d733", "lane": "D", "cand": "cand-D-8.lean", "idea": "drop classical; DecidableEq already in scope"}
+{"hash": "1c6f817c5f13d81c5af9b06a66576ae6c5f160e857ee313a1ec678bb1220ad62", "lane": "D", "cand": "cand-D-9.lean", "idea": "name Fintype.ofFinite on disagreement set before toFinset"}

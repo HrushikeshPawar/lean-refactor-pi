@@ -1,0 +1,5 @@
+{"ts": "2026-10-29T21:23:08", "epoch": 1793289188, "lane": "D", "kind": "compile", "details": {"cand": "cand-D-0.lean", "idea": "baseline from v10-submission-a", "ok": true, "tokens": 321, "hb": 7687, "proxy": 85.14, "error": null, "warnings": 0, "secs": 17.4}}
+{"ts": "2026-10-29T21:23:08", "epoch": 1793289188, "lane": "D", "kind": "newbest", "details": {"cand": "cand-D-0.lean", "idea": "baseline from v10-submission-a", "tokens": 321, "hb": 7687, "proxy": 85.14, "prev_proxy": -1}}
+{"ts": "2026-10-29T21:24:50", "epoch": 1793289290, "lane": "D", "kind": "diag", "details": {"cand": "best.lean", "secs": 102.7, "messages": 0, "top": [[31, 1936], [8, 1361], [27, 1265]]}}
+{"ts": "2026-10-29T21:25:38", "epoch": 1793289338, "lane": "X", "kind": "diag", "details": {"cand": "best.lean", "secs": 96.2, "messages": 0, "top": [[31, 1936], [8, 1361], [27, 1265]]}}
+{"ts": "2026-10-29T21:28:01", "epoch": 1793289481, "lane": "X", "kind": "diag", "details": {"cand": "w3.lean", "secs": 89.2, "messages": 1, "top": [[31, 1936], [8, 1361], [27, 1265]]}}

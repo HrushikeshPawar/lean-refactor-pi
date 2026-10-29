@@ -1,0 +1,5 @@
+  have hX j := Space.space_deriv_differentiable_time (i := j) (hB j) x
+  have hY := LorentzCurrentDensity.currentDensity_apply_differentiable_time (c := 𝓕.c) hJd x i
+  conv_lhs =>
+    simp (disch := fun_prop) only [Time.deriv_eq, fderiv_fun_sub, fderiv_const_mul, fderiv_fun_sum]
+  sorry

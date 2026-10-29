@@ -1,0 +1,7 @@
+{"ts": "2026-10-29T18:12:25", "epoch": 1793277745, "lane": "D", "kind": "diag", "details": {"cand": "best.lean", "secs": 94.0, "messages": 2, "top": [[5, 5504], [4, 49], [4, 37]]}}
+{"ts": "2026-10-29T18:12:32", "epoch": 1793277752, "lane": "R", "kind": "diag", "details": {"cand": "best.lean", "secs": 94.3, "messages": 2, "top": [[5, 5504], [4, 49], [4, 37]]}}
+{"ts": "2026-10-29T18:14:56", "epoch": 1793277896, "lane": "D", "kind": "diag", "details": {"cand": "test1.lean", "secs": 57.1, "messages": 5, "top": [[5, 10814], [4, 46], [4, 21]]}}
+{"ts": "2026-10-29T18:15:35", "epoch": 1793277935, "lane": "R", "kind": "diag", "details": {"cand": "cand-R-1.lean", "secs": 21.3, "messages": 2, "top": [[4, 49], [4, 37], [4, 26]]}}
+{"ts": "2026-10-29T18:16:01", "epoch": 1793277961, "lane": "D", "kind": "diag", "details": {"cand": "test_nowf.lean", "secs": 36.3, "messages": 6, "top": [[4, 4506], [3, 44], [3, 30]]}}
+{"ts": "2026-10-29T18:18:59", "epoch": 1793278139, "lane": "R", "kind": "diag", "details": {"cand": "cand-R-1.lean", "secs": 195.6, "messages": 2, "top": [[5, 23901], [4, 49], [4, 37]]}}
+{"ts": "2026-10-29T18:28:30", "epoch": 1793278710, "lane": "D", "kind": "diag", "details": {"cand": "test_nogen.lean", "secs": 731.3, "messages": 4, "top": [[5, 103575], [4, 49], [4, 37]]}}

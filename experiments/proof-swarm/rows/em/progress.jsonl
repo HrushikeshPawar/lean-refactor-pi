@@ -1,0 +1,8 @@
+{"ts": "2026-10-29T21:22:07", "epoch": 1793289127, "lane": "D", "kind": "compile", "details": {"cand": "cand-D-0.lean", "idea": "baseline from v10-submission-a", "ok": true, "tokens": 287, "hb": 4885, "proxy": 86.99, "error": null, "warnings": 0, "secs": 22.7}}
+{"ts": "2026-10-29T21:22:07", "epoch": 1793289127, "lane": "D", "kind": "newbest", "details": {"cand": "cand-D-0.lean", "idea": "baseline from v10-submission-a", "tokens": 287, "hb": 4885, "proxy": 86.99, "prev_proxy": -1}}
+{"ts": "2026-10-29T21:22:50", "epoch": 1793289170, "lane": "D", "kind": "diag", "details": {"cand": "best.lean", "secs": 42.6, "messages": 0, "top": []}}
+{"ts": "2026-10-29T21:24:02", "epoch": 1793289242, "lane": "X", "kind": "diag", "details": {"cand": "best.lean", "secs": 39.9, "messages": 0, "top": []}}
+{"ts": "2026-10-29T22:41:44", "epoch": 1793293904, "lane": "X", "kind": "diag", "details": {"cand": "emtrace.lean", "secs": 107.0, "messages": 2, "top": [[37, 1983], [30, 1588], [24, 1163]]}}
+{"ts": "2026-10-29T22:46:35", "epoch": 1793294195, "lane": "X", "kind": "diag", "details": {"cand": "e6.lean", "secs": 108.1, "messages": 3, "top": [[29, 1588], [23, 1163], [35, 1114]]}}
+{"ts": "2026-10-29T22:48:39", "epoch": 1793294319, "lane": "X", "kind": "diag", "details": {"cand": "e7.lean", "secs": 114.2, "messages": 3, "top": [[29, 1588], [23, 1163], [36, 600]]}}
+{"ts": "2026-10-29T22:50:32", "epoch": 1793294432, "lane": "X", "kind": "diag", "details": {"cand": "e7.lean", "secs": 112.7, "messages": 3, "top": [[29, 1588], [23, 1163], [36, 600]]}}

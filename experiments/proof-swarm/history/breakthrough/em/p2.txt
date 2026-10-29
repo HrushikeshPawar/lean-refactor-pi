@@ -1,0 +1,14 @@
+  conv_lhs =>
+    rw [Time.deriv_eq, (((HasFDerivAt.fun_sum
+      (fun j _ => (Space.space_deriv_differentiable_time (hB j) x t).hasFDerivAt)).const_mul _).fun_sub
+      ((LorentzCurrentDensity.currentDensity_apply_differentiable_time
+        hJd x i t).hasFDerivAt.const_mul _)).fderiv]
+    simp only [ContinuousLinearMap.sub_apply, ContinuousLinearMap.smul_apply,
+      smul_eq_mul, ContinuousLinearMap.sum_apply, ← Time.deriv_eq]
+  simp only [Space.time_deriv_comm_space_deriv (hB _) t x, time_deriv_magneticFieldMatrix A hA2, ← Pi.sub_apply, Space.deriv_sub _ _ (hEd i _) (hEd _ i), Space.deriv_commute (v := i) _ (hEs _)]
+  simp only [Pi.sub_apply]
+  rw [Finset.sum_sub_distrib, gauss]
+  have hc := div_mul_cancel₀ (1 / 𝓕.ε₀) (FreeSpace.μ₀_ne_zero 𝓕)
+  rw [div_div, ← FreeSpace.c_sq] at hc
+  rw [hc, FreeSpace.c_sq]
+  ring

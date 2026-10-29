@@ -1,0 +1,7 @@
+{"hash": "5fdba79fd51f4bbc01b083046dcff6dcbd9db1981b5938aafefb19d744574a6d", "lane": "D", "cand": "cand-2.lean", "idea": "induction then explicit cases on both reductions"}
+{"hash": "ce635da964755e65dde927173eef1d4c3b6493c801ddaa0fd0e0696a27d8d4b2", "lane": "D", "cand": "cand-3.lean", "idea": "let rec match on both derivations, recurse on par"}
+{"hash": "edc4881a4b5a6d6acb14abca42d0c278cc96caf7987deed19627d16a0d83d674", "lane": "D", "cand": "cand-8.lean", "idea": "ellipsis args on the explicit case proof"}
+{"hash": "b2fd24376b20deca13fa5efb3c2a36082c912943c3f9a02303ea73642269d19c", "lane": "D", "cand": "cand-10.lean", "idea": "use tactic plus constructor ellipsis"}
+{"hash": "67fe0fb6b2cd0e5cc52ea4080b15cd2c6ff433427e74dcd86c5b1c03de048349", "lane": "D", "cand": "cand-10.lean", "idea": "use on named witnesses, exact on holes, constructor ellipsis"}
+{"hash": "a758587b9096f2a959a1f35fea329afacc78a8b748fac8620ffc4c8acdf0f9ce", "lane": "D", "cand": "cand-10.lean", "idea": "match both induction hypotheses in one scrutinee"}
+{"hash": "cd4b963fe6e1db4627570863313f4b8cdcf77973be11b59824f95760ebace73a", "lane": "D", "cand": "cand-16.lean", "idea": "omit unused case binders"}

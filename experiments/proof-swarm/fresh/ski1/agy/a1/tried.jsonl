@@ -1,0 +1,8 @@
+{"hash": "7072ce5b9fc226e77cf24c67c2cb645b8133f9d55085bf948e41d9ae87821950", "lane": "D", "cand": "cand-1.lean", "idea": "explicit induction on hab and cases on hac"}
+{"hash": "780a3b796c9ee28d0e9be0e2b21dc5a3090bcf0913c55e1627c49e141b49c269", "lane": "D", "cand": "cand-3.lean", "idea": "cases on hi/ha and wildcard witnesses"}
+{"hash": "0e6d7dd7d6e93e072b2ee0c049a17e7e5970d804691d4f765c98de8dadc0ac13", "lane": "D", "cand": "cand-6.lean", "idea": "anonymous patterns and wildcards"}
+{"hash": "71ea5a1f8cf95aa9b557ae485c22733d40c5be62d254c13d83f2fb1e9424ab3e", "lane": "D", "cand": "cand-7.lean", "idea": "combine refl and head reduction with by constructor"}
+{"hash": "179cd3466a367e1f3f49e7962b85d96ea5c6974be77b11186d3d058f59b1f878", "lane": "D", "cand": "cand-8.lean", "idea": "omit unused arguments in induction branches"}
+{"hash": "c9b07521f8087f96cd3409ee34148c93872da9de415b96acc4b454334ef84a87", "lane": "D", "cand": "cand-9.lean", "idea": "wildcard catchall in cases hac"}
+{"hash": "48ac79aee85b035a753f73dbce8bb2f229c96537fcb729f2e562b54fbb4ec8df", "lane": "D", "cand": "cand-10.lean", "idea": "anonymous binders in obtain patterns"}
+{"hash": "56970c1b78c4519422fb97380cd96e50ba61fd001130932c033e7046f0c9f9ae", "lane": "D", "cand": "cand-12.lean", "idea": "dot notation for ParallelReduction.par"}

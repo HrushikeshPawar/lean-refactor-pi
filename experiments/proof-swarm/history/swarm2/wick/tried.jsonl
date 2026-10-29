@@ -1,0 +1,27 @@
+{"hash": "b2d7637cdfc7f6dc29e6add08891b360f2f93a8c4cc1d3560b882a9ee5f23879", "lane": "D", "cand": "cand-D-1.lean", "idea": "drop trailing rfl in first case"}
+{"hash": "4f16f9256bb34b7ca209b6998c6777c9b932e4facfbf7abc74e34a9d7f03665e", "lane": "D", "cand": "cand-D-2.lean", "idea": "inline C and HC into simp only"}
+{"hash": "cb6995e3ee417e08e72131482f8f104f687264cbf3a5566b7d61042a5c9de93e", "lane": "D", "cand": "cand-D-3.lean", "idea": "simp with C and diff_statistic in false branch"}
+{"hash": "6c921a6b0484c682f2c9ec6500d8c8d3d82878cab09aac815c31b9624e6a08fc", "lane": "D", "cand": "cand-D-4.lean", "idea": "drop unused append_assoc in H1 H2 simp"}
+{"hash": "d162f3014c37b81d18bb78fd517fd74bf3fdbd74779f13cccb7aa5344d1a0a46", "lane": "D", "cand": "cand-D-5.lean", "idea": "combine ofListBasis_eq_ofList and dsimp into simp only"}
+{"hash": "4d89e37ec8dbfa36c83b49c307d92208dda68bb88344de6907c9d686bdd94abf", "lane": "D", "cand": "cand-D-6.lean", "idea": "use bare dsimp without arguments"}
+{"hash": "0cd4068783d28b4133b27a0471aa3a6321461cae9e495b54e649bcdae1973539", "lane": "D", "cand": "cand-D-7.lean", "idea": "replace conv_rhs with plain rw"}
+{"hash": "99fd351c77682cccf8d9fc7ea85d33fc9600293bf5c7baf2a212264ee5a222c1", "lane": "D", "cand": "cand-D-8.lean", "idea": "move crAnTimeOrderList into simp only"}
+{"hash": "f88cffc96df584bdbdde0ba2755ff722ee24ac3214132d8fbeccec61ee8b8fcd", "lane": "D", "cand": "cand-D-9.lean", "idea": "use by simp_all for H1 and H2"}
+{"hash": "52c1f6c9d65de347759eb2179d91a9da3d7ca0cb7410c37c289cc91cafcf8729", "lane": "D", "cand": "cand-D-10.lean", "idea": "drop @ and \ud835\udcd5 from timeOrderF in T"}
+{"hash": "b53413d68d32cbfcd7a4664f6c7a9a578486d3c49cf8d0f614f4968554244245", "lane": "A", "cand": "cand-A-1.lean", "idea": "feed ext_basis directly into congr_fun2, inline T, simplify H1 H2 H0"}
+{"hash": "0193c002e97c02383f9ccfcc6c2af719166a420b1d411eea06f1f7acf5ce00d7", "lane": "C", "cand": "cand-C-1.lean", "idea": "unify H1 H2 H0 into single parameterized H"}
+{"hash": "62e6d549b346c73faee11f8bcbc30d3ead89435992eda7c413c9af148c392d56", "lane": "D", "cand": "cand-D-11.lean", "idea": "merge append and ofCrAnListF simps on H1 H2 H0"}
+{"hash": "09c90de44e5f751d4cc855d964978e346d22207ddd867c7aecf4d933dbe9b63e", "lane": "A", "cand": "cand-A-2.lean", "idea": "feed ext_basis into congr_fun2, inline T, independent H1 and H2"}
+{"hash": "6d502649d38a1ae9067c01a4aed1f87e314308516a828da73f7cfd4657c06bbe", "lane": "D", "cand": "cand-D-12.lean", "idea": "drop unused smul_zero in diff_statistic branch"}
+{"hash": "f0b18496f022c0c98e47369526d61800d6a56c0db668f4b36960747090adf1a7", "lane": "D", "cand": "cand-D-13.lean", "idea": "inline T and feed ext_basis into congr_fun2"}
+{"hash": "d4905587e2a803b1fb4046bccde46e9fdfed18071d7e31809f43f32df0e6a073", "lane": "D", "cand": "cand-D-14.lean", "idea": "inline T into m directly"}
+{"hash": "dc62ddee06eec1eee93192b4adb5856afd768dcc910b9e06bfb5da08b7bfc8c1", "lane": "D", "cand": "cand-D-15.lean", "idea": "simp only instead of rw plus rfl in pos branch"}
+{"hash": "5c75b0317e7903fadc7f0ab9b34773b3f4db7209f8b3a0551aa8f65ead50977f", "lane": "C", "cand": "cand-C-2.lean", "idea": "use insertionSort_of_eq_list directly on lists without congrArg"}
+{"hash": "8df4a55a89f3d0a114c70a69931933e5ec2f4510e266c1ffb064272e4012035a", "lane": "C", "cand": "cand-C-3.lean", "idea": "add append_assoc to align signs with list H"}
+{"hash": "fe01f83e07dcc2ca057c48ea8a854b3a6eb305fb1450cded2226b253eead0140", "lane": "D", "cand": "cand-D-16.lean", "idea": "drop singleton_append in HC simp"}
+{"hash": "70c2c25ef7a817fd37b20020a3473c7a7d28005e9e9b7120730323d5cbc8a767", "lane": "D", "cand": "cand-D-17.lean", "idea": "use dsimp only m with inlined T"}
+{"hash": "44103a0f8358f3b32bc933cf8ba0c14191592784fe05e3ef62aa63da094ac9bc", "lane": "D", "cand": "cand-D-18.lean", "idea": "omit parens around by simp in H1 and H2"}
+{"hash": "c28d90f792caa7bff1dde1caee1efea7ff547643c4537a834835126dcc655159", "lane": "C", "cand": "cand-C-4.lean", "idea": "direct H1 H2 H0 instantiated from insertionSort_of_eq_list with single simp"}
+{"hash": "b17ef9412d2019b76998998f00795183496de116f518677bc92b34cb4003064f", "lane": "A", "cand": "cand-A-3.lean", "idea": "collapse ext_basis into congr_fun2, inline T into m, direct H1 H2 with staged simp"}
+{"hash": "74c50c6b4a47a63db0e989b02aef801f0ed31f5f278e327f6e507763f2e1c5a1", "lane": "D", "cand": "test_mul.lean", "idea": "test mul"}
+{"hash": "744816b9e4406fbe78b23bb5cc3d0b6ff46efe0be692f7c2d84cc9365a226b13", "lane": "C", "cand": "cand-C-5.lean", "idea": "direct H1 H2 H0 instantiations, inlined T, plain rw and simp"}

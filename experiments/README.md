@@ -9,4 +9,5 @@ Finished experiments, kept as records with their results. Nothing in the harness
 - `open-track-modal/`: self-hosted Qwen and Leanstral workers on Modal; the open track left the submission path.
 - `opencode-v2/`: workers inside OpenCode v2 over MCP; isolation and serve API verified, not adopted.
 - `openrouter-price-watch/`: 24-hour poll of OpenRouter prices to confirm DeepSeek's peak windows and Sol's endpoint tiers.
+- `proof-swarm/`: external CLI agents (agy/Gemini, grok-4.7) shortening submission proofs in parallel through one compile wrapper; gains on EM, Wick and subst, none on already golfed rows; plus a from-scratch 4 agy + 4 grok run on SKI (`fresh/ski1/FINDINGS.md`); kit, row state and history kept.
 - `strategy-bank/`: builders for the strategy cards in `agent-text/cards.json`, read by `arena/patterns.py`, and `card_effect.py`, the offline report of whether shown cards led to their move.

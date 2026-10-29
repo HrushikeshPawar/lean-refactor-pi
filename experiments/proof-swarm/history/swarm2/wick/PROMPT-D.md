@@ -1,0 +1,54 @@
+# Task: shorten a Lean 4 proof
+
+Row: `FieldSpecification.WickAlgebra.ι_timeOrderF_superCommuteF_eq_time`
+Your directory: `/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/experiments/proof-swarm/history/swarm2/wick` (work ONLY here; never edit files outside it).
+
+## Goal
+Shorten the proof's token count without raising heartbeats (hb) much. Files in your directory:
+- `proof.lean`: the current proof (statement plus proof), the baseline.
+- `best.lean`: the current best passing proof, shared by 4 lanes (round 1 got it to the current score). Other lanes update it.
+- `ledger.md`: every attempt by every lane (lane | cand | idea | tokens | hb | proxy | result).
+- `best.json`: score of best.lean.
+
+## Scoring
+Your row score is the mean of token-reduction % and hb-reduction % versus the reference. Exchange rates for this row:
+`{'points_per_token': 0.027, 'points_per_100_heartbeats': 0.079, 'points_per_lost_version': 33.33, 'heartbeats_per_token': 34.7, 'tokens_per_lost_version': 1217, 'reference_tokens': 1217, 'reference_heartbeats': 42225, 'versions': 1}`
+So each token saved is worth `points_per_token` points and each 100 hb saved `points_per_100_heartbeats` points. Lower is better on both; a candidate that saves tokens but costs many hb can lose points.
+
+## Token-counter rules
+- One token per identifier of any length (dotted names count 1).
+- Each punctuation character counts 1; `:=`, `=>`, `<;>`, `?_`, `..` each count 1.
+- Whitespace and comments are free.
+- Only text after the theorem's first `:=` counts (the statement is free).
+
+## Submission rules
+- Submit the statement plus proof only. No helper defs, macros, or notations. No `sorry`, `axiom`, `native_decide`.
+- `have`, `where`, `let rec` are allowed but their tokens are counted.
+- Keep the statement exactly as in proof.lean.
+
+## Method
+Round 1 only trimmed tactics. Now go for structural gains. Think like a Lean expert redesigning the proof's shape: fewer goals, a better induction or ext principle, existing library lemmas, a stronger single call. Do not brute-force closer lists (no sweeps of `simp`/`grind`/`aesop` variants).
+
+## Source context
+The theorem lives in this Lean project file (read it and its neighbours for available lemmas, namespaces, and variables):
+`/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/physlib-v4.32.0/Physlib/QFT/PerturbationTheory/WickAlgebra/TimeOrder.lean`
+Search the surrounding project directory (grep) for useful library lemmas.
+
+## Your lane: D (Trims)
+Tactic-level token and heartbeat polish; continue from the current best.lean with small edits only.
+This is the TRIM lane: small edits are fine, and the 15% rule does not apply to you. Other lanes (A, B, C) do redesigns; do not duplicate them. Re-start your trims whenever best.lean changes.
+Three other agents work on this same row in lanes A, B, C.
+
+## Rules of work
+- Before every attempt, read `ledger.md` and do not repeat an idea already listed (by anyone). Also re-read `best.lean`.
+- Build on the current best.lean, which other lanes update. Re-read it before each new candidate.
+- Write each candidate to `/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/experiments/proof-swarm/history/swarm2/wick/cand-D-N.lean` (N = 1, 2, ...). Never edit best.lean yourself.
+
+## Compiling (the only way; never run arena-check, lake or lean directly)
+```
+python3 /mnt/SharedDrive/ActiveProjects/lean-refactor-pi/experiments/proof-swarm/kit/try.py /mnt/SharedDrive/ActiveProjects/lean-refactor-pi/experiments/proof-swarm/history/swarm2/wick D /mnt/SharedDrive/ActiveProjects/lean-refactor-pi/experiments/proof-swarm/history/swarm2/wick/cand-D-N.lean "<one-line idea>"
+```
+It rejects normalized duplicates of anything anyone tried (exit 3), rejects too-close redesigns in lanes A-C (exit 4), caps you at 25 compiles (exit 5), compiles, appends to ledger.md, and updates best.lean itself (prints NEW BEST). If it prints STUCK, follow its instruction: read ledger.md, then pick an untried idea from your lane or restart from the current best.lean. Compile one candidate at a time. Do not edit anything else in the repo.
+
+## Finish
+Stop when you hit the cap or have no promising idea left. Finish with a one-line summary.

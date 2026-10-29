@@ -1,0 +1,3 @@
+  simp only [div_eq_mul_inv,
+    fderiv_fun_sum (fun j _ => (hEd j j).differentiableAt)] at gauss
+  sorry

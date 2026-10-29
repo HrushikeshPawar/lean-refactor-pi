@@ -1,0 +1,15 @@
+20:43:47 | D | cand-D-0.lean | baseline from v10-submission-a | 19 | 202 | 94.65 | PASS
+20:47:37 | D | cand-D-1.lean | intro instead of rintro - | 18 | None | None | FAIL: Tactic `assumption` failed case a.case5 m✝ : { base := { Metadata := ExpressionMetadata, IDMeta := Visibility }, TypeType := Lambda.LMonoTy }.base.Metadata ty✝ : Option { base := { Metadata := Express
+20:51:15 | D | cand-D-3.lean | rfl instead of apply List.Sublist.refl | 18 | None | None | FAIL: Tactic `rfl` failed: No `[refl]` lemma registered for relation List.Sublist Hint: Add the `[refl]` attribute to reflexivity lemmas for `List.Sublist` to use this tactic case a.case7 m✝² m✝¹ : { base :
+20:51:46 | D | cand-D-4.lean | simp instead of apply List.Sublist.refl | 18 | None | None | FAIL: unsolved goals case a.case7 m✝² m✝¹ : { base := { Metadata := ExpressionMetadata, IDMeta := Visibility }, TypeType := Lambda.LMonoTy }.base.Metadata ty✝¹ : Option { base := { Metadata := ExpressionMet
+20:57:12 | D | cand-D-9.lean | repeat instead of repeat' | 19 | None | None | FAIL: unsolved goals case a.case9 m✝ : { base := { Metadata := ExpressionMetadata, IDMeta := Visibility }, TypeType := Lambda.LMonoTy }.base.Metadata e1'✝ e2'✝ : Lambda.LExpr { base := { Metadata := Express
+20:59:04 | D | cand-D-10.lean | repeat' append then any_goals assumption | 18 | 236 | 94.38 | PASS
+20:59:45 | D | cand-D-11.lean | drop standalone assumption step | 17 | 242 | 94.45 | PASS
+21:02:27 | D | cand-D-13.lean | drop try in repeat' append | 18 | None | None | FAIL: unsolved goals case a.case10 m✝ : { base := { Metadata := ExpressionMetadata, IDMeta := Visibility }, TypeType := Lambda.LMonoTy }.base.Metadata c✝ t✝ e✝ : Lambda.LExpr { base := { Metadata := Express
+21:03:38 | D | cand-D-14.lean | grind after fun_induction | 8 | None | None | FAIL: unsolved goals case a.case2 m✝ : { base := { Metadata := ExpressionMetadata, IDMeta := Visibility }, TypeType := Lambda.LMonoTy }.base.Metadata deBruijnIndex✝ : Nat ⊢ [].Sublist (Imperative.HasVarsPur
+21:05:19 | D | cand-D-15.lean | rintro without args | 18 | None | None | FAIL: expected checkColGt
+21:06:15 | D | cand-D-17.lean | repeat' apply List.nil_sublist instead of any_goals | 19 | 202 | 94.65 | PASS
+21:07:16 | D | cand-D-18.lean | apply Sublist.refl | 19 | None | None | FAIL: (lean.unknownIdentifier): Unknown identifier `Sublist.refl`
+21:20:10 | R | cand-R-1.lean | exact instead of apply for nil_sublist | 19 | None | None | FAIL: Tactic failed on all goals: exact List.nil_sublist
+21:22:19 | R | cand-R-2.lean | any_goals nil_sublist then grind with append and refl | 16 | None | None | FAIL: `grind` failed case grind.1 m : { base := { Metadata := ExpressionMetadata, IDMeta := Visibility }, TypeType := Lambda.LMonoTy }.base.Metadata ty : Option { base := { Metadata := ExpressionMetadata, I
+21:23:11 | R | cand-R-3.lean | assumption then grind with append and refl | 17 | None | None | FAIL: `grind` failed case grind.1 m : { base := { Metadata := ExpressionMetadata, IDMeta := Visibility }, TypeType := Lambda.LMonoTy }.base.Metadata k : Lambda.QuantifierKind ty : Option { base := { Metadat

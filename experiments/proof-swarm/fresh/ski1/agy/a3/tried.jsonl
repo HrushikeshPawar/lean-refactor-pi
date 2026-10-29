@@ -1,0 +1,25 @@
+{"hash": "c90dba9baf1d2a4419711a73f0fa3f1e661f9b7914462349b2e19b918d251d36", "lane": "D", "cand": "cand-3.lean", "idea": "induction on h1 with structured cases and term witnesses"}
+{"hash": "eec455e4a175869db0b7efdaa339deafb23c019be1d5a3c792d5b1c9b9a751e5", "lane": "D", "cand": "cand-4.lean", "idea": "induction on h1 with fixed refl orientations"}
+{"hash": "4a134340039b1cc7b11eee6759123333cae36285118b99f622c5b5798136338f", "lane": "D", "cand": "cand-6.lean", "idea": "pure term-mode recursive pattern matching with subst"}
+{"hash": "c28a956fc9152250ea22e33b7129a276f35e967176d63d3047824e66e0ee6d8f", "lane": "D", "cand": "cand-5.lean", "idea": "wildcards in witnesses and induction h1"}
+{"hash": "34214217af53566389cc29ec9ad0814461803e4ed87def7c57e43d7d278d2d17", "lane": "D", "cand": "cand-8.lean", "idea": "recursive term match via where with subst"}
+{"hash": "69689cedec0c90f261f0187cb27feb4530859ffc6fd37b2f60515d3128618ef7", "lane": "D", "cand": "cand-9.lean", "idea": "intro h1 h2 with implicit a b c"}
+{"hash": "910419334aff6e397f38c123bffce30e46b0350c7c7a943cbca840ee0c49815b", "lane": "D", "cand": "cand-10.lean", "idea": "collapse refl and head redexes using by constructor"}
+{"hash": "979c8201b4e0233846f4947b249f848afe58c761aebaeb6ad662c2da326565af", "lane": "D", "cand": "cand-11.lean", "idea": "omit unused args in red_I, red_K, red_S branches"}
+{"hash": "171f56fd7807eca1481ec835e2048b596b86edd379fe9fe5515a2dd7220e9736", "lane": "D", "cand": "cand-12.lean", "idea": "cases on I reduction directly without lemma"}
+{"hash": "ed1810517c48d99b0befbd35235a3f6b82622bf0ae735290ecc1dd9d0f0301bb", "lane": "D", "cand": "cand-14.lean", "idea": "symmetric call to parallelReduction_diamond for redexes in par"}
+{"hash": "aa28726f5ec5b419042b9b8c35e43307688a59bdd7882c819841b62523f0fe79", "lane": "D", "cand": "cand-15.lean", "idea": "call parallelReduction_diamond with reconstructed by constructor"}
+{"hash": "b8d1ac912a71405e25508ecd2e9350a4978de6bc599b9eb6da6d64863418df3c", "lane": "D", "cand": "cand-17.lean", "idea": "refl case using h1 directly"}
+{"hash": "500433e21cf12d28a5adf312847d29f504851a2a42f7c3095eda28e845d60ac7", "lane": "D", "cand": "cand-18.lean", "idea": "use have with anonymous pattern unpacking on iha ihb"}
+{"hash": "07c44bbe40b483dcf9aabf482b4a7a39d7756b0be12981af258934f6ac84fcd6", "lane": "D", "cand": "cand-19.lean", "idea": "pure term let expression in par case"}
+{"hash": "cff6ad42d3ffa436ad71990c8e5126ab0d3d7611dfe144a9366b200940dd55e6", "lane": "D", "cand": "cand-20.lean", "idea": "dot notation ha.par hb across proof"}
+{"hash": "8228d518ee32f9e2335bc7a9a28ee8f2e4643062fc7e95b1593d486d7c8fd41d", "lane": "D", "cand": "cand-21.lean", "idea": "intro h1 h2 with induction h1 directly"}
+{"hash": "c61cde7cb5cb5aa54d67b3045d54225a371c1009b632510c9e44a527101a021b", "lane": "D", "cand": "cand-22.lean", "idea": "replace red_K and red_S constructors with by constructor"}
+{"hash": "b5b58e2d98fbfedfd5d442d916d85e6740ab1b3c5b9f77c38f35e9cb246e0b66", "lane": "D", "cand": "cand-23.lean", "idea": "omit trailing binder in par hKa"}
+{"hash": "bbb1a0a83363675709d448cc0bb019ed81db172d98ec21d6ea6561f2d42cb750", "lane": "D", "cand": "cand-24.lean", "idea": "combine red_I red_K red_S with first in par case"}
+{"hash": "4ecf4f71bb6c795090b3725941983e603dd9d2391366ed0cf404b0fc585e09a2", "lane": "D", "cand": "cand-25.lean", "idea": "or-pattern red_I red_K red_S with par first and catchall last"}
+{"hash": "57a5fc38d0b9fda7b9283603dc05ae2e193165a82ff1d8bb3590ae6a70c28fda", "lane": "D", "cand": "cand-26.lean", "idea": "replace by constructor with explicit .red_X .. to reduce heartbeats"}
+{"hash": "6815cfdcedfdca03def2c022716c3dd89b5eab5f82b775652693d2f66cd8abe8", "lane": "D", "cand": "cand-27.lean", "idea": "replace obtain with rcases across all branches"}
+{"hash": "2f25e4e0d13e5708db0c0be304abfe44755779d6a727c66611ac53075f485ec9", "lane": "D", "cand": "cand-29.lean", "idea": "rcases with pair of induction hypotheses"}
+{"hash": "914f2478416cc457d2e56d75c019ec9ffe5942eadd558b750d67b185f71b8400", "lane": "D", "cand": "cand-30.lean", "idea": "replace semicolons with newlines in first block"}
+{"hash": "3115bc76d1667e42916e9bce6aed089aacebcff62b297711a699c713374fb3e9", "lane": "D", "cand": "cand-28.lean", "idea": "test .refl .. in refl branch"}

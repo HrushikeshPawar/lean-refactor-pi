@@ -1,0 +1,2 @@
+{"ts": "2026-10-29T18:13:09", "epoch": 1793277789, "lane": "R", "kind": "diag", "details": {"cand": "best.lean", "secs": 154.0, "messages": 0, "top": [[15, 231], [24, 179], [23, 160]]}}
+{"ts": "2026-10-29T18:13:44", "epoch": 1793277824, "lane": "D", "kind": "diag", "details": {"cand": "best.lean", "secs": 168.0, "messages": 0, "top": [[15, 231], [24, 179], [23, 160]]}}

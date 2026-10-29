@@ -1,0 +1,2 @@
+- Baseline: 39 tokens, 1110 hb, proxy 88.70, initial proof
+- cand-17: 43 tokens, 1025 hb, proxy 88.82, dispatch case5 (.abs) directly with assumption to avoid grind search

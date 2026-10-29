@@ -1,0 +1,2 @@
+  simp only [div_eq_mul_inv] at gauss
+  sorry

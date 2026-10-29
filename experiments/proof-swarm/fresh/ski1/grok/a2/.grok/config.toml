@@ -1,0 +1,3 @@
+# Swarm agents need no MCP tools; keeps tool definitions out of every request.
+[mcp_servers.notion]
+enabled = false

@@ -1,0 +1,25 @@
+{"hash": "4afcd814a22fa38c435c2db46988c2c982f90eb30c70f643b0fbb4775330faa3", "lane": "D", "cand": "cand-D-1.lean", "idea": "replace conv_lhs with simp_rw"}
+{"hash": "dc0eeb5209571114cd224bc155313e7ebebb717f2ea7899b65d6e56ce36cc0e5", "lane": "D", "cand": "cand-D-2.lean", "idea": "merge consecutive simp only calls"}
+{"hash": "c3ed53933ea6b56c8a25c0a016175d74d710de8de62a1f3cbdf656d160b34c44", "lane": "D", "cand": "cand-D-3.lean", "idea": "omit explicit n in hEs and hB"}
+{"hash": "a53cfc0abbe0600a431097a3869a14addd98d5790e67ef14b83f89d9d16bbe79", "lane": "D", "cand": "cand-D-4.lean", "idea": "use 2+1 in hA3 to infer n in hEs and hB"}
+{"hash": "f78190aba6a53502ee4029eda3edda4b864175848409db0d12a199f15ae9d048", "lane": "D", "cand": "cand-D-5.lean", "idea": "use le_top with 2+1 in hA3"}
+{"hash": "15eb11860a70589f274e0ddfaf4a1cf68c0a6583563117e3c199813a48ee6943", "lane": "D", "cand": "cand-D-6.lean", "idea": "fold unfold Space.div into simp only"}
+{"hash": "e22933e92238fb171d1ab72c251d7ff728ff3e646074479835a94c8a2dd415b1", "lane": "D", "cand": "cand-D-7.lean", "idea": "simplify hc rewrite order without back-rewriting c_sq"}
+{"hash": "edf178d5e01dba76abeb2cc065610691a590455c7a3371027c9672c51c0bb40b", "lane": "D", "cand": "cand-D-8.lean", "idea": "include c_sq and hc directly in final simp only"}
+{"hash": "c2b8dd9f7642562db2f1ef9a81d5da095931a5695a88f8c6b88d56f7386494b9", "lane": "D", "cand": "cand-D-9.lean", "idea": "replace .differentiableAt with applying point x"}
+{"hash": "b299aac3411ac8318ca55f145c111260220aaf0ce6575d4f31cd78ffba8cfac5", "lane": "D", "cand": "cand-D-10.lean", "idea": "subst div_div directly into div_mul_cancel0 with triangle"}
+{"hash": "2a1e0f6a3338b5ff6f01c18ce8009e16e54cc703eb839aa0b9df58a6205c512e", "lane": "D", "cand": "cand-D-11.lean", "idea": "ext without variable name in conv_lhs"}
+{"hash": "99bc8fb85a725ff23b8efeb4dec7a9d40188929372f2a10f80a73e49a4d8f75e", "lane": "B", "cand": "cand-B-1.lean", "idea": "restructure gauss via hG funext, omit implicit c, close via field_simp c_sq"}
+{"hash": "47dfada11f562014e16edffb3f29f1cf26259b0116c156b492f70a577993e597", "lane": "D", "cand": "cand-D-12.lean", "idea": "inline hA3 into hEs and hB"}
+{"hash": "5f170ddd7c8c6f739bccfac7e9e571fc5a274ffb04baa33b1552691110c5b283", "lane": "D", "cand": "cand-D-13.lean", "idea": "use fun_deriv_sub instead of Pi.sub_apply and deriv_sub"}
+{"hash": "a488e8770e9adff082aceb0695f3763417b3e031938a75e4b6a69c5df20688d3", "lane": "D", "cand": "cand-D-14.lean", "idea": "merge all remaining simplifications into single final simp only"}
+{"hash": "8499a4f04c198c14a6d693e995b83660caa75857d353f0ae26b1ff3f80106543", "lane": "B", "cand": "cand-B-2.lean", "idea": "restructure gauss via hG, field_simp c_sq with mu0 and eps0 ne_zero"}
+{"hash": "78f91fcf5a59a5bb0dbbec0d0dfce022ca11767a1298507cc30d6d529786d64e", "lane": "A", "cand": "cand-A-1.lean", "idea": "restructure derivation order: Ampere first, Gauss second; omit implicit c in hEs and hB"}
+{"hash": "6ce635bb5a30502dae8f27e9f0349cb3b30cd1023f6690b0876c95253c50c5a4", "lane": "D", "cand": "cand-D-15.lean", "idea": "define hB without j argument"}
+{"hash": "56bbc7308d4a5cb54214791a029ec34b486a9af956d514bec451db85f3ef8381", "lane": "B", "cand": "cand-B-3.lean", "idea": "factor hG funext for gauss, omit implicit c in hEs and hB"}
+{"hash": "b59fae5c21f0b9ced3a5406623b9fe9da99c00d2be18d22f2aa5792b3f3faa76", "lane": "D", "cand": "cand-D-16.lean", "idea": "omit explicit v in Space.deriv_commute"}
+{"hash": "a202b02119079e1c60ea1f64ccb830ebfeb84d7ea3b2d51475557b2469afa1ce", "lane": "A", "cand": "cand-A-2.lean", "idea": "restructure derivation: move hc and gauss before conv_lhs, use Space.deriv in gauss, omit c in hEs and hB, use HasFDerivAt.sub"}
+{"hash": "9df8ccaa819c2cd086023eaff7b9e26b09d90c45afa88a1a1ac933c6e0cc8e56", "lane": "D", "cand": "cand-D-17.lean", "idea": "generalize hEs and hEd over implicit coordinate index"}
+{"hash": "931e13ee715a4c32661dbb61a01817df849229371c0445efc48cfc5c09e70f5d", "lane": "A", "cand": "cand-A-3.lean", "idea": "restructure order: move hc and gauss before conv_lhs; omit implicit c in hEs and hB"}
+{"hash": "f18e67d6cd90abe545efa465b5ed327a1a97a5a931a008b4852c77c5b8f9117a", "lane": "B", "cand": "cand-B-4.lean", "idea": "reorder hJd first, factor gauss via hG, move hc, specialize hB"}
+{"hash": "21684508aa3b436450a5885bd75ddc972e66cc159a2cd9328c1cdd0a08175887", "lane": "C", "cand": "cand-C-1.lean", "idea": "move hc first, inline hEd, use ENat.top_ne_zero for hJd"}

@@ -1,0 +1,9 @@
+{"hash": "9fbc331e09c0b4ee7f3cf399eee80428438625f48fcbfb61d054db4a6265beab", "lane": "D", "cand": "cand-0.lean", "idea": "induction on first reduction, cases on second, irreducible lemmas"}
+{"hash": "9a205d5de842f8d0d85e904ffc6ef04828716d0988a9b88ef262bfe65d0f6133", "lane": "D", "cand": "cand-3.lean", "idea": "holes and dotdot witnesses after one induction and cases"}
+{"hash": "17661fb4026201393d3e566e29678a0bd1f1b627c2bb1958f0f859a3d09fbfad", "lane": "D", "cand": "cand-5.lean", "idea": "use for joins, cases on I-reductions, ellipsis on K and S"}
+{"hash": "174b1d701065b76fc442eef8958dd34ae4f1988031fa9bac92c34f356c52084a", "lane": "D", "cand": "cand-5.lean", "idea": "use on named joins, exact when ellipsis needs a witness hole"}
+{"hash": "72d3ee598ac2df399bcb0f576fc1941b3a44cd4e0ab3e313e4c7ae28e0aea324", "lane": "D", "cand": "cand-5.lean", "idea": "use where the witness is named, exact on holes"}
+{"hash": "d48b5bf846cab0c622bf468d3bb0376e5299ebc5386ed7f937e083e24d4ebf29", "lane": "D", "cand": "cand-5.lean", "idea": "drop unused S binders; use when par proof fixes the witness"}
+{"hash": "ee3c710119d5485139fb6756b0f3605844d315a34efc691b97fe4d37942aeaf3", "lane": "D", "cand": "cand-5.lean", "idea": "unnamed S case; use on par-side joins"}
+{"hash": "e5d2289e1276722caa33c6920007b85d2e8700edacc41f727cd738e4fde9a188", "lane": "D", "cand": "cand-5.lean", "idea": "omit unused S-case binders"}
+{"hash": "e1203c23143a3fe548d7a84436d6caa2df4c2cf2552bd1b680c42e6abe094805", "lane": "D", "cand": "cand-5.lean", "idea": "drop unused case binders"}

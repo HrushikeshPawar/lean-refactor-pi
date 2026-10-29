@@ -1,0 +1,40 @@
+{"ts": "2026-10-29T20:42:40", "epoch": 1793286760, "lane": "D", "kind": "compile", "details": {"cand": "cand-D-0.lean", "idea": "baseline from v10-submission-a", "ok": true, "tokens": 64, "hb": 175, "proxy": 89.1, "error": null, "warnings": 0, "secs": 4.1}}
+{"ts": "2026-10-29T20:42:40", "epoch": 1793286760, "lane": "D", "kind": "newbest", "details": {"cand": "cand-D-0.lean", "idea": "baseline from v10-submission-a", "tokens": 64, "hb": 175, "proxy": 89.1, "prev_proxy": -1}}
+{"ts": "2026-10-29T20:42:50", "epoch": 1793286770, "lane": "D", "kind": "diag", "details": {"cand": "best.lean", "secs": 10.0, "messages": 0, "top": [[25, 53], [27, 25], [23, 22]]}}
+{"ts": "2026-10-29T20:45:49", "epoch": 1793286949, "lane": "D", "kind": "diag", "details": {"cand": "best.lean", "secs": 12.9, "messages": 0, "top": [[25, 53], [27, 25], [23, 22]]}}
+{"ts": "2026-10-29T20:48:33", "epoch": 1793287113, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-1.lean", "secs": 20.2, "messages": 3, "top": [[27, 155], [25, 58], [23, 22]]}}
+{"ts": "2026-10-29T20:49:46", "epoch": 1793287186, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-1.lean", "secs": 9.8, "messages": 1, "top": [[20, 21], [21, 20], [12, 9]]}}
+{"ts": "2026-10-29T20:50:01", "epoch": 1793287201, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-1.lean", "secs": 6.4, "messages": 1, "top": [[22, 72], [20, 21], [21, 20]]}}
+{"ts": "2026-10-29T20:50:37", "epoch": 1793287237, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-1.lean", "secs": 5.9, "messages": 2, "top": [[20, 21], [21, 20], [23, 14]]}}
+{"ts": "2026-10-29T20:51:02", "epoch": 1793287262, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-1.lean", "secs": 9.2, "messages": 2, "top": [[20, 21], [21, 20], [12, 9]]}}
+{"ts": "2026-10-29T20:53:17", "epoch": 1793287397, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-1.lean", "secs": 11.7, "messages": 2, "top": [[20, 21], [21, 20], [12, 9]]}}
+{"ts": "2026-10-29T20:54:20", "epoch": 1793287460, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-1.lean", "secs": 14.0, "messages": 2, "top": [[27, 156], [25, 36], [23, 22]]}}
+{"ts": "2026-10-29T20:55:07", "epoch": 1793287507, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-1.lean", "secs": 16.3, "messages": 3, "top": [[25, 62], [23, 22], [20, 21]]}}
+{"ts": "2026-10-29T20:55:28", "epoch": 1793287528, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-1.lean", "secs": 8.7, "messages": 3, "top": [[25, 287], [23, 22], [20, 21]]}}
+{"ts": "2026-10-29T20:56:29", "epoch": 1793287589, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-1.lean", "secs": 9.9, "messages": 0, "top": [[24, 53], [26, 25], [22, 22]]}}
+{"ts": "2026-10-29T20:57:17", "epoch": 1793287637, "lane": "D", "kind": "compile", "details": {"cand": "cand-D-1.lean", "idea": "apply updatedStatesInit this instead of assumption", "ok": true, "tokens": 64, "hb": 176, "proxy": 89.1, "error": null, "warnings": 0, "secs": 2.2}}
+{"ts": "2026-10-29T20:57:50", "epoch": 1793287670, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-2.lean", "secs": 5.6, "messages": 2, "top": [[28, 143], [26, 53], [24, 51]]}}
+{"ts": "2026-10-29T20:58:06", "epoch": 1793287686, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-2.lean", "secs": 4.4, "messages": 0, "top": [[26, 53], [24, 51], [28, 25]]}}
+{"ts": "2026-10-29T20:58:33", "epoch": 1793287713, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-2.lean", "secs": 5.4, "messages": 1, "top": [[24, 51], [20, 21], [21, 20]]}}
+{"ts": "2026-10-29T20:58:48", "epoch": 1793287728, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-2.lean", "secs": 5.1, "messages": 0, "top": [[26, 53], [24, 51], [28, 25]]}}
+{"ts": "2026-10-29T20:59:57", "epoch": 1793287797, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-3.lean", "secs": 5.4, "messages": 0, "top": [[25, 98], [27, 25], [23, 22]]}}
+{"ts": "2026-10-29T21:00:14", "epoch": 1793287814, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-4.lean", "secs": 5.3, "messages": 0, "top": [[25, 51], [27, 25], [23, 22]]}}
+{"ts": "2026-10-29T21:00:41", "epoch": 1793287841, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-5.lean", "secs": 6.4, "messages": 0, "top": [[25, 52], [27, 25], [23, 22]]}}
+{"ts": "2026-10-29T21:01:01", "epoch": 1793287861, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-6.lean", "secs": 7.3, "messages": 0, "top": [[25, 53], [27, 34], [23, 22]]}}
+{"ts": "2026-10-29T21:01:51", "epoch": 1793287911, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-7.lean", "secs": 5.5, "messages": 0, "top": [[25, 53], [27, 25], [11, 23]]}}
+{"ts": "2026-10-29T21:02:41", "epoch": 1793287961, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-8.lean", "secs": 5.4, "messages": 1, "top": [[26, 104], [24, 68], [22, 26]]}}
+{"ts": "2026-10-29T21:03:36", "epoch": 1793288016, "lane": "D", "kind": "diag", "details": {"cand": "cand-D-9.lean", "secs": 10.5, "messages": 0, "top": [[26, 73], [27, 25], [23, 22]]}}
+{"ts": "2026-10-29T21:04:36", "epoch": 1793288076, "lane": "R", "kind": "diag", "details": {"cand": "best.lean", "secs": 4.6, "messages": 0, "top": [[25, 53], [27, 25], [23, 22]]}}
+{"ts": "2026-10-29T21:06:35", "epoch": 1793288195, "lane": "R", "kind": "diag", "details": {"cand": "cand-D-8.lean", "secs": 8.1, "messages": 1, "top": [[26, 104], [24, 68], [22, 26]]}}
+{"ts": "2026-10-29T21:09:43", "epoch": 1793288383, "lane": "R", "kind": "diag", "details": {"cand": "cand-R-1.lean", "secs": 7.2, "messages": 0, "top": [[20, 54], [24, 53], [26, 25]]}}
+{"ts": "2026-10-29T21:10:31", "epoch": 1793288431, "lane": "R", "kind": "diag", "details": {"cand": "cand-R-1.lean", "secs": 8.9, "messages": 2, "top": [[20, 21], [21, 20], [12, 9]]}}
+{"ts": "2026-10-29T21:10:50", "epoch": 1793288450, "lane": "R", "kind": "diag", "details": {"cand": "cand-R-1.lean", "secs": 6.9, "messages": 2, "top": [[20, 21], [21, 20], [12, 9]]}}
+{"ts": "2026-10-29T21:11:15", "epoch": 1793288475, "lane": "R", "kind": "diag", "details": {"cand": "cand-R-1.lean", "secs": 5.9, "messages": 0, "top": [[24, 53], [23, 30], [26, 25]]}}
+{"ts": "2026-10-29T21:11:53", "epoch": 1793288513, "lane": "R", "kind": "diag", "details": {"cand": "cand-R-1.lean", "secs": 16.6, "messages": 1, "top": [[24, 31], [20, 21], [21, 20]]}}
+{"ts": "2026-10-29T21:12:22", "epoch": 1793288542, "lane": "R", "kind": "diag", "details": {"cand": "cand-R-1.lean", "secs": 8.6, "messages": 0, "top": [[25, 49], [27, 25], [23, 22]]}}
+{"ts": "2026-10-29T21:13:25", "epoch": 1793288605, "lane": "R", "kind": "diag", "details": {"cand": "cand-R-1.lean", "secs": 18.8, "messages": 0, "top": [[25, 63], [27, 29], [23, 22]]}}
+{"ts": "2026-10-29T21:15:57", "epoch": 1793288757, "lane": "R", "kind": "diag", "details": {"cand": "cand-R-1.lean", "secs": 11.3, "messages": 4, "top": [[20, 21], [21, 20], [12, 9]]}}
+{"ts": "2026-10-29T21:18:24", "epoch": 1793288904, "lane": "R", "kind": "diag", "details": {"cand": "cand-R-1.lean", "secs": 6.1, "messages": 0, "top": [[25, 53], [27, 25], [11, 23]]}}
+{"ts": "2026-10-29T21:18:47", "epoch": 1793288927, "lane": "R", "kind": "compile", "details": {"cand": "cand-R-1.lean", "idea": "reorder cases and let to head of proof", "ok": true, "tokens": 64, "hb": 178, "proxy": 89.08, "error": null, "warnings": 0, "secs": 2.5}}
+{"ts": "2026-10-29T21:19:50", "epoch": 1793288990, "lane": "R", "kind": "reject", "details": {"reason": "TOO_CLOSE", "cand": "cand-R-2.lean", "idea": "swap order of UpdateStatesUpdated and InitStatesUpdated cases", "msg": "TOO CLOSE: lane R (redesign) must change at least 15% of tokens versus EITHER best.lean OR the original proof.lean, or change at least 5% without growing past best.lean's length; you changed 4.7% vs best.lean and 4.7% vs proof.lean at 64 vs 64 tokens. Use lane D for small trims."}}
+{"ts": "2026-10-29T21:20:10", "epoch": 1793289010, "lane": "R", "kind": "compile", "details": {"cand": "cand-R-3.lean", "idea": "apply updatedStatesInit this and swap cases order", "ok": true, "tokens": 64, "hb": 176, "proxy": 89.1, "error": null, "warnings": 0, "secs": 3.0}}

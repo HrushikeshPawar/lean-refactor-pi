@@ -1,0 +1,15 @@
+{"hash": "c2776ec8f0d4d5ed475f76137047296a102616587f59651dbc94cf97f831b786", "lane": "D", "cand": "cand-D-0.lean", "idea": "baseline from v10-submission-a"}
+{"hash": "630349e19bcc4736efb09fca7984b6025ffa0bc2ed649c7a4fd276f3d866dab7", "lane": "D", "cand": "cand-D-1.lean", "idea": "intro instead of rintro -"}
+{"hash": "30de7d52ed01c84b404160ab7ca44353967f5ff4ada4c672a74b806592c0a6f9", "lane": "D", "cand": "cand-D-3.lean", "idea": "rfl instead of apply List.Sublist.refl"}
+{"hash": "b74799ff4d5753f49fb8217efa85e6df22d969d83dab1203e26f06f3cbe23df8", "lane": "D", "cand": "cand-D-4.lean", "idea": "simp instead of apply List.Sublist.refl"}
+{"hash": "462a993af22c1164611cc01122d38f7ea590e217843e714d1154431e30ae021d", "lane": "D", "cand": "cand-D-9.lean", "idea": "repeat instead of repeat'"}
+{"hash": "00c9ce47c5b22ee2d347632bd26db583a3ad871e16016328920b94fdedcb9535", "lane": "D", "cand": "cand-D-10.lean", "idea": "repeat' append then any_goals assumption"}
+{"hash": "b194a1cb16f93d7ad9b851498157feacdeb6fb78bbcefaa4ff5fde425c8679a3", "lane": "D", "cand": "cand-D-11.lean", "idea": "drop standalone assumption step"}
+{"hash": "a301f2665d22ddea181e235b3fefe7fc65c3b5fb07a0e1e83ddee84285b50a99", "lane": "D", "cand": "cand-D-13.lean", "idea": "drop try in repeat' append"}
+{"hash": "cff07d8c0b49457d5a546128393e68c07d8c6d227395880690a7a42a897fb41a", "lane": "D", "cand": "cand-D-14.lean", "idea": "grind after fun_induction"}
+{"hash": "d9f4facf3764546febdcf2e028866348df48af83625155b456bdd969e8b172dc", "lane": "D", "cand": "cand-D-15.lean", "idea": "rintro without args"}
+{"hash": "233b2f873404f6e576d1154eb103c21140f764528c2e44cd2145390c3900b35a", "lane": "D", "cand": "cand-D-17.lean", "idea": "repeat' apply List.nil_sublist instead of any_goals"}
+{"hash": "16e2324bf5d7c3e791d8bfe1c77741e7701a42feb27c78b7da3364e795f25570", "lane": "D", "cand": "cand-D-18.lean", "idea": "apply Sublist.refl"}
+{"hash": "4fe01947438b9915623264608db91c9ee951b0694894a2eb6f3198c7ded47531", "lane": "R", "cand": "cand-R-1.lean", "idea": "exact instead of apply for nil_sublist"}
+{"hash": "091018f1336fa1d1a9efff851c12bc3ad48d1d3c5944e591c475e10da0fdb7cd", "lane": "R", "cand": "cand-R-2.lean", "idea": "any_goals nil_sublist then grind with append and refl"}
+{"hash": "6ab2a4aa4a9c42f56d41cd51c64ed3464c4775c0d7862e773671050fedf54e53", "lane": "R", "cand": "cand-R-3.lean", "idea": "assumption then grind with append and refl"}

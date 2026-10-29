@@ -1,0 +1,12 @@
+# NOTE: append this profile to ~/.grok/sandbox.toml (the real file is /mnt/SharedDrive/Ubuntu-SymLinks/.grok/sandbox.toml).
+# Lean proof-shortening swarm (lean-refactor-pi), added with the owner's permission 2026-10-29:
+# workspace writes plus what `uv run arena-check eval` and Lean need.
+[profiles.leanswarm]
+extends = "workspace"
+read_write = [
+  "/home/hrushikesh/.cache/uv",
+  "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/.venv",
+  "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces",
+  "/run/user/1000",
+  "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/runs/evaluations",
+]

@@ -1,0 +1,10 @@
+{"hash": "ccfbac6567205d9911c6051969e7f6d029e0fc0c2cb51b9b344a5da2b774ea4e", "lane": "D", "cand": "cand-D-0.lean", "idea": "baseline from v10-submission-a"}
+{"hash": "f5652c44cdba7c96721ac4506fb0456a47f00d81428a5c5e85263189d3be53e2", "lane": "R", "cand": "cand-R-2.lean", "idea": "merge red_I/red_K/red_S cases with unified closer"}
+{"hash": "f688b74a972adfbd23176c33abd85dfec6529fb77088659c98b6774a7b289bc1", "lane": "R", "cand": "cand-R-4.lean", "idea": "repeat' tactics and anonymous intros in red_S and par.par"}
+{"hash": "6c850544ed5c8e3d80f7bded3073cfbecde53152451fd5b7b0ecbedd0a31c57f", "lane": "R", "cand": "cand-R-5.lean", "idea": "repeat' apply in red_S with renamed induction vars"}
+{"hash": "b9c941e41ec54d64cda913e8c975c52681f1b9afeb90411d4b418336a4dc00d8", "lane": "R", "cand": "cand-R-6.lean", "idea": "par <;> constructor <;> assumption in red_S with renamed vars"}
+{"hash": "db8ee8acdcd673bc14d1f7b5508cbd049bd81dc9e4274912a50d0e7f0a01dd5d", "lane": "R", "cand": "cand-R-10.lean", "idea": "apply par and constructor <;> assumption in red_S with renamed vars"}
+{"hash": "24ae416926ecfc829c24603d30b4664e5e4860208cf5d5ed1a6d70e4cfee4d81", "lane": "R", "cand": "cand-R-11.lean", "idea": "refl y, all_goals in par.par, repeat' in red_S, renamed par.par vars"}
+{"hash": "3eab44cabab8d320b5bbf01d86016e277e7c12a88f60191fd635caa28228eca5", "lane": "R", "cand": "cand-R-14.lean", "idea": "cases I_irreducible with renamed induction variables"}
+{"hash": "c8c7c733757a6e2da0a8d0dd05be48d19c8717fffeb205e788ea90c904cdc0b9", "lane": "R", "cand": "cand-R-15.lean", "idea": "cases I_irreducible, refl y, all_goals in par.par"}
+{"hash": "1070292521a4fdd9ae1f78f66378670c05658b3ba21da68142afe2494b3f90e1", "lane": "R", "cand": "cand-R-16.lean", "idea": "cases I_irreducible and repeat' apply in red_S with renamed par vars"}

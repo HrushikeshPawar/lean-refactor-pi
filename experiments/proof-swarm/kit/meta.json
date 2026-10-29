@@ -1,0 +1,162 @@
+{
+ "fiber": {
+  "row": "Binius.BinaryBasefold.fiberwise_dist_lt_imp_dist_lt_unique_decoding_radius",
+  "ws": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/arklib-v4.31.0",
+  "file": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/arklib-v4.31.0/ArkLib/ProofSystem/Binius/BinaryBasefold/Prelude.lean",
+  "rates": {
+   "points_per_token": 0.023,
+   "points_per_100_heartbeats": 0.213,
+   "points_per_lost_version": 33.33,
+   "heartbeats_per_token": 10.7,
+   "tokens_per_lost_version": 1463,
+   "reference_tokens": 1463,
+   "reference_heartbeats": 15645,
+   "versions": 1
+  },
+  "ver": "v4.31.0"
+ },
+ "fund": {
+  "row": "fundamental_theorem_of_variational_calculus'",
+  "ws": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/physlib-v4.32.0",
+  "file": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/physlib-v4.32.0/Physlib/Mathematics/VariationalCalculus/Basic.lean",
+  "rates": {
+   "points_per_token": 0.039,
+   "points_per_100_heartbeats": 0.279,
+   "points_per_lost_version": 33.33,
+   "heartbeats_per_token": 14.0,
+   "tokens_per_lost_version": 851,
+   "reference_tokens": 851,
+   "reference_heartbeats": 11947,
+   "versions": 1
+  },
+  "ver": "v4.32.0"
+ },
+ "fsub": {
+  "row": "Cslib.LambdaCalculus.LocallyNameless.Fsub.Typing.progress",
+  "ws": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/cslib-v4.33.0-rc2",
+  "file": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/cslib-v4.33.0-rc2/Cslib/Languages/LambdaCalculus/LocallyNameless/Fsub/Safety.lean",
+  "rates": {
+   "points_per_token": 0.082,
+   "points_per_100_heartbeats": 0.056,
+   "points_per_lost_version": 33.33,
+   "heartbeats_per_token": 146.6,
+   "tokens_per_lost_version": 408,
+   "reference_tokens": 408,
+   "reference_heartbeats": 59830,
+   "versions": 1
+  },
+  "ver": "v4.33.0-rc2"
+ },
+ "inter": {
+  "row": "interleaved_affine_gaps_imply_tensor_gaps",
+  "ws": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/arklib-v4.31.0",
+  "file": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/arklib-v4.31.0/ArkLib/Data/CodingTheory/ProximityGap/DG25/MainResults.lean",
+  "rates": {
+   "points_per_token": 0.025,
+   "points_per_100_heartbeats": 0.362,
+   "points_per_lost_version": 33.33,
+   "heartbeats_per_token": 6.8,
+   "tokens_per_lost_version": 1353,
+   "reference_tokens": 1353,
+   "reference_heartbeats": 9198,
+   "versions": 1
+  },
+  "ver": "v4.31.0"
+ },
+ "ski": {
+  "row": "Cslib.SKI.parallelReduction_diamond",
+  "ws": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/cslib-v4.33.0-rc2",
+  "file": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/cslib-v4.33.0-rc2/Cslib/Languages/CombinatoryLogic/Confluence.lean",
+  "rates": {
+   "points_per_token": 0.082,
+   "points_per_100_heartbeats": 2.41,
+   "points_per_lost_version": 33.33,
+   "heartbeats_per_token": 3.4,
+   "tokens_per_lost_version": 407,
+   "reference_tokens": 407,
+   "reference_heartbeats": 1383,
+   "versions": 1
+  },
+  "ver": "v4.33.0-rc2"
+ },
+ "inits": {
+  "row": "Core.InitsUpdatesComm",
+  "ws": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/strata-v4.29.1",
+  "file": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/strata-v4.29.1/Strata/Languages/Core/StatementSemanticsProps.lean",
+  "rates": {
+   "points_per_token": 0.149,
+   "points_per_100_heartbeats": 0.784,
+   "points_per_lost_version": 33.33,
+   "heartbeats_per_token": 19.0,
+   "tokens_per_lost_version": 224,
+   "reference_tokens": 224,
+   "reference_heartbeats": 4251,
+   "versions": 1
+  },
+  "ver": "v4.29.1"
+ },
+ "ccs": {
+  "row": "Cslib.CCS.bisimilarity_congr_choice",
+  "ws": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/cslib-v4.33.0-rc2",
+  "file": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/cslib-v4.33.0-rc2/Cslib/Languages/CCS/BehaviouralTheory.lean",
+  "rates": {
+   "points_per_token": 0.133,
+   "points_per_100_heartbeats": 0.864,
+   "points_per_lost_version": 33.33,
+   "heartbeats_per_token": 15.4,
+   "tokens_per_lost_version": 251,
+   "reference_tokens": 251,
+   "reference_heartbeats": 3858,
+   "versions": 1
+  },
+  "ver": "v4.33.0-rc2"
+ },
+ "extold": {
+  "row": "CallElimCorrect.extractedOldExprInVars",
+  "ws": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/strata-v4.26.0",
+  "file": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/strata-v4.26.0/Strata/Transform/CallElimCorrect.lean",
+  "rates": {
+   "points_per_token": 0.15,
+   "points_per_100_heartbeats": 1.236,
+   "points_per_lost_version": 33.33,
+   "heartbeats_per_token": 12.1,
+   "tokens_per_lost_version": 222,
+   "reference_tokens": 222,
+   "reference_heartbeats": 2696,
+   "versions": 1
+  },
+  "ver": "v4.26.0"
+ },
+ "em": {
+  "row": "Electromagnetism.ElectromagneticPotential.time_deriv_time_deriv_electricField_of_isExtrema",
+  "ws": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/physlib-v4.32.0",
+  "file": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/physlib-v4.32.0/Physlib/Electromagnetism/Dynamics/IsExtrema.lean",
+  "rates": {
+   "points_per_token": 0.024,
+   "points_per_100_heartbeats": 0.124,
+   "points_per_lost_version": 33.33,
+   "heartbeats_per_token": 19.7,
+   "tokens_per_lost_version": 1372,
+   "reference_tokens": 1372,
+   "reference_heartbeats": 26970,
+   "versions": 1
+  },
+  "ver": "v4.32.0"
+ },
+ "wick": {
+  "row": "FieldSpecification.WickAlgebra.\u03b9_timeOrderF_superCommuteF_eq_time",
+  "ws": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/physlib-v4.32.0",
+  "file": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/physlib-v4.32.0/Physlib/QFT/PerturbationTheory/WickAlgebra/TimeOrder.lean",
+  "rates": {
+   "points_per_token": 0.027,
+   "points_per_100_heartbeats": 0.079,
+   "points_per_lost_version": 33.33,
+   "heartbeats_per_token": 34.7,
+   "tokens_per_lost_version": 1217,
+   "reference_tokens": 1217,
+   "reference_heartbeats": 42225,
+   "versions": 1
+  },
+  "ver": "v4.32.0"
+ }
+}

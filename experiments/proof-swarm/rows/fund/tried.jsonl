@@ -1,0 +1,20 @@
+{"hash": "f1cde9a43d58544c687cc6768eade4cec2dbf7ed7ff0bf8cc6aed6542b22d881", "lane": "D", "cand": "cand-D-0.lean", "idea": "baseline from v10-submission-a"}
+{"hash": "3cbda0873deb91aa87e8edf827a9b6d7fee19fafa7f7750bb9f8a26423f9e0a5", "lane": "D", "cand": "cand-D-2.lean", "idea": "replace fun_prop type ascription with Continuous.inner'"}
+{"hash": "ac83e9cdd5b49010ae25fa318b08a4d3cc4c0eaa03e2bfa3772a6f9a70c47624", "lane": "D", "cand": "cand-D-3.lean", "idea": "close zero branch with simp_all"}
+{"hash": "50c0e9cd30663718f1344c24a1f772f171eb54d562001d44d6b256bbae0a2ed9", "lane": "D", "cand": "cand-D-4.lean", "idea": "refine ?_ then simpa, drop by dollar"}
+{"hash": "48b1f130fb84847e21a05d6a2593d42c2272bae727fb55a3161a410ff7d7fdd1", "lane": "D", "cand": "cand-D-5.lean", "idea": "drop Pi.mul_apply from simpa only"}
+{"hash": "4d48f803602002d54a47ca7e5730b95b1ae2198036524f4c917dcbb8ed40790a", "lane": "D", "cand": "cand-D-6.lean", "idea": "fun_prop builds the scaled test function"}
+{"hash": "b268b19be407f1357860bf14671ac49389a269070f84004bb3f35ef7066dad53", "lane": "D", "cand": "cand-D-7.lean", "idea": "anonymous IsTestFunction constructor for smul"}
+{"hash": "d7c30a07bdfb7ab3af8ec4a2c4ac1e71e3ec4fdf3c4f30e44515cda9b08ad8ef", "lane": "D", "cand": "cand-D-8.lean", "idea": "simp only [hy] on the zero branch"}
+{"hash": "07562e84b577d192eb49dbbe688a5bd57e24fba08710342e8d343e10b9722c80", "lane": "D", "cand": "cand-D-9.lean", "idea": "rw zero branch instead of simp"}
+{"hash": "b5724d6bba95ecd3ea54e5cdaea160e25461f05400cf97a7690520eece39fb1f", "lane": "D", "cand": "cand-D-10.lean", "idea": "rw Pi.mul_apply hy zero_mul instead of simp"}
+{"hash": "6cf2ff4f20138cf8e51c4818871c78a1777618e635e519971a09f122e1750d85", "lane": "D", "cand": "cand-D-11.lean", "idea": "pin ContDiff level n := top"}
+{"hash": "dd9dcc35c653d1c215f3874ad7c0afee6e73780e17b66745365baaff9189fb57", "lane": "D", "cand": "cand-D-12.lean", "idea": "grind the nonneg product"}
+{"hash": "d31b686d080dd406d7224eaddf1f1cee4ad33be988f76a60eed59119bbe27089", "lane": "D", "cand": "cand-D-13.lean", "idea": "aesop the nonneg product"}
+{"hash": "31383b57cf60c498aa2f3d6ec6b6419cb4375da2ebb0eebde03e7bcf8821d9c0", "lane": "D", "cand": "cand-D-14.lean", "idea": "real_inner_self_pos for strict positivity"}
+{"hash": "afe189aec59c62b503490a19217ebf936be1589ec2bc2232dbb3d3baf99a8cd3", "lane": "D", "cand": "cand-D-15.lean", "idea": "structure literal instead of IsTestFunction.mk pipe"}
+{"hash": "82c4cbfa03905a197de490accfec9474a6d35801188b5a3b0ce515b6e8a048be", "lane": "D", "cand": "cand-D-16.lean", "idea": "split simpa with explicit measure"}
+{"hash": "b5bea962a6e82ed6f15f4099183ace2a9f8d9901f7018c8864c3aec13401b63b", "lane": "R", "cand": "cand-R-2.lean", "idea": "split integrand; Continuous.inner' replaces fun_prop"}
+{"hash": "342156c082192c2f8347a69bf9d3138e175d944fcf05e54c27b3fe247f539405", "lane": "R", "cand": "cand-R-3.lean", "idea": "typed integrand split; Continuous.inner' for continuity"}
+{"hash": "832c0b285d094e5b9f3b6e54537f9441ee2b72c6fbeff791460a71bcf928e25d", "lane": "R", "cand": "cand-R-4.lean", "idea": "pointwise integral goal; simpa only inner_smul_right'"}
+{"hash": "c66619890f9623f4bfc2c5f9112dbc8910abf925e7eb7ff853d1e050e1b3a00d", "lane": "R", "cand": "cand-R-5.lean", "idea": "split hnn and hpos with Pi.mul_apply simpa"}
