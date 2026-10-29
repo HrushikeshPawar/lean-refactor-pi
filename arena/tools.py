@@ -2224,7 +2224,8 @@ def _frozen_anchor(run_id: str, anchor: dict) -> dict | str:
 
 
 def _scratch_anchor(run_id: str, request: dict, *, full_target: bool = False) -> dict | str:
-    """Resolve once. Jobs retain their recorded snapshot; caller hashes confer no authority."""
+    """Resolve once; caller hashes confer no authority. A step job keeps its recorded step; a whole-proof job
+    may name any saved step, as compile may name any saved parent."""
     from arena.orchestration import _resolve_anchor, jobs
 
     supplied = request.get("at")
@@ -2256,6 +2257,8 @@ def _scratch_anchor(run_id: str, request: dict, *, full_target: bool = False) ->
         frozen = _frozen_anchor(run_id, inherited)
         if isinstance(frozen, str):
             return frozen
+        if "steps" not in frozen and "hole" not in frozen:
+            return resolved
         if resolved != frozen:
             return "ambiguous_anchor"
         return frozen
