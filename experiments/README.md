@@ -9,4 +9,4 @@ Finished experiments, kept as records with their results. Nothing in the harness
 - `open-track-modal/`: self-hosted Qwen and Leanstral workers on Modal; the open track left the submission path.
 - `opencode-v2/`: workers inside OpenCode v2 over MCP; isolation and serve API verified, not adopted.
 - `openrouter-price-watch/`: 24-hour poll of OpenRouter prices to confirm DeepSeek's peak windows and Sol's endpoint tiers.
-- `strategy-bank/`: builders for the strategy cards in `agent-text/cards.json`, read by `arena/patterns.py`.
+- `strategy-bank/`: builders for the strategy cards in `agent-text/cards.json`, read by `arena/patterns.py`, and `card_effect.py`, the offline report of whether shown cards led to their move.

@@ -20,7 +20,7 @@ No card's code may echo a benchmark theorem (statement shape or names); cards ma
   S55, S56, S58, S60, S61, S63, S65.
 
 ## Steps
-1. Collect evidence: run `tools/card_effect.py` on every run that has `card_shown` rows (from the next run on).
+1. Collect evidence: run `experiments/strategy-bank/card_effect.py` on every run that has `card_shown` rows (from the next run on).
    A card that is shown and never used across 3+ runs is a candidate to fold or drop.
 2. Measure effects: compile each card's before and after on the primary toolchain with the profiler (card
    examples only, never benchmark proofs); write tokens and heartbeats into `effect`, and set confidence from

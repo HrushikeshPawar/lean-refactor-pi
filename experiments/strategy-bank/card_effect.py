@@ -1,6 +1,6 @@
 """Offline report: did shown strategy cards lead to attempts that use the card's move, and to new run bests?
 
-Usage: uv run python tools/card_effect.py <run_dir>...
+Usage: uv run python experiments/strategy-bank/card_effect.py <run_dir>...
 
 Shows come from the `card_shown` rows in a run's ledger.jsonl. Old runs have none; for them the report falls back to
 `patterns-seen/<actor>.json` membership with the time unknown, so every attempt by that actor counts (marked "no time").
@@ -18,7 +18,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-CARDS = Path(__file__).resolve().parents[1] / "agent-text/cards.json"
+CARDS = Path(__file__).resolve().parents[2] / "agent-text/cards.json"
 
 
 def uses(move: str, proof: str) -> bool:
