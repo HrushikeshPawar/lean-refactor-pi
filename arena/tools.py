@@ -2223,6 +2223,23 @@ def _frozen_anchor(run_id: str, anchor: dict) -> dict | str:
     return resolved
 
 
+def _steps_hint(run_id: str, request: dict) -> list[str]:
+    """For a step range the node does not have: its step count and, for numbers that are lines, the steps holding them."""
+    at = request.get("at")
+    if not isinstance(at, dict) or not isinstance(at.get("steps"), list):
+        return []
+    try:
+        node = _node(run_id, at.get("node"))
+    except (KeyError, StopIteration, ValueError, TypeError):
+        return []
+    lines = [_render("scratch_steps_count", node=node.id, count=len(node.steps))]
+    for number in dict.fromkeys(item for item in at["steps"] if isinstance(item, int) and item > len(node.steps)):
+        step = next((index for index, item in enumerate(node.steps, 1) if item.first_line <= number <= item.last_line), None)
+        if step is not None:
+            lines.append(_render("scratch_steps_line", line=number, node=node.id, step=step))
+    return lines
+
+
 def _scratch_anchor(run_id: str, request: dict, *, full_target: bool = False) -> dict | str:
     """Resolve once; caller hashes confer no authority. A step job keeps its recorded step; a whole-proof job
     may name any saved step, as compile may name any saved parent."""
@@ -2317,7 +2334,8 @@ def _scratch_promote(
         # The anchor fixes the parent; a named `from` may only repeat it.
         anchor = _scratch_anchor(run_id, request)
         if isinstance(anchor, str):
-            return _invalid("bad_anchor", anchor, [_render("scratch_anchor_form")], TOOL_FORMS["scratch"])
+            return _invalid("bad_anchor", anchor, [_render("scratch_anchor_form"), *_steps_hint(run_id, request)],
+                            TOOL_FORMS["scratch"])
         parents = _named_parents(run_id, request, "scratch", required=False)
         if isinstance(parents, dict):
             return parents

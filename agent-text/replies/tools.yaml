@@ -157,7 +157,9 @@ scratch_process_failed: "Lean exited with code {returncode}; inspect retained ra
 scratch_general_only: "general exploration does not submit a target candidate"
 scratch_helper_lines: "Diagnostic lines refer to the isolated helpers plus input; submitted input starts at line {line}."
 
-scratch_anchor_form: "at: {{node, steps:[first,last] counted from 1}} or {{node, hole}}; a job with an anchor must use that same anchor or omit at."
+scratch_anchor_form: "at: {{node, steps:[first,last] counted from 1}} or {{node, hole}}; a job anchored on one step must use that step or omit at."
+scratch_steps_count: "{node} has {count} steps, s1 to s{count}; steps counts those steps, not source lines. read view prices lists each step with its lines."
+scratch_steps_line: "Line {line} of {node} is in s{step}."
 scratch_not_promoted_anchor: "not promoted: anchor. This job's anchor is the whole proof; send code with the full theorem, or use compile drafts."
 goal_line_range: "Line {line} is outside the proof; the node's proof has lines 1 to {count}."
 search_empty_name: "a nonempty name or name part, such as Nat.add_comm"

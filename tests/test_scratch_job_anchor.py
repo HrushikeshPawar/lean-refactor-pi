@@ -24,3 +24,9 @@ class ScratchJobAnchorTests(ToolCase):
             ):
                 got = tools._scratch_anchor("logic", {"at": asked})
             self.assertEqual(got if isinstance(got, str) else got["node"], expected)
+
+    def test_a_step_range_past_the_node_says_its_step_count_and_the_step_of_a_line(self):
+        node = tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  sorry"]})["items"][0]["node"]
+        hint = tools._steps_hint("logic", {"at": {"node": node, "steps": [9, 9]}})
+        self.assertIn(f"{node} has 1 steps", hint[0])
+        self.assertIn("not source lines", hint[0])
