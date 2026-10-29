@@ -4,8 +4,8 @@ Usage: uv run python tools/card_effect.py <run_dir>...
 
 Shows come from the `card_shown` rows in a run's ledger.jsonl. Old runs have none; for them the report falls back to
 `patterns-seen/<actor>.json` membership with the time unknown, so every attempt by that actor counts (marked "no time").
-A card's move is the words its `after` example adds over its `before`, and an attempt uses it only when it has all of
-them; cards whose move is only generic words, or that only remove code, cannot be detected and are listed as excluded.
+A card's move is the regex in its `move` field (checked to match its `after` and not its `before`); cards that only
+remove code have none and are listed as excluded.
 A move workers write anyway is not the card's doing, so each card's rate after the show is printed next to two
 baselines: the same actors before the show, and actors never shown the card. Only a rate well above both credits it.
 """
@@ -19,19 +19,10 @@ from collections import defaultdict
 from pathlib import Path
 
 CARDS = Path(__file__).resolve().parents[1] / "agent-text/cards.json"
-WORD = re.compile(r"[A-Za-z_][\w'!?]*|<;>|[·⟨]")
-GENERIC = frozenset({
-    "exact", "simp", "rw", "intro", "at", "by", "only", "using", "h", "id", "inl", "inr", "_", "·", "⟨", "rfl",
-    "have", "apply", "obtain", "show", "fun", "with", "simpa", "refine", "omega", "norm_num", "constructor", "x", "hx",
-})
 
 
-def moves(card: dict) -> set[str]:
-    return set(WORD.findall(card["after"])) - set(WORD.findall(card["before"])) - GENERIC
-
-
-def uses(move: set[str], proof: str) -> bool:
-    return all(re.search(rf"(?<![\w.']){re.escape(word)}(?![\w'])", proof) for word in move)
+def uses(move: str, proof: str) -> bool:
+    return re.search(move, proof) is not None
 
 
 def jsonl(path: Path) -> list[dict]:
@@ -62,7 +53,7 @@ def report(directory: Path, cards: dict[str, dict]) -> list[str]:
         by_card[card].append((actor, ts, how))
     excluded = []
     for card_id in sorted(by_card):
-        move = moves(cards[card_id]) if card_id in cards else set()
+        move = cards.get(card_id, {}).get("move")
         if not move:
             excluded.append(card_id)
             continue
@@ -85,9 +76,9 @@ def report(directory: Path, cards: dict[str, dict]) -> list[str]:
         when = f"first {min(times):.0f} last {max(times):.0f}" if times else "no time"
         rates = "; ".join(f"{group} {u}/{n}" + (f" ({100 * u // n}%)" if n else "") + (f", {b} new best" if b else "")
                           for group, (n, u, b) in tally.items())
-        out.append(f"   {card_id}: {len(first)} actors, {len(rows)} shows ({when}); move {sorted(move)}: {rates}")
+        out.append(f"   {card_id}: {len(first)} actors, {len(rows)} shows ({when}); move /{move}/: {rates}")
     if excluded:
-        out.append(f"   excluded (move generic or removal-only): {', '.join(excluded)}")
+        out.append(f"   excluded (removal-only, no move): {', '.join(excluded)}")
     return out
 
 

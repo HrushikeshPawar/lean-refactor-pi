@@ -61,6 +61,7 @@
    "replaces": [
     "(?m)^\\s*have\\s+([\\w']+)\\s*:[^\\n]*:=[^\\n]*\\n\\s*(?:exact|rw|simpa|linarith|omega)\\b[^\\n]*(?<![\\w'])\\1(?![\\w'])"
    ],
+   "move": "\\(by\\s|\\.trans\\b",
    "at": {},
    "when": "have h : T := by tac (or := term) followed by exactly one use, as an argument or in rw [h]; or a run of such haves, each feeding the next.",
    "how": "Pass (by tac) or the term in the argument position; the expected type is then known, so T is not written. For have h : a = b followed by rw [h], rewrite with the lemma itself. Fold a whole chain into one term, simpa .. using, or one exact lemma (by ..). Keep the have if it is used twice or more, since the term is then copied each time.",
@@ -146,6 +147,7 @@
     "\\bsimpa(?![\\w?!'])(?!\\s+only)",
     "\\bdsimp(?![\\w?!'])(?!\\s+only)"
    ],
+   "move": "\\bsimpa? only\\b",
    "at": {},
    "when": "A simp, simp [..] or simpa whose profile line is large, or one that runs on a big context.",
    "how": "Run simp? once and paste the simp only list; for a closing step use simpa only [..] using h in place of simpa using h, or of simp at h followed by exact h. The list adds tokens but removes simp's search, so use it where heartbeats matter more than tokens, and keep it when the proof is already short.",
@@ -233,6 +235,7 @@
     "\\(\\s*[\\w']+\\s*:\\s*[^()]+\\)\\s*(?:=>|↦)",
     "\\(\\s*\\d+\\s*:\\s*\\S+\\)"
    ],
+   "move": "\\bhave\\s*:=|\\bfun _ =>",
    "at": {},
    "when": "A have h : T := lemma args where T is just the lemma's own statement; (x : T) casts and binder types that follow from the expected type; a hypothesis name used once.",
    "how": "Write have := lemma args, have : T, or ‹T› and assumption for a fact used once; use _ for binders and arguments the unifier finds; leave out type ascriptions. Keep a numeral ascribed only when the elaboration becomes ambiguous (ℕ vs ℤ vs ℝ).",
@@ -278,6 +281,7 @@
     "(?m)^(\\s*)[·•]\\s*(?:exact|assumption|simp|omega|rfl|linarith)\\b[^\\n]*\\n\\1[·•]\\s*(?:exact|assumption|simp|omega|rfl|linarith)\\b",
     "(?m)^\\s*(?:induction|cases)\\b[^\\n]*\\bwith\\s*$"
    ],
+   "move": "<;>",
    "at": {},
    "when": "An induction, cases or refine leaves several goals that the same one to three tactics (or lemma applications) close, written out goal by goal.",
    "how": "Attach the tail with <;>, or all_goals for the leftovers: induction x <;> simp [f]; refine ⟨?_, ?_⟩ <;> assumption. A long chain a <;> b <;> c runs c on every goal b leaves and pays every failed first alternative per goal: split it into steps with all_goals, one tactic each. When the siblings need different but cheap closers, try the cheap one on all goals first (any_goals assumption), then the expensive one on what is left, so no goal pays for failed alternatives.",
@@ -317,6 +321,7 @@
     "\\brw\\s*\\[[^\\]]*\\](?:\\s*\\n\\s*|\\s*;\\s*)exact\\b",
     "(?m)^\\s*intro\\s+[\\w']+\\s*\\n\\s*(?:obtain|rcases|constructor|exact)\\b"
    ],
+   "move": "▸|\\bfun ⟨",
    "at": {},
    "when": "rw [h]; exact t where the rewrite only changes the goal's type; an intro / obtain / constructor skeleton whose parts are one-liners; a whole theorem whose proof is a few such lines.",
    "how": "Write h ▸ t, or (h ▸ t : T); test the direction and the motive, and fall back to rwa [h] if it fails. Turn the skeleton into a term: fun ⟨a, b⟩ => ⟨b, a⟩, refine ⟨_, rfl, L ..⟩, or start the whole proof as := fun h => ... instead of := by intro h.",
@@ -354,6 +359,7 @@
     "\\([^()\\n]*\\([^()\\n]*\\([^()\\n]*\\)[^()\\n]*\\)[^()\\n]*\\)",
     "\\b(?:Or\\.inl|Or\\.inr|Exists\\.intro|Eq\\.refl|Eq\\.symm|Eq\\.trans|And\\.intro|Iff\\.intro)\\b"
    ],
+   "move": "<\\|",
    "at": {},
    "when": "Nested applications ending in a long argument; constructor and lemma names written with their full namespace although the expected type is known; names inside simp lists spelled in full.",
    "how": "f <| g <| x or x |> f in place of parenthesised nests; .inl, .inr, .intro, .symm, .ne' after a dot for names the expected type fixes; open a namespace for a name you use three times. Count tokens, since an open line costs some. Do not mix <| with long dot chains.",
@@ -392,6 +398,7 @@
     "<;>\\s*(?:omega|simp_all|simp|linarith|aesop)\\b",
     "(?m)^\\s*(?:constructor|split)\\s*$"
    ],
+   "move": "\\bgrind\\b[^\\n]*\\[",
    "at": {},
    "when": "After intros or an induction the goal is first-order: equalities, linear arithmetic, constructor injectivity, and applications of a few named lemmas; the manual proof is several lines of have and exact.",
    "how": "Name the facts: grind only [h1, h2] or grind [-> lemma], where -> fires the lemma forward from its premise; add (gen := 2) when grind runs out of instances. Close each case of an induction with all_goals grind [..]. Check the profile: an unguided grind can cost more than the steps it replaces.",
@@ -433,6 +440,7 @@
     "(?m)^\\s*case\\s+\\w+\\.\\w+",
     "(?ms)^\\s*(?:case\\s[^\\n]*|\\|\\s*[^\\n]*)=>\\s*\\n\\s+cases\\b"
    ],
+   "move": "(?m)^\\s*case [^\\n|]+\\|",
    "at": {},
    "when": "Branches do the same thing with hypotheses in a different order or under a different parent, often because one split happens inside one branch and again after it; or the two directions of an iff or a symmetric relation are proved by the same text with the roles swapped.",
    "how": "Split every goal at the same level first (a <;> b or all_goals; after an induction that keeps the other hypothesis general, split that hypothesis in every goal), so the mirrored branches become siblings; then list them in one case A | B => line and write the body against hypotheses by type (‹T›, assumption, simp [*]) instead of by name. For two directions, state one direction and get the other from the symmetry lemma with .symm or ▸. Where a body needs names, bind them in the case line (case A.B x y hx hy =>).",
@@ -471,6 +479,7 @@
     "\\bobtain\\b[^\\n]*\\brfl\\b",
     "\\brcases\\b[^\\n]*\\brfl\\b"
    ],
+   "move": "\\bsubst\\b",
    "at": {},
    "when": "An equation x = e is used only to rewrite everywhere; a destructured existential carries an equation; the proof repeats a long expression that an equation names.",
    "how": "subst h (the variable side may be on either side), rintro rfl, obtain ⟨x, rfl⟩ := .., or subst_vars for all of them; then every later mention disappears and the rw lines go with it.",
@@ -509,6 +518,7 @@
     "\\bobtain\\s*⟨[^\\n]*\\brfl\\b[^\\n]*⟩\\s*:=",
     "\\brcases\\b[^\\n]*\\brfl\\b"
    ],
+   "move": "\\bchoose\\b",
    "at": {},
    "when": "obtain ⟨x, hx, rfl⟩ := f _ _ ‹_› (or with explicit arguments) both destructures an existential and substitutes the equation it carries; or a lemma returns a witness together with its properties.",
    "how": "Write choose x hx h using f .. and then subst h on its own line. The same variables and facts result, but the substitution is a separate step, which can be cheaper to elaborate and lets you leave h in place when substitution is not needed.",
@@ -547,6 +557,7 @@
     "\\binduction\\b(?![^\\n]*\\bgeneralizing\\b)",
     "\\bunfold\\b[^\\n]*\\n\\s*split\\b"
    ],
+   "move": "\\bfun_induction\\b|\\bgeneralizing\\b",
    "at": {},
    "when": "Every case of an induction starts with unfold f and split / cases on the same pattern as f's definition; or the induction hypothesis comes out too weak or too specific because an index is not a variable.",
    "how": "Use fun_induction f x (or induction x using f.induct_unfolding), whose cases follow f's own equations, with the closer attached by <;>. For an indexed hypothesis h : R i, first generalize e : i = j at h, then induction h <;> subst_vars. Add generalizing y when another variable must stay general.",
@@ -587,6 +598,7 @@
     "\\bcongr\\b(?!!)",
     "\\bhave\\b[^\\n]*:=\\s*by\\s+omega\\s*\\n\\s*rw\\s*\\[[^\\]]*\\]\\s*at\\b"
    ],
+   "move": "\\bconvert\\b[^\\n]*\\busing\\b",
    "at": {},
    "when": "The goal differs from a known fact only in a subterm, typically index or offset arithmetic (n + k against n - i + i); a have e : a + n - n = a := by omega followed by rw [e] at h.",
    "how": "convert h using 2 leaves only the differing subterms as goals; close them with omega (convert .. using n <;> omega when there are several). congr 1 and congr! do the same for function applications; gcongr for monotone shapes. omega fails on nonlinear terms and casts, so use ring or push_cast there.",
@@ -626,6 +638,7 @@
     "\\bring_nf\\b",
     "(?m)^\\s*_\\s*=[^\\n]*by\\s+ring\\b"
    ],
+   "move": "\\blinear_combination\\b",
    "at": {},
    "when": "An equation over a ring or field is proved from hypothesis equations by a chain of rw, ring or calc steps.",
    "how": "linear_combination c1 * h1 - c2 * h2 checks goal.lhs - goal.rhs equals the combination by ring: write the coefficients, no intermediate steps. If it fails, the error shows the remaining ring goal; fix the coefficients from it. Use (exp := 2) only for products of hypotheses.",
@@ -666,6 +679,7 @@
    "replaces": [
     "\\bcalc\\b"
    ],
+   "move": "\\brw \\[[^\\]\\n]*,[^\\]\\n]*,",
    "at": {},
    "when": "A calc whose steps are each closed by rw [..], simp only [..] or one lemma; a have followed by rw that only moves one fact into place.",
    "how": "Merge the steps into one rw [l1, l2, l3] (or simp only [..] at h and one final rw); a two-step calc of inequalities becomes h1.trans h2, or one omega. Heartbeats also fall, since calc rechecks every _ line.",
@@ -705,6 +719,7 @@
     "\\brcases\\b[^\\n]*\\bwith\\b\\s*\\(?[\\w']+\\)?\\s*\\|",
     "\\bOr\\.elim\\b"
    ],
+   "move": "\\.imp\\b",
    "at": {},
    "when": "The goal maps a disjunction, conjunction or existential to another with a per-case function; a case split whose two branches only wrap the case's result in inl / inr.",
    "how": "Or.imp f g, And.imp, Exists.imp, h.imp f g; when the per-side proofs are hypotheses, repeat' apply Or.imp then all_goals assumption. Classical.or_iff_not_imp_right turns a disjunction goal into an implication.",
