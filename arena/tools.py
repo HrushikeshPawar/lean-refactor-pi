@@ -1613,6 +1613,9 @@ def _file_read(theorem: str, run_id: str, handle: str) -> dict:
     valid = ["decl:<qualified-name>[:20-50]", "<path>.lean:20-50"]
     match = _FILE_HANDLE.fullmatch(handle)
     if not match or match.group(1).startswith("/") or ".." in match.group(1).split("/"):
+        if "/" in handle and ".lean" not in handle:
+            split = re.fullmatch(r"(.+?)(:[0-9]+-[0-9]+)?", handle)
+            valid = [_render("read_handle_no_lean", fixed=f"{split.group(1)}.lean{split.group(2) or ''}")]
         return _invalid("bad_handle", handle, valid, TOOL_FORMS["read"])
     path = match.group(1)
     size = int(text.numbers().get("read_source_lines", 400))
@@ -1807,7 +1810,12 @@ def read_tool(theorem: str, run_id: str, request: dict) -> dict:
         others = [key for key in ("handle", "node", "hole", "experiment") if request.get(key)]
         if others:
             return _invalid("bad_target", "ref", ["ref alone"], TOOL_FORMS["read"])
-        return _read_evidence(run_id, request["ref"])
+        reference = str(request["ref"])
+        if reference.startswith(("handle:", "decl:")) or ".lean" in reference:
+            # A location is a handle; one `handle:` prefix is the caller's own label.
+            location = reference.removeprefix("handle:")
+            return _invalid("bad_ref", reference, [_render("read_ref_location", handle=location)], TOOL_FORMS["read"])
+        return _read_evidence(run_id, reference)
     if request.get("experiment"):
         others = [key for key in ("handle", "node", "hole") if request.get(key)]
         if others:
@@ -1835,6 +1843,8 @@ def read_tool(theorem: str, run_id: str, request: dict) -> dict:
     if view == "map" and not targets:
         # The map covers the whole graph, so it needs no target.
         return reply.attach_context(run_id, reply.reply(), include_map=True, force_map=True)
+    if not targets and isinstance(view, str):
+        return _invalid("bad_target", "none", [_render("read_view_needs_node", view=view)], TOOL_FORMS["read"])
     if len(targets) != 1:
         return _invalid("bad_target", ",".join(targets) or "none", ["one of handle, node, hole"], TOOL_FORMS["read"])
     if targets[0] == "handle":
@@ -1976,7 +1986,7 @@ def _read_evidence(run_id: str, reference: str) -> dict:
 
     found = original_evidence(run_id, reference)
     if found is None:
-        return _invalid("unknown_argument", reference, [], TOOL_FORMS["read"])
+        return _invalid("unknown_ref", reference, [_render("read_ref_unknown")], TOOL_FORMS["read"])
     if found.get("experiment_id") and "code" in found:
         return _read_experiment(run_id, found["experiment_id"])
     if found.get("kind") == "proof":
@@ -2299,7 +2309,7 @@ def _scratch_promote(
         return _invalid("bad_replacement", "import", ["no import lines"], TOOL_FORMS["scratch"])
     label = official_filter()(re.sub(r"\bsorry\b", "trivial", replacement))
     if label:
-        return _invalid("forbidden", label, ["no forbidden constructs"], TOOL_FORMS["scratch"])
+        return _invalid("forbidden", label, [_render("scratch_forbidden", label=label)], TOOL_FORMS["scratch"])
     if source_code is None:
         # The anchor fixes the parent; a named `from` may only repeat it.
         anchor = _scratch_anchor(run_id, request)
@@ -2568,7 +2578,7 @@ def _scratch_tool(theorem: str, run_id: str, request: dict) -> dict:
     # sorry is allowed in scratch: it is checked as a neutral word, so every other construct is still refused.
     label = official_filter()(re.sub(r"\bsorry\b", "trivial", code))
     if label:
-        return _invalid("forbidden", label, ["no forbidden constructs"], TOOL_FORMS["scratch"])
+        return _invalid("forbidden", label, [_render("scratch_forbidden", label=label)], TOOL_FORMS["scratch"])
     discovery_error = None
     try:
         problem = campaign.problem(theorem)
