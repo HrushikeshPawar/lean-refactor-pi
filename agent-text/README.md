@@ -642,6 +642,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.try_open` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/tools.try_replaces` | 29 | Tool replies | when the matching tool result occurs |
 | `replies/tools.try_timeout` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/tools.warnings_more` | 5 | Tool replies | when the matching tool result occurs |
 | `skill/SKILL` | 190 | Agent skill instructions | once per run |
 | `skill/lean-facts` | 137 | Agent skill instructions | once per run |
 | `tools/await_results.description` | 29 | Model tool definitions | every request |

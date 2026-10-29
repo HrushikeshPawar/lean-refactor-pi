@@ -644,6 +644,7 @@ def _compile_item(name: str, run_id: str, node_ref: str, result: dict, filing: s
         lines.append(_render("timeout", seconds=engine.lean_timeout()))
     error_lines, errors, incomplete = _error_lines(name, run_id, node, projection, result)
     lines.extend(error_lines)
+    lines.extend(_proof_warnings(result))
     if holes:
         lines.append(_render("open_holes"))
     lines.extend(
@@ -2161,6 +2162,29 @@ def _warning_text(message: str) -> str:
     return " ".join(first.split())
 
 
+def _warning_lines(grouped: dict[str, list[int]]) -> list[str]:
+    """Reply lines for warnings grouped by text -> proof lines; capped, repeats listed on one line."""
+    cap = int(text.numbers().get("warnings_max", 8))
+    out = []
+    for warning, at in list(grouped.items())[:cap]:
+        more = f" {_render('scratch_also', lines=', '.join(str(n) for n in at[1:]))}" if len(at) > 1 else ""
+        out.append(_render("scratch_message", line=at[0] or "-", severity="warning", message=warning) + more)
+    if len(grouped) > cap:
+        out.append(_render("warnings_more", count=len(grouped) - cap))
+    return out
+
+
+def _proof_warnings(result: dict) -> list[str]:
+    """Warnings Lean reported inside the proof, also on a passing compile; the allowed-sorry warning is skipped."""
+    grouped: dict[str, list[int]] = {}
+    for item in _primary(result).get("diagnostics", []):
+        message = item.get("message", "")
+        if item.get("severity") != "warning" or ("declaration uses" in message and "sorry" in message):
+            continue
+        grouped.setdefault(_warning_text(message), []).append(item.get("proof_line") or 0)
+    return _warning_lines(grouped)
+
+
 def _error_text(message: str, known: set[str], limit: int) -> str:
     """An error with its goal state reduced to the hypotheses the theorem does not already have; notes dropped."""
     kept = [line for line in plain_diff(message).splitlines() if not line.startswith("Note:")]
@@ -2528,6 +2552,7 @@ def _scratch_promote(
         ]
         if status == "proof_error" and not passed:
             lines.extend(_error_lines(theorem, run_id, node, _nodes(run_id)[1], raw_result)[0])
+        lines.extend(_proof_warnings(raw_result))
         best = _best_label(history, node.proof_id) if passed else None
         promotion["best"] = best
         if best:
@@ -2889,9 +2914,7 @@ def _scratch_check(theorem, run_id, code, helpers, accepted, earlier, started, e
                         message=_error_text(message["message"], known, message_chars),
                     )
                 )
-        for warning, at in warning_lines.items():
-            more = f" {_render('scratch_also', lines=', '.join(str(n) for n in at[1:]))}" if len(at) > 1 else ""
-            body.append(_render("scratch_message", line=at[0] or "-", severity="warning", message=warning) + more)
+        body.extend(_warning_lines(warning_lines))
         if info_rows:
             body.append(text.template("replies/tools.scratch_info_cols").strip())
             body.extend(info_rows)
