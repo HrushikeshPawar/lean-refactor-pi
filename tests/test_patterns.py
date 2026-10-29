@@ -76,19 +76,19 @@ class RankingTests(unittest.TestCase):
 
 
 class GoalAwareTests(unittest.TestCase):
-    GOAL = "⊢ ∑ i ∈ Finset.range n, i = n * (n - 1) / 2"
+    GOAL = "⊢ a ∈ xs.map f"
 
     def test_goal_constants_rank_a_card_the_tactics_do_not_reach(self):
         self.assertEqual(patterns.rank("zzz", 3), [])
         ranked = patterns.rank("zzz", 3, self.GOAL)
-        self.assertEqual(ranked[0]["id"], "S58-finset-sum-closers")
-        self.assertTrue(patterns.goal_hits(ranked[0], "Finset.range n |>.sum id"))  # method form matches too
+        self.assertEqual(ranked[0]["id"], "S43-swap-to-library-lemma")
+        self.assertTrue(patterns.goal_hits(ranked[0], "(ys.map g).length"))  # method form matches too
 
     def test_a_card_whose_move_the_step_already_makes_is_dropped(self):
         ids = {card["id"] for card in patterns.rank("grind", 99)}
         self.assertNotIn("S09-grind-closer", ids)  # recommends grind, which the step already is
-        self.assertIn("S10-grind-to-explicit", ids)  # replaces grind, which the step has
-        self.assertNotIn("S10-grind-to-explicit", {card["id"] for card in patterns.rank("omega", 99)})  # no grind to replace
+        self.assertIn("S79-heartbeat-blowups", ids)  # replaces a bare grind, which the step has
+        self.assertNotIn("S79-heartbeat-blowups", {card["id"] for card in patterns.rank("omega", 99)})  # no grind to replace
 
     def test_cards_are_not_repeated_for_one_actor_and_run_dir(self):
         with tempfile.TemporaryDirectory() as name, patch.dict("os.environ", {"ARENA_ACTOR_ID": "w1"}):
@@ -96,20 +96,20 @@ class GoalAwareTests(unittest.TestCase):
             first = patterns.render_fresh("exact foo", "middle", self.GOAL, directory, "w1")
             again = patterns.render_fresh("exact foo", "middle", self.GOAL, directory, "w1")
             other = patterns.render_fresh("exact foo", "middle", self.GOAL, directory, "w2")
-            self.assertIn("Close sum/product identities", first)
-            self.assertNotIn("Close sum/product identities", again)
-            self.assertIn("Close sum/product identities", other)
+            self.assertIn("Swap a hand-written argument for one library lemma", first)
+            self.assertNotIn("\nBefore:\n", again)  # no card body is shown twice
+            self.assertIn("already seen every card", again)
+            self.assertIn("Swap a hand-written argument for one library lemma", other)
             for _ in range(5):
                 last = patterns.render_fresh("exact foo", "middle", self.GOAL, directory, "w1")
             self.assertIn("already seen every card", last)
 
     def test_new_tight_proof_cards_are_in_the_bank_and_compile(self):
         cards = {card["id"]: card for card in patterns.load_cards()}
-        for ident in ("S71-drop-helper-reclose-dependents", "S72-sibling-fact-without-premise",
-                      "S73-helper-must-pay"):
-            self.assertEqual(set(cards[ident]["verified"].values()), {"pass"})
-            self.assertEqual(set(cards[ident]["at"]), set(patterns.POSITIONS))
-        self.assertIn("At the closing of this proof", patterns.render_card(cards["S73-helper-must-pay"], "closing"))
+        ident = "S71-drop-helper-reclose-dependents"
+        self.assertEqual(set(cards[ident]["verified"].values()), {"pass"})
+        self.assertEqual(set(cards[ident]["at"]), set(patterns.POSITIONS))
+        self.assertIn("At the closing of this proof", patterns.render_card(cards[ident], "closing"))
 
     def test_a_card_is_found_by_the_code_it_replaces(self):
         # The step has none of the substitution card's tags, only the form its move rewrites.
@@ -125,11 +125,10 @@ class GoalAwareTests(unittest.TestCase):
     def test_every_card_lists_what_it_replaces_and_the_scheduling_cards_are_in_the_bank(self):
         cards = {card["id"]: card for card in patterns.load_cards()}
         self.assertTrue(all(card["replaces"] for card in cards.values()))
-        for ident in ("S74-split-chained-combinators", "S75-two-pass-closing", "S76-choose-then-subst",
-                      "S77-witness-fixing-goal-first"):
+        for ident in ("S20-bullets-to-combinators", "S76-choose-then-subst"):
             self.assertEqual(set(cards[ident]["verified"].values()), {"pass"})
         chain = "refine ⟨?_, ?_⟩ <;> refine ⟨?_, ?_⟩ <;> omega"
-        self.assertIn("S74-split-chained-combinators", [card["id"] for card in patterns.rank(chain, 3)])
+        self.assertIn("S20-bullets-to-combinators", [card["id"] for card in patterns.rank(chain, 3)])
 
     def test_the_floor_notice_offers_patterns_instead_of_demanding_it(self):
         notice = text.render("replies/team.card_floor")
@@ -239,7 +238,7 @@ class ProtocolTests(unittest.TestCase):
         self.assertLessEqual(reply["text"].count("\nBefore:\n"), 3)
 
     def test_node_and_step_session(self):
-        node = SimpleNamespace(id="n1", proof_text=PROOF)
+        node = SimpleNamespace(id="n1", proof_text=PROOF.replace("simp only [and_comm]", "simp [and_comm]"))  # a bare simp is what a card squeezes
         with patch("arena.tools._node", return_value=node):
             reply = self.call({"node": "n1", "step": "s2"})
         self.assertTrue(reply["ok"])

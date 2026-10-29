@@ -24,3 +24,9 @@ def test_signalled_cards_most_specific_first():
     cards = patterns.signalled_cards(["have_rewrite_only", "single_use_have"], set())
     assert cards and all("have_rewrite_only" in card["proof_signals"] for card in cards)
     assert patterns.signalled_cards(["have_rewrite_only"], {card["id"] for card in cards}) == []
+
+
+def test_wrapper_have_fires_on_an_outer_have_closed_by_exact():
+    wrapped = "theorem t (a b : ℕ) (h : a < b) : a ≤ b + 1 := by\n  have h_main : a ≤ b + 1 := by\n    have h1 : a < b := h\n    omega\n  exact h_main\n"
+    assert "wrapper_have" in signals(wrapped)
+    assert "wrapper_have" not in signals(CHAIN)

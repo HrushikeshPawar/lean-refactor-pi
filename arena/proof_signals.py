@@ -12,7 +12,7 @@ from arena.case_bodies import _CASE_HEAD, _PATTERN, _blocks, case_bodies
 
 # Most specific first: a rare, exact shape before a common one.
 SPECIFICITY = (
-    "same_move_branches", "chained_combinators", "have_rewrite_only", "shared_branch_prefix", "costly_aesop",
+    "same_move_branches", "chained_combinators", "wrapper_have", "have_rewrite_only", "shared_branch_prefix", "costly_aesop",
     "costly_grind", "costly_closer", "repeated_rewrite", "have_chain", "long_calc", "parallel_bullets",
     "single_use_have",
 )
@@ -63,6 +63,15 @@ def _chain(single: list[tuple[int, int, str, int, str]]) -> int:
     return best
 
 
+def _wrapper_have(lines: list[str]) -> bool:
+    """The proof ends with `exact h` on a `have h : ..` of at least three lines at the same indent: the body sits in a wrapper."""
+    rows = [i for i, line in enumerate(lines) if line.strip()]
+    last = re.match(r"(\s*)exact\s+([A-Za-z][\w']*)\s*$", lines[rows[-1]]) if rows else None
+    return bool(last) and any(
+        name == last[2] and indent == len(last[1]) and end == rows[-1] and end - line >= 3
+        for line, indent, name, end in _haves(lines))
+
+
 def _closer(text: str) -> str:
     """The head of the last tactic of a step."""
     tail = re.split(r"<;>|;|\bby\b|·", text.strip().splitlines()[-1])[-1].split()
@@ -84,6 +93,8 @@ def signals(proof: str, costs: list[tuple[str, float]] | None = None) -> list[st
         fired.add("same_move_branches")
     if any(line.count("<;>") >= 2 for line in lines):
         fired.add("chained_combinators")
+    if _wrapper_have(lines):
+        fired.add("wrapper_have")
     single = _single_use(proof, lines)
     if len(single) >= 2:
         fired.add("single_use_have")
