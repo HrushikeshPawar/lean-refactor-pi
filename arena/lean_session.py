@@ -311,6 +311,7 @@ class _Doc:
         self.header: str | None = None  # the text of the imports and prefix this document was opened with
         self.display: str | None = None
         self.stale = False  # its file prefix changed while it was busy: closed when released
+        self.opening = False  # a warm is loading its header; other runs' warms wait for it
         self.token: _Token | None = None
 
 
@@ -1519,7 +1520,6 @@ class Session:
         failed: list[str] = []
         lock = threading.Lock()
         threads: list[threading.Thread] = []
-        ready = 0
 
         def open_one(slot: _Doc, number: int) -> None:
             started = time.monotonic()
@@ -1538,10 +1538,10 @@ class Session:
                         entry.slots.remove(slot)
                     self._free(slot)
             finally:
+                slot.opening = False
                 self._release(entry, slot)
 
         with entry.condition:
-            ready = len([s for s in entry.lane_slots(lane) if s.text is not None])
             while len(entry.lane_slots(lane)) < wanted:
                 with self.lock:
                     slot, blocked = self._new_slot(entry, lane)
@@ -1554,15 +1554,22 @@ class Session:
                 _log(f"warm {project.name} slot {number} opening" + (" (background lane)" if lane != "model" else ""))
                 slot.header = header
                 slot.display = request.get("display")
+                slot.opening = True
                 thread = threading.Thread(target=open_one, args=(slot, number), daemon=True, name="lean-warm-op")
                 threads.append(thread)
                 thread.start()
         for thread in threads:
             thread.join()
+        # Another run on this project may have opened the slots a moment ago and still be loading their header:
+        # wait for those too, so a run starting beside it does not count 0 workers.
+        with entry.condition:
+            entry.condition.wait_for(
+                lambda: not any(s.opening for s in entry.lane_slots(lane)), timeout=timeout)
+            ready = len([s for s in entry.lane_slots(lane) if s.text is not None and not s.opening])
         self._measure(entry)
         reply = {
             "ok": True,
-            "workers": ready + len(seconds),
+            "workers": ready,
             "seconds": sorted(seconds),
             "failed": failed,
             "allowed": allowed,
