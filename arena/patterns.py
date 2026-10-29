@@ -28,7 +28,7 @@ from functools import cache, lru_cache
 from pathlib import Path
 
 from arena import text
-from arena.case_bodies import case_bodies
+from arena.proof_signals import signals
 from arena.run_dir import Identity
 from arena.steps import split_steps
 
@@ -87,6 +87,7 @@ def position(index: int, count: int) -> str:
 
 
 GOAL_WEIGHT = 2
+EVERYWHERE = 10
 
 
 @cache
@@ -113,9 +114,19 @@ def _moves(card_id: str) -> tuple[frozenset, frozenset]:
 
 
 @cache
+def _everywhere() -> frozenset[str]:
+    """`replaces` patterns that match at least EVERYWHERE reference proofs: they say nothing about a step."""
+    from arena import engine
+
+    proofs = [json.loads(line)["src"] for line in engine.benchmark_path().read_text().splitlines() if line.strip()]
+    return frozenset(pattern for card in load_cards() for pattern in card.get("replaces", ())
+                     if sum(bool(re.search(pattern, proof)) for proof in proofs) >= EVERYWHERE)
+
+
+@cache
 def _replaces(card_id: str) -> tuple[re.Pattern, ...]:
     card = next(item for item in load_cards() if item["id"] == card_id)
-    return tuple(re.compile(pattern) for pattern in card.get("replaces", ()))
+    return tuple(re.compile(pattern) for pattern in card.get("replaces", ()) if pattern not in _everywhere())
 
 
 def replace_hits(card: dict, step_text: str) -> int:
@@ -190,12 +201,20 @@ def _load_seen(directory: Path, actor: str) -> list[str]:
         return []
 
 
-def _remember(directory: Path, actor: str, ids: list[str]) -> None:
+def _remember(directory: Path, actor: str, ids: list[str], how: str, best: str | None = None) -> None:
+    """Remember the ids as seen and put one `card_shown` row per card in the run's ledger (`how`: pushed or tool,
+    `best`: the run best's node at that moment)."""
+    from arena import campaign, orchestration
+
     path = _seen_file(directory, actor)
     path.parent.mkdir(exist_ok=True)
     temporary = path.with_suffix(f".{os.getpid()}.tmp")
     temporary.write_text(json.dumps(sorted(set(_load_seen(directory, actor)) | set(ids))))
     temporary.replace(path)
+    if best is None and (node := orchestration.run_best(directory)) is not None:
+        best = node.id
+    for card_id in ids:
+        campaign._append(directory, {"kind": "card_shown", "actor": actor, "card": card_id, "how": how, "best": best})
 
 
 def render_fresh(step_text: str, where: str, goal: str, directory: Path | None, actor: str, limit: int = 3) -> str:
@@ -211,14 +230,24 @@ def render_fresh(step_text: str, where: str, goal: str, directory: Path | None, 
             return text.render("replies/patterns.none")
         return text.render("replies/patterns.seen_all", titles="; ".join(card["title"] for card in old))
     if memory:
-        _remember(directory, actor, [card["id"] for card in cards])
+        _remember(directory, actor, [card["id"] for card in cards], "tool")
     return "\n\n".join(render_card(card, where) for card in cards)
+
+
+def signalled_cards(fired: list[str], seen: set[str]) -> list[dict]:
+    """Unseen cards tagged with the most specific fired signal that has any, in bank order."""
+    for signal in fired:
+        cards = [card for card in load_cards() if signal in card.get("proof_signals", ()) and card["id"] not in seen]
+        if cards:
+            return cards
+    return []
 
 
 def pushed_card(run_id: str, actor: str) -> list[str]:
     """One reference card this actor has not been shown, as lines that follow the search map when it changes: a card
-    whose `proof_signals` the run best shows (same_move_branches: branches that do the same thing, see case_bodies),
-    else the best card for its costliest step; nothing when no unseen card matches. The card is remembered as shown."""
+    whose `proof_signals` the run best shows (see proof_signals; the most specific signal first); nothing when no
+    unseen card fits its shape, since a card pushed without a reason teaches actors to skip cards. The card is
+    remembered as shown."""
     from arena import campaign, orchestration
 
     directory = campaign.run_dir(run_id)
@@ -226,22 +255,37 @@ def pushed_card(run_id: str, actor: str) -> list[str]:
     if best is None:
         return []
     seen = set(_load_seen(directory, actor))
-    count, distinct, kinds = case_bodies(best.proof_text)
-    signals = {"same_move_branches"} if count > kinds and kinds < distinct else set()
-    signalled = [card for card in load_cards() if signals & set(card.get("proof_signals", ())) and card["id"] not in seen]
-    if signalled:
-        step, where, card = "", "middle", signalled[0]
-    else:
-        theorem = json.loads((directory / "run-config.json").read_text())["theorem"]
-        costly = costliest_step(theorem, run_id, best)
-        cards = costly and rank(costly[1], 1, costly[1], seen, where=costly[2])
-        if not cards:
-            return []
-        step, where, card = costly[0], costly[2], cards[0]
-    _remember(directory, actor, [card["id"]])
-    head = text.render("replies/patterns.pushed", step=step, node=best.id) if step \
-        else text.render("replies/patterns.pushed_proof", node=best.id)
-    return [head, render_card(card, where)]
+    theorem = json.loads((directory / "run-config.json").read_text())["theorem"]
+    fired = signals(best.proof_text, step_costs(theorem, run_id, best))
+    signalled = signalled_cards(fired, seen)
+    if not signalled:
+        return []
+    card = signalled[0]
+    _remember(directory, actor, [card["id"]], "pushed", best.id)
+    return [text.render("replies/patterns.pushed_proof", node=best.id), render_card(card, "middle")]
+
+
+def brief_cards(directory: Path, actor: str, theorem: str, node, costly: tuple[str, str, str],
+                objective: str | None = None, limit: int = 3) -> str:
+    """The cards of a worker's first packet: the anchor's signalled card first, then the best cards for its costliest
+    step; each is remembered as shown (`brief`), so pushes and the patterns tool do not repeat it."""
+    fired = signals(node.proof_text, step_costs(theorem, directory.name, node))
+    cards = signalled_cards(fired, set())[:1]
+    cards += rank(costly[1], limit - len(cards), costly[1], {card["id"] for card in cards},
+                  objective=objective, where=costly[2])
+    if not cards:
+        return text.render("replies/patterns.none")
+    _remember(directory, actor, [card["id"] for card in cards], "brief", node.id)
+    return "\n\n".join(render_card(card, costly[2]) for card in cards)
+
+
+def step_costs(theorem: str, run_id: str, node) -> list[tuple[str, float]]:
+    """(step text, inclusive heartbeats) of each of the node's steps with a measured price, from the price table."""
+    from arena import campaign
+
+    rows = {row["id"]: row for row in campaign.price_table(theorem, run_id, node.id)["rows"]}
+    return [(step.text, rows[step.id]["incl_hb"]) for step in split_steps(node.proof_text)
+            if rows.get(step.id, {}).get("incl_hb") is not None]
 
 
 def costliest_step(theorem: str, run_id: str, node, objective: str | None = None) -> tuple[str, str, str] | None:

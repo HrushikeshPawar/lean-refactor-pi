@@ -109,7 +109,10 @@
    },
    "version_notes": "Do not inline a have used 3 or more times; the term is then copied each time.",
    "move_class": "inline_have_into_term",
-   "source": "both"
+   "source": "both",
+   "proof_signals": [
+    "single_use_have"
+   ]
   },
   {
    "id": "S04-inline-have-as-show-rw",
@@ -145,7 +148,10 @@
    },
    "version_notes": "Often the whole have dissolves once the hypothesis is rewritten directly; check whether the closing tactic works without it.",
    "move_class": "inline_have_show",
-   "source": "both"
+   "source": "both",
+   "proof_signals": [
+    "have_rewrite_only"
+   ]
   },
   {
    "id": "S05-merge-have-chain",
@@ -180,7 +186,10 @@
    },
    "version_notes": "Stable across 4.25-4.33 as far as known.",
    "move_class": "drop_have_chain",
-   "source": "both"
+   "source": "both",
+   "proof_signals": [
+    "have_chain"
+   ]
   },
   {
    "id": "S06-drop-set-let",
@@ -362,7 +371,10 @@
    },
    "version_notes": "Library names can change between versions; keep grind as the fallback if the explicit term breaks.",
    "move_class": "grind_removed",
-   "source": "both"
+   "source": "both",
+   "proof_signals": [
+    "costly_grind"
+   ]
   },
   {
    "id": "S11-omega-for-arith",
@@ -469,7 +481,10 @@
    },
    "version_notes": "Stable across 4.25-4.33 as far as known.",
    "move_class": "aesop_replaced",
-   "source": "both"
+   "source": "both",
+   "proof_signals": [
+    "costly_aesop"
+   ]
   },
   {
    "id": "S14-rw-merge",
@@ -540,7 +555,10 @@
    },
    "version_notes": "rw is cheaper than simp when it works; use this only when rw fails or needs several lines.",
    "move_class": "rw_to_simp_only",
-   "source": "both"
+   "source": "both",
+   "proof_signals": [
+    "repeated_rewrite"
+   ]
   },
   {
    "id": "S16-rw-to-transport",
@@ -719,7 +737,10 @@
    },
    "version_notes": "<;> reruns elaboration per goal; fine for cheap closers, wasteful for simp_all on big contexts.",
    "move_class": "bullets_to_comb",
-   "source": "both"
+   "source": "both",
+   "proof_signals": [
+    "parallel_bullets"
+   ]
   },
   {
    "id": "S21-drop-bullets",
@@ -1116,7 +1137,10 @@
    },
    "version_notes": "Stable across 4.25-4.33 as far as known.",
    "move_class": "calc_to_chain",
-   "source": "both"
+   "source": "both",
+   "proof_signals": [
+    "long_calc"
+   ]
   },
   {
    "id": "S32-calc-fewer-steps",
@@ -1984,7 +2008,10 @@
    },
    "version_notes": "Stable across 4.25-4.33 as far as known.",
    "move_class": "",
-   "source": "both"
+   "source": "both",
+   "proof_signals": [
+    "have_rewrite_only"
+   ]
   },
   {
    "id": "S56-split-ifs",
@@ -2310,7 +2337,10 @@
    },
    "version_notes": "Stable across 4.25-4.33 as far as known.",
    "move_class": "",
-   "source": "public:https://leanprover-community.github.io/contribute/style.html"
+   "source": "public:https://leanprover-community.github.io/contribute/style.html",
+   "proof_signals": [
+    "costly_closer"
+   ]
   },
   {
    "id": "S65-symmetric-lemma",
@@ -2485,7 +2515,10 @@
    },
    "version_notes": "Stable across 4.25-4.33 as far as known.",
    "move_class": "",
-   "source": "public:general-practice"
+   "source": "public:general-practice",
+   "proof_signals": [
+    "shared_branch_prefix"
+   ]
   },
   {
    "id": "S70-exists-intro-from-lemma",
@@ -2643,7 +2676,10 @@
    },
    "version_notes": "Stable across 4.25-4.33 as far as known.",
    "move_class": "",
-   "source": "public:general-practice"
+   "source": "public:general-practice",
+   "proof_signals": [
+    "single_use_have"
+   ]
   },
   {
    "id": "S74-split-chained-combinators",
@@ -2678,7 +2714,10 @@
    },
    "version_notes": "Goal scheduling form seen to win in earlier runs; no mined move class, so no measured effect. all_goals stops at the first goal that fails, <;> does the same; use any_goals when some goals may fail.",
    "move_class": "",
-   "source": "public:general-practice"
+   "source": "public:general-practice",
+   "proof_signals": [
+    "chained_combinators"
+   ]
   },
   {
    "id": "S75-two-pass-closing",

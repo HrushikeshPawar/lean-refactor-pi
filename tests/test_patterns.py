@@ -206,7 +206,7 @@ class PacketTests(unittest.TestCase):
             spec = importlib.util.spec_from_file_location("orchestration_unpatched", orchestration.__file__)
             real = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(real)
-            stored = {"anchor": {"node": "n1"}, "scope": "proof", "task": "try"}
+            stored = {"anchor": {"node": "n1"}, "scope": "proof", "task": "try", "worker_actor_id": "w1"}
             with (
                 patch("arena.graph.Graph.from_history", return_value=graph),
                 patch.object(real, "events", return_value=[]),

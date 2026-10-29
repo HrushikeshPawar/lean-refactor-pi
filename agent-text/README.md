@@ -136,8 +136,8 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `messages/salvage.salvaged` | 6 | Agent messages and notices | when the matching event occurs |
 | `messages/salvage.salvaged_unseen` | 11 | Agent messages and notices | when the matching event occurs |
 | `messages/trim.result_stub` | 9 | Agent messages and notices | when a repeat is shortened |
-| `packet/cards-team` | 33 | Initial theorem packet | once per run |
-| `packet/cards-worker` | 40 | Initial theorem packet | once per run |
+| `packet/cards-team` | 60 | Initial theorem packet | once per run |
+| `packet/cards-worker` | 63 | Initial theorem packet | once per run |
 | `packet/code-mode.ideas` | 285 | Initial theorem packet | once per run |
 | `packet/code-mode.sol` | 19 | Initial theorem packet | once per run |
 | `packet/code-mode.sol_and_workers` | 18 | Initial theorem packet | once per run |
@@ -360,8 +360,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/patterns.down` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/patterns.mixed` | 1 | Tool replies | when the matching tool result occurs |
 | `replies/patterns.none` | 6 | Tool replies | when the matching tool result occurs |
-| `replies/patterns.pushed` | 12 | Tool replies | when the matching tool result occurs |
-| `replies/patterns.pushed_proof` | 18 | Tool replies | when the matching tool result occurs |
+| `replies/patterns.pushed_proof` | 14 | Tool replies | when the matching tool result occurs |
 | `replies/patterns.seen_all` | 30 | Tool replies | when the matching tool result occurs |
 | `replies/patterns.seen_note` | 8 | Tool replies | when the matching tool result occurs |
 | `replies/patterns.unknown` | 2 | Tool replies | when the matching tool result occurs |

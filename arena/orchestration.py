@@ -960,7 +960,8 @@ def _worker_packet(directory: Path, stored: dict) -> str:
         from arena import patterns
 
         costly = patterns.costliest_step(theorem, directory.name, node, objective=stored.get("objective"))
-        cards = costly and (costly[0], patterns.render_cards(costly[1], costly[2], objective=stored.get("objective")))
+        cards = costly and (costly[0], patterns.brief_cards(directory, stored["worker_actor_id"], theorem, node, costly,
+                                                            objective=stored.get("objective")))
     merge = _merge_lines(directory, stored["anchor"]) if stored["scope"] == "merge" else None
     top = run_best(directory) if stored.get("objective") == "tokens" else None
     best = top is not None and top.id == stored["anchor"]["node"]
