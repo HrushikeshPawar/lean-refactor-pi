@@ -5,7 +5,9 @@ The first real v7 run broke on what no test drove: session-checked compiles from
 """
 
 import json
+import os
 import re
+import shutil
 import unittest
 
 from tests.pi_support import PI_AVAILABLE, FakeRun, message_text, same_usd
@@ -46,6 +48,10 @@ def script() -> tuple[list[tuple[str, dict, str | None]], int]:
         ("compile", {"base": "n2", "drafts": [broken], "check": "lean"}, "n8"),
         ("goal", {"node": "n2", "line": 13}, None),
         ("goal", {"node": "n2", "line": 13, "try": [FILLED, "simp"]}, None),
+        ("diagnose", {"node": "n2"}, None),  # first call: a real traced run
+        ("diagnose", {"node": "n2"}, None),  # same proof: served from the cache
+        ("diagnose", {"node": "n5"}, None),  # a sketch with a hole is not closed
+        ("diagnose", {"node": "n99"}, None),  # no such node
         ("read", {"hole": "n5.h1"}, None),
         ("read", {"handle": "InitStatesUpdated"}, None),  # no decl: prefix: a bad handle
         ("read", {"handle": "decl:InitStatesUpdated"}, None),
@@ -55,6 +61,29 @@ def script() -> tuple[list[tuple[str, dict, str | None]], int]:
         ("read", {"node": "n2", "view": "outline"}, None),  # this turn's output spends 90% of the limit
     ]
     return turns, len(turns) - 1
+
+
+DIAGNOSE_STEP = re.compile(r"^L(\d+) (\S*) (\d+) HB: (.+)$")
+DISCLAIMER_START = "Shares come from a slower traced run"
+
+
+def check_diagnose_reply(case: unittest.TestCase, shown: str) -> None:
+    """A closed node's diagnose reply: step lines with percent parts only, then the disclaimer as the last line."""
+    lines = [line for line in shown.splitlines() if line.strip()]
+    case.assertTrue(lines[-1].startswith(DISCLAIMER_START) or any(l.startswith(DISCLAIMER_START) for l in lines[-3:]), shown)
+    steps = [line for line in lines if re.match(r"^L\d+ ", line)]
+    case.assertTrue(steps, shown)
+    for line in steps:
+        match = DIAGNOSE_STEP.match(line)
+        case.assertIsNotNone(match, line)
+        parts = [part.strip() for part in match.group(4).split(",")]
+        for part in parts:
+            case.assertRegex(part, r"^\S+ \d+%$", line)
+    # Absolute traced numbers (milliseconds, trace counts) never reach the model.
+    case.assertNotRegex(shown, r"\d+(?:\.\d+)?\s?(?:ms|µs|us)\b|\bseconds\b")
+    case.assertEqual(sorted(set(LEAKED_ID.findall(shown))), [], shown)
+    case.assertNotRegex(shown, PYTHON_NONE)
+    case.assertNotIn("internal_error", shown)
 
 
 @slow
@@ -78,8 +107,10 @@ class GoldenSessionTests(unittest.TestCase):
             cls.requests = cls.run_.requests
             cls.journal = cls.run_.jsonl("trace-journal.jsonl")
             cls.ledger = cls.run_.jsonl("ledger.jsonl")
-            cls.summary = cls.run_.json("summary.json") if (cls.run_.directory / "summary.json").exists() else {}
+            cls.summary = cls.run_.json("cost.json") if (cls.run_.directory / "cost.json").exists() else {}
             cls.problems = cls.run_.health_problems()
+            if os.environ.get("ARENA_GOLDEN_DUMP"):  # keep the replayed session for reading by hand
+                shutil.copytree(cls.run_.directory, os.environ["ARENA_GOLDEN_DUMP"], dirs_exist_ok=True)
             cls.tool_errors_log = (cls.run_.directory / "tool-errors.log").exists()
         finally:
             cls.run_.cleanup()
@@ -112,7 +143,7 @@ class GoldenSessionTests(unittest.TestCase):
         # Every tool turn, the text-only turn and the limit-crossing read reached the model.
         self.assertEqual(len(self.requests), len(self.turns) + 2, self.run_.stdout[-2000:])
         self.assertEqual([row.get("name") for row in self.results()], [name for name, _, _ in self.turns] + ["read"])
-        self.assertEqual(self.summary.get("stop_reason"), "limit_reached", self.run_.stdout[-2000:])
+        self.assertEqual(self.summary.get("stop_reason"), "spend_threshold", self.run_.stdout[-2000:])
 
     def test_no_tool_result_is_an_internal_error(self):
         self.assertEqual(self.problems, [])
@@ -192,8 +223,105 @@ class GoldenSessionTests(unittest.TestCase):
             with self.subTest(context=row.get("id")):
                 self.assertIn(row["content"].strip().splitlines()[0], sent)
 
+    def diagnoses(self) -> list[dict]:
+        return [row for row in self.results() if row.get("name") == "diagnose"]
+
+    def test_diagnose_reply_names_shares_not_absolute_traced_numbers(self):
+        check_diagnose_reply(self, self.diagnoses()[0].get("delivered_text") or "")
+
+    def test_diagnose_repeat_is_cached_with_identical_text_and_a_ledger_row(self):
+        first, second = self.diagnoses()[:2]
+        self.assertEqual(first.get("delivered_text"), second.get("delivered_text"))
+        rows = [row for row in self.ledger if row.get("kind") == "diagnose"]
+        self.assertEqual(len(rows), 2, rows)
+        self.assertFalse(rows[0].get("cached"), rows[0])
+        self.assertIn("split", rows[0])
+        self.assertGreater(rows[0]["seconds"], 0)
+        self.assertIs(rows[1].get("cached"), True, rows[1])
+        self.assertNotIn("seconds", rows[1])  # a repeat does no work
+        rejected = [row for row in self.ledger if row.get("kind") == "rejected" and row.get("tool") == "diagnose"]
+        self.assertEqual([row.get("code") for row in rejected], ["not_closed", "unknown_node"], rejected)
+
+    def test_diagnose_refusals_are_clean_tool_errors(self):
+        closed, repeat, sketch, missing = self.diagnoses()
+        self.assertIn("not_closed", json.dumps(sketch, ensure_ascii=False), sketch.get("delivered_text"))
+        self.assertIn("n5", sketch.get("delivered_text") or "")
+        self.assertIn("unknown_node", json.dumps(missing, ensure_ascii=False), missing.get("delivered_text"))
+        for row in (sketch, missing):
+            self.assertNotIn("internal_error", json.dumps(row, ensure_ascii=False))
+
+    def test_warnings_show_only_what_lean_reported(self):
+        placeholder = re.compile(r"\bno warnings?\b|warnings?: (?:none|0)\b|\bNone\b", re.IGNORECASE)
+        for row in self.results():
+            if row.get("name") not in ("goal", "read"):
+                continue
+            shown = row.get("delivered_text") or ""
+            with self.subTest(call=row.get("tool_call_id")):
+                self.assertIsNone(placeholder.search(shown), shown[:1500])
+                for line in shown.splitlines():
+                    if " warning" in line:
+                        self.assertRegex(line.strip(), r"^(?:- )?line \d+ warning: .+|.*\bwarnings?\b.*")
+
+    def test_diagnose_calls_are_in_the_ledger_and_the_journal(self):
+        self.assertEqual(len(self.diagnoses()), 4)
+        for row in self.diagnoses():
+            self.assertTrue(row.get("delivered_text"))
+
     def test_no_tool_errors_log(self):
         self.assertFalse(self.tool_errors_log)
+
+
+def diagnose_snippet() -> str:
+    fixture = json.dumps(FIXTURE.read_text())
+    return f"""
+const filed = await tools.compile({{ from: ["new"], drafts: [{fixture}], check: "lean" }});
+const node = filed.details.items[0].node;
+const first = await tools.diagnose({{ node }});
+const again = await tools.diagnose({{ node }});
+const missing = await tools.diagnose({{ node: "n99" }});
+print("FIRST<<" + first.text + ">>");
+print("AGAIN<<" + again.text + ">>");
+print("MISSING<<" + missing.ok + ">>");
+return [first.ok, again.ok, missing.ok];
+"""
+
+
+@slow
+@unittest.skipUnless(PI_AVAILABLE and FIXTURE.exists(), "pi and the Strata fixture are required")
+class GoldenCodeModeDiagnoseTests(unittest.TestCase):
+    """diagnose through the code-mode `run` tool: the same replies, cached on repeat, a refusal for a bad node."""
+
+    @classmethod
+    def setUpClass(cls):
+        steps = [cheap_tool("run", {"code": diagnose_snippet()}), cheap_tool("read", {"view": "map"}, output=same_usd(2_000_000))]
+        cls.run_ = FakeRun(steps, "--code-mode", "sol", timeout=1800)
+        cls.run_.env["ARENA_RUN_DIR"] = str(cls.run_.directory)
+        try:
+            cls.run_.run(guard=False)
+            cls.journal = cls.run_.jsonl("trace-journal.jsonl")
+            cls.ledger = cls.run_.jsonl("ledger.jsonl")
+            cls.problems = cls.run_.health_problems()
+        finally:
+            cls.run_.cleanup()
+
+    def test_replies_and_ledger(self):
+        self.assertEqual(self.problems, [], self.run_.stdout[-2000:])
+        inner = [row for row in self.journal if row.get("kind") == "code_mode_call" and row.get("tool", row.get("name")) == "diagnose"]
+        self.assertEqual(len(inner), 3, [row for row in self.journal if row.get("kind") == "code_mode_call"])
+        run_reply = next(r for r in self.journal if r.get("kind") == "tool_result" and r.get("name") == "run")
+        shown = run_reply.get("delivered_text") or ""
+        match = re.search(r"FIRST<<(.*?)>>\s*AGAIN<<(.*?)>>\s*MISSING<<(.*?)>>", shown, re.DOTALL)
+        self.assertIsNotNone(match, shown[-3000:])
+        first, again, missing_ok = match.groups()
+        check_diagnose_reply(self, first)
+        self.assertEqual(first, again)
+        self.assertEqual(missing_ok, "false")
+        self.assertNotIn("internal_error", shown)
+        rows = [row for row in self.ledger if row.get("kind") == "diagnose"]
+        self.assertEqual([bool(row.get("cached")) for row in rows], [False, True], rows)
+        rejected = [row for row in self.ledger if row.get("kind") == "rejected" and row.get("tool") == "diagnose"]
+        self.assertEqual([row.get("code") for row in rejected], ["unknown_node"])
+        self.assertEqual(sorted(set(LEAKED_ID.findall(shown))), [], shown[-3000:])
 
 
 if __name__ == "__main__":
