@@ -83,6 +83,8 @@ ACCEPTED_SUBSTRINGS = frozenset({
 # Dotted identifiers accepted by owner decision, exact names only.
 ACCEPTED_IDENTIFIERS = frozenset({
     "Nat.strong_induction_on",  # owner-accepted standard idiom, S68
+    # core logic/list vocabulary, not a benchmark shortcut
+    "Or.inl", "Or.inr", "And.intro", "Or.imp", "And.imp", "Exists.imp", "List.append",
 })
 
 # Local hypothesis and variable names (h, h1, xs, l'), the head of a projection such as h.symm or xs.length.

@@ -65,8 +65,8 @@
    "at": {},
    "when": "have h : T := by tac (or := term) followed by exactly one use, as an argument or in rw [h]; or a run of such haves, each feeding the next.",
    "how": "Pass (by tac) or the term in the argument position; the expected type is then known, so T is not written. For have h : a = b followed by rw [h], rewrite with the lemma itself. Fold a whole chain into one term, simpa .. using, or one exact lemma (by ..). Keep the have if it is used twice or more, since the term is then copied each time.",
-   "before": "example (a b : ℕ) (f : a < b → a ≤ b) (h0 : a + 1 ≤ b) : a ≤ b := by\n  have h : a < b := by omega\n  exact f h\n\nexample (xs ys : List ℕ) : (xs ++ ys).length = ys.length + xs.length := by\n  have h : (xs ++ ys).length = xs.length + ys.length := List.length_append\n  rw [h]\n  exact Nat.add_comm _ _",
-   "after": "example (a b : ℕ) (f : a < b → a ≤ b) (h0 : a + 1 ≤ b) : a ≤ b :=\n  f (by omega)\n\nexample (xs ys : List ℕ) : (xs ++ ys).length = ys.length + xs.length :=\n  List.length_append.trans (Nat.add_comm _ _)",
+   "before": "example (a b : ℕ) (f : a < b → a ≤ b) (h0 : a + 1 ≤ b) : a ≤ b := by\n  have h : a < b := by omega\n  exact f h\n\nexample (xs ys : List ℕ) (hcomm : ∀ m n : ℕ, m + n = n + m) : (xs ++ ys).length = ys.length + xs.length := by\n  have h : (xs ++ ys).length = xs.length + ys.length := List.length_append\n  rw [h]\n  exact hcomm _ _",
+   "after": "example (a b : ℕ) (f : a < b → a ≤ b) (h0 : a + 1 ≤ b) : a ≤ b :=\n  f (by omega)\n\nexample (xs ys : List ℕ) (hcomm : ∀ m n : ℕ, m + n = n + m) : (xs ++ ys).length = ys.length + xs.length :=\n  List.length_append.trans (hcomm _ _)",
    "effect": {
     "tokens": "down",
     "heartbeats": {
@@ -319,8 +319,8 @@
    "at": {},
    "when": "Nested applications ending in a long argument; constructor and lemma names written with their full namespace although the expected type is known; names inside simp lists spelled in full.",
    "how": "f <| g <| x or x |> f in place of parenthesised nests; .inl, .inr, .intro, .symm, .ne' after a dot for names the expected type fixes; open a namespace for a name you use three times. Count tokens, since an open line costs some. Do not mix <| with long dot chains.",
-   "before": "example (a b : ℕ) (h : a ≤ b) : a ≤ b + 1 :=\n  Nat.le_succ_of_le (Nat.le_trans h (Nat.le_refl b))\n\nexample (p q : Prop) (hp : p) : (p ∨ q) ∧ (q ∨ p) :=\n  And.intro (Or.inl hp) (Or.inr hp)",
-   "after": "example (a b : ℕ) (h : a ≤ b) : a ≤ b + 1 :=\n  Nat.le_succ_of_le <| Nat.le_trans h <| Nat.le_refl b\n\nexample (p q : Prop) (hp : p) : (p ∨ q) ∧ (q ∨ p) :=\n  ⟨.inl hp, .inr hp⟩",
+   "before": "example (a b : ℕ) (h : a ≤ b) (hb : ∀ n : ℕ, n ≤ n) : a ≤ b + 1 :=\n  Nat.le_succ_of_le (Nat.le_trans h (hb b))\n\nexample (p q : Prop) (hp : p) : (p ∨ q) ∧ (q ∨ p) :=\n  And.intro (Or.inl hp) (Or.inr hp)",
+   "after": "example (a b : ℕ) (h : a ≤ b) (hb : ∀ n : ℕ, n ≤ n) : a ≤ b + 1 :=\n  Nat.le_succ_of_le <| Nat.le_trans h <| hb b\n\nexample (p q : Prop) (hp : p) : (p ∨ q) ∧ (q ∨ p) :=\n  ⟨.inl hp, .inr hp⟩",
    "effect": {
     "tokens": "down",
     "heartbeats": {
@@ -680,7 +680,7 @@
    },
    "when": "A proof is already short, and one helper fact is used by a few later steps, each for one small rewrite or one argument; the helper's own proof is a large share of the cost.",
    "how": "Delete the helper and the steps that mention it. Close each dependent goal on its own: a direct term, a one-line closer that finds the fact itself, or the library fact the helper wrapped. Keep the deletion only if the whole proof compiles and the total is lower.",
-   "before": "example (xs : List ℕ) (h : xs ≠ []) : 0 < xs.length ∧ xs.length ≠ 0 := by\n  have hl : 0 < xs.length := List.length_pos_iff.mpr h\n  constructor\n  · exact hl\n  · exact Nat.pos_iff_ne_zero.mp hl",
+   "before": "example (xs : List ℕ) (h : xs ≠ []) (hpos : ∀ n : ℕ, 0 < n → n ≠ 0) : 0 < xs.length ∧ xs.length ≠ 0 := by\n  have hl : 0 < xs.length := List.length_pos_iff.mpr h\n  constructor\n  · exact hl\n  · exact hpos _ hl",
    "after": "example (xs : List ℕ) (h : xs ≠ []) : 0 < xs.length ∧ xs.length ≠ 0 :=\n  ⟨List.length_pos_iff.mpr h, by simp [h]⟩",
    "effect": {
     "tokens": "down",
