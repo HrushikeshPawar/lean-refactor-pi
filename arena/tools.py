@@ -1763,9 +1763,12 @@ def _outline(theorem: str, run_id: str, node, wanted: object) -> tuple[list[str]
         )
     lines.append(_render("read_outline_hint"))
     if node.status == "closed":
-        from arena.evidence import dominant_step_line
+        from arena.evidence import dominant_step_line, repeat_tokens_line
 
         pointer = dominant_step_line([{"id": step_id, **row} for step_id, row in rows.items()], node.id)
+        if pointer:
+            lines.append(pointer)
+        pointer = repeat_tokens_line(node.proof_text, node.id)
         if pointer:
             lines.append(pointer)
     return _cut_outline(lines), data

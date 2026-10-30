@@ -372,6 +372,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/price-row.changed` | 3 | Compile replies | when a scored proof is compiled |
 | `replies/price-row.dominant_step` | 14 | Compile replies | when a scored proof is compiled |
 | `replies/price-row.parenthesis` | 1 | Compile replies | when a scored proof is compiled |
+| `replies/price-row.repeat_tokens` | 10 | Compile replies | when a scored proof is compiled |
 | `replies/price-row.row_root` | 12 | Compile replies | when a scored proof is compiled |
 | `replies/price-row.versions_full` | 1 | Compile replies | when a scored proof is compiled |
 | `replies/price-row.versions_pending` | 4 | Compile replies | when a scored proof is compiled |

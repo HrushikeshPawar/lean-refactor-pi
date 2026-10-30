@@ -2750,9 +2750,12 @@ def render_price_table(
     )
     lines = render_cost_overview(table, evidence)
     if closed:
-        from arena.evidence import dominant_step_line
+        from arena.evidence import dominant_step_line, repeat_tokens_line
 
         pointer = dominant_step_line(table.get("rows") or [], node_label)
+        if pointer:
+            lines.append(pointer)
+        pointer = repeat_tokens_line(proof, node_label)
         if pointer:
             lines.append(pointer)
     return "\n".join(lines)

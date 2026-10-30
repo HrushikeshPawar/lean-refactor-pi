@@ -33,6 +33,19 @@ class DominantStepPointerTests(unittest.TestCase):
         self.assertNotIn("diagnose(", self.rendered([520, 300, 180], share=0))
         self.assertIn("diagnose(", self.rendered([390, 310, 300], share=35))
 
+    def test_repeated_text_of_a_closed_node_gets_one_token_pointer(self):
+        from arena import text
+
+        line = "  have : True := trivial; exact trivial; exact trivial; exact trivial"
+        proof = "theorem t : True := by\n" + "\n".join([line] * 6) + "\n"
+        table = {"rows": [], "total": {"tokens": 9, "heartbeats": 9}}
+        out = campaign.render_price_table(table, proof, None, "p", "n18", closed=True)
+        self.assertIn("n18 repeats text worth about ", out)
+        self.assertIn("diagnose(node=n18) lists where.", out)
+        off = {**text.numbers(), "diagnose_pointer_repeat_tokens": 0}
+        with patch("arena.text.numbers", return_value=off):
+            self.assertNotIn("repeats text", campaign.render_price_table(table, proof, None, "p", "n18", closed=True))
+
 
 class PriceUnitTests(unittest.TestCase):
     def test_rates_match_the_published_scoring_axes_without_rounding(self):

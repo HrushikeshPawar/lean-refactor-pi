@@ -200,6 +200,22 @@ def dominant_step_line(rows: list[dict], node: str) -> str:
     return render("replies/price-row.dominant_step", step=step, share=share, node=node)
 
 
+def repeat_tokens_line(proof: str, node: str) -> str:
+    """One pointer line when the largest single repeated span of a proof saves at least
+    `diagnose_pointer_repeat_tokens` tokens (0 turns it off). Text only, no Lean."""
+    from arena.text import numbers
+
+    threshold = numbers()["diagnose_pointer_repeat_tokens"]
+    if not threshold or not proof:
+        return ""
+    from arena.tokview import repeated_spans
+
+    saved = max((row["saved_tokens"] for rows in repeated_spans(proof) for row in rows), default=0)
+    if saved < threshold:
+        return ""
+    return render("replies/price-row.repeat_tokens", node=node, saved=saved)
+
+
 def render_cost_overview(table: dict, evidence: dict) -> list[str]:
     """Default text: separate totals, inclusive structural rows, one nested hotspot, full-detail pointer."""
     rows = table.get("rows") or []
