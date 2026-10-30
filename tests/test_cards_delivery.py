@@ -209,3 +209,15 @@ class CardDeliveryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_build_cards_merge_is_idempotent_and_keeps_curated_fields():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("build_cards", Path("experiments/strategy-bank/build_cards.py"))
+    bc = importlib.util.module_from_spec(spec); spec.loader.exec_module(bc)
+    deck = [{"id": "S80-a", "title": "curated", "before": "x", "after": "y", "move_class": "", "effect": {"tokens": "up"}, "verified": {}}]
+    new = [{"id": "b", "title": "t", "before": "have h : a := x\nexact h", "after": "exact x"}]
+    once = bc.merge(deck, new, {}, {})
+    assert [c["id"] for c in once] == ["S80-a", "S81-b"] and once[0]["title"] == "curated" and once[0]["effect"] == {"tokens": "up"}
+    assert bc.merge(once, new, {}, {}) == once
