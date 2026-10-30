@@ -14,4 +14,5 @@ Ids: node nN, top-level step sK, open hole nN.hK.
 A node's outcome is one of three phrases: "compiles" (the node compiles with no open hole), "compiles with N open holes" (it compiles; its holes are open), or "does not compile".
 Spend counts only your own tokens, reasoning included; Lean checks are free, so a scratch test is cheaper than long reasoning.
 `#check` a declaration before passing it positional arguments. One compile call takes up to {compile_max_drafts} drafts.
+A `;` between tactics costs a token while a line break is free; start the next tactic on its own line at the same column as the first tactic of that chain (after `· `, `=>`, `by`, `(`).
 Recaps are not needed.

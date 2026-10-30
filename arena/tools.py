@@ -9,7 +9,7 @@ import json
 import re
 import time
 
-from arena import campaign, engine, experiments, graph, reply, salvage, search, text
+from arena import campaign, engine, experiments, graph, reply, salvage, search, text, tokview
 from arena.forbidden import official_filter
 from arena.prices import rates, snippet_tokens
 from arena.run_control import committed_operation_ids
@@ -1844,11 +1844,17 @@ def diagnose_tool(theorem: str, run_id: str, request: dict) -> dict:
         return _invalid("unknown_node", request.get("node"), _node_choices(run_id), TOOL_FORMS["diagnose"])
     if node.status != "closed":
         return _invalid("not_closed", _render("diagnose_not_closed", node=node.id), _closed_choices(run_id), TOOL_FORMS["diagnose"])
+    tokens = tokview.token_lines(node.id, node.proof_text)
     try:
         rows = campaign.diagnose_split(theorem, run_id, node)
     except ValueError as error:
-        return _invalid("diagnose_failed", _render("diagnose_failed", detail=str(error)[:120]), [], TOOL_FORMS["diagnose"])
-    lines = reply.split_lines(node.id, rows)
+        if not tokens:
+            return _invalid("diagnose_failed", _render("diagnose_failed", detail=str(error)[:120]), [], TOOL_FORMS["diagnose"])
+        lines = [*tokens, _render("diagnose_failed", detail=str(error)[:120])]
+        return reply.attach_context(
+            run_id, reply.reply(items=[{"ref": node.id, "ok": True, "lines": lines, "error": None, "split": []}]), include_map=False
+        )
+    lines = [*tokens, *reply.split_lines(node.id, rows)]
     return reply.attach_context(
         run_id,
         reply.reply(items=[{"ref": node.id, "ok": True, "lines": lines, "error": None, "split": rows}]),

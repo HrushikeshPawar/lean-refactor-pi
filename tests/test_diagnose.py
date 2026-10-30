@@ -64,6 +64,22 @@ class DiagnoseTests(unittest.TestCase):
         self.assertIn("approximate", reply.split_lines("n3", [])[-1])
 
 
+class TokenSectionTests(unittest.TestCase):
+    def test_token_section_names_costliest_line_repeat_and_empty_line(self):
+        from arena import tokview
+
+        line = "  have h : a + b + c + d + e + f + g = g + f + e + d + c + b + a := by omega"
+        proof = "theorem t (a b c d e f g : Nat) : a = a := by\n" + "\n".join([line] * 3) + "\n  rfl"
+        lines = tokview.token_lines("n1", proof)
+        self.assertEqual(lines[0], "n1: where the proof's 101 graded tokens go (exact).")
+        self.assertEqual(lines[1], "L2 33 tok: have h : a + b + c + d + e + f + g = g + f + e + d + c + b + a := by omega")
+        self.assertEqual(lines[6], "Repeated text (shared once, saves):")
+        self.assertEqual(lines[7], "3× 33 tok, saves 29 tok: have h : a + b + c + d + e + f + g = g + f + e + d + c + b + a := by omega")
+        self.assertFalse(any("declaration line ends" in row for row in lines))
+        lines = tokview.token_lines("n1", proof.replace(":= by\n", ":=\n  by\n", 1))
+        self.assertTrue(lines[-1].startswith("The declaration line ends in `:=`"))
+
+
 class DiagnoseCacheTests(FakeRunCase):
     node = SimpleNamespace(proof_id="p1", proof_text="by simp")
 
