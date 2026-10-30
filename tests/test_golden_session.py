@@ -48,7 +48,7 @@ def script() -> tuple[list[tuple[str, dict, str | None]], int]:
         ("compile", {"base": "n2", "drafts": [broken], "check": "lean"}, "n8"),
         ("goal", {"node": "n2", "line": 13}, None),
         ("goal", {"node": "n2", "line": 13, "try": [FILLED, "simp"]}, None),
-        ("scratch", {"from": ["n2"], "code": "def golden_helper : Nat := 1"}, None),  # a scratch experiment: its id is e1, never 64 hex
+        ("scratch", {"from": ["n2"], "code": "theorem golden_helper : 1 = 1 := rfl"}, None),  # a scratch experiment: its id is e1, never 64 hex
         ("read", {"experiment": "e1"}, None),
         ("scratch", {"from": ["n2"], "code": "#check golden_helper", "helpers": ["e1"]}, None),
         ("diagnose", {"node": "n2"}, None),  # first call: a real traced run

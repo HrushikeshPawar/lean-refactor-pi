@@ -22,7 +22,7 @@ class DiagnoseRefusalTests(FakeRunCase):
             result = tools.diagnose_tool("T", "logic", {"node": "n5"})
         error = result["error"]
         self.assertEqual(error["code"], "not_closed")
-        self.assertEqual(error["input"], "n5 is not a closed proof, so it has no profile.")
+        self.assertEqual(error["input"], "n5 is not a closed proof, so it has no profile")
         self.assertEqual(error["valid"], ["n1", "n2"])
 
 

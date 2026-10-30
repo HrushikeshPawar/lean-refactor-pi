@@ -55,6 +55,13 @@ class ScratchResultTests(ToolCase):
         self.assertNotIn("ArkLib", text)
         self.assertIn("cslib:Cslib/Foo.lean:120-150", text)
 
+    def test_scratch_refusal_puts_the_reason_in_input_without_valid_values(self):
+        result = tools.scratch_tool("T", "logic", {"from": ["new"], "code": "def helper : Nat := 1"})
+        error = result["error"]
+        self.assertEqual(error["code"], "forbidden")
+        self.assertEqual(error["input"], "auxiliary declaration is not allowed in scratch code; remove it")
+        self.assertEqual(error["valid"], [])
+
     def test_scratch_retains_exact_original_code_for_success_failure_and_timeout(self):
         code = "-- original λ context\r\n#check Nat.add_comm\r\n  \r\n"
         shift = tools._SNIPPET_PREFIX.count("\n")
