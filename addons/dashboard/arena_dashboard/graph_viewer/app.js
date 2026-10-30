@@ -10,9 +10,9 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
       selected = store.get('arena-selected') || null, hadStored = store.get('arena-selected') !== null,
       view = null, dragging = null, lastRevision = '', collapsed = new Set(), chartSpecs = [],
       hideInit = store.get('arena-hideinit') === '1', showProbes = store.get('arena-probes') !== '0', showScratch = store.get('arena-scratch') !== '0', showBest = store.get('arena-bestpath') !== '0',
-      colorBy = ['route','status','actor'].includes(store.get('arena-colorby')) ? store.get('arena-colorby') : 'route',
-      legendOpen = store.get('arena-legend') !== '0', hoverGroup = null,
-      off = {kind: new Set(), status: new Set(), route: new Set(), actor: new Set()},
+      colorBy = ['route','status','actor','role'].includes(store.get('arena-colorby')) ? store.get('arena-colorby') : 'role',
+      legendOpen = store.get('arena-legend') === '1', hoverGroup = null,
+      off = {kind: new Set(), status: new Set(), route: new Set(), actor: new Set(), role: new Set()},
       bestPath = {nodes: new Set(), edges: new Set()}, tokenRange = [0, 1], routeById = new Map();
   const graph = $('graph'), wrap = $('graph-wrap'), minimap = $('minimap'), tip = $('node-tip');
   const STEP_X = 90, STEP_Y = 100;
@@ -23,7 +23,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
   function best(node) { return node.evaluations.findLast(e => e.mode === 'full' && Object.keys(e.result.compat || {}).length === 3 && Object.values(e.result.compat).every(v => v.passed)) || node.evaluations.at(-1); }
   const shortLabel = node => node.node || `#${node.index}`;
   function nodeLabel(node) { return `${node.node || `#${node.index}`} ${node.id.slice(0,8)}`; }
-  function numberForId(id) { return byId.has(id) ? (byId.get(id).node || `#${byId.get(id).index}`) : pById.has(id) ? (pById.get(id).node || `probe ${id.slice(0,6)}`) : String(id ?? '?').slice(0,8); }
+  function numberForId(id) { return sById.has(id) ? sById.get(id).index : byId.has(id) ? (byId.get(id).node || `#${byId.get(id).index}`) : pById.has(id) ? (pById.get(id).node || `probe ${id.slice(0,6)}`) : String(id ?? '?').slice(0,8); }
   const isProbe = it => it.kind === 'probe';
   const isScratch = it => it.kind === 'scratch';
   const itemOf = id => byId.get(id) || pById.get(id) || sById.get(id);
@@ -183,11 +183,11 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
   const hexPath = (w, h) => `M${-w / 2},0 L${-w / 2 + h / 2},${-h / 2} L${w / 2 - h / 2},${-h / 2} L${w / 2},0 L${w / 2 - h / 2},${h / 2} L${-w / 2 + h / 2},${h / 2}Z`;
   const SCRATCH_FILL = {ok:STATUS_FILL.verified, failed:STATUS_FILL.failed, other:'#44505f'};
   const scratchResult = e => e.outcome === 'success' || e.outcome === 'passed' ? 'ok' : e.outcome === 'failure' || e.outcome === 'proof_error' ? 'failed' : 'other';
-  const fillOf = it => isScratch(it) ? SCRATCH_FILL[scratchResult(it)] : colorBy === 'route' ? routeColor(it.route) : colorBy === 'actor' ? actorColor(actorOf(it)) : STATUS_FILL[stat(it)];
+  const fillOf = it => isScratch(it) ? SCRATCH_FILL[scratchResult(it)] : colorBy === 'route' ? routeColor(it.route) : colorBy === 'role' ? roleColor(roleOfItem(it)) : colorBy === 'actor' ? actorColor(actorOf(it)) : STATUS_FILL[stat(it)];
   const clip = (text, n) => { text = String(text ?? '').replace(/\s+/g, ' ').trim(); return text.length > n ? text.slice(0, n - 1) + '…' : text; };
-  const groupKey = (group, it) => group === 'route' ? (it.route || 'none') : group === 'kind' ? kindOf(it) : group === 'actor' ? actorOf(it) : stat(it);
+  const groupKey = (group, it) => group === 'role' ? (roleOfItem(it) || 'none') : group === 'route' ? (it.route || 'none') : group === 'kind' ? kindOf(it) : group === 'actor' ? actorOf(it) : stat(it);
   function visible(it) {
-    if (off.kind.has(kindOf(it)) || off.actor.has(actorOf(it))) return false;
+    if (off.kind.has(kindOf(it)) || off.actor.has(actorOf(it)) || off.role.has(roleOfItem(it) || 'none')) return false;
     if (!isScratch(it) && (off.status.has(stat(it)) || off.route.has(it.route || 'none'))) return false;
     const query = $('search').value.trim().toLowerCase();
     if (isScratch(it)) return !query || [it.experiment_id, it.headline, it.outcome, it.actor_id].some(x => String(x ?? '').toLowerCase().includes(query));
@@ -197,7 +197,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
   function toggleGroup(group, key, solo) {
     const set = off[group];
     if (solo) {
-      const keys = group === 'route' ? [...routeById.keys(), 'none'] : group === 'actor' ? actorIds : group === 'status' ? STATUSES.map(x => x[0]) : KINDS.map(x => x[0]);
+      const keys = group === 'role' ? [...Object.keys(ROLE_COLOR), 'none'] : group === 'route' ? [...routeById.keys(), 'none'] : group === 'actor' ? actorIds : group === 'status' ? STATUSES.map(x => x[0]) : KINDS.map(x => x[0]);
       const only = keys.every(k => k === key ? !set.has(k) : set.has(k));
       set.clear(); if (!only) keys.forEach(k => { if (k !== key) set.add(k); });
     } else set.has(key) ? set.delete(key) : set.add(key);
@@ -249,7 +249,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
   // shift-click = show only it, hover = spotlight it on the graph.
   function renderLegend() {
     const panel = $('legend'); if (!data) return;
-    const seg = [['route','Route'],['status','Status'],['actor','Actor']].map(([id, label]) => `<button type="button" data-color="${id}" aria-pressed="${colorBy === id}">${label}</button>`).join('');
+    const seg = [['role','Role'],['route','Route'],['status','Status'],['actor','Actor']].map(([id, label]) => `<button type="button" data-color="${id}" aria-pressed="${colorBy === id}">${label}</button>`).join('');
     const n = counts(colorBy);
     let rows = '';
     if (colorBy === 'route') {
@@ -259,6 +259,9 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
         const tags = `${r.original ? '<span class="lp-tag">original</span>' : ''}${r.credited ? '<span class="lp-tag good" title="credited: verified structure and new goal states">credited</span>' : r.explored ? '<span class="lp-tag" title="explored but not credited">explored</span>' : ''}`;
         return `<button type="button" class="lp-item${off.route.has(key) ? ' off' : ''}" data-group="route" data-key="${esc(key)}" aria-pressed="${!off.route.has(key)}" title="${esc(r.label || '')}"><i class="sw" data-bg="${routeColor(r.route === 'none' ? null : r.route)}"></i><span class="lp-name"><b>${esc(key)}</b> ${esc(clip(r.short_label || r.label, 44))}</span><span class="lp-stats">${tags}${esc(stats)} · ${n.get(key) ?? 0} nodes</span></button>`;
       }).join('');
+    } else if (colorBy === 'role') {
+      const roles = data.ideas?.summary?.roles || {};
+      rows = [...Object.keys(ROLE_COLOR), ...(n.get('none') ? ['none'] : [])].filter(key => key === 'none' || n.get(key) || roles[key]).map(key => `<button type="button" class="lp-item${off.role.has(key) ? ' off' : ''}" data-group="role" data-key="${esc(key)}" aria-pressed="${!off.role.has(key)}"><i class="sw" data-bg="${roleColor(key)}"></i><span class="lp-name"><b>${esc(ROLE_NAME[key] || 'no role recorded')}</b></span><span class="lp-stats">${esc(n.get(key) ?? 0)} on graph${roles[key] ? ` · ${roles[key].attempts} attempts · ${roles[key].wins} wins` : ''}</span></button>`).join('');
     } else if (colorBy === 'actor') {
       rows = actorIds.map(key => `<button type="button" class="lp-item${off.actor.has(key) ? ' off' : ''}" title="${esc(actorTask(key))}" data-group="actor" data-key="${esc(key)}" aria-pressed="${!off.actor.has(key)}"><i class="sw" data-bg="${actorColor(key)}"></i><span class="lp-name"><b>${esc(actorLabel(key))}</b></span><span class="lp-stats">${esc(actorStats(key))}</span></button>`).join('');
     } else {
@@ -271,8 +274,12 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
       <span><svg width="34" height="16"><rect x="3" y="2" width="28" height="12" rx="4" class="k-probe"/></svg>probe (label = model node id)</span>
       <span><svg width="64" height="16"><path d="M2,8 L6,2 L24,2 L28,8 L24,14 L6,14Z" class="k-scratch ok"/><path d="M36,8 L40,2 L58,2 L62,8 L58,14 L40,14Z" class="k-scratch failed"/></svg>scratch experiment e1, e2… (ok / failed)</span>
       <span><svg width="34" height="14"><path d="M1,7H33" class="k-scratch-edge"/></svg>scratch link (dashed; thick border = promoted)</span>
-      <span><svg width="34" height="14"><path d="M1,7H33" class="k-filed-edge"/></svg>filed under focus (no parent)</span>
+      <span><svg width="34" height="14"><path d="M1,7H33" class="key-named"/></svg>named parent (made from)</span>
+      <span><svg width="34" height="14"><path d="M1,7H33" class="edge measured-edge"/></svg>closest saved parent, when it differs</span>
+      <span><svg width="34" height="14"><path d="M1,7H33" class="edge filed-edge"/></svg>probe filed under a node</span>
+      <span><svg width="34" height="14"><path d="M1,7H33" class="edge salvage-edge"/></svg>failed compile salvaged into a sketch</span>
       <span><svg width="34" height="14"><path d="M1,7H33" class="k-best"/></svg>best path</span></div></div>`;
+    panel.classList.toggle('collapsed', !legendOpen);
     paintSwatches(panel);
   }
   $('legend').addEventListener('click', e => {
@@ -344,8 +351,12 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
         const focus = lineage.edgeKeys.has(key) ? ' lineage' : '', faded = selected && !focus ? ' unrelated' : '';
         const onBest = showBest && bestPath.edges.has(key) ? ' bestpath' : '';
         const ay = a.y + radius(itemOf(parent)), cy = p.y - radius(it), bend = Math.max(18, (cy - ay) * .48);
-        edges.push(`<path class="edge${probe ? ' probe-edge' : ''}${scratch ? ' scratch-edge' : ''}${i ? ' alternate' : ''}${onBest}${focus}${faded}${dim}" d="M${a.x},${ay} C${a.x},${ay + bend} ${p.x},${cy - bend} ${p.x},${cy}"/>`);
+        edges.push(`<path class="edge${probe && it.salvaged_from ? ' salvage-edge' : scratch ? '' : ' named-edge'}${scratch ? ' scratch-edge' : ''}${i ? ' alternate' : ''}${onBest}${focus}${faded}${dim}" d="M${a.x},${ay} C${a.x},${ay + bend} ${p.x},${cy - bend} ${p.x},${cy}"/>`);
       }));
+      if (!scratch && it.measured_parent && it.measured_parent !== it.named_parent && coords.has(it.measured_parent)) {
+        const a = coords.get(it.measured_parent), ay = a.y + radius(itemOf(it.measured_parent)), cy = p.y - radius(it), bend = Math.max(18, (cy - ay) * .48);
+        edges.push(`<path class="edge measured-edge${selected && selected !== it.id && selected !== it.measured_parent ? ' unrelated' : ''}${dim}" d="M${a.x},${ay} C${a.x},${ay + bend} ${p.x},${cy - bend} ${p.x},${cy}"/>`);
+      }
       if (it.filed_under && coords.has(it.filed_under)) {
         const a = coords.get(it.filed_under), ay = a.y + radius(itemOf(it.filed_under)), cy = p.y - radius(it), bend = Math.max(18, (cy - ay) * .48);
         const onBest = showBest && bestPath.edges.has(`${it.filed_under}:${it.id}`) ? ' bestpath' : '';
@@ -358,7 +369,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
       }
       const R = radius(it), st = stat(it);
       const cls = `node k-${probe ? 'probe' : scratch ? 'scratch res-' + scratchResult(it) + (it.promotedTo ? ' promoted' : '') : 'candidate'} st-${st}${it.origin === 'auto_merge' ? ' auto_merge' : ''}${milestone.has(it.id) ? ' best' : ''}${showBest && bestPath.nodes.has(it.id) ? ' onbest' : ''}${lineage.nodes.has(it.id) && selected !== it.id ? ' ancestor' : ''}${selected === it.id ? ' selected' : ''}${selected && !lineage.nodes.has(it.id) ? ' unrelated' : ''}${dim}${hoverGroup && groupKey(hoverGroup.group, it) !== hoverGroup.key ? ' spot-off' : ''}`;
-      const data_ = `data-id="${esc(it.id)}" data-route="${esc(it.route || 'none')}" data-status="${st}" data-kind="${kindOf(it)}" data-actor="${esc(actorOf(it))}"`;
+      const data_ = `data-id="${esc(it.id)}" data-route="${esc(it.route || 'none')}" data-status="${st}" data-kind="${kindOf(it)}" data-actor="${esc(actorOf(it))}" data-role="${esc(roleOfItem(it) || 'none')}"`;
       const fill = fillOf(it);
       if (scratch) { const lab = it.index, w = tagWidth(lab, 20) + 6, h = 2 * R;
         boxes.push(`<g class="${cls}" ${data_} transform="translate(${p.x},${p.y})"><rect class="hit" x="${-w / 2 - 3}" y="${-R - 3}" width="${w + 6}" height="${h + 6}"/>${colorBy === 'actor' ? `<path class="actor-ring" fill="none" stroke="${actorColor(actorOf(it))}" d="${hexPath(w + 8, h + 8)}"/>` : ''}<path class="node-body" fill="${fill}" d="${hexPath(w, h)}"/><text class="node-tag" text-anchor="middle" dominant-baseline="central">${esc(lab)}</text></g>`); }
@@ -376,6 +387,17 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
   });
   // Hover card.
   const stTag = st => `<span class="tag st-tag st-${st}">${esc(STATUSES.find(x => x[0] === st)?.[1] || st)}</span>`;
+  // Hover rows from the idea log: who made it, the move, and the change against both parents.
+  function tipExtra(it) {
+    const row = (k, v) => `<div class="tip-row"><span>${k}</span><b>${v}</b></div>`, r = ideaFor(it), out = [], role = roleOfItem(it), D = window.NodePopup.delta;
+    if (role) out.push(row('Role', `<i class="sw" data-bg="${roleColor(role)}"></i>${esc(ROLE_NAME[role])}${r?.job ? ` · ${esc(r.job)}` : ''}`));
+    if (r?.move) out.push(row('Move', esc(clip(r.move, 80))));
+    const named = itemOf(it.named_parent || it.parents?.[0] || ''), measured = it.measured_parent && it.measured_parent !== it.named_parent ? itemOf(it.measured_parent) : null;
+    const against = base => `${esc(numberForId(base.id))} ${it.tokens != null && base.tokens != null ? `tok ${D(it.tokens, base.tokens, true)}` : ''} ${it.heartbeat != null && base.heartbeat != null ? `hb ${D(it.heartbeat, base.heartbeat, true)}` : ''}`;
+    if (named) out.push(row('Named parent', against(named)));
+    if (measured) out.push(row('Closest saved', against(measured)));
+    return out.join('');
+  }
   function nodeTip(it) {
     const r = routeById.get(it.route), row = (k, v) => v == null || v === '' ? '' : `<div class="tip-row"><span>${k}</span><b>${v}</b></div>`;
     const route = it.route ? `<i class="sw" data-bg="${routeColor(it.route)}"></i>${esc(it.route)}${it.route_inherited ? ' (parent)' : ''}${r ? ` · ${esc(clip(r.label, 46))}` : ''}` : '<span class="muted">none</span>';
@@ -389,14 +411,14 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
       return `<div class="tip-head">Probe ${esc(probeLabel(it))} · ${esc(it.id.slice(0, 8))} ${stTag(stat(it))}</div>${row('Tokens', it.tokens != null ? esc(it.tokens) : null)}${row('Heartbeats', it.heartbeat != null ? esc(it.heartbeat) : null)}
         ${row('Open goals', it.status === 'skeleton' ? `${esc(it.goals)} ${it.goals === 1 ? 'hole' : 'holes'}` : it.status === 'fail' ? `${esc(it.errors ?? '?')} error${it.errors === 1 ? '' : 's'}` : 'none')}
         ${row('Route', route)}${row('Route state', esc(routeState))}${row('Parent', it.parent ? esc(numberForId(it.parent)) : it.filed_under ? `none · filed under ${esc(numberForId(it.filed_under))}` : 'root')}
-        ${it.headlines?.[0] ? `<div class="tip-note">${esc(clip(it.headlines[0], 160))}</div>` : it.first_goal ? `<div class="tip-note mono">${esc(clip(it.first_goal, 160))}</div>` : ''}`;
+        ${tipExtra(it)}${it.headlines?.[0] ? `<div class="tip-note">${esc(clip(it.headlines[0], 160))}</div>` : it.first_goal ? `<div class="tip-note mono">${esc(clip(it.first_goal, 160))}</div>` : ''}`;
     }
     const proxy = it.local_proxy?.toFixed?.(2);
     return `<div class="tip-head">${esc(nodeLabel(it))} ${stTag(stat(it))}${it.origin === 'auto_merge' ? ' <span class="merge-mark">⊕ merge</span>' : ''}${data.milestones.at(-1)?.proof_id === it.id ? ' <span class="tag good">best verified</span>' : ''}</div>
       ${row('Tokens', it.tokens != null ? esc(it.tokens) : null)}${row('Heartbeats', it.heartbeat != null ? esc(it.heartbeat) : null)}${row('Proxy', proxy ? esc(proxy) : null)}
       ${row('Actor', `<i class="sw" data-bg="${actorColor(actorOf(it))}"></i>${esc(actorLabel(actorOf(it)))}`)}
       ${row('Route', route)}${row('Route state', esc(routeState))}${row('Parents', it.parents.length ? it.parents.map(x => esc(numberForId(x))).join(', ') : it.filed_under ? `none · filed under ${esc(numberForId(it.filed_under))}` : 'root')}
-      ${it.hypothesis ? `<div class="tip-note">${esc(clip(it.hypothesis, 170))}</div>` : ''}`;
+      ${tipExtra(it)}${it.hypothesis ? `<div class="tip-note">${esc(clip(it.hypothesis, 170))}</div>` : ''}`;
   }
   graph.addEventListener('mousemove', e => {
     const el = e.target.closest('.node'), it = el && itemOf(el.dataset.id);
@@ -445,12 +467,6 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
   }
   const facts=rows=>`<dl class="facts">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
   const routeName=id=>{const r=(data.routes||[]).find(x=>x.route===id);return r?`${id} (${r.label}) · ${r.depth??0} goal states${r.min_holes!=null?`, min holes ${r.min_holes}`:''}${r.stale_streak?`, stale ${r.stale_streak}`:''}, ${r.explored?'explored':'opened'}${r.credited?', credited':''}`:id;};
-  function context(node) {
-    const evaluated=best(node)?.result||{},derived=node.derivations||[],ancestry=lineageOf(node.id);
-    const reference=[...ancestry.nodes].map(id=>byId.get(id)).find(item=>item.origin==='reference');
-    const root=reference||[...ancestry.nodes].map(id=>byId.get(id)).sort((a,b)=>a.index-b.index)[0];
-    return {evaluated,derived,ancestry,reference,root};
-  }
   const goBtn=p=>`<button data-go="${esc(p)}">${esc(byId.get(p)?nodeLabel(byId.get(p)):pById.has(p)?(pById.get(p).node||`probe ${p.slice(0,6)}`):p.slice(0,8))}</button>`;
   const actorBadge=it=>{const own=actorOf(it),others=[...new Set((it.attempts||[]).map(a=>a.actor_id).filter(a=>a&&a!==own))];return `<span class="route-badge"><i class="sw" data-bg="${actorColor(own)}"></i><b>${esc(actorLabel(own))}</b>${others.length?` <span class="muted">also ${others.map(a=>esc((data?.actors||[]).find(x=>x.actor_id===a)?.job||actorLabel(a))).join(', ')}</span>`:''}</span>`;};
   const routeBadge=id=>{const r=routeById.get(id);return `<span class="route-badge"><i class="sw" data-bg="${routeColor(id)}"></i><b>${esc(id)}</b> ${r?esc(clip(r.label,60)):''}${r?.credited?' <span class="tag good">credited</span>':r?.explored?' <span class="tag">explored</span>':''}</span>`;};
@@ -464,72 +480,52 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
     $('detail').querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>select(el.dataset.go));
     $('detail').querySelectorAll('[data-route-solo]').forEach(el=>el.onclick=e=>{colorBy='route';store.set('arena-colorby','route');toggleGroup('route',el.dataset.routeSolo,true)});
   }
-  function probeDetail(p) {
-    const tag=(text,kind='')=>`<span class="tag ${kind}">${esc(text)}</span>`,st=stat(p);
-    $('detail').innerHTML=`<div class="side"><div class="card sumcard"><h2>Probe ${esc(probeLabel(p))} <span class="muted">${esc(p.id.slice(0,8))}</span> ${stTag(st)}</h2>
-      ${facts([['Tokens',esc(p.tokens??'?')],['Heartbeats',esc(p.heartbeat??'—')],['Open goals',p.status==='skeleton'?`${esc(p.goals)} (sorry skeleton)`:p.status==='fail'?`${esc(p.errors??'?')} error(s)`:'none'],
-        ['Route',p.route?routeBadge(p.route):'<span class="muted">none</span>'],['Parent',p.parent?goBtn(p.parent):'<span class="muted">none</span>']])}
-      <div class="muted small">A probe is a quick compile of a proof sketch; it is not an evaluated candidate and has no score.</div>
-      <div class="actions"><button type="button" data-open="calls">Reasoning & calls ↗</button></div></div>
-      ${p.headlines?.length?`<div class="card hypcard"><h3>Lean errors</h3>${p.headlines.map(h=>`<p class="hyp">${esc(h)}</p>`).join('')}</div>`:''}
-      ${p.first_goal?`<div class="card hypcard"><h3>First open goal</h3><pre class="hyp mono">${esc(p.first_goal)}</pre></div>`:''}</div>`;
-    paintSwatches($('detail'));
-    $('detail').querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>select(el.dataset.go));
-    $('detail').querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>openDetail(el.dataset.open));
+  // ---- node popup: one component (popup.js) for every kind of item --------------------------------
+  const ROLE_COLOR = {sol: '#e9a63a', heartbeats: '#4a4fd6', family: '#d9468f', tokens: '#2fbfae', trim: '#bccb3c', merge: '#9b72e0'};
+  const ROLE_NAME = {sol: 'orchestrator', heartbeats: 'HB island', family: 'family island', tokens: 'token island', trim: 'trim', merge: 'merge'};
+  const ROLE_OF_JOB = {'token island': 'tokens', 'HB island': 'heartbeats', 'family island': 'family', trim: 'trim', merge: 'merge'};
+  const roleColor = role => ROLE_COLOR[role] || GREY;
+  let ideasByNode = new Map(), labelToId = new Map(), roleByActor = new Map();
+  function indexIdeas() {
+    const rows = data.ideas?.rows || [];
+    ideasByNode = new Map(rows.filter(r => r.node).map(r => [r.node, r]));
+    labelToId = new Map([...data.nodes, ...probeItems].filter(x => x.node).map(x => [x.node, x.id]));
+    roleByActor = new Map([['sol', 'sol']]);
+    for (const a of data.actors || []) if (ROLE_OF_JOB[a.role]) roleByActor.set(a.actor_id, ROLE_OF_JOB[a.role]);
+    for (const r of rows) if (r.actor && r.role) roleByActor.set(r.actor, r.role);
   }
-  const nodeExperiments=node=>(data.experiments||[]).filter(e=>e.proof_id===node.id||(e.at&&JSON.stringify(e.at).includes(node.id))||(e.at&&[node.node,numberForId(node.id)].some(label=>label&&(e.at===label||e.at.node===label))));
-  function scratchDetail(x) {
-    $('detail').innerHTML = `<div class="side"><div class="card sumcard"><h2>Scratch experiment ${esc(x.index)} ${tagHtml(x.outcome || x.phase || 'accepted', scratchResult(x) === 'ok' ? 'good' : scratchResult(x) === 'failed' ? 'bad' : '')}</h2>
-      ${facts([['Experiment', `<b>${esc(x.index)}</b> <span class="muted">${esc(x.experiment_id ?? x.code_sha256 ?? '?')}</span>`], ['Actor', `<span class="route-badge"><i class="sw" data-bg="${actorColor(actorOf(x))}"></i>${esc(actorLabel(actorOf(x)))}</span>`],
-        ['Anchor', `${esc(x.anchorNote)} ${x.parents[0] ? goBtn(x.parents[0]) : ''}`],
-        ['Promotion', x.promotion?.state ? `${esc(x.promotion.state)}${x.promotion.reason ? `: ${esc(x.promotion.reason)}` : ''}${x.promotedTo ? ' ' + goBtn(x.promotedTo) : ''}` : '<span class="muted">none</span>']])}
-      <div class="muted small">A scratch experiment is a trial run outside the proof graph. Dashed link = anchor; arc = promoted into a proof node.</div></div>
-      <div class="card">${experimentRowsHtml([x])}</div></div>`;
-    paintSwatches($('detail'));
-    bindExperiments($('detail'));
-    $('detail').querySelector('[data-experiment]')?.click();
-    $('detail').querySelectorAll('[data-go]').forEach(el => el.onclick = () => select(el.dataset.go));
+  const ideaFor = it => (isScratch(it) ? null : ideasByNode.get(it.node)) || null;
+  const roleOfItem = it => ideaFor(it)?.role || roleByActor.get(actorOf(it)) || (it.origin === 'reference' ? 'sol' : null);
+  const jobOf = id => (data.actors || []).find(a => a.actor_id === id)?.job || (data.ideas?.rows || []).find(r => r.actor === id)?.job;
+  const actorName = id => id === 'sol' ? 'orchestrator' : (jobOf(id) ? `${jobOf(id)} ${ROLE_NAME[roleByActor.get(id)] || ''}`.trim() : id === UNKNOWN_ACTOR ? 'unknown actor' : String(id).slice(0, 8));
+  const modelOf = id => id === 'sol' ? (data.models?.orchestrator || '') : ((data.actors || []).find(a => a.actor_id === id)?.model || data.models?.worker || '');
+  const chainOf = it => { const out = []; const seen = new Set(); let cur = it; while (cur && !seen.has(cur.id)) { seen.add(cur.id); out.push(cur); const next = cur.named_parent || cur.parents?.[0] || cur.measured_parent; cur = next ? itemOf(next) : null; } return out; };
+  const goBtn2 = (id, primary) => { const it = itemOf(id); return it ? `<button type="button" class="node-ref-btn${primary ? ' primary' : ''}" data-go="${esc(id)}">${esc(numberForId(id))}</button>` : `<span class="muted">${esc(String(id ?? '').slice(0, 8))}</span>`; };
+  function leanFeedback(node, box) {
+    box.innerHTML = node.evaluations.map(e => `<div class="feed-row"><strong>#${e.number} ${esc(e.mode)}</strong> <span>${esc(e.result.tokens ?? '?')} tokens · ${esc(e.result.heartbeat ?? '?')} heartbeats · ${esc(e.result.local_proxy?.toFixed?.(2) ?? '—')} proxy</span> ${Object.entries(e.result.compat || {}).map(([v, r]) => `<span class="tag ${r.passed ? 'good' : 'bad'}">${esc(v)} ${r.passed ? 'pass' : 'fail'}</span>`).join('')}<div class="feedback-body">${Object.entries(e.result.compat || {}).map(([v, r]) => `<h4>${esc(v)}</h4><pre class="wrap">${esc(diagnosticText(r) || 'No diagnostics: nothing to show.')}</pre>`).join('')}${e.result.error ? `<pre class="wrap">${esc(e.result.error)}</pre>` : ''}${!Object.keys(e.result.compat || {}).length && !e.result.error ? '<p class="muted">No Lean diagnostic was recorded for this evaluation.</p>' : ''}</div></div>`).join('') || '<p class="muted">No evaluations yet.</p>';
   }
+  const popupContext = () => ({
+    data, ideaFor, ideaRows: () => data.ideas?.rows || [], label: numberForId, itemOf, goBtn: goBtn2, stat, status, actorOf,
+    actorColor: id => roleColor(roleByActor.get(id)), actorName, modelOf, scratchResult, select: id => select(id), diff,
+    byNodeLabel: label => labelToId.get(label) || label, probeKids: id => probeKids.get(id) || [], scratchFor: it => scratchItems.filter(x => x.parents[0] === it.id),
+    ancestry: it => chainOf(it), isCollapsed: id => collapsed.has(id),
+    toggleCollapse: id => { collapsed.has(id) ? collapsed.delete(id) : collapsed.add(id); view = null; layout(); renderGraph(); detail(); },
+    bestId: data.milestones.at(-1)?.proof_id, bestItem: byId.get(data.milestones.at(-1)?.proof_id), runStart: data.cards?.run_start,
+    bestEval: best, verificationHtml, attemptsHtml, derivationsHtml, leanFeedback, loadCalls: renderCalls,
+    statusLabel: st => STATUSES.find(x => x[0] === st)?.[1] || st, openIdea: id => { showSide('ideas'); ideasView?.focus(id); },
+  });
   function detail() {
-    if (sById.has(selected)) { scratchDetail(sById.get(selected)); return; }
-    if (pById.has(selected)) { probeDetail(pById.get(selected)); return; }
-    const node=byId.get(selected);
-    if (!node) { overview(); return; }
-    const parents=[...new Set((node.derivations?.length?node.derivations:[{parents:node.parents}]).flatMap(d=>d.parents||[]))];
-    const tag=(text,kind='')=>`<span class="tag ${kind}">${esc(text)}</span>`;
-    const proxy=node.local_proxy?.toFixed?.(2),chain=[...lineageOf(node.id).nodes].map(id=>byId.get(id)).sort((x,y)=>x.index-y.index);
-    const evals=node.evaluations.map(e=>`<div class="eval-line"><strong>#${e.number}</strong> <span class="muted">${esc(e.mode)}</span> <span>${esc(e.result.tokens ?? '?')} tok · ${esc(e.result.heartbeat ?? '?')} hb · ${esc(e.result.local_proxy?.toFixed?.(2) ?? '—')}</span>${Object.entries(e.result.compat||{}).map(([v,r])=>`<span class="tag ${r.passed?'good':'bad'}">${esc(v)} ${r.passed?'✓':'✗'}</span>`).join('')}</div>`).join('');
-    $('detail').innerHTML=`<div class="side">
-      <div class="card sumcard"><h2>${esc(nodeLabel(node))} ${node.origin==='auto_merge'?'<span class="merge-mark">⊕ merge</span>':''}</h2>
-        ${facts([['Status',tag(status(node),node.status==='full'?'good':node.status==='fail'?'bad':'')],['Tokens',esc(node.tokens ?? '?')],['Heartbeats',esc(node.heartbeat ?? '?')],['Score',esc(proxy ?? '—')],
-                 ['Actor',actorBadge(node)],['Route',node.route?routeBadge(node.route):'<span class="muted">none</span>'],['Parent',parents.length?parents.map(goBtn).join(' '):node.filed_under?`<span class="muted">none · filed under</span> ${goBtn(node.filed_under)}`:'<span class="muted">root</span>'],
-                 ['Children',node.children.length?node.children.map(goBtn).join(' '):'<span class="muted">none</span>'],...((probeKids.get(node.id)||[]).length?[['Probes',(probeKids.get(node.id)).map(goBtn).join(' ')]]:[])])}
-        <div class="actions"><button type="button" data-open="overview" class="primary">Details ↗</button><button type="button" data-open="diff">Diff ↗</button><button type="button" data-open="proof">Proof ↗</button><button type="button" data-open="lineage">Lineage ↗</button></div></div>
-      ${node.hypothesis||node.origin==='auto_merge'?`<div class="card hypcard"><h3>Note</h3><p class="hyp">${esc(node.hypothesis||'Deterministic combination of disjoint edits')}</p></div>`:''}
-      <div class="card"><h3>Evaluations (${node.evaluations.length})</h3><div class="evals">${evals||'<p class="muted">None yet.</p>'}</div></div>
-      <div class="card"><h3>Verification</h3><div class="tags">${verificationHtml(node)}</div>${attemptsHtml(node.attempts,node.evaluations)}${derivationsHtml(node.alternate_derivations,'Alternate derivations')}${experimentsHtml(nodeExperiments(node),'Scratch experiments on this proof')}</div>
-      <div class="card ancard"><h3>Ancestry (${chain.length})</h3><div class="evals">${chain.map(n=>`<div class="eval-line"><button data-go="${esc(n.id)}" class="${n.id===node.id?'primary':''}">${esc(shortLabel(n))}</button><span class="tag ${n.status==='full'?'good':n.status==='fail'?'bad':''}">${esc(status(n))}</span><span>${esc(n.tokens ?? '?')} tok · ${esc(n.heartbeat ?? '?')} hb · ${esc(n.local_proxy?.toFixed?.(2) ?? '—')}</span></div>`).join('')}</div></div></div>`;
-    bindExperiments($('detail'));
-    $('detail').querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>select(el.dataset.go));
+    const it = itemOf(selected);
+    if (!it) { overview(); return; }
+    const c = popupContext();
+    $('detail').innerHTML = window.NodePopup.render(it, c);
     paintSwatches($('detail'));
-    $('detail').querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>openDetail(el.dataset.open));
-  }
-  const DETAIL_TABS=[['overview','Reasoning and relations'],['diff','Diff and merge provenance'],['proof','Full proof'],['lineage','Lineage diffs'],['evals','Evaluations and Lean feedback'],['calls','Reasoning & calls']];
-  function openDetail(tab='overview') {
-    const probe=pById.get(selected),node=byId.get(selected)||probe;if(!node)return;
-    if(probe)tab='calls'; // a probe has only its creating call; the other tabs need candidate fields
-    const dialog=$('code-dialog');
-    $('code-dialog-body').innerHTML=`<div class="modal-head"><h2>${probe?`${esc(probe.node || 'Probe')} ${esc(probe.id.slice(0,8))}`:`${esc(nodeLabel(node))} ${node.origin==='auto_merge'?'⊕ automatic merge':''}`}<span class="muted dsub"> · ${esc(probe?stat(probe):status(node))} · ${esc(node.tokens ?? '?')} tokens · ${esc(node.heartbeat ?? '?')} heartbeats</span></h2><button id="close-code" type="button" aria-label="Close details">✕</button></div>
-      <nav class="dtabs">${(probe?DETAIL_TABS.filter(([id])=>id==='calls'):DETAIL_TABS).map(([id,label])=>`<button type="button" data-dtab="${id}" aria-selected="${id===tab}">${label}</button>`).join('')}</nav><div id="dtab"></div>`;
-    $('close-code').onclick=()=>dialog.close();
-    $('code-dialog-body').querySelectorAll('[data-dtab]').forEach(b=>b.onclick=()=>openDetail(b.dataset.dtab));
-    renderDetailTab(node,tab);
-    if(!dialog.open){if(document.body.classList.contains('embed'))parent.postMessage({type:'arena-focus'},location.origin);dialog.showModal();}
+    window.NodePopup.bind($('detail'), it, c);
+    ideasView?.highlight(ideaFor(it)?.id ?? null);
   }
   let callsToken = 0;
-  function renderCalls(node) {
+  function renderCalls(node, box) {
     const token = ++callsToken;
-    const box = $('dtab');
     box.innerHTML = '<p class="muted">Loading...</p>';
     fetch(`node/${encodeURIComponent(node.id)}.json`).then(response => {
       if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
@@ -537,53 +533,34 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
     }).then(payload => {
       if (token !== callsToken) return;
       box.innerHTML = callsHtml(payload, id => itemOf(id) ? goBtn(id) : '');
-      box.querySelectorAll('[data-go]').forEach(el => el.onclick = () => { select(el.dataset.go); openDetail('calls'); });
+      box.querySelectorAll('[data-go]').forEach(el => el.onclick = () => select(el.dataset.go));
     }).catch(error => {
       if (token !== callsToken) return;
       box.innerHTML = `<p class="muted">${esc(error && error.message ? error.message : String(error))}</p><button type="button" data-retry>Retry</button>`;
-      box.querySelector('[data-retry]').onclick = () => renderCalls(node);
+      box.querySelector('[data-retry]').onclick = () => renderCalls(node, box);
     });
   }
-  function renderDetailTab(node,tab) {
-    callsToken++; // a late node/<id>.json answer must not overwrite this tab
-    if(tab==='calls'){renderCalls(node);return;}
-    const {derived,ancestry,reference,root}=context(node),box=$('dtab');
-    const bind=()=>box.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{select(el.dataset.go);openDetail(tab)});
-    if(tab==='overview'){
-      const relations=derived.map((d,i)=>`<div>${i?'Alternate derivation':'Recorded parents'}: ${d.parents.length?d.parents.map(goBtn).join(' '):'root'}${d.merge?.base?` · base ${goBtn(d.merge.base)}`:''}</div>`).join('');
-      box.innerHTML=`<code>${esc(node.id)}</code><h3>Note</h3><p class="hyp">${esc(node.hypothesis||(node.origin==='auto_merge'?'Deterministic combination of disjoint edits':'No hypothesis recorded'))}</p>
-        <h3>Relationships</h3><div class="row">${relations}</div>
-        <p class="muted">Children: ${node.children.length?node.children.map(goBtn).join(' '):'none'} · Decision: ${esc(node.decision)}</p><button id="collapse" type="button">${collapsed.has(node.id)?'Expand descendants':'Collapse descendants'}</button>`;
-      $('collapse').onclick=()=>{collapsed.has(node.id)?collapsed.delete(node.id):collapsed.add(node.id);view=null;layout();renderGraph();detail();openDetail(tab)};
-    } else if(tab==='diff'){
-      const options=[...new Set(derived.flatMap(d=>d.parents))].map(p=>`<option value="${esc(p)}">Parent ${esc(byId.get(p)?.index ?? p.slice(0,8))}</option>`).join('')+(node.merge?.base?`<option value="${esc(node.merge.base)}">Common base</option>`:'');
-      box.innerHTML=options?`<div class="diff-controls"><select id="diff-parent">${options}</select><label><input type="checkbox" id="diff-all"> Show unchanged lines</label></div><div class="diff" id="diff"></div>`:'<p class="muted">Recorded root: no parent to compare with.</p>';
-      box.innerHTML+=node.merge?`<details open><summary>Exact base-relative edit ranges</summary><pre>${esc(JSON.stringify(node.merge.edits,null,2))}</pre></details>`:'';
-      const selector=$('diff-parent');if(selector){const update=()=>{$('diff').innerHTML=diff(byId.get(selector.value)?.proof ?? '',node.proof,$('diff-all').checked)};selector.onchange=update;$('diff-all').onchange=update;update();}
-    } else if(tab==='proof'){
-      box.innerHTML=`<pre class="full-code lean">${window.LeanHL?window.LeanHL.block(node.proof):esc(node.proof)}</pre>`;
-    } else if(tab==='lineage'){
-      const cumulative=root&&root.id!==node.id?`<h3>${esc(nodeLabel(root))} → ${esc(nodeLabel(node))} · cumulative</h3><div class="diff">${diff(root.proof,node.proof)}</div>`:'<p class="muted">This is the earliest recorded proof.</p>';
-      const steps=ancestry.edges.map(({parent,child})=>{const from=byId.get(parent),to=byId.get(child);
-        return `<details class="lineage-step" open><summary>${esc(nodeLabel(from))} → ${esc(nodeLabel(to))}${to.origin==='auto_merge'?' · ⊕ merge':''}</summary><div class="diff">${diff(from.proof,to.proof)}</div></details>`;}).join('');
-      box.innerHTML=`<p class="muted">${reference?'Pinned original source':'Earliest recorded ancestor'} to current · ${ancestry.edges.length} recorded parent edges, including merge branches</p>${cumulative}<h3>Step-by-step changes</h3>${steps}`;
-    } else {
-      box.innerHTML=node.evaluations.map(e=>`<div class="feed-row"><strong>#${e.number} ${esc(e.mode)}</strong><span>${esc(e.result.tokens ?? '?')} tokens · ${esc(e.result.heartbeat ?? '?')} heartbeats · ${esc(e.result.local_proxy?.toFixed?.(2) ?? '—')} proxy</span>${Object.entries(e.result.compat || {}).map(([v,r]) => `<span class="tag ${r.passed ? 'good' : 'bad'}">${esc(v)} ${r.passed ? 'pass' : 'fail'}</span>`).join('')}<button type="button" class="feedback-toggle" aria-expanded="false">Complete Lean feedback ▸</button><div class="feedback-body" hidden>${Object.entries(e.result.compat || {}).map(([v,r])=>`<h4>${esc(v)}</h4><pre>${esc(diagnosticText(r))}</pre>`).join('')}${e.result.error ? `<pre>${esc(e.result.error)}</pre>` : ''}${!Object.keys(e.result.compat || {}).length&&!e.result.error?'<p class="muted">No Lean diagnostic was recorded for this evaluation.</p>':''}</div></div>`).join('')||'<p class="muted">No evaluations yet.</p>';
-      box.querySelectorAll('.feedback-toggle').forEach(button=>button.onclick=()=>{const body=button.nextElementSibling,open=body.hidden;body.hidden=!open;button.setAttribute('aria-expanded',String(open));button.textContent=`Complete Lean feedback ${open?'▾':'▸'}`;});
-    }
-    bind();
-  }
-  $('code-dialog').addEventListener('click',e=>{if(e.target===$('code-dialog'))e.target.close()});
   // focus:false keeps the camera still (clicks on the graph); everything else (charts, buttons) recentres.
   // Right column: node detail or the actors' cards. Selecting a node shows its detail.
-  let sideTab = store.get('arena-side') === 'cards' ? 'cards' : 'detail';
+  let sideTab = ['cards', 'ideas'].includes(store.get('arena-side')) ? store.get('arena-side') : 'detail', ideasView = null;
   function showSide(tab) {
     sideTab = tab; store.set('arena-side', tab);
     document.querySelectorAll('[data-side]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.side === tab)));
-    $('detail').hidden = tab !== 'detail'; $('cards').hidden = tab !== 'cards';
+    document.querySelector('.workspace').classList.toggle('wide-side', tab === 'ideas'); $('detail').hidden = tab !== 'detail'; $('cards').hidden = tab !== 'cards'; $('ideas').hidden = tab !== 'ideas';
   }
   document.querySelectorAll('[data-side]').forEach(el => el.onclick = () => showSide(el.dataset.side));
   showSide(sideTab);
+  // The Ideas tab: the idea log as a table; a row selects its node, and the selected node highlights its rows.
+  function renderIdeas() {
+    const ideas = data.ideas;
+    $('ideas-count').textContent = ideas?.rows?.length ? `(${ideas.rows.length})` : '';
+    if (!ideasView) ideasView = window.IdeasView.mount($('ideas'), {
+      lookup: label => itemOf(labelToId.get(label)) || null,
+      onNode: (label, {popup} = {}) => { const id = labelToId.get(label); if (!id) return; select(id); if (!popup) showSide('ideas'); },
+    });
+    ideasView.update(ideas);
+    ideasView.highlight(selected && itemOf(selected) ? ideaFor(itemOf(selected))?.id ?? null : null);
+  }
   function select(id,{focus=true}={}) {
     if(!itemOf(id))return;
     showSide('detail');
@@ -724,6 +701,20 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
     svg.addEventListener('mouseleave',()=>{tip.hidden=true;guide.style.display=dot.style.display='none';});
   }
 
+  // Every evaluation point in the colour of the role that made the proof; a star marks a new best of the run (from the idea log).
+  function roleDots(spec,points,sc,r) {
+    if(spec.stack)return '';
+    return points.map((p,i)=>{
+      const it=p.proof_id&&byId.get(p.proof_id);if(!it)return '';
+      const x=sc.sx(sc.xs[i]).toFixed(1),y=sc.sy(p[spec.key]).toFixed(1),nb=ideaFor(it)?.new_best;
+      return `<circle class="role-dot" fill="${p.is_reference?GREY:roleColor(roleOfItem(it))}" cx="${x}" cy="${y}" r="${r}"/>${nb?`<text class="best-star-pt" x="${x}" y="${(y-r-2).toFixed(1)}" text-anchor="middle">★</text>`:''}`;
+    }).join('');
+  }
+  function roleKey() {
+    const roles=data.ideas?.summary?.roles||{};
+    $('role-key').innerHTML=Object.keys(roles).length?`Point colour = who made the proof: ${Object.keys(ROLE_COLOR).filter(k=>roles[k]).map(k=>`<span><i class="sw dot" data-bg="${ROLE_COLOR[k]}"></i>${esc(ROLE_NAME[k])}</span>`).join('')}<span><b class="best-star-i">★</b> new best of the run</span>`:'';
+    paintSwatches($('role-key'));
+  }
   function chart(spec,index) {
     const {title,key}=spec,points=spec.rows.filter(r=>Number.isFinite(r[key]));
     if(!points.length)return `<button type="button" class="chart"><span class="chart-title">${esc(title)}</span><span class="muted">No data yet</span></button>`;
@@ -734,7 +725,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
     const headline=spec.better==='max'?Math.max(...values):spec.better==='min'?Math.min(...values):last[key];
     const areas=spec.stack?stackedAreas(points,sc.xs,sc.sx,sc.sy,'area'):'';
     chartGeometry.set(`card-${index}`,{spec,points,sc,box});
-    return `<button type="button" class="chart" data-chart="${index}" aria-label="Open enlarged ${esc(title)} chart"><span class="chart-head"><span class="chart-title">${esc(title)}</span><strong title="${spec.better?'best so far':'current'}">${esc(headValue(spec,headline))}</strong></span><svg viewBox="0 0 350 96" data-geometry="card-${index}" aria-hidden="true">${areas}${capLine(spec,sc,box,false)}${targetLine(spec,sc,box,false)}<path class="chart-baseline" d="M${box.x0} ${box.y1}H${box.x1}"/>${xAxis(sc,box,90,false)}<path class="series" d="${linePath(points,sc.xs,sc.sx,sc.sy,p=>p[key])}"/><circle class="chart-end" cx="${lx}" cy="${ly}" r="4"/></svg>${spec.stack?`<span class="card-legend">${costLegend(spec,points,false)}</span>`:''}<span class="chart-foot">${points.length} ${esc(spec.xLabel.toLowerCase())}s <span>Click to inspect ↗</span></span></button>`;
+    return `<button type="button" class="chart" data-chart="${index}" aria-label="Open enlarged ${esc(title)} chart"><span class="chart-head"><span class="chart-title">${esc(title)}</span><strong title="${spec.better?'best so far':'current'}">${esc(headValue(spec,headline))}</strong></span><svg viewBox="0 0 350 96" data-geometry="card-${index}" aria-hidden="true">${areas}${capLine(spec,sc,box,false)}${targetLine(spec,sc,box,false)}<path class="chart-baseline" d="M${box.x0} ${box.y1}H${box.x1}"/>${xAxis(sc,box,90,false)}<path class="series" d="${linePath(points,sc.xs,sc.sx,sc.sy,p=>p[key])}"/>${roleDots(spec,points,sc,2.8)}<circle class="chart-end" cx="${lx}" cy="${ly}" r="4"/></svg>${spec.stack?`<span class="card-legend">${costLegend(spec,points,false)}</span>`:''}<span class="chart-foot">${points.length} ${esc(spec.xLabel.toLowerCase())}s <span>Click to inspect ↗</span></span></button>`;
   }
   function chartTable(spec,points) {
     if(spec.stack){
@@ -756,8 +747,9 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
     const dots=points.map((p,i)=>`<circle class="modal-dot${p.proof_id&&p.proof_id===selected?' selected':''}${p.is_best?' best':''}" cx="${sc.sx(sc.xs[i])}" cy="${sc.sy(p[spec.key])}" r="3.5"/>`).join('');
     const areas=spec.stack?stackedAreas(points,sc.xs,sc.sx,sc.sy,'modal-area'):'';
     const legend=spec.stack?`<div class="modal-legend">${costLegend(spec,points,true)}</div>`:'';
+    const roleOverlay=roleDots(spec,points,sc,4);
     chartGeometry.set('modal',{spec,points,sc,box,big:true});
-    $('chart-dialog-body').innerHTML=`<div class="modal-head"><div><h2>${esc(spec.title)}</h2><p class="muted">${points.length} ${esc(spec.xLabel.toLowerCase())}s · ${esc(spec.caption)}</p></div><button id="close-chart" type="button" aria-label="Close chart">✕</button></div>${legend}<svg class="modal-chart" data-geometry="modal" viewBox="0 0 900 340" role="img" aria-label="${esc(spec.title)} full series"><g class="modal-grid">${grid}${xAxis(sc,box,307,true)}</g>${areas}${capLine(spec,sc,box,true)}${targetLine(spec,sc,box,true)}<path class="modal-series" d="${linePath(points,sc.xs,sc.sx,sc.sy,p=>p[spec.key])}"/>${dots}<text class="axis-label axis-title" x="${(box.x0+box.x1)/2}" y="330" text-anchor="middle">${esc(spec.xLabel)}</text></svg><div class="chart-table-wrap"><table class="chart-table">${chartTable(spec,points)}</table></div>`;
+    $('chart-dialog-body').innerHTML=`<div class="modal-head"><div><h2>${esc(spec.title)}</h2><p class="muted">${points.length} ${esc(spec.xLabel.toLowerCase())}s · ${esc(spec.caption)}</p></div><button id="close-chart" type="button" aria-label="Close chart">✕</button></div>${legend}<svg class="modal-chart" data-geometry="modal" viewBox="0 0 900 340" role="img" aria-label="${esc(spec.title)} full series"><g class="modal-grid">${grid}${xAxis(sc,box,307,true)}</g>${areas}${capLine(spec,sc,box,true)}${targetLine(spec,sc,box,true)}<path class="modal-series" d="${linePath(points,sc.xs,sc.sx,sc.sy,p=>p[spec.key])}"/>${dots}${roleOverlay}<text class="axis-label axis-title" x="${(box.x0+box.x1)/2}" y="330" text-anchor="middle">${esc(spec.xLabel)}</text></svg><div class="chart-table-wrap"><table class="chart-table">${chartTable(spec,points)}</table></div>`;
     const dialog=$('chart-dialog');$('close-chart').onclick=()=>dialog.close();
     attachHover($('chart-dialog-body').querySelector('[data-geometry="modal"]'),'modal',$('chart-dialog-body'));
     $('chart-dialog-body').querySelectorAll('[data-candidate]').forEach(row=>row.onclick=()=>{dialog.close();select(row.dataset.candidate)});
@@ -787,11 +779,18 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
   function deltaHtml(run,base) {
     if(run==null||base==null)return '';
     const d=Math.round((run-base)*100)/100;
-    return ` <span class="${d>0?'good':d<0?'bad':'muted'}">(${d>0?'+':''}${d.toFixed(2)} vs best to beat)</span>`;
+    return d>0?` <span class="good">(+${d.toFixed(2)} over the best to beat)</span>`:` <span class="muted">(${(-d).toFixed(2)} below the target)</span>`;
   }
   function runBest(top) {
     if(top?.local_proxy==null)return '—';
     return {html:`${esc(top.local_proxy.toFixed(2))}${deltaHtml(top.local_proxy,data.target?.proxy)}`};
+  }
+  // Header numbers from the idea log and the ledger spend: attempts by outcome, and what a new best cost.
+  function ideaMetrics() {
+    const sum = data.ideas?.summary; if (!sum || !sum.attempts) return [];
+    const spent = data.cost?.spent_usd, bests = sum.new_bests;
+    return [['Ideas', `${sum.wins} / ${sum.kept} / ${sum.failed}`, `${sum.attempts} attempts: wins / kept / failed`],
+      ['Spend per new best', bests && spent != null ? money(spent / bests) : '—', `${money(spent || 0)} spent over ${bests} new best${bests === 1 ? '' : 's'} (each new best of the run)`]];
   }
   function renderMeta() {
     $('run-label').textContent=`${data.theorem || ''} · ${data.run_id} · ${data.nodes.length} recorded nodes`;
@@ -802,7 +801,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
       ['Routes',routes.length,`${routes.filter(r=>r.attempts).length} with attempts`],['Credited routes',`${rp.credited_routes??0} / ${rp.explored_routes??0}`,'credited / explored'],
       ['Best proxy',runBest(top),top?`${numberForId(top.proof_id)} · ${top.tokens??'?'} tokens`:'no verified candidate'],
       ...(data.target?[['Best to beat',`${data.target.proxy.toFixed(2)} proxy`,`our latest submission (${data.target.submission}) · ${data.target.source}`]]:[]),
-      ['Evaluations',data.evaluations,''],['New goal state',rp.new_state_share==null?'—':`${Math.round(100*rp.new_state_share)}%`,'of model attempts'],['Merge checks',data.merge_checks.length,'']]
+      ...ideaMetrics(),['Evaluations',data.evaluations,''],['New goal state',rp.new_state_share==null?'—':`${Math.round(100*rp.new_state_share)}%`,'of model attempts'],['Merge checks',data.merge_checks.length,'']]
       .map(([k,v,t])=>`<span class="metric" title="${esc(t)}">${esc(k)} <b>${typeof v==='object'?v.html:esc(v)}</b></span>`).join('');
         $('frontier').innerHTML=(data.frontier||[]).slice(0,8).map(r=>`<div class="frontier-row"><button data-go="${r.proof_id}">${esc(numberForId(r.proof_id))}</button><span>${esc(r.status)} · priority ${esc(r.priority_total)} · ${esc(r.tokens ?? '?')} tokens</span></div>`).join('')||'<p class="muted">No eligible seeds yet.</p>';
     $('frontier').querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>select(el.dataset.go));
@@ -853,6 +852,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
     for (const p of probeItems) for (const parent of p.parents) probeKids.set(parent, [...(probeKids.get(parent) || []), p.id]);
     for (const n of data.nodes) n.order = n.index;
     buildScratch();
+    indexIdeas();
     const tokens = data.nodes.map(n => n.tokens).filter(t => t != null);
     tokenRange = tokens.length ? [Math.min(...tokens), Math.max(...tokens)] : [0, 1];
     computeBestPath();
@@ -872,12 +872,13 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
   function renderCards() {
     const box = $('cards'), cards = data.cards?.actors || [];
     $('cards-count').textContent = cards.length ? `(${cards.length})` : '';
-    const key = JSON.stringify(cards.map(c => [c.actor_id, c.versions.length, c.latest.ts])) + [...cardOpen].join();
+    const key = JSON.stringify(cards.map(c => [c.actor_id, c.versions.length, c.latest.ts])) + [...cardOpen].join() + (data.ideas?.cards_shown?.length ?? 0);
     if (key === cardsKey) { box.querySelectorAll('.card-time').forEach(el => { el.textContent = cardTime(Number(el.dataset.ts), el.dataset.min === '' ? null : Number(el.dataset.min)); }); return; }
     cardsKey = key;
-    if (!cards.length) { box.innerHTML = '<p class="muted">No cards yet. Each actor saves one with the card tool.</p>'; return; }
+    const shown = cardsShownHtml();
+    if (!cards.length) { box.innerHTML = shown + '<p class="muted">No cards yet. Each actor saves one with the card tool.</p>'; paintSwatches(box); box.querySelectorAll('[data-go]').forEach(el => el.onclick = () => select(el.dataset.go)); return; }
     const known = new Set(CARD_FIELDS.map(f => f[0]));
-    box.innerHTML = '<div class="cards-grid">' + cards.map(c => {
+    box.innerHTML = shown + '<div class="cards-grid">' + cards.map(c => {
       const id = c.actor_id || (c.label === 'orchestrator' ? 'sol' : c.label), latest = c.latest, open = cardOpen.has(id);
       const fields = CARD_FIELDS.concat(Object.keys(latest.fields).filter(k => !known.has(k)).map(k => [k, k]));
       const body = fields.filter(([k]) => latest.fields[k]).map(([k, label]) => fieldBlock(k, label, latest.fields[k], (latest.changed || []).includes(k))).join('') || '<p class="muted">Empty card.</p>';
@@ -893,6 +894,17 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
     box.querySelectorAll('[data-go]').forEach(el => el.onclick = () => select(el.dataset.go));
     box.querySelectorAll('.card-history-toggle').forEach(el => el.onclick = () => { cardOpen.has(el.dataset.actor) ? cardOpen.delete(el.dataset.actor) : cardOpen.add(el.dataset.actor); renderCards(); });
   }
+  // What the harness showed each actor (card_shown rows): a use count per card, then the log.
+  function cardsShownHtml() {
+    const log = data.ideas?.cards_shown || [], uses = Object.entries(data.ideas?.card_uses || {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    if (!log.length) return '';
+    const who = c => `<i class="sw dot" data-bg="${roleColor(c.role)}"></i>${esc(c.actor === 'sol' ? 'orchestrator' : `${c.job || ''} ${ROLE_NAME[c.role] || ''}`.trim() || String(c.actor).slice(0, 8))}`;
+    const best = label => labelToId.has(label) ? `<button type="button" class="node-ref-btn" data-go="${esc(labelToId.get(label))}">${esc(label)}</button>` : esc(label ?? '');
+    return `<div class="card shown-cards ideas-pane"><h3>What the harness showed <span class="muted small">cards shown (${log.length}) · ${uses.length} distinct</span></h3>
+      <div class="deck">${uses.map(([card, n]) => `<span class="tag card-chip">${esc(card)} <b>×${n}</b></span>`).join('')}</div>
+      <div class="iscroll"><table class="itbl"><thead><tr><th>time</th><th>shown to</th><th>card</th><th>via</th><th>best then</th></tr></thead><tbody>${[...log].reverse().map(c => `<tr><td class="mono">${mmssOf(c.t)}</td><td>${who(c)}</td><td><span class="tag card-chip">${esc(c.card)}</span></td><td>${esc(c.how)}</td><td>${best(c.best)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  }
+  const mmssOf = t => t == null ? '' : `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const cardTime = (ts, min) => `updated ${ago(ts)}${min == null ? '' : ` · ${runClock(min)}`}`;
   async function refresh() {
     try {
@@ -905,7 +917,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
       // First visit only: open on the latest milestone. After that an empty selection stays empty.
       if(!hadStored){hadStored=true;selected=data.milestones.at(-1)?.proof_id??null;if(selected)store.set('arena-selected',selected);}
       if(selected&&!itemOf(selected)){selected=null;}
-      layout();renderGraph();renderLegend();detail();renderCharts();renderMeta();renderCards();
+      layout();renderGraph();renderLegend();detail();renderCharts();roleKey();renderMeta();renderCards();renderIdeas();
     } catch(error) {$('live').textContent=`Disconnected · ${error.message}`;$('live').classList.remove('ok')}
   }
   refresh(); if(!window.GRAPH_SNAPSHOT)setInterval(refresh,2500);

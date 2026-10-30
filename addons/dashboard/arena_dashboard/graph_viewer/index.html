@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Arena candidate graph</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="ideas.css">
 </head>
 <body>
   <header>
@@ -17,6 +18,7 @@
     <section class="overview">
       <div class="section-title"><h2>Progress</h2><span class="sub">Select a point to inspect its candidate</span><label class="init-toggle" title="Drop the original proof (evaluation 0) and rescale the score, token and heartbeat charts to the evaluated candidates"><input type="checkbox" id="hide-init"> Hide original point &amp; rescale</label></div>
       <div id="charts" class="charts"></div>
+      <div id="role-key" class="role-key"></div>
       <div id="cost-note" class="cost-note" hidden></div>
     </section>
     <section class="workspace">
@@ -29,9 +31,10 @@
         <div id="graph-wrap"><svg id="graph" role="img" aria-label="Candidate ancestry graph"></svg><div class="view-ctrl"><button id="best-path" type="button" class="toggle" aria-pressed="true" title="Highlight the path from the original proof to the best verified candidate">★ Best path</button><button id="clear-sel" type="button" title="Clear the selection (Esc)" disabled>Clear selection</button><button id="fit" type="button">Fit</button><button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="zoom-out" type="button" aria-label="Zoom out">−</button></div><div id="legend" class="legend-panel"></div><div id="node-tip" class="node-tip" hidden></div><svg id="minimap" role="img" aria-label="Graph minimap"></svg></div>
       </div>
       <div class="side">
-        <div class="side-tabs" role="tablist"><button type="button" class="toggle" data-side="detail" aria-pressed="true">Node</button><button type="button" class="toggle" data-side="cards" aria-pressed="false">Cards <span id="cards-count"></span></button></div>
+        <div class="side-tabs" role="tablist"><button type="button" class="toggle" data-side="detail" aria-pressed="true">Node</button><button type="button" class="toggle" data-side="cards" aria-pressed="false">Cards <span id="cards-count"></span></button><button type="button" class="toggle" data-side="ideas" aria-pressed="false">Ideas <span id="ideas-count"></span></button></div>
         <aside id="detail"><p class="empty">Select a graph node, chart point, or frontier item.</p></aside>
         <div id="cards" hidden></div>
+        <div id="ideas" hidden></div>
       </div>
     </section>
     <section class="lower">
@@ -39,8 +42,9 @@
     </section>
   </main>
   <dialog id="chart-dialog" aria-label="Progress chart details"><div id="chart-dialog-body"></div></dialog>
-  <dialog id="code-dialog" aria-label="Proof and lineage details"><div id="code-dialog-body"></div></dialog>
-  <script src="highlight.js" defer></script>
+    <script src="highlight.js" defer></script>
+  <script src="popup.js" defer></script>
+  <script src="ideas.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>

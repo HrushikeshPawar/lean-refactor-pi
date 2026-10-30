@@ -6,10 +6,11 @@
   const money = v => v == null ? '—' : '$' + (Math.abs(v) >= 0.1 ? v.toFixed(3) : v.toFixed(4));
   const num = (v, d = 0) => v == null ? '—' : Number(v).toLocaleString(undefined, {maximumFractionDigits: d});
   const dur = s => s == null ? '—' : C.dur(s);
-  const TABS = [['tools', 'Tool calls'], ['evaluations', 'Evaluations'], ['spend', 'Spend and cache'], ['langfuse', 'Langfuse']];
+  const ALL_TABS = [['tools', 'Tool calls'], ['ideas', 'Ideas'], ['evaluations', 'Evaluations'], ['spend', 'Spend and cache'], ['langfuse', 'Langfuse']];
+  const tabs = () => ALL_TABS.filter(([id]) => id !== 'langfuse' || !(lf && lf.disabled));
   let data = null, lf = null, tab = 'tools', selectedTool = null, obsType = 'GENERATION';
   try { tab = localStorage.getItem('arena-dash-tab') || tab; } catch {}
-  if (!TABS.some(([id]) => id === tab)) tab = 'tools';
+  if (!ALL_TABS.some(([id]) => id === tab)) tab = 'tools';
 
   let hideInit = false;  // shared with the graph page's "Hide original point & rescale"
   try { hideInit = localStorage.getItem('arena-hideinit') === '1'; } catch {}
@@ -267,9 +268,31 @@
   const PLAN_KIND = {done: 'good', failed: 'bad', running: 'mid'};
   const MERGE_END = {compile_cap: 'stopped at the compile cap', not_beating: 'stopped: not beating its base',
     stale: 'stopped: no recent improvement', cancelled: 'cancelled', run_stopped: 'run stopped'};
+  const ROLES = () => window.IdeasView.ROLES;
+  const roleDot = role => `<i class="sw dot" data-bg="${(ROLES()[role] || ['#6f7f93'])[0]}"></i>`;
+  const paintDots = root => root.querySelectorAll('[data-bg]').forEach(el => { el.style.background = el.dataset.bg; });
+  const mmss = s => s == null ? '' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  /* Ideas: attempts by outcome, win rate per role and the six latest attempts; the full log is the Ideas drill tab. */
   function planCard() {
+    const ideas = data.ideas;
+    if (ideas && ideas.rows.length) {
+      const s = ideas.summary;
+      $('t-ideas').textContent = 'Ideas';
+      $('h-plan').innerHTML = '<a href="#drill" data-open-ideas>open the Ideas tab &#8599;</a>';
+      const roles = Object.entries(s.roles).sort((a, b) => b[1].attempts - a[1].attempts);
+      const latest = ideas.rows.slice(-6).reverse().map(r => `<tr><td class="num">${mmss(r.t)}</td><td><span class="role-pill">${roleDot(r.role)}${esc(r.role === 'sol' ? 'orchestrator' : r.role)}</span></td><td title="${esc(r.move)}">${esc(r.move.length > 58 ? r.move.slice(0, 57) + '…' : r.move)}</td>
+        <td><span class="badge ${r.closed ? 'good' : /^holes \d+$/.test(r.outcome || '') ? 'mid' : 'bad'}" title="${esc(r.outcome)}">${esc(String(r.outcome).slice(0, 30))}</span></td><td><span class="badge ${r.status === 'win' ? 'good' : r.status === 'kept' ? 'mid' : 'bad'}">${esc(r.status)}</span>${r.new_best ? ' <span class="best-star-i">&#9733;</span>' : ''}</td></tr>`).join('');
+      place('c-plan', `<div class="mini"><div><div class="l">attempts</div><div class="v">${s.attempts}</div></div><div><div class="l">wins</div><div class="v good">${s.wins}</div></div><div><div class="l">kept</div><div class="v mid">${s.kept}</div></div><div><div class="l">failed</div><div class="v bad">${s.failed}</div></div></div>
+        ${roles.map(([role, x]) => `<div class="line1"><span class="lbl">${esc(role)}</span><span class="stack"><span data-bg="${(ROLES()[role] || ['#6f7f93'])[0]}" data-width="${Math.round(100 * x.win_rate)}"></span></span><span class="small muted">${x.wins}/${x.attempts} won</span></div>`).join('')}
+        <div class="scroll"><table><thead><tr><th class="num">t</th><th>role</th><th>move</th><th>outcome</th><th>status</th></tr></thead><tbody>${latest}</tbody></table></div>`);
+      paintDots($('c-plan'));
+      const link = $('c-plan').parentElement.querySelector('[data-open-ideas]') || document.querySelector('[data-open-ideas]');
+      if (link) link.onclick = e => { e.preventDefault(); selectTab('ideas'); $('drill').scrollIntoView({behavior: 'smooth', block: 'start'}); };
+      return;
+    }
     const plan = data.plan || {}, steps = plan.steps || [], warnings = plan.warnings || [];
-    if (plan.version == null) { $('h-plan').textContent = ''; return place('c-plan', '<p class="muted">No plan saved.</p>'); }
+    $('t-ideas').textContent = 'Plan';
+    if (plan.version == null) { $('h-plan').textContent = ''; return place('c-plan', '<p class="muted">No idea log in this run.</p>'); }
     const best = plan.best ? esc(plan.best) : 'the original proof';
     $('h-plan').innerHTML = `v${esc(plan.version)} · saved against ${best}`;
     const rows = steps.map(s => `<tr><td>${esc(s.kind)}</td><td>${esc(s.target)}</td><td>${esc(s.expect)}</td><td>${badge(s.status, PLAN_KIND[s.status] || '')}</td>
@@ -291,6 +314,8 @@
   }
 
   function lfCard() {
+    $('lf-card').hidden = !!(lf && lf.disabled);  // --no-langfuse: nothing to show and no error to report
+    if (lf && lf.disabled) return;
     if (!lf) return place('c-lf', '<p class="muted">Loading Langfuse…</p>');
     if (!lf.available) return place('c-lf', `<div class="warn">Langfuse unavailable: ${esc(lf.error || 'unknown error')}. <button id="lf-retry">Retry</button></div>`), ($('lf-retry').onclick = () => loadLangfuse(true));
     const t = lf.totals, ledger = data.spend.spent_usd, diff = t.cost_usd - ledger, ok = Math.abs(diff) <= Math.max(0.0005, 0.02 * ledger);
@@ -321,9 +346,30 @@
       ${rows.map(r => `<tr><td>${dur(r.t)}</td><td>${esc(lab(r.candidate))}</td><td>${esc(r.mode)}</td><td class="num">${r.proxy ?? '—'}</td><td class="num">${r.estimated_proxy ?? '—'}</td><td class="num">${num(r.tokens)}</td><td class="num">${num(r.heartbeats)}</td><td>${r.compiled ? 'yes' : badge('no', 'bad')}</td></tr>`).join('')}</tbody></table></div></div>`;
   }
 
+  /* Cost by who made the request, set against what each actor produced (attempts, wins, new bests from the idea log). */
+  function spendByActorHtml() {
+    const rows = (data.ideas || {}).spend_by_actor || [];
+    if (!rows.length) return '';
+    const model = a => a.role === 'sol' ? ((data.config || {}).model || '') : ((data.config || {}).worker_model || '');
+    const name = a => a.actor === 'sol' ? 'orchestrator' : `${a.job || String(a.actor).slice(0, 8)} ${ROLE_NAMES[a.role] || ''}`.trim();
+    const sum = key => rows.reduce((t, r) => t + (r[key] || 0), 0), cost = sum('usd'), wins = sum('wins'), bests = sum('new_bests');
+    const per = v => v == null ? '—' : money(v);
+    return `<div class="card"><div class="head"><h2>Spend by actor</h2><span class="hint">cost by who made the request, set against what they produced</span></div>
+      <table><thead><tr><th>actor</th><th class="num">requests</th><th class="num">cost</th><th>share</th><th class="num">attempts</th><th class="num">wins</th><th class="num">new bests</th><th class="num">$ per win</th><th class="num">$ per new best</th></tr></thead><tbody>
+      ${rows.map(a => `<tr><td>${roleDot(a.role)}<b>${esc(name(a))}</b> <span class="muted small">${esc(model(a))}</span></td><td class="num">${a.requests}</td><td class="num">${money(a.usd)}</td><td><span class="bars"><span data-width="${(100 * a.share).toFixed(0)}"></span></span>${(100 * a.share).toFixed(1)}%</td><td class="num">${a.attempts}</td><td class="num">${a.wins}</td><td class="num">${a.new_bests}</td><td class="num">${per(a.usd_per_win)}</td><td class="num">${per(a.usd_per_best)}</td></tr>`).join('')}
+      <tr class="tot"><td><b>Total</b></td><td class="num">${sum('requests')}</td><td class="num"><b>${money(cost)}</b></td><td></td><td class="num">${sum('attempts')}</td><td class="num">${wins}</td><td class="num">${bests}</td><td class="num">${per(wins ? cost / wins : null)}</td><td class="num">${per(bests ? cost / bests : null)}</td></tr></tbody></table></div>`;
+  }
+  const ROLE_NAMES = {sol: 'orchestrator', heartbeats: 'HB island', family: 'family island', tokens: 'token island', trim: 'trim', merge: 'merge'};
+  function rejectedHtml() {
+    const rows = (data.ideas || {}).rejected || [];
+    if (!rows.length) return '';
+    return `<div class="card"><div class="head"><h2>Rejected calls (${rows.length})</h2><span class="hint">tool calls the harness refused; they cost a turn but no result</span></div>
+      <table><thead><tr><th class="num">t</th><th>actor</th><th>tool</th><th>code</th><th>reason</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td class="num">${mmss(r.t)}</td><td>${esc(r.actor === 'sol' ? 'orchestrator' : r.job || String(r.actor).slice(0, 8))}</td><td><span class="tag">${esc(r.tool)}</span></td><td><span class="tag bad">${esc(r.code)}</span></td><td class="mono small">${esc(r.reason)}</td></tr>`).join('')}</tbody></table></div>`;
+  }
   function spendPanel() {
     const pts = data.spend.points, cache = data.summary.cache || {}, byType = Object.entries((data.summary.cost || {}).by_turn_type || {}), spent = data.spend.spent_usd;
-    $('panel').innerHTML = `<div class="grid2"><div class="card"><div class="head"><h2>Cache tokens per request</h2><span class="hint">overall hit rate ${cache.reuse_pct ?? '—'}% · read ${num(cache.read_tokens)} / write ${num(cache.write_tokens)} · alarms ${cache.alarms ?? 0}</span></div>
+    $('panel').innerHTML = `${spendByActorHtml()}${rejectedHtml()}<div class="grid2"><div class="card"><div class="head"><h2>Cache tokens per request</h2><span class="hint">overall hit rate ${cache.reuse_pct ?? '—'}% · read ${num(cache.read_tokens)} / write ${num(cache.write_tokens)} · alarms ${cache.alarms ?? 0}</span></div>
       ${C.stacked(pts.map(p => ({parts: [p.tokens.cache_read || 0, p.tokens.cache_write || 0], title: `#${p.n}: read ${num(p.tokens.cache_read)}, write ${num(p.tokens.cache_write)}, reuse ${p.reuse_pct ?? '—'}%`})),
         [{cls: 'k2', label: 'cache read'}, {cls: 'k3', label: 'cache write'}], {fmtY: C.fmt.num, yLabel: 'tokens per request', height: 260, label: 'cache tokens'})}</div>
       <div class="card"><div class="head"><h2>Cache hit rate per request</h2><span class="hint">cache read over all prompt tokens; low after the first requests means the prompt prefix is not reused</span></div>
@@ -337,6 +383,7 @@
 
   function lfPanel() {
     if (!lf) { $('panel').innerHTML = '<p class="muted">Loading Langfuse…</p>'; return; }
+    if (lf.disabled) { selectTab('tools'); return; }
     if (!lf.available) { $('panel').innerHTML = `<div class="warn">Langfuse unavailable: ${esc(lf.error || 'unknown error')}. <button id="lf-retry2">Retry</button></div>`; $('lf-retry2').onclick = () => loadLangfuse(true); return; }
     const obs = lf.observations.filter(o => !obsType || o.type === obsType), maxLat = Math.max(0.001, ...obs.map(o => o.latency_s || 0)), types = [...new Set(lf.observations.map(o => o.type))];
     $('panel').innerHTML = `<div class="card"><div class="head"><h2>Traces (${lf.traces.length})</h2></div><div class="scroll"><table><thead><tr><th>start</th><th>name</th><th class="num">latency</th><th class="num">cost</th><th class="num">gens</th><th class="num">tools</th><th class="num">errors</th><th>models</th><th></th></tr></thead><tbody>
@@ -368,7 +415,21 @@
   // The graph (an iframe) asks to be brought fully into view before it opens a detail modal.
   addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'arena-focus') $('graph-frame').scrollIntoView({behavior: 'instant', block: 'center'}); });
 
-  const panels = {tools: toolsPanel, evaluations: evaluationsPanel, spend: spendPanel, langfuse: lfPanel};
+  // The Ideas drill tab keeps one view alive so its filters and open rows survive the polls that rebuild the panel.
+  let ideasView = null;
+  const ideasHost = document.createElement('div');
+  function ideasPanel() {
+    if (!ideasView) ideasView = window.IdeasView.mount(ideasHost, {
+      lookup: label => label === 'n1' && data.reference ? {tokens: data.reference.tokens, heartbeat: data.reference.heartbeats, local_proxy: data.baseline_proxy} : null,
+      onNode: label => {
+        const id = Object.keys(data.node_labels || {}).find(k => data.node_labels[k] === label), frame = $('graph-frame');
+        if (id && frame && frame.contentWindow) { frame.contentWindow.postMessage({type: 'arena-select', id}, location.origin); frame.scrollIntoView({behavior: 'smooth', block: 'nearest'}); }
+      },
+    });
+    $('panel').replaceChildren(ideasHost);
+    ideasView.update(data.ideas);
+  }
+  const panels = {tools: toolsPanel, ideas: ideasPanel, evaluations: evaluationsPanel, spend: spendPanel, langfuse: lfPanel};
   // The panel is rebuilt by polls (new data, Langfuse refresh); doing that while a <select> inside it has focus
   // tears down its open menu and snaps it to the first option, so the rebuild waits until the control blurs.
   function renderPanel(force = false) {
@@ -378,10 +439,11 @@
       if (!active.dataset.deferred) { active.dataset.deferred = '1'; active.addEventListener('blur', () => renderPanel(true), {once: true}); }
       return;
     }
-    $('tabs').innerHTML = TABS.map(([id, label]) => `<button role="tab" data-tab="${id}" aria-selected="${id === tab}">${label}</button>`).join('');
+    if (!tabs().some(([id]) => id === tab)) tab = 'tools';
+    $('tabs').innerHTML = tabs().map(([id, label]) => `<button role="tab" data-tab="${id}" aria-selected="${id === tab}">${label}</button>`).join('');
     $('tabs').querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { selectTab(b.dataset.tab); });
     safely(() => panels[tab]());
-    C.mount($('panel')); applyWidths($('panel'));
+    C.mount($('panel')); applyWidths($('panel')); paintDots($('panel'));
   }
   function selectTab(id) { tab = id; try { localStorage.setItem('arena-dash-tab', tab); } catch {} renderPanel(); }
   function openTool(k) { selectedTool = k; selectTab('tools'); toolsTimeline(); $('drill').scrollIntoView({behavior: 'smooth', block: 'start'}); }

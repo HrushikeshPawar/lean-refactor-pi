@@ -130,3 +130,14 @@ circle.pick{cursor:pointer}
 .switch input{position:absolute;opacity:0;width:1px;height:1px}.switch .track{position:relative;width:30px;height:17px;border-radius:999px;background:var(--line);transition:background .15s}
 .switch .track::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:var(--panel);box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
 .switch input:checked+.track{background:var(--blue)}.switch input:checked+.track::after{transform:translateX(13px)}.switch input:focus-visible+.track{outline:2px solid var(--blue);outline-offset:2px}
+
+/* dashboard rework: ideas card, spend by actor, rejected calls */
+.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}.good{color:var(--good)}.bad{color:var(--bad)}.mid{color:var(--mid)}
+.role-pill{display:inline-flex;align-items:center;font-size:12px;font-weight:600}
+i.sw.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:baseline;flex:none}
+.best-star-i{color:#f9e27a}
+.badge{max-width:230px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.tag{display:inline-block;padding:0 7px;border-radius:7px;font-size:12px;border:1px solid var(--line);background:var(--panel2)}.tag.bad{color:var(--bad);border-color:var(--bad)}
+tr.tot td{border-top:2px solid var(--line)}
+.stack span[data-bg]{background:var(--k)}
+.ideas-pane{margin:0}
