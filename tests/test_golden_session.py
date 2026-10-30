@@ -74,7 +74,9 @@ def check_diagnose_reply(case: unittest.TestCase, shown: str) -> None:
     """A closed node's diagnose reply: step lines with percent parts only, then the disclaimer as the last line."""
     lines = [line for line in shown.splitlines() if line.strip()]
     case.assertTrue(lines[-1].startswith(DISCLAIMER_START) or any(l.startswith(DISCLAIMER_START) for l in lines[-3:]), shown)
-    steps = [line for line in lines if re.match(r"^L\d+ ", line)]
+    token_lines = [line for line in lines if re.match(r"^L\d+ \d+ tok: ", line)]
+    case.assertTrue(token_lines, shown)
+    steps = [line for line in lines if re.match(r"^L\d+ ", line) and line not in token_lines]
     case.assertTrue(steps, shown)
     for line in steps:
         match = DIAGNOSE_STEP.match(line)
