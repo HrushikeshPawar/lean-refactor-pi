@@ -23,20 +23,20 @@ class ReadRejectionHintTests(unittest.TestCase):
     def test_location_in_ref_points_to_handle(self):
         error = self.error({"ref": "handle:decl:Submodule.span_induction₂"})
         self.assertEqual(error["code"], "bad_ref")
-        self.assertIn('"handle": "decl:Submodule.span_induction₂"', error["valid"][0])
+        self.assertIn('"handle": "decl:Submodule.span_induction₂"', error["input"])
 
     def test_unknown_ref_says_what_ref_takes(self):
         error = self.error({"ref": "zz9"})
         self.assertEqual(error["code"], "unknown_ref")
-        self.assertIn("evidence ids", error["valid"][0])
+        self.assertIn("evidence ids", error["input"])
 
     def test_handle_without_lean_and_view_without_node(self):
         error = self.error({"handle": "physlib:Physlib/A/B:320-450"})
         self.assertEqual(error["code"], "bad_handle")
-        self.assertIn("physlib:Physlib/A/B.lean:320-450", error["valid"][0])
+        self.assertIn("physlib:Physlib/A/B.lean:320-450", error["input"])
         error = self.error({"view": "source"})
         self.assertEqual(error["code"], "bad_target")
-        self.assertIn("needs node", error["valid"][0])
+        self.assertIn("needs node", error["input"])
 
 
 if __name__ == "__main__":
