@@ -97,6 +97,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `messages/errors.pinned_statement_missing` | 9 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.profile_compile_failed` | 5 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.profile_instrumentation_failed` | 9 | Agent messages and notices | when the matching event occurs |
+| `messages/errors.profile_missing` | 5 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.profile_proof_compile` | 11 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.profile_requires_complete` | 8 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.profile_timeout` | 5 | Agent messages and notices | when the matching event occurs |
@@ -473,8 +474,8 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.compile_not_comparable` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/tools.compile_nudge` | 20 | Tool replies | when the matching tool result occurs |
 | `replies/tools.compile_verification` | 7 | Tool replies | when the matching tool result occurs |
-| `replies/tools.diagnose_disclaimer` | 32 | Tool replies | when the matching tool result occurs |
-| `replies/tools.diagnose_failed` | 8 | Tool replies | when the matching tool result occurs |
+| `replies/tools.diagnose_disclaimer` | 22 | Tool replies | when the matching tool result occurs |
+| `replies/tools.diagnose_failed` | 12 | Tool replies | when the matching tool result occurs |
 | `replies/tools.diagnose_head` | 10 | Tool replies | when the matching tool result occurs |
 | `replies/tools.diagnose_kind_elab` | 1 | Tool replies | when the matching tool result occurs |
 | `replies/tools.diagnose_kind_instance` | 1 | Tool replies | when the matching tool result occurs |

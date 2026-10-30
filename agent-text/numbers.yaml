@@ -17,6 +17,7 @@ goal_hyp_chars: 1000
 error_goals_max: 3
 warnings_max: 8
 split_kinds_max: 4
+split_steps_max: 3
 outline_max_chars: 6000
 read_source_lines: 400
 source_lines_per_call: 400

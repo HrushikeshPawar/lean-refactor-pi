@@ -3,6 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from arena import campaign
 from arena import profile as profiler
 from arena import tools
 from tests.graph_support import FakeRunCase
@@ -61,3 +62,38 @@ class DiagnoseTests(unittest.TestCase):
         self.assertEqual(lines[1], "L11 simp 1295 HB: unify 63%, reduction 23%, elab 12%, instances 2%")
         self.assertIn("approximate", lines[-1])
         self.assertIn("approximate", reply.split_lines("n3", [])[-1])
+
+
+class DiagnoseCacheTests(FakeRunCase):
+    node = SimpleNamespace(proof_id="p1", proof_text="by simp")
+
+    def _split(self, version="v1", **patches):
+        with (
+            patch.object(campaign, "measure_version", return_value=(version, "a")),
+            patch.object(campaign, "profile_in_call"),
+            patch.object(campaign, "_cached_profiles", return_value={"p1": {"granularity": "tactic"}}),
+            patch.object(profiler, "split_shares", **patches) as traced,
+        ):
+            try:
+                return campaign.diagnose_split("T", "logic", self.node), traced
+            except ValueError as error:
+                return error, traced
+
+    def test_failed_traced_run_is_cached_and_refuses_without_running_lean(self):
+        first, traced = self._split(side_effect=ValueError("Lean timed out while profiling."))
+        self.assertEqual(traced.call_count, 1)
+        self.assertEqual(str(first), "Lean timed out while profiling.")
+        second, traced = self._split(side_effect=AssertionError("must not run"))
+        self.assertEqual(traced.call_count, 0)
+        self.assertEqual(str(second), "Lean timed out while profiling.")
+        errors = [e for e in campaign.events(self.directory) if e.get("kind") == "diagnose" and "error" in e]
+        self.assertEqual([e["error"] for e in errors], ["traced_run"])
+
+    def test_cache_key_includes_the_measurement_toolchain(self):
+        rows = [{"proof_line": 1, "head": "simp", "hb": 5, "parts": {"unify": 100}}]
+        got, traced = self._split("v1", return_value=rows)
+        self.assertEqual(got, rows)
+        again, traced = self._split("v1", return_value=[])
+        self.assertEqual((again, traced.call_count), (rows, 0))
+        other, traced = self._split("v2", return_value=[])
+        self.assertEqual((other, traced.call_count), ([], 1))

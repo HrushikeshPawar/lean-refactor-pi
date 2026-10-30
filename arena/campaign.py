@@ -3249,30 +3249,59 @@ def profile_in_call(name: str, run_id: str, node_refs: list[str]) -> None:
 
 
 def diagnose_split(name: str, run_id: str, node: Node) -> list[dict]:
-    """The costliest steps of a closed node with their kinds-of-work shares, cached per proof hash.
+    """The costliest steps of a closed node with their kinds-of-work shares, cached per proof hash and toolchain.
 
     The steps and their heartbeats come from the node's ordinary profile (run first, in this call, when missing);
-    the shares come from one extra traced run on the model lane. Every call leaves one ledger row; only the first
-    for a proof carries the split and the seconds."""
+    the shares come from one extra traced run on the model lane. A failed traced run is recorded as an error event
+    and never retried; a concurrent call on the same proof waits on the proof's lock and reuses the first result.
+    Every call leaves one ledger row; only the first for a proof carries the split or error and the seconds."""
     directory = run_dir(run_id)
     proof_id = node.proof_id
-    for event in reversed(events(directory)):
-        if event.get("kind") == "diagnose" and event.get("proof_id") == proof_id and "split" in event:
-            _append(directory, {"kind": "diagnose", "proof_id": proof_id, "cached": True})
-            return event["split"]
-    profile_in_call(name, run_id, [proof_id])
-    normal = _cached_profiles(name, events(directory)).get(proof_id)
-    if normal is None:
-        raise ValueError("no profile")
-    started = time.monotonic()
-    from arena import profile as profiler
+    version = measure_version(problem(name))[0]
+    with _candidate_lock(directory, f"diagnose-{proof_id}"):
+        for event in reversed(events(directory)):
+            if event.get("kind") != "diagnose" or event.get("proof_id") != proof_id or event.get("version") != version:
+                continue
+            if "split" in event or "error" in event:
+                _append(directory, {"kind": "diagnose", "proof_id": proof_id, "version": version, "cached": True})
+                if "error" in event:
+                    raise ValueError(event.get("detail") or "")
+                return event["split"]
+        started = time.monotonic()
+        kind = "no_profile"
+        try:
+            profile_in_call(name, run_id, [proof_id])
+            normal = _cached_profiles(name, events(directory)).get(proof_id)
+            if normal is None:
+                raise ValueError(agent_text.render("messages/errors.profile_missing"))
+            kind = "traced_run"
+            from arena import profile as profiler
 
-    split = profiler.split_shares(name, node.proof_text, normal, lane="model")
-    _append(
-        directory,
-        {"kind": "diagnose", "proof_id": proof_id, "split": split, "seconds": round(time.monotonic() - started, 2)},
-    )
-    return split
+            split = profiler.split_shares(name, node.proof_text, normal, lane="model")
+        except ValueError as error:
+            _append(
+                directory,
+                {
+                    "kind": "diagnose",
+                    "proof_id": proof_id,
+                    "version": version,
+                    "error": kind,
+                    "detail": str(error)[:300],
+                    "seconds": round(time.monotonic() - started, 2),
+                },
+            )
+            raise
+        _append(
+            directory,
+            {
+                "kind": "diagnose",
+                "proof_id": proof_id,
+                "version": version,
+                "split": split,
+                "seconds": round(time.monotonic() - started, 2),
+            },
+        )
+        return split
 
 
 def _run_profile_job(name: str, run_id: str, node: Node) -> None:

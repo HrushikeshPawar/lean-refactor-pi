@@ -36,14 +36,17 @@ _ENTRY = re.compile(r"^ARENA_PROFILE (\d+) (\d+) (\d+) (\d+) (\d+) (tactic|term)
 _TOTAL = re.compile(r"^ARENA_PROFILE_TOTAL (\d+)$", re.M)
 ENTRY_LIMIT = 60
 TRACE_THRESHOLD = 50  # not-model-facing: Lean trace.profiler.threshold; 50 keeps the shares within 2 points of 1 at half the time
-SPLIT_STEPS = 3
 MIN_SHARE = 0.5
 
 
 def preamble(max_depth: int, trace: bool = False) -> str:
     """The profiler wrapper. Lean's own trace options go in only when asked: they slow the run down a lot and
     change its heartbeat counts, so the default run carries none."""
-    options = (LEAN_DIR / "profile_trace.lean").read_text().replace("@@TRACE_THRESHOLD@@", str(TRACE_THRESHOLD)) if trace else ""
+    options = (
+        (LEAN_DIR / "profile_trace.lean").read_text().replace("@@TRACE_THRESHOLD@@", str(TRACE_THRESHOLD)) + "      "
+        if trace
+        else ""
+    )
     return (LEAN_DIR / "profile.lean").read_text().replace("@@MAX_DEPTH@@", str(max_depth)).replace("@@TRACE_OPTIONS@@", options)
 
 
@@ -541,7 +544,7 @@ def split_shares(name: str, proof: str, normal: dict, lane: str = "model") -> li
     records, _, _, _ = _instrumented(row, proof, version, commit, depth, lane, trace=True)
     parts = {(r["file_line"], r["column"], r["depth"]): r.get("split") or {} for r in records}
     steps = sorted((e for e in normal.get("entries") or [] if e.get("kind") == "tactic"), key=lambda e: -e["self_hb"])
-    return split_rows(steps[:SPLIT_STEPS], parts)
+    return split_rows(steps[: int(agent_text.numbers()["split_steps_max"])], parts)
 
 
 def split_rows(steps: list[dict], parts: dict) -> list[dict]:
