@@ -1,17 +1,6 @@
 ## Result
-n7 compiles on the measurement version; score 51.20.
-n7 from n2: 12 lines changed · tokens 380 (−12 vs n2) · heartbeats 1980 (−40) · versions 1/1 · score 51.20
-Lean messages:
-n7.w1 line 19: unused variable `h'`
-note: this linter can be disabled with `set_option linter.unusedVariables false`
-n7.e1 line 22: Application type mismatch: The argument hk has type A but is expected to have type B
-Goal: case par.red_K
-a b : SKI
-⊢ Join ParallelReduction a b
-line 25 warning: declaration uses `sorry`
-(+2 more warnings not shown)
-Steps of n7, costliest first:
-s4 165 tok 352 HB - untried
-Where the heartbeats of the costliest steps go (own heartbeats, from Lean's profiler):
-L35 simp 1343 HB: unify 847, reduction 312, elab 158, instances 27
-L12 exact 600 HB: simplifier 400, elab 200
+n1: where the own heartbeats of its costliest steps go.
+L35 simp 1295 HB: unify 64%, reduction 21%, elab 12%, instances 2%
+L29 rw 961 HB: unify 61%, reduction 17%, instances 14%, elab 8%
+L23 simp 795 HB: unify 60%, reduction 22%, elab 15%, instances 3%
+Shares come from a slower traced run and are approximate; heartbeats are the normal profile's. This call changes no score or node; use it when one step holds most of the cost.

@@ -397,3 +397,4 @@ button.linkish{background:none;border:0;color:var(--blue);padding:2px 0}
 .slegend{display:inline-flex;gap:10px;font:11px system-ui;color:var(--muted)}.slegend span{display:inline-flex;gap:4px;align-items:center}
 .cfold-btn{font-size:12px;padding:2px 10px}
 .cl.k-split,.cl.k-splithead{grid-template-columns:44px max-content max-content max-content}.cl.k-split>.sbar,.cl.k-splithead>.slegend{grid-column:4}.cl.k-split .cl-t,.cl.k-splithead .cl-t{padding-right:12px}
+.cl.k-note .cl-t{color:var(--muted);font-style:italic}

@@ -1,13 +1,17 @@
 /* Tool-call view: the request (tool, arguments) and the reply exactly as the model received it, read from the run journal.
    The reply is shown line by line in monospace with line numbers. Every line of the recorded text is kept in a `.cl-t` element,
    so the DOM text equals the recorded string; tags, numbers and bars are drawn around it (CSS pseudo-elements or text-free elements).
-   Recognised: `## ` sections, the result line, errors with their goal states, warnings, step lines, and heartbeat split lines
-   (`L35 simp 1343 HB: unify 847, reduction 312, elab 158, instances 27`) which also get a stacked bar. */
+   Recognised: `## ` sections, the result line, errors with their goal states, warnings, step lines, the heartbeat split header,
+   the split lines of the `diagnose` tool (`L35 simp 1295 HB: unify 64%, reduction 21%, elab 12%, instances 2%`), which get a stacked bar
+   drawn from the percentages, and the closing note about the traced run (kept in the text, drawn muted and italic). */
 (() => {
   const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
   const FOLD_AFTER = 40, PEEK = 12;
-  const SPLIT = /^L(\d+) (.*?) (\d+) HB: (.+)$/;
+  const SPLIT = /^L(\d+) (\S*) (\d+) HB: (.+)$/;
+  const SHARE = /^(\w+) (\d+)%$/;
   const SPLIT_KINDS = {instances: 'instance', unify: 'unify', simplifier: 'simp', reduction: 'reduce', elab: 'elab'};
+  const SPLIT_HEAD = /^(?:\S+: )?where the own heartbeats of its costliest steps go\.$/;
+  const NOTE_RE = /^Shares come from a slower traced run\b/;
   const ERROR_RE = /^(?:[\w.\-]+\.e\d+ line \d+:|(?:[\w.\-]+ )?line \d+ error:)/;
   const WARN_RE = /^(?:[\w.\-]+\.w\d+ line \d+:|(?:[\w.\-]+ )?line \d+ warning:|\(\+\d+ more warnings? not shown\))/;
   const STEP_RE = /^s\d+ \d+ tok \d+ HB\b/;
@@ -17,9 +21,9 @@
     if (!m) return null;
     const parts = [];
     for (const piece of m[4].split(', ')) {
-      const p = /^([a-z]+) (\d+)$/.exec(piece);
-      if (!p || !SPLIT_KINDS[p[1]]) return null;
-      parts.push({kind: SPLIT_KINDS[p[1]], label: p[1], hb: Number(p[2])});
+      const p = SHARE.exec(piece);
+      if (!p || !Object.hasOwn(SPLIT_KINDS, p[1])) return null;
+      parts.push({kind: SPLIT_KINDS[p[1]], label: p[1], pct: Number(p[2])});
     }
     return {line: Number(m[1]), head: m[2], hb: Number(m[3]), parts};
   }
@@ -33,10 +37,12 @@
     return raw.map((line, i) => {
       const row = {n: i + 1, text: line, kind: 'text', group: null};
       if (/^#{2,3} /.test(line)) { row.kind = 'head'; group = 0; inResult = /^## Result\b/.test(line); resultSeen = false; return row; }
-      if (inResult && !resultSeen && line.trim()) { row.kind = 'result'; resultSeen = true; return row; }
+      // The breakdown header is the first line of a diagnose result, so it takes the result slot.
+      if (SPLIT_HEAD.test(line)) { row.kind = 'splithead'; group = 0; resultSeen = true; return row; }
       const split = parseSplit(line);
       if (split) { row.kind = 'split'; row.split = split; group = 0; return row; }
-      if (line.startsWith('Where the heartbeats of the costliest steps go')) { row.kind = 'splithead'; group = 0; return row; }
+      if (NOTE_RE.test(line)) { row.kind = 'note'; group = 0; return row; }
+      if (inResult && !resultSeen && line.trim()) { row.kind = 'result'; resultSeen = true; return row; }
       if (ERROR_RE.test(line)) { row.kind = 'error'; row.group = ++group; return row; }
       if (/^\(\+\d+ more warnings? not shown\)/.test(line)) { row.kind = 'warning'; row.group = ++group; return row; }
       if (WARN_RE.test(line)) { row.kind = 'warning'; row.group = ++group; return row; }
@@ -57,9 +63,9 @@
   const TAGS = {error: 'ERROR', warning: 'WARNING'};
 
   function barHtml(split) {
-    const total = split.parts.reduce((a, p) => a + p.hb, 0) || 1;
-    const title = split.parts.map(p => `${p.label} ${p.hb}`).join(', ');
-    return `<span class="sbar" title="${esc(title)}">${split.parts.map(p => `<i class="sk sk-${p.kind}" data-flex="${p.hb}" title="${esc(p.label)} ${p.hb} (${Math.round(100 * p.hb / total)}%)"></i>`).join('')}</span>`;
+    // Widths are the shares as given; they need not sum to 100.
+    const title = split.parts.map(p => `${p.label} ${p.pct}%`).join(', ');
+    return `<span class="sbar" title="${esc(title)}">${split.parts.map(p => `<i class="sk sk-${p.kind}" data-flex="${p.pct}" title="${esc(p.label)} ${p.pct}%"></i>`).join('')}</span>`;
   }
   const legendHtml = () => `<span class="slegend">${Object.entries(SPLIT_KINDS).map(([label, kind]) => `<span><i class="sk sk-${kind}"></i>${label}</span>`).join('')}</span>`;
 
