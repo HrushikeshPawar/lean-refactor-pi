@@ -1,9 +1,28 @@
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from arena import profile as profiler
+from arena import tools
+from tests.graph_support import FakeRunCase
 
 FIXTURE = Path(__file__).with_name("fixtures") / "trace_profile.txt"
+
+
+class DiagnoseRefusalTests(FakeRunCase):
+    def test_not_closed_puts_the_reason_in_input_and_closed_nodes_in_valid(self):
+        open_node = SimpleNamespace(id="n5", status="open")
+        projection = SimpleNamespace(nodes=[
+            SimpleNamespace(id="n1", status="closed"), SimpleNamespace(id="n3", status="open"),
+            SimpleNamespace(id="n2", status="closed"), open_node,
+        ])
+        with patch.object(tools, "_node", return_value=open_node), patch.object(tools, "_nodes", return_value=([], projection)):
+            result = tools.diagnose_tool("T", "logic", {"node": "n5"})
+        error = result["error"]
+        self.assertEqual(error["code"], "not_closed")
+        self.assertEqual(error["input"], "n5 is not a closed proof, so it has no profile.")
+        self.assertEqual(error["valid"], ["n1", "n2"])
 
 
 class DiagnoseTests(unittest.TestCase):

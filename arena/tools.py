@@ -1796,6 +1796,15 @@ def _node_choices(run_id: str) -> list[str]:
     return ids[-8:] or [_render("read_node_form")]
 
 
+def _closed_choices(run_id: str) -> list[str]:
+    """The newest closed node ids; empty when none is closed, so the reply leaves its valid values out."""
+    try:
+        nodes = _nodes(run_id)[1].nodes
+    except (OSError, ValueError, KeyError):
+        return []
+    return [item.id for item in nodes if item.status == "closed"][-8:]
+
+
 def _hole_choices(run_id: str, hole_ref: object) -> list[str]:
     """Open hole ids of the named node when it resolves, else the full id form."""
     try:
@@ -1818,7 +1827,7 @@ def diagnose_tool(theorem: str, run_id: str, request: dict) -> dict:
     except (ValueError, StopIteration):
         return _invalid("unknown_node", request.get("node"), _node_choices(run_id), TOOL_FORMS["diagnose"])
     if node.status != "closed":
-        return _invalid("not_closed", node.id, [_render("diagnose_not_closed", node=node.id)], TOOL_FORMS["diagnose"])
+        return _invalid("not_closed", _render("diagnose_not_closed", node=node.id), _closed_choices(run_id), TOOL_FORMS["diagnose"])
     try:
         rows = campaign.diagnose_split(theorem, run_id, node)
     except ValueError as error:
