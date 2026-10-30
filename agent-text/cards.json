@@ -129,50 +129,6 @@
    "source": "both"
   },
   {
-   "id": "S07-simp-to-simp-only",
-   "title": "Squeeze a bare simp into simp only, and simpa only using",
-   "proof_signals": [
-    "costly_simp"
-   ],
-   "tags": [
-    "simp",
-    "heartbeats"
-   ],
-   "goal_tags": [
-    "List.length",
-    "List.append"
-   ],
-   "replaces": [
-    "\\bsimp(?![\\w?!'])(?!\\s+only)(?!_)",
-    "\\bsimpa(?![\\w?!'])(?!\\s+only)",
-    "\\bdsimp(?![\\w?!'])(?!\\s+only)"
-   ],
-   "move": "\\bsimpa? only\\b",
-   "at": {},
-   "when": "A simp, simp [..] or simpa whose profile line is large, or one that runs on a big context.",
-   "how": "Run simp? once and paste the simp only list; for a closing step use simpa only [..] using h in place of simpa using h, or of simp at h followed by exact h. The list adds tokens but removes simp's search, so use it where heartbeats matter more than tokens, and keep it when the proof is already short.",
-   "before": "example (xs ys : List ℕ) : (xs ++ ys).length = ys.length + xs.length := by\n  simp [Nat.add_comm]\n\nexample (a b : ℕ) (h : a + 0 = b) : a = b := by\n  simpa using h",
-   "after": "example (xs ys : List ℕ) : (xs ++ ys).length = ys.length + xs.length := by\n  simp only [List.length_append, Nat.add_comm]\n\nexample (a b : ℕ) (h : a + 0 = b) : a = b := by\n  simpa only [Nat.add_zero] using h",
-   "effect": {
-    "tokens": "up",
-    "heartbeats": {
-     "opening": "down",
-     "middle": "down",
-     "closing": "down"
-    },
-    "confidence": "high",
-    "note": "Measured on the card's example: tokens 9 -> 16, heartbeats 109 -> 84 (Lean 4.27)."
-   },
-   "verified": {
-    "v4.33.0-rc2": "pass",
-    "v4.27.0": "pass",
-    "v4.25.0": "pass"
-   },
-   "version_notes": "Lemma lists break on renames across Lean 4.25-4.33; 4.33 transparency changes can stop listed lemmas from firing. Keep a bare simp when versions matter more than heartbeats.",
-   "move_class": "simp_to_simp_only",
-   "source": "both"
-  },
-  {
    "id": "S79-heartbeat-blowups",
    "title": "Heartbeat blow-ups: simp_all, bare aesop, unguided grind",
    "proof_signals": [
@@ -662,47 +618,6 @@
    "version_notes": "Needs commutative ring structure. Over ℕ subtraction breaks the check; cast to ℤ first or use nlinarith.",
    "move_class": "calc_to_chain",
    "source": "public:general-practice"
-  },
-  {
-   "id": "S31-calc-to-trans",
-   "title": "Replace a calc of rewrites with one rw chain",
-   "proof_signals": [
-    "long_calc",
-    "repeated_rewrite"
-   ],
-   "tags": [
-    "calc",
-    "trans",
-    "rw"
-   ],
-   "goal_tags": [],
-   "replaces": [
-    "\\bcalc\\b"
-   ],
-   "move": "\\brw \\[[^\\]\\n]*,[^\\]\\n]*,",
-   "at": {},
-   "when": "A calc whose steps are each closed by rw [..], simp only [..] or one lemma; a have followed by rw that only moves one fact into place.",
-   "how": "Merge the steps into one rw [l1, l2, l3] (or simp only [..] at h and one final rw); a two-step calc of inequalities becomes h1.trans h2, or one omega. Heartbeats also fall, since calc rechecks every _ line.",
-   "before": "example (xs ys : List ℕ) : (xs ++ ys).reverse.length = ys.length + xs.length := by\n  calc (xs ++ ys).reverse.length = (xs ++ ys).length := by rw [List.length_reverse]\n    _ = xs.length + ys.length := by rw [List.length_append]\n    _ = ys.length + xs.length := by rw [Nat.add_comm]",
-   "after": "example (xs ys : List ℕ) : (xs ++ ys).reverse.length = ys.length + xs.length := by\n  rw [List.length_reverse, List.length_append, Nat.add_comm]",
-   "effect": {
-    "tokens": "down",
-    "heartbeats": {
-     "opening": "down",
-     "middle": "down",
-     "closing": "down"
-    },
-    "confidence": "medium",
-    "note": "Measured on the card's example: tokens 45 -> 9, heartbeats 120 -> 51 (Lean 4.27)."
-   },
-   "verified": {
-    "v4.33.0-rc2": "pass",
-    "v4.27.0": "pass",
-    "v4.25.0": "pass"
-   },
-   "version_notes": "A rw can fail on motive problems where calc did not; simp only loops on commutativity lemmas, so list them as rw steps instead.",
-   "move_class": "calc_to_chain",
-   "source": "both"
   },
   {
    "id": "S53-combinators-imp",

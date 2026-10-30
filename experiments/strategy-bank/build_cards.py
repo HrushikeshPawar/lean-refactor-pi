@@ -42,12 +42,6 @@ card("drop-set-let","Delete set / let / generalize abbreviations",
  "Substitute the definition back, or delete the abbreviation if the closing tactic does not need it. Names count as one token, so an abbreviation only pays when it replaces a long expression used often.",
  "example (a b : ℕ) (h : a < b) : a + 1 ≤ b := by\n  set d := b - a with hd\n  omega",
  "example (a b : ℕ) (h : a < b) : a + 1 ≤ b := by omega","drop_set_let",tags=["set","let","generalize"],source="both")
-card("simp-to-simp-only","Squeeze a bare simp for heartbeats",
- "A non-terminal simp or simp [..] is expensive (the profiler shows it) and runs on a big context.",
- "Run simp? once, paste the simp only list. The list adds tokens but removes simp's search. Use when heartbeat weight dominates.",
- "example (xs ys : List ℕ) : (xs ++ ys).length = ys.length + xs.length := by\n  simp [Nat.add_comm]",
- "example (xs ys : List ℕ) : (xs ++ ys).length = ys.length + xs.length := by\n  simp only [List.length_append, Nat.add_comm]","simp_to_simp_only",tags=["simp","heartbeats"],source="both",
- notes="Lemma lists break on renames across Lean 4.25-4.33; keep a bare simp as fallback if versions matter more than heartbeats. 4.33 transparency change can stop listed lemmas from firing.")
 card("simp-only-to-simp","Drop a simp only list when bare simp is as fast",
  "simp only [long list] where bare simp closes the goal; the list costs many tokens.",
  "Try plain simp (or simp with one or two lemmas). Keep it only if heartbeats do not rise by more than the token gain is worth.",
@@ -174,11 +168,6 @@ card("by-contra-bang","Merge by_contra with push_neg",
  "by_contra! h (and contrapose! for contrapositive).",
  "example (a b : ℕ) (h : ¬ b < a) : a ≤ b := by\n  by_contra h2\n  push_neg at h2\n  omega",
  "example (a b : ℕ) (h : ¬ b < a) : a ≤ b := by\n  by_contra! h2\n  omega","by_contra_push_neg",tags=["by_contra","push_neg","contrapose"],source="both")
-card("calc-to-trans","Shorten calc chains",
- "calc with two or three steps, or steps that are each closed by a one-line lemma.",
- "Use .trans / le_trans / lt_of_lt_of_le chains, or one omega/nlinarith/positivity for the whole inequality. Heartbeats can fall because calc rechecks every _ line.",
- "example (a b c : ℕ) (h1 : a ≤ b) (h2 : b ≤ c) : a ≤ c := by\n  calc a ≤ b := h1\n    _ ≤ c := h2",
- "example (a b c : ℕ) (h1 : a ≤ b) (h2 : b ≤ c) : a ≤ c := h1.trans h2","calc_to_chain",tags=["calc","trans"],source="both")
 card("calc-fewer-steps","Remove an intermediate calc line",
  "Two adjacent calc steps use the same relation and the first is by rfl/simp/ring.",
  "Merge them into one step whose proof is one tactic (ring, omega, simp).",
@@ -449,7 +438,7 @@ card("witness-fixing-goal-first","Close the goal that fixes a metavariable witne
  "example (a b c : ℕ) (hx : a ≤ c) (h1 : a ≤ b) (h2 : b ≤ c) : a ≤ c := by\n  apply Nat.le_trans\n  rotate_left\n  · exact h2\n  · assumption",
  tags=["apply","assumption","rotate_left"], source="public:general-practice",
  notes="Goal scheduling form seen to win in earlier runs; no mined move class, so no measured effect. Goal order after apply can change between releases; check it, or name the goal with case.")
-GOAL = {"simp-to-simp-only": ["List.length", "List.append"], "simp-only-to-simp": ["List.length"],
+GOAL = {"simp-only-to-simp": ["List.length"],
         "grind-to-explicit": ["List.length"], "trim-simp-args": ["List.length", "List.append"],
         "swap-to-library-lemma": ["List.append", "∈"],
         "finset-sum-closers": ["Finset.sum", "Finset.range", "∑"], "decide-bounded": ["Finset.range"],
