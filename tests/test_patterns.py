@@ -21,9 +21,9 @@ PROOF = "theorem t (p q : Prop) (h : p ∧ q) : q ∧ p := by\n  obtain ⟨hp, h
 
 class RankingTests(unittest.TestCase):
     def test_features_use_the_cards_tag_vocabulary(self):
-        found = patterns.features("obtain ⟨a, b⟩ := h\nsimp only [foo] at h\nsimp_all\nexact?")
-        self.assertTrue({"obtain", "anonymous-constructor", "simp only", "simp", "simp_all", "exact?"} <= found)
-        self.assertNotIn("simp", patterns.features("simp_all"))  # a different tactic, not the bare word
+        found = patterns.features("obtain ⟨a, b⟩ := h\nsimp only [foo] at h\ncases h\nsimp_all\nexact?")
+        self.assertTrue({"obtain", "anonymous-constructor", "simp only", "cases", "simp_all", "exact?"} <= found)
+        self.assertNotIn("cases", patterns.features("rcases h"))  # a different tactic, not the bare word
         self.assertNotIn("rw", patterns.features("exact foo"))
 
     def test_rank_orders_by_tag_overlap_then_confidence(self):
@@ -238,11 +238,12 @@ class ProtocolTests(unittest.TestCase):
         self.assertLessEqual(reply["text"].count("\nBefore:\n"), 3)
 
     def test_node_and_step_session(self):
-        node = SimpleNamespace(id="n1", proof_text=PROOF.replace("simp only [and_comm]", "simp [and_comm]"))  # a bare simp is what a card squeezes
+        node = SimpleNamespace(id="n1", proof_text=PROOF.replace("simp only [and_comm]", "cases hq"))  # a cases step is what S78 rewrites
+        title = {card["id"]: card["title"] for card in patterns.load_cards()}["S78-mirrored-branches-one-body"]
         with patch("arena.tools._node", return_value=node):
             reply = self.call({"node": "n1", "step": "s2"})
         self.assertTrue(reply["ok"])
-        self.assertIn("simp", reply["text"].lower())
+        self.assertIn(title, reply["text"])
         self.assertIn("Heartbeats at the middle", reply["text"])
         with patch("arena.tools._node", return_value=node):
             self.assertFalse(self.call({"node": "n1", "step": "s99"})["ok"])
