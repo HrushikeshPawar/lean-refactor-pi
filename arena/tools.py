@@ -552,7 +552,7 @@ def _compile_evidence(name: str, run_id: str, item: dict, history: list[dict], p
                 deltas["heartbeats"] = raw["heartbeat"] - previous["heartbeat"]
         comparisons.append({**source, "deltas": deltas})
     refs = {key: result.get(key) for key in
-            ("attempt_id", "derivation_id", "construction_operation_id", "evaluation_id", "evaluation_ref")}
+            ("attempt_id", "derivation_id", "construction_operation_id", "evaluation_ref")}
     item.update(**refs, operation=data.get("operation"), inputs=inputs, comparisons=comparisons,
                 verification=verification, best=_best_label(history, node.proof_id))
     if not item.get("same_as"):
@@ -839,7 +839,7 @@ def _named_parents(run_id: str, request: dict, tool: str = "compile", required: 
         return _invalid("bad_from", given, ['["n7"]', '["n7","n12"]', '["new"]'], forms)
     if "new" in given:
         if len(given) > 1:
-            return _invalid("bad_from", given, ['["new"] alone'], forms)
+            return _invalid("bad_from", given, ['["n7","n12"]', '["new"] alone'], forms)
         return ["new"]
     history = _nodes(run_id)[0]
     resolved = []
@@ -2600,7 +2600,6 @@ def _scratch_promote(
             "attempt_ids": [result["attempt_id"]] if result.get("attempt_id") else [],
             "derivation_id": result.get("derivation_id"),
             "construction_operation_id": result.get("construction_operation_id"),
-            "evaluation_id": result.get("evaluation_id"),
             "evaluation_ref": result.get("evaluation_ref"),
             "deltas": deltas,
             "verification": verification,
@@ -2643,7 +2642,7 @@ def _scratch_promote(
     except Exception as error:
         references = {key: result.get(key) for key in (
             "node", "proof_id", "attempt_id", "derivation_id", "construction_operation_id",
-            "evaluation_id", "evaluation_ref", "edge",
+            "evaluation_ref", "edge",
         )}
         references["derivation"] = references.pop("edge")
         promotion = {"state": "not_promoted", "reason": "processing_error", **references}

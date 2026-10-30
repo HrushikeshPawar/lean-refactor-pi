@@ -52,8 +52,10 @@ class NamedParentTests(CascadeCase):
         for bad in ("n1", [], ["new", "n1"], [1]):
             result = self.compile(drafts=[ONE], **{"from": bad})
             self.assertEqual((result["ok"], result["error"]["code"]), (False, "bad_from"))
+        mixed = self.compile(drafts=[ONE], **{"from": ["new", "n1"]})
+        self.assertTrue(any("n1" in value for value in mixed["error"]["valid"]))  # node ids stay among the valid values
         kinds = [(row.get("kind"), row.get("code")) for row in self.ledger() if row.get("kind") == "rejected"]
-        self.assertEqual(len(kinds), 5)
+        self.assertEqual(len(kinds), 6)
 
     def test_a_base_still_fixes_the_parent_without_from(self):
         edge = self.edge(self.compile(drafts=[ONE], base="n1"))

@@ -240,7 +240,7 @@ def seed_agent_dir(target: Path, source: Path, provider: str, model_id: str, max
 
 
 def attempt_has_model_error(event_log: Path, offset: int, intentional_stop: bool = False) -> bool:
-    """Ignore the abort that ends a run on purpose (spend limit) and errors Pi's retry loop recovered."""
+    """Ignore the request the spend-limit stop cuts off (its error reads "aborted" or "Connection error.") and errors Pi's retry loop recovered."""
     pending_error = False
     with event_log.open("rb") as events:
         events.seek(offset)
@@ -249,10 +249,7 @@ def attempt_has_model_error(event_log: Path, offset: int, intentional_stop: bool
             if event.get("type") == "message_end":
                 message = event.get("message", {})
                 if message.get("role") == "assistant" and message.get("stopReason") in ("error", "aborted"):
-                    aborted = message.get("stopReason") == "aborted" or "aborted" in str(
-                        message.get("errorMessage", "")
-                    )
-                    pending_error = not (intentional_stop and aborted)
+                    pending_error = not intentional_stop
                 elif message.get("role") == "assistant" and message.get("stopReason") in ("stop", "toolUse"):
                     pending_error = False
             elif event.get("type") == "auto_retry_end" and event.get("success"):

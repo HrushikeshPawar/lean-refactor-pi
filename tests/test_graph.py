@@ -868,6 +868,15 @@ class RunnerTests(unittest.TestCase):
             self.assertFalse(attempt_has_model_error(path, 0, intentional_stop=True))
             self.assertTrue(attempt_has_model_error(path, 0))
 
+    def test_the_limit_stop_cutting_a_request_as_connection_error_is_not_fatal(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "events.jsonl"
+            path.write_text(
+                '{"type":"message_end","message":{"role":"assistant","stopReason":"error","errorMessage":"Connection error."}}\n'
+            )
+            self.assertFalse(attempt_has_model_error(path, 0, intentional_stop=True))
+            self.assertTrue(attempt_has_model_error(path, 0))
+
 
 if __name__ == "__main__":
     unittest.main()

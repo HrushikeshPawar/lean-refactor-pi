@@ -19,6 +19,7 @@ warnings_max: 8
 split_kinds_max: 4
 split_steps_max: 3
 diagnose_pointer_share_pct: 40
+diagnose_lean_timeout_seconds: 1800
 outline_max_chars: 6000
 read_source_lines: 400
 source_lines_per_call: 400

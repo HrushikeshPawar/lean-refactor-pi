@@ -116,7 +116,8 @@ class CompileToolTests(CascadeCase):
         first, repeated = result["items"]
         self.assertNotEqual(first["attempt_id"], repeated["attempt_id"])
         self.assertNotEqual(first["construction_operation_id"], repeated["construction_operation_id"])
-        self.assertEqual(first["evaluation_id"], repeated["evaluation_id"])
+        self.assertNotIn("evaluation_id", first)
+        self.assertEqual(set(first["evaluation_ref"]), {"record", "row"})  # code mode prints the item: no 64-hex key
         self.assertEqual(first["verification"], {"primary": "passed", "full": "pending", "cold": "not_checked"})
         self.assertEqual(first["inputs"], [])
         self.assertIsNone(first["best"])  # The existing reference is shorter.

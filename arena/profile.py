@@ -454,13 +454,14 @@ def summarize(
 
 
 def _instrumented(
-    row: dict, proof: str, version: str, commit: str, depth: int, lane: str = "model", trace: bool = False
+    row: dict, proof: str, version: str, commit: str, depth: int, lane: str = "model", trace: bool = False,
+    timeout: int | None = None,
 ) -> tuple[list[dict], int | None, dict, str]:
     built = candidate_file(row, proof, version, commit)
     inserted = preamble(depth, trace)
     text = built["text"][: built["head"]] + inserted + built["text"][built["head"] :]
     ran = run_lean(
-        row, built["path"], text, prefix_end=built["head"], lane=lane, request_class="opportunistic"
+        row, built["path"], text, timeout=timeout, prefix_end=built["head"], lane=lane, request_class="opportunistic"
     )
     if ran is None:
         raise ValueError(agent_text.render("messages/errors.profile_timeout"))
@@ -541,7 +542,9 @@ def split_shares(name: str, proof: str, normal: dict, lane: str = "model") -> li
     row = problem(name)
     version, commit = measure_version(row)
     depth = MAX_DEPTH if normal.get("granularity") == "tactic" else 0
-    records, _, _, _ = _instrumented(row, proof, version, commit, depth, lane, trace=True)
+    # The traced run is slower than a check and time is no constraint for diagnose: it has its own limit.
+    limit = int(agent_text.numbers()["diagnose_lean_timeout_seconds"])
+    records, _, _, _ = _instrumented(row, proof, version, commit, depth, lane, trace=True, timeout=limit)
     parts = {(r["file_line"], r["column"], r["depth"]): r.get("split") or {} for r in records}
     steps = sorted((e for e in normal.get("entries") or [] if e.get("kind") == "tactic"), key=lambda e: -e["self_hb"])
     return split_rows(steps[: int(agent_text.numbers()["split_steps_max"])], parts)

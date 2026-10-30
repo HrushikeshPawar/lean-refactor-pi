@@ -2,6 +2,8 @@ import unittest
 from typing import ClassVar
 from unittest.mock import patch
 
+from arena import engine
+from arena import text as agent_text
 from arena import profile as profiler
 from arena.engine import ROOT, _proof_length, problem
 from tests.slow import slow
@@ -157,6 +159,18 @@ class DegradationTests(unittest.TestCase):
         self.assertEqual(result["granularity"], "top_level")
         self.assertIn("degraded", result["note"])
         self.assertEqual(result["measured_total"], 9)
+
+    def test_the_traced_diagnose_run_has_its_own_generous_timeout(self):
+        limit = int(agent_text.numbers()["diagnose_lean_timeout_seconds"])
+        self.assertGreater(limit, engine.DEFAULT_LEAN_TIMEOUT)
+        with (
+            patch.object(profiler, "problem", return_value=self.row),
+            patch.object(profiler, "measure_version", return_value=("v1", "c")),
+            patch.object(profiler, "_instrumented", return_value=([], None, {}, "")) as traced,
+        ):
+            profiler.split_shares("T", "theorem t : True := by\n  trivial", {"granularity": "tactic", "entries": []})
+        self.assertEqual(traced.call_args.kwargs["timeout"], limit)
+        self.assertTrue(traced.call_args.kwargs["trace"])
 
     def test_non_compiling_and_sorry_proofs_get_one_line_actionable_errors(self):
         with (

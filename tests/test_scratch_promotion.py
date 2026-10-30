@@ -59,7 +59,7 @@ class ScratchPromotionBoundaryTests(ToolCase):
             self.assertEqual(compile_call.call_args.kwargs["named_parent"], parent_proof)
             promotion = item["promotion"]
             self.assertTrue(promotion["attempt_id"])
-            self.assertTrue(promotion["evaluation_id"])
+            self.assertNotIn("evaluation_id", promotion)
             self.assertEqual(item["compatibility"], "not_checked")
             self.assertEqual(item["cold"], "not_checked")
             attempt = next(row for row in campaign.events(self.directory)
