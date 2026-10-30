@@ -550,6 +550,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
     }).then(payload => {
       if (token !== callsToken) return;
       box.innerHTML = callsHtml(payload, id => itemOf(id) ? goBtn(id) : '');
+      window.CallView.bind(box);
       box.querySelectorAll('[data-go]').forEach(el => el.onclick = () => select(el.dataset.go));
     }).catch(error => {
       if (token !== callsToken) return;
@@ -1016,10 +1017,7 @@ function callsHtml(payload, go) {
   for (const block of payload.reasoning || []) lines.push(`<h3>${block.type === 'thinking' ? 'Thinking' : 'Reply'}</h3><pre>${esc(block.text)}</pre>`);
   const call = payload.call;
   if (call) {
-    lines.push(`<h3>${esc(call.name)}</h3><pre>${esc(typeof call.args === 'string' ? call.args : JSON.stringify(call.args, null, 2))}</pre>`);
-    lines.push(`<h3>Delivered</h3><pre>${esc(call.delivered)}</pre>`);
-    if (call.trimmed) lines.push(`<details><summary>Untrimmed result</summary><pre>${esc(call.untrimmed)}</pre></details>`);
-    if (call.footer) lines.push(`<pre class="calls-footer">${esc(call.footer)}</pre>`);
+    lines.push(window.CallView.html(call));
   }
   if (payload.holes) {
     const rows = payload.holes.map(hole => `<tr><td>${esc(hole.id)}</td><td>${esc(hole.goal)}</td><td>${esc(hole.status)}</td><td>${(hole.fills || []).map(named).join(' ')}</td></tr>`).join('');
@@ -1028,7 +1026,7 @@ function callsHtml(payload, go) {
   if (payload.lineage && payload.lineage !== 'recorded') lines.push(`<p>${tagHtml(`lineage ${payload.lineage}`, 'bad')}</p>`);
   lines.push(attemptsHtml(payload.attempts, [], true), derivationsHtml(payload.derivations));
   const refs = (payload.call_refs || []).filter(ref => ref.call);
-  if (refs.length) lines.push(`<details><summary>Calls by every attempt (${refs.length})</summary>${refs.map(ref => `<h4>${esc(ref.actor_id ?? '?')} · ${esc(ref.call.name)} · ${esc(ref.tool_call_id)}</h4><pre>${esc(ref.call.delivered)}</pre>${ref.call.trimmed ? `<details><summary>Untrimmed result</summary><pre>${esc(ref.call.untrimmed)}</pre></details>` : ''}`).join('')}</details>`);
+  if (refs.length) lines.push(`<details><summary>Calls by every attempt (${refs.length})</summary>${refs.map(ref => window.CallView.html(ref.call, {extra: `<span class="muted small">actor ${esc(ref.actor_id ?? '?')}</span>`})).join('')}</details>`);
   if (payload.records?.length) lines.push(`<details><summary>Original ledger records (${payload.records.length})</summary>${payload.records.map(r => `<div class="muted small">${esc(r.kind)} bytes ${esc(r.start)}-${esc(r.end)} sha256 ${esc(String(r.sha256).slice(0, 12))}</div><pre>${esc(r.line)}</pre>`).join('')}</details>`);
   if (payload.artifact?.bytes != null) lines.push(`<details><summary>Original artifact ${esc(payload.artifact.path ?? '')}</summary><pre>${esc(payload.artifact.bytes)}</pre></details>`);
   const siblings = (payload.siblings || []).map(id => go(id) || esc(String(id).slice(0, 8))).join(' ');

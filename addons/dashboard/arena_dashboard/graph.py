@@ -15,7 +15,7 @@ def build_snapshot(run_id: str, output: Path) -> Path:
     payload = graph_payload(run_id)
     markup = (ASSETS / "index.html").read_text()
     style = (ASSETS / "style.css").read_text()
-    script = "\n".join((ASSETS / name).read_text() for name in ("highlight.js", "popup.js", "ideas.js", "app.js"))
+    script = "\n".join((ASSETS / name).read_text() for name in ("highlight.js", "calls.js", "popup.js", "ideas.js", "app.js"))
     ideas_style = (ASSETS / "ideas.css").read_text()
     markup = markup.replace('  <link rel="stylesheet" href="ideas.css">\n', "")
     for name in ("highlight.js", "popup.js", "ideas.js"):

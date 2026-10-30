@@ -426,6 +426,7 @@ VIEWER_FILES = {
     "index.html": ("index.html", "text/html; charset=utf-8"),
     "app.js": ("app.js", "text/javascript; charset=utf-8"),
     "highlight.js": ("highlight.js", "text/javascript; charset=utf-8"),
+    "calls.js": ("calls.js", "text/javascript; charset=utf-8"),
     "popup.js": ("popup.js", "text/javascript; charset=utf-8"),
     "ideas.js": ("ideas.js", "text/javascript; charset=utf-8"),
     "ideas.css": ("ideas.css", "text/css; charset=utf-8"),

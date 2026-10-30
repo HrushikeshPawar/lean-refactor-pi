@@ -1239,7 +1239,8 @@ class GraphViewerUpgradeTests(unittest.TestCase):
 
     # app.js's IIFE needs a DOM and stops at its first `location` access; the top-level helpers are declared before.
     CALLS = (
-        "const vm = require('vm'), fs = require('fs'), ctx = vm.createContext({});"
+        "const vm = require('vm'), fs = require('fs'), ctx = vm.createContext({window: {}});"
+        "vm.runInContext(fs.readFileSync(process.argv[1].replace('app.js', 'calls.js'), 'utf8'), ctx);"
         "try { vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), ctx); } catch {}"
         "ctx.payload = JSON.parse(process.argv[2]);"
         "ctx.go = process.argv[3] === 'link' ? id => `<b class=go>${id}</b>` : () => '';"
