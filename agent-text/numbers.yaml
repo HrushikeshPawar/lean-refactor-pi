@@ -18,6 +18,7 @@ error_goals_max: 3
 warnings_max: 8
 split_kinds_max: 4
 split_steps_max: 3
+diagnose_pointer_share_pct: 40
 outline_max_chars: 6000
 read_source_lines: 400
 source_lines_per_call: 400
@@ -80,7 +81,8 @@ budget:
   # 336: 2026-10-28 the worker packet says to name with `from` the node or nodes each draft was built from.
   # 350: 2026-10-28 the worker packet names `from` for every scratch with code as well.
   # 351: 2026-10-30 the worker packet lists the diagnose tool.
-  worker_words: 351
+  # 378: 2026-10-30 the worker brief says its source and step table are above and shows the anchor's step table.
+  worker_words: 378
   reply_words: 60
   # Continuation nudges are sent only after a turn with no tool call, a few times a run.
   nudge_words: 60

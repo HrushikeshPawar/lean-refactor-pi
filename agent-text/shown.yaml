@@ -10,6 +10,9 @@ messages:
   footer:
     where: "Agent messages and notices"
     per_run: "after each tool result"
+  footer_last:
+    where: "Agent messages and notices"
+    per_run: "after each tool result"
   trim:
     where: "Agent messages and notices"
     per_run: "when a repeat is shortened"

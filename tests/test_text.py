@@ -765,6 +765,11 @@ class PacketBehaviourTests(unittest.TestCase):
             self.assertNotIn("worker sessions", packet)
             self.assertNotIn("\nTeam\n", packet)
             self.assertNotIn(text.template("packet/sections.titles.goals").strip(), packet)
+        priced = context.worker_packet(ROWS["ski"], task="try symmetry", anchor={"node": "n1"}, node=node,
+                                       prices="| step | lines |\n|---|---|")
+        self.assertIn("Step prices of the anchored proof (node n1)\n| step | lines |", priced)
+        self.assertIn("step table are in this brief", priced)
+        self.assertNotIn("Step prices of the anchored proof", whole)
         self.assertIn("worker sessions", orchestrator)
         self.assertIn("the whole proof (3 lines)", whole)
         self.assertNotIn("goal before", whole)
@@ -773,7 +778,8 @@ class PacketBehaviourTests(unittest.TestCase):
         self.assertNotIn(f"goal before {steps[0].id}", stepped)
         own = sum(len(text.template(key).split()) for key in (
             "packet/worker", "packet/sections.titles.worker", "packet/sections.titles.hypothesis",
-            "packet/sections.titles.anchored", "packet/sections.titles.worker_goals",
+            "packet/sections.titles.anchored", "packet/sections.titles.anchor_prices",
+            "packet/sections.titles.worker_goals",
             "packet/sections.fixed.anchor_proof", "packet/sections.fixed.anchor_steps",
             "packet/sections.fixed.anchor_hole", "packet/sections.fixed.worker_hole_goal",
             "packet/sections.fixed.worker_goal_omitted"))

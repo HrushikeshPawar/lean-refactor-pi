@@ -1118,7 +1118,7 @@ _ISLAND_PACKETS = {None: "packet/island", "tokens": "packet/island_tokens", "hea
 def worker_packet(name: str, *, task: str, anchor: dict, node, families: list[str] | None = None,
                   objective: str | None = None, trim: bool = False,
                   cards: tuple[str, str] | None = None, merge: list[str] | None = None, best: bool = False,
-                  code_mode: bool = False) -> str:
+                  code_mode: bool = False, prices: str | None = None) -> str:
     """First prompt of a delegated worker: the shared startup contract plus its anchor. No Sol-only sections.
 
     `node` is the graph node the anchor resolved to, so the proof text and goals are the saved ones.
@@ -1128,6 +1128,7 @@ def worker_packet(name: str, *, task: str, anchor: dict, node, families: list[st
     `merge` (merge jobs) is the chosen nodes as lines (see orchestration._merge_lines); the base is the first node.
     `best` (island jobs) says the anchor is the run best rather than the original proof.
     `code_mode` (runs with --code-mode workers or all) adds the `run` tool's guidance.
+    `prices` is the anchor node's step table (read view prices), shown after its source.
     """
     island = families is not None
     row = problem(name)
@@ -1158,6 +1159,7 @@ def worker_packet(name: str, *, task: str, anchor: dict, node, families: list[st
           if code_mode else []),
         ("", template("packet/search").strip().splitlines()),
         (render_text("packet/sections.titles.anchored", node=node.id), numbered),
+        *([(render_text("packet/sections.titles.anchor_prices", node=node.id), prices.splitlines())] if prices else []),
         ("", anchored[:1]),
         (template("packet/sections.titles.worker_goals").strip(), anchored[1:]),
         (template("packet/sections.titles.hypothesis").strip(), task.strip().splitlines()),

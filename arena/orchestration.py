@@ -965,7 +965,14 @@ def _worker_packet(directory: Path, stored: dict) -> str:
     merge = _merge_lines(directory, stored["anchor"]) if stored["scope"] == "merge" else None
     top = run_best(directory) if stored.get("objective") == "tokens" else None
     best = top is not None and top.id == stored["anchor"]["node"]
+    from arena.campaign import price_table
+
+    try:
+        prices = price_table(theorem, directory.name, node.id).get("text")
+    except (ValueError, OSError, StopIteration):
+        prices = None
     return context.worker_packet(theorem, task=stored["task"], anchor=stored["anchor"], node=node, families=families,
+                                 prices=prices,
                                  objective=stored.get("objective"), trim=stored["scope"] == "trim",
                                  cards=cards, merge=merge, best=best,
                                  code_mode=workers_code_mode(directory))

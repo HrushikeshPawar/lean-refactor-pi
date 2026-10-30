@@ -124,6 +124,8 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `messages/errors.toolchains_missing` | 6 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.turn_cut` | 23 | Agent messages and notices | when the matching event occurs |
 | `messages/footer` | 8 | Agent messages and notices | after each tool result |
+| `messages/footer_last.cost` | 5 | Agent messages and notices | after each tool result |
+| `messages/footer_last.unknown` | 5 | Agent messages and notices | after each tool result |
 | `messages/notices.block_shell` | 7 | Agent messages and notices | when the matching event occurs |
 | `messages/notices.block_workspace` | 4 | Agent messages and notices | when the matching event occurs |
 | `messages/notices.closest_tool` | 4 | Agent messages and notices | when the matching event occurs |
@@ -225,6 +227,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/sections.required.environment` | 2 | Initial theorem packet | once per run |
 | `packet/sections.required.reference` | 5 | Initial theorem packet | once per run |
 | `packet/sections.required.source` | 2 | Initial theorem packet | once per run |
+| `packet/sections.titles.anchor_prices` | 8 | Initial theorem packet | once per run |
 | `packet/sections.titles.anchored` | 11 | Initial theorem packet | once per run |
 | `packet/sections.titles.cards` | 8 | Initial theorem packet | once per run |
 | `packet/sections.titles.dependencies` | 3 | Initial theorem packet | once per run |
@@ -247,7 +250,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/team` | 1118 | Initial theorem packet | once per run |
 | `packet/team-cost` | 10 | Initial theorem packet | once per run |
 | `packet/trim` | 118 | Initial theorem packet | once per run |
-| `packet/worker` | 285 | Initial theorem packet | once per run |
+| `packet/worker` | 304 | Initial theorem packet | once per run |
 | `replies/await_results.cursor` | 13 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.identity` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.job_ids` | 17 | Tool replies | when the matching tool result occurs |
@@ -369,6 +372,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/patterns.up` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/price-row` | 18 | Compile replies | when a scored proof is compiled |
 | `replies/price-row.changed` | 3 | Compile replies | when a scored proof is compiled |
+| `replies/price-row.dominant_step` | 14 | Compile replies | when a scored proof is compiled |
 | `replies/price-row.parenthesis` | 1 | Compile replies | when a scored proof is compiled |
 | `replies/price-row.row_root` | 12 | Compile replies | when a scored proof is compiled |
 | `replies/price-row.versions_full` | 1 | Compile replies | when a scored proof is compiled |
@@ -699,7 +703,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/delegate.params.objective` | 29 | Model tool definitions | every request |
 | `tools/delegate.params.scope` | 142 | Model tool definitions | every request |
 | `tools/delegate.params.task` | 52 | Model tool definitions | every request |
-| `tools/diagnose.description` | 66 | Model tool definitions | every request |
+| `tools/diagnose.description` | 67 | Model tool definitions | every request |
 | `tools/diagnose.params.node` | 9 | Model tool definitions | every request |
 | `tools/goal.description` | 41 | Model tool definitions | every request |
 | `tools/goal.params.hole` | 6 | Model tool definitions | every request |
@@ -727,7 +731,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/read.params.ref` | 3 | Model tool definitions | every request |
 | `tools/read.params.step` | 9 | Model tool definitions | every request |
 | `tools/read.params.view` | 17 | Model tool definitions | every request |
-| `tools/run.description` | 115 | Model tool definitions | every request |
+| `tools/run.description` | 116 | Model tool definitions | every request |
 | `tools/run.params.code` | 6 | Model tool definitions | every request |
 | `tools/scratch.description` | 67 | Model tool definitions | every request |
 | `tools/scratch.params.at` | 34 | Model tool definitions | every request |

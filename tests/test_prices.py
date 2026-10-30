@@ -9,6 +9,31 @@ from arena.steps import split_steps
 from tests.graph_support import FakeRunCase
 
 
+class DominantStepPointerTests(unittest.TestCase):
+    PROOF = "theorem t : True := by\n  have a : True := trivial\n  have b : True := trivial\n  exact trivial\n"
+
+    def rendered(self, hbs: list[int], *, closed: bool = True, share: int | None = None) -> str:
+        from arena import text
+
+        rows = [{"id": f"s{i}", "first_line": i, "last_line": i, "tokens": 3, "incl_hb": hb, "text": "x"}
+                for i, hb in enumerate(hbs, 1)]
+        table = {"rows": rows, "total": {"tokens": 9, "heartbeats": sum(hbs)}}
+        numbers = {**text.numbers(), **({} if share is None else {"diagnose_pointer_share_pct": share})}
+        with patch("arena.text.numbers", return_value=numbers):
+            return campaign.render_price_table(table, self.PROOF, None, "p", "n18", closed=closed)
+
+    def test_a_dominant_step_of_a_closed_node_gets_one_measured_pointer(self):
+        out = self.rendered([520, 300, 180])
+        self.assertIn("s1 holds 52% of this proof's heartbeats; diagnose(node=n18) splits them by kind of work.", out)
+        self.assertEqual(out.count("diagnose("), 1)
+
+    def test_no_pointer_below_the_share_for_an_open_node_or_with_the_threshold_off(self):
+        self.assertNotIn("diagnose(", self.rendered([390, 310, 300]))
+        self.assertNotIn("diagnose(", self.rendered([520, 300, 180], closed=False))
+        self.assertNotIn("diagnose(", self.rendered([520, 300, 180], share=0))
+        self.assertIn("diagnose(", self.rendered([390, 310, 300], share=35))
+
+
 class PriceUnitTests(unittest.TestCase):
     def test_rates_match_the_published_scoring_axes_without_rounding(self):
         for tokens, heartbeats, total_versions in ((400, 8000, 5), (1200, 30000, 3)):

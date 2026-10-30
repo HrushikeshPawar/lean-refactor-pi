@@ -10,6 +10,7 @@ titles:
   cards: "Reference cards for the costliest step (step {step})"
   merge: "Nodes to combine (run best first)"
   anchored: "Anchored proof (node {node}, lines as in errors and the outline)"
+  anchor_prices: "Step prices of the anchored proof (node {node})"
   worker_goals: "Recorded goal states in the anchor"
   goals: "Goals before original steps"
   profile: "Original proof heartbeats by line"

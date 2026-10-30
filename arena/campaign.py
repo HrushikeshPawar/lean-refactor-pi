@@ -2731,8 +2731,10 @@ def render_price_table(
     profile: dict | None = None,
     proof_id: str = "reference",
     node_label: str = "n1",
+    closed: bool = False,
 ) -> str:
-    """Structural overview. Totals are not a step row. pts_if_gone stays off this text."""
+    """Structural overview. Totals are not a step row. pts_if_gone stays off this text.
+    A closed node whose costliest step dominates its heartbeats gets one pointer line."""
     from arena.evidence import cost_evidence, render_cost_overview
 
     total = table.get("total") or {}
@@ -2746,7 +2748,14 @@ def render_price_table(
         local_hb=total.get("heartbeats"),
         node_label=node_label,
     )
-    return "\n".join(render_cost_overview(table, evidence))
+    lines = render_cost_overview(table, evidence)
+    if closed:
+        from arena.evidence import dominant_step_line
+
+        pointer = dominant_step_line(table.get("rows") or [], node_label)
+        if pointer:
+            lines.append(pointer)
+    return "\n".join(lines)
 
 
 def _reference_tokens(name: str, node: Node) -> int:
@@ -2900,7 +2909,8 @@ def price_table(name: str, run_id: str, reference: str | None = None) -> dict:
     return {
         **table,
         "text": render_price_table(
-            table, node.proof_text, profiles.get(node.proof_id), node.proof_id, node.id
+            table, node.proof_text, profiles.get(node.proof_id), node.proof_id, node.id,
+            closed=node.status == "closed",
         ),
         "profiled": profiled,
     }

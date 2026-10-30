@@ -1,3 +1,3 @@
-description: "For a closed proof whose cost sits mostly in one step, say what kind of work that step's heartbeats go to (instances, unify, simplifier, reduction, elab), as percent shares for its {split_steps_max} costliest steps. Slow: about 45 seconds, and a minute or more when the proof has no profile yet; a repeat on the same proof is free. Measures only; files nothing and changes no score."
+description: "For a closed proof whose cost sits mostly in one step, say what kind of work that step's heartbeats go to (instances, unify, simplifier, reduction, elab), as percent shares for its {split_steps_max} costliest steps. It takes longer than a compile, costs no budget (a Lean run, not a model call), and a repeat on the same proof is free. Measures only; files nothing and changes no score."
 params:
   node: "Node id of a closed proof. Default: your focus."

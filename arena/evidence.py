@@ -183,6 +183,23 @@ def cost_evidence(
     }
 
 
+def dominant_step_line(rows: list[dict], node: str) -> str:
+    """One pointer line when a single step holds at least `diagnose_pointer_share_pct` of the summed step
+    heartbeats of a closed node (0 turns it off). Measurement only; computed per node."""
+    from arena.text import numbers
+
+    threshold = numbers()["diagnose_pointer_share_pct"]
+    costs = [(row["id"], row["incl_hb"]) for row in rows if isinstance(row.get("incl_hb"), (int, float))]
+    total = sum(cost for _, cost in costs)
+    if not threshold or total <= 0:
+        return ""
+    step, top = max(costs, key=lambda item: item[1])
+    share = round(100 * top / total)
+    if 100 * top / total < threshold:
+        return ""
+    return render("replies/price-row.dominant_step", step=step, share=share, node=node)
+
+
 def render_cost_overview(table: dict, evidence: dict) -> list[str]:
     """Default text: separate totals, inclusive structural rows, one nested hotspot, full-detail pointer."""
     rows = table.get("rows") or []
