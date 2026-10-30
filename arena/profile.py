@@ -34,12 +34,74 @@ MAX_DEPTH = 4
 # not-model-facing: parser for structured output printed by the Lean profiler.
 _ENTRY = re.compile(r"^ARENA_PROFILE (\d+) (\d+) (\d+) (\d+) (\d+) (tactic|term) (\d+)$", re.M)
 _TOTAL = re.compile(r"^ARENA_PROFILE_TOTAL (\d+)$", re.M)
+TRACE_THRESHOLD = 1  # not-model-facing: Lean trace.profiler.threshold, in thousands of heartbeats
 ENTRY_LIMIT = 60
+SPLIT_STEPS = 3
 MIN_SHARE = 0.5
 
 
 def preamble(max_depth: int) -> str:
-    return (LEAN_DIR / "profile.lean").read_text().replace("@@MAX_DEPTH@@", str(max_depth))
+    return (LEAN_DIR / "profile.lean").read_text().replace("@@MAX_DEPTH@@", str(max_depth)).replace("@@TRACE_THRESHOLD@@", str(TRACE_THRESHOLD))
+
+
+# not-model-facing: parsers for Lean's own profiler trace (`trace.profiler`), printed in the same run.
+_TRACE_HEAD = re.compile(r"^(\s*)\[([\w.]+)\] \[(\d+(?:\.\d+)?)\] (\S+) ?(.*)$")
+_TRACE_STEP = re.compile(r"arena_hb_(?:tac|conv)\s+(\d+)\s+(\d+)\s+(\d+)")
+
+
+def trace_kind(category: str) -> str:
+    """Group a Lean profiler category into a kind of work; the reply text names the kinds."""
+    lowered = category.lower()
+    if "synthinstance" in lowered:
+        return "instance"
+    if "isdefeq" in lowered or "unify" in lowered:
+        return "unify"
+    if "simp" in lowered:
+        return "simp"
+    if "whnf" in lowered or "reduce" in lowered:
+        return "reduce"
+    return "elab"
+
+
+def parse_trace(output: str, shift: int) -> dict[tuple[int, int, int], dict[str, float]]:
+    """Lean's profiler trace -> own heartbeats per wrapped tactic step and kind of work, in thousands.
+
+    Every trace entry's own cost (its cost minus its nested entries) goes to the innermost wrapped tactic around it,
+    by the entry's category. Steps are keyed (file line, column, depth) like the step records."""
+    entries: list[list] = []  # indent, category, cost, text
+    for line in output.splitlines():
+        head = _TRACE_HEAD.match(line)
+        if head:
+            entries.append([len(head[1]), head[2], float(head[3]) / 1000, [head[5]]])
+        elif entries and line.startswith(" "):
+            entries[-1][3].append(line.strip())
+    split: dict[tuple[int, int, int], dict[str, float]] = {}
+    stack: list[list] = []  # indent, owner key, cost, nested cost, category
+
+    def close(item: list) -> None:
+        _, key, cost, nested, category = item
+        owner = key or next((open_[1] for open_ in reversed(stack) if open_[1]), None)
+        if owner is not None:
+            kind = trace_kind(category)
+            parts = split.setdefault(owner, {})
+            parts[kind] = parts.get(kind, 0.0) + max(cost - nested, 0.0)
+        if stack:
+            stack[-1][3] += cost
+
+    for indent, category, cost, lines in entries:
+        while stack and stack[-1][0] >= indent:
+            close(stack.pop())
+        key = None
+        found = _TRACE_STEP.search(" ".join(lines)) if category == "Elab.step" else None
+        if found:
+            key = (int(found[1]) - shift, int(found[2]), int(found[3]))
+            outer = next((open_[1] for open_ in reversed(stack) if open_[1]), None)
+            if key == outer:
+                key = None
+        stack.append([indent, key, cost, 0.0, category])
+    while stack:
+        close(stack.pop())
+    return split
 
 
 def parse_profile(output: str, shift: int, start_line: int) -> tuple[list[dict], int | None]:
@@ -70,6 +132,11 @@ def parse_profile(output: str, shift: int, start_line: int) -> tuple[list[dict],
     for record in records:
         record["proof_line"] = record["file_line"] - start_line + 1
         record["end_proof_line"] = record["end_file_line"] - start_line + 1
+    parts = parse_trace(output, shift)
+    for record in records:
+        found = parts.get((record["file_line"], record["column"], record["depth"])) if record["kind"] == "tactic" else None
+        if found:
+            record["split"] = found
     total = _TOTAL.search(output)
     return records, int(total[1]) if total else None
 
@@ -267,6 +334,19 @@ def summarize(
                 "cumulative_share_pct": round(running, 1),
             }
         )
+    costly = []
+    for record in sorted(records, key=lambda r: -r["self_hb"])[:SPLIT_STEPS]:
+        parts = {kind: round(value) for kind, value in (record.get("split") or {}).items() if round(value) >= 1}
+        if parts:
+            words = (source_lines[record["file_line"] - 1].strip() if 0 < record["file_line"] <= len(source_lines) else "").lstrip("· ").split()
+            costly.append(
+                {
+                    "proof_line": record["proof_line"],
+                    "head": words[0] if words else "",
+                    "hb": record["self_hb"],
+                    "parts": dict(sorted(parts.items(), key=lambda part: -part[1])),
+                }
+            )
     token_total = sum(line_tokens.values()) if line_tokens is not None else None
     token_ok = line_tokens is not None and proof_tokens is not None and token_total == proof_tokens
     hotspots: list[dict] = []
@@ -370,6 +450,7 @@ def summarize(
         "entries": entries,
         "omitted_entries": omitted,
         "top_self_cost": top,
+        "split": costly,
         "line_profile": line_profile,
         "line_tokens": line_tokens if token_ok else None,
         "line_tokens_total": token_total if token_ok else None,
@@ -435,6 +516,7 @@ def profile(name: str, proof: str, measured: int | None = None, lane: str = "mod
             row, proof, version, commit, measure=True, lane=lane, request_class="opportunistic"
         )
         measured = measure.get("heartbeats")
+    instrumented = _untraced(records, instrumented, measured)
     whole_tokens = _proof_length(proof, row.get("statement"))
     token_lines = _line_token_counts(proof, whole_tokens)
     rates = exchange_rates(name, len(versions(row)))
@@ -458,6 +540,18 @@ def profile(name: str, proof: str, measured: int | None = None, lane: str = "mod
         **summary,
         "note": _degraded_note(failures),
     }
+
+
+def _untraced(records: list[dict], instrumented: int | None, measured: int | None) -> int | None:
+    """The profiler trace makes Lean count more heartbeats than the official run does. When the run carried the
+    trace, scale the step heartbeats, their kinds-of-work split and the command total to the measured count."""
+    if not measured or not instrumented or not any(record.get("split") for record in records):
+        return instrumented
+    factor = measured / instrumented
+    for record in records:
+        record["hb"] = round(record["hb"] * factor)
+        record["split"] = {kind: value * factor for kind, value in (record.get("split") or {}).items()}
+    return measured
 
 
 def _degraded_note(failures: list) -> str | None:

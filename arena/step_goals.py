@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-from arena.engine import candidate_file, measure_version, problem, run_lean
+from arena.engine import _HEADER, candidate_file, measure_version, problem, run_lean
 from arena.steps import split_steps
 
 LEAN_FILE = Path(__file__).with_name("lean") / "steps.lean"
@@ -42,8 +42,19 @@ def parse_step_goals(output: str, proof: str, shift: int = 0, start_line: int = 
     ]
 
 
-def step_goals(name: str, proof: str, lane: str = "background") -> list[dict]:
-    """Run the per-step goal wrapper in the requested Lean lane."""
+def proof_warnings(output: str, start_line: int) -> list[dict]:
+    """Warnings Lean printed for the proof in `output`: `{proof_line, message}`, the allowed-sorry warning left out."""
+    found = []
+    for line in output.splitlines():
+        match = _HEADER.match(line)
+        if match and match["severity"] == "warning" and not ("declaration uses" in line and "sorry" in line):
+            found.append({"proof_line": int(match["line"]) - start_line + 1, "message": match["rest"].strip()})
+    return found
+
+
+def step_goals(name: str, proof: str, lane: str = "background", warnings: list | None = None) -> list[dict]:
+    """Run the per-step goal wrapper in the requested Lean lane. Lean's warnings for the proof are appended to
+    `warnings` when a list is given."""
     row = problem(name)
     version, commit = measure_version(row)
     source = LEAN_FILE.read_text()
@@ -65,4 +76,6 @@ def step_goals(name: str, proof: str, lane: str = "background") -> list[dict]:
     if returncode != 0:
         detail = next((line.strip() for line in output.splitlines() if "error" in line.lower()), "Lean failed")
         raise ValueError(f"step-goal Lean job failed: {detail[:200]}")
+    if warnings is not None:
+        warnings.extend(proof_warnings(output, built["start_line"] + inserted.count("\n")))
     return parse_step_goals(output, proof, inserted.count("\n"), built["start_line"])

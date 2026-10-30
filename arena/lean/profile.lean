@@ -107,6 +107,9 @@ elab "arena_profile_heartbeats " cmd:command : command => do
     elabCommand (← `(command|
       set_option Elab.async false in
       set_option maxHeartbeats 0 in
+      set_option trace.profiler true in
+      set_option trace.profiler.useHeartbeats true in
+      set_option trace.profiler.threshold @@TRACE_THRESHOLD@@ in
       $(⟨rewritten⟩):command))
   finally
     let t1 ← IO.getNumHeartbeats

@@ -2859,6 +2859,7 @@ def cost_tree(name: str, run_id: str, reference: str, page: int = 1, page_size: 
         "attributed": (profile or {}).get("profiled_total"),
         "unattributed": (profile or {}).get("unattributed"),
         "floor": floor,
+        "split": (profile or {}).get("split") or [],
         "evidence": evidence,
         "detail": render_cost_detail(evidence),
     }
@@ -3003,7 +3004,11 @@ def _line_costs(proof: str, profile: dict | None) -> dict:
     tactic = sorted(spent, key=lambda line: -spent[line])[:LINE_COSTS_SHOWN]
     quiet = [line for line in range(1, len(lines) + 1) if line not in spent and isinstance(count(line), int)]
     quiet = sorted(quiet, key=lambda line: (-int(count(line)), -stated.get(line, 0)))[:LINE_COSTS_SHOWN]
-    return {"tactic": [row(line, spent) for line in tactic], "quiet": [row(line, stated) for line in quiet]}
+    return {
+        "tactic": [row(line, spent) for line in tactic],
+        "quiet": [row(line, stated) for line in quiet],
+        "split": profile.get("split") or [],
+    }
 
 
 def _cold_view(directory: Path, history: list[dict], event: dict | None) -> dict | None:
@@ -3567,6 +3572,14 @@ def _run_full_check(name: str, run_id: str, job: dict) -> str:
     return f"#{job['n']}"
 
 
+def step_warnings(run_id: str, proof_id: str) -> list[dict]:
+    """The Lean warnings recorded with a node's step goals: `{proof_line, message}`; none when not recorded."""
+    for event in reversed(events(run_dir(run_id))):
+        if event.get("kind") == "step_goals" and event.get("proof_id") == proof_id and "goals" in event:
+            return list(event.get("warnings") or [])
+    return []
+
+
 def step_goals_in_call(name: str, run_id: str, proof_id: str) -> None:
     """Record one node's step goals inside the model's own read, on the model lane, when the background job has
     not reached it yet."""
@@ -3582,8 +3595,11 @@ def step_goals_in_call(name: str, run_id: str, proof_id: str) -> None:
     try:
         from arena import step_goals
 
-        goals = step_goals.step_goals(name, (directory / "proofs" / f"{proof_id}.lean").read_text(), lane="model")
-        event = {"kind": "step_goals", "proof_id": proof_id, "goals": goals}
+        warnings: list = []
+        goals = step_goals.step_goals(
+            name, (directory / "proofs" / f"{proof_id}.lean").read_text(), lane="model", warnings=warnings
+        )
+        event = {"kind": "step_goals", "proof_id": proof_id, "goals": goals, "warnings": warnings}
     except Exception as error:  # recorded so neither path retries it
         event = {"kind": "step_goals", "proof_id": proof_id, "error": str(error)[:300]}
     _append(directory, {**event, "seconds": round(time.monotonic() - started, 2), "trigger": "in_call"})
@@ -3596,10 +3612,14 @@ def _run_step_goals(name: str, run_id: str, proof_id: str) -> None:
         proof = (directory / "proofs" / f"{proof_id}.lean").read_text()
         from arena import step_goals
 
+        warnings: list = []
         with lean_lock(directory, "background"):
-            goals = step_goals.step_goals(name, proof, lane="background")
+            goals = step_goals.step_goals(name, proof, lane="background", warnings=warnings)
         seconds = round(time.monotonic() - started, 2)
-        _append(directory, {"kind": "step_goals", "proof_id": proof_id, "goals": goals, "seconds": seconds})
+        _append(
+            directory,
+            {"kind": "step_goals", "proof_id": proof_id, "goals": goals, "warnings": warnings, "seconds": seconds},
+        )
     except Exception as error:  # record the failure so this node does not block later jobs
         _append(
             directory,

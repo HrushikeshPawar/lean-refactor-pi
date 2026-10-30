@@ -1364,6 +1364,7 @@ def goal_tool(theorem: str, run_id: str, request: dict) -> dict:
                 left = _try_goals(item)
                 if left:
                     lines.append(left)
+                lines.extend(_output_warnings(item.get("output"), built["start_line"]))
                 open_goals = _open_goal_text(item)
                 items.append(
                     {
@@ -1724,6 +1725,11 @@ def _outline(theorem: str, run_id: str, node, wanted: object) -> tuple[list[str]
         if step.after:
             known = reply.hypothesis_set(step.before)
             lines.append(_render("read_step_after", goal=reply.compact_goal(step.after, known)))
+        grouped: dict[str, list[int]] = {}
+        for item in campaign.step_warnings(run_id, node.proof_id):
+            if step.first_line <= (item.get("proof_line") or 0) <= step.last_line:
+                grouped.setdefault(_warning_text(item["message"]), []).append(item["proof_line"])
+        lines.extend(_warning_lines(grouped))
         return _cut_outline(lines), data
     try:
         rows = {row["id"]: row for row in campaign.price_table(theorem, run_id, node.id)["rows"]}
@@ -1963,6 +1969,7 @@ def read_tool(theorem: str, run_id: str, request: dict) -> dict:
                 )
             else:
                 lines.append(_render("read_tree_total", **totals))
+            lines += reply.split_lines(tree.get("split"))
         data["tree"] = tree
     elif view == "map":
         result = reply.attach_context(
@@ -2182,6 +2189,17 @@ def _proof_warnings(result: dict) -> list[str]:
         if item.get("severity") != "warning" or ("declaration uses" in message and "sorry" in message):
             continue
         grouped.setdefault(_warning_text(message), []).append(item.get("proof_line") or 0)
+    return _warning_lines(grouped)
+
+
+def _output_warnings(output: object, start_line: int) -> list[str]:
+    """Warnings in a Lean output text, by proof line (`start_line` is the proof's first file line)."""
+    grouped: dict[str, list[int]] = {}
+    for item in _scratch_messages(str(output or "")):
+        message = item["message"]
+        if item["severity"] != "warning" or item["line"] is None or ("declaration uses" in message and "sorry" in message):
+            continue
+        grouped.setdefault(_warning_text(message), []).append(item["line"] - start_line + 1)
     return _warning_lines(grouped)
 
 

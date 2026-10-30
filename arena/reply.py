@@ -532,6 +532,28 @@ def cell(value: object, limit: int = LINE_TEXT_CHARS) -> str:
     return flat if len(flat) <= limit else flat[: limit - 1] + "…"
 
 
+def split_lines(costly: object) -> list[str]:
+    """The costliest steps' heartbeats by kind of work, from a profile's `split`. Empty without content."""
+    cap = int(text.numbers().get("split_kinds_max", 4))
+    rows = []
+    for item in costly if isinstance(costly, list) else []:
+        parts = [
+            text.render("replies/tools.split_part", kind=text.render(f"replies/tools.split_kind_{kind}"), hb=hb)
+            for kind, hb in list((item.get("parts") or {}).items())[:cap]
+        ]
+        if parts:
+            rows.append(
+                text.render(
+                    "replies/tools.split_line",
+                    line=item["proof_line"],
+                    head=item.get("head") or "",
+                    hb=item["hb"],
+                    parts=", ".join(parts),
+                )
+            )
+    return [text.render("replies/tools.split_head"), *rows] if rows else []
+
+
 def _line_cost_lines(data: dict, compact: bool = False) -> list[str]:
     """The best node's costliest tactic lines and its longest lines that run nothing of their own."""
     costs = data.get("line_costs") or {}
@@ -564,6 +586,7 @@ def _line_cost_lines(data: dict, compact: bool = False) -> list[str]:
             )
             for row in costs["quiet"]
         )
+    lines.extend(split_lines(costs.get("split")))
     if costs.get("repeated"):
         lines.append(text.render("replies/tools.map_repeated_head"))
         lines.extend(
