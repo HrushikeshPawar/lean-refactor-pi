@@ -29,7 +29,7 @@
     const suffix = (run.run_id.match(/-(r\d+)$/) || [])[1];
     return suffix ? `${model} · ${suffix}` : model;
   }
-  const statusText = run => run.status === 'stalled' && run.limit_usd && run.spent_usd >= run.limit_usd ? 'stopped · budget' : run.status === 'finished' ? `done · ${run.stop_reason || 'stopped'}` : run.status;
+  const statusText = run => run.status === 'stalled' && run.limit_usd && run.spent_usd >= run.limit_usd ? 'stopped · budget' : run.status === 'finished' ? run.stop_label : run.status;
   const capShare = run => run.limit_usd ? run.spent_usd / run.limit_usd : null;
 
   const shortModel = r => String(r.model || '—').replace(/^.*\//, '');
@@ -42,7 +42,7 @@
   };
   // A run that spent its budget and then went quiet is stopped, not stalled.
   const spentOut = r => r.status === 'stalled' && r.limit_usd && r.spent_usd >= r.limit_usd;
-  const stat = r => spentOut(r) ? 'stopped · budget' : r.status === 'finished' ? (r.stop_reason || 'stopped').replace(/_/g, ' ') : r.status;
+  const stat = r => spentOut(r) ? 'stopped · budget' : r.status === 'finished' ? r.stop_label.replace('done · ', '') : r.status;
   // Column definitions: label, width, sort value, cell html. Eight columns so the table never needs a horizontal scroll.
   const COLS = [
     {k: 'run', label: 'Run', w: 17, v: r => r.run_id, h: r => `<div class="l1"><span class="dot ${r.status}"></span>${esc(title(r))}${r.langfuse_url ? ` <a href="${esc(r.langfuse_url)}" target="_blank" rel="noopener" title="Langfuse session">&#8599;</a>` : ''}</div><div class="l2">${esc(shortTheorem(r.theorem))} · ${esc(r.campaign || '—')}</div>`},
@@ -129,7 +129,9 @@
     const best = new Map();
     for (const r of runs) if (r.best?.proxy != null && r.best.proxy > (best.get(r.theorem)?.best.proxy ?? -1)) best.set(r.theorem, r);
     const spend = list.reduce((a, r) => a + (r.spent_usd || 0), 0);
-    const livePhases = list.filter(r => r.phase).map(r => `${shortTheorem(r.theorem)}: ${r.phase}`);
+    const phaseCount = new Map();
+    for (const r of list.filter(r => r.status === 'live' && r.phase)) { const k = `${shortTheorem(r.theorem)}: ${r.phase}`; phaseCount.set(k, (phaseCount.get(k) || 0) + 1); }
+    const livePhases = [...phaseCount].map(([k, n]) => n > 1 ? `${k} \u00d7${n}` : k);
     const stale = list.filter(r => r.full_check_stale).length;
     const runningJobs = list.filter(r => r.active_job).map(r => `${shortTheorem(r.theorem)} ${r.active_job.job} ${dur(r.active_job_elapsed_s)}`);
     const parts = [`<span><b>${list.filter(r => r.status === 'live').length}</b> live</span>`, `<span><b>${esc(money(spend))}</b> spent</span>`, ...(stale ? [`<span class="down"><b>${stale}</b> full check stale (&gt;10m)</span>`] : []), ...livePhases.map(p => `<span>${esc(p)}</span>`), ...runningJobs.map(p => `<span>${esc(p)}</span>`)];

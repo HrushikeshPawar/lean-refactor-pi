@@ -5,7 +5,7 @@
 .ideas-pane .sum b{display:block;font-size:20px;line-height:1.2}
 .ideas-pane .sum span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
 .ideas-pane .sum.rolebars{flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px 14px}
-.ideas-pane .rb .bars{width:46px}
+.ideas-pane .rb .bars{width:46px;min-width:46px;height:6px;flex:none}
 .ideas-pane .rb .rbn{width:62px}
 .ideas-pane .sum.rolebars>span{grid-column:1/-1}
 .ideas-pane .rb{display:flex;align-items:center;gap:6px;font-size:12px}
@@ -18,9 +18,9 @@
 .ideas-pane .chipbtn[aria-pressed=false]{opacity:.45;text-decoration:line-through;background:transparent}
 .ideas-pane #winsonly[aria-pressed=false]{opacity:1;text-decoration:none;background:var(--panel2)}
 .ideas-pane #winsonly[aria-pressed=true]{border-color:var(--best);color:var(--best);opacity:1;text-decoration:none}
-.ideas-pane .iscroll{max-height:640px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.ideas-pane .iscroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
 .ideas-pane .itbl{width:100%;border-collapse:collapse;font-size:12px}
-.ideas-pane .itbl th{position:sticky;top:0;z-index:2;background:#24364a;color:#d7e7f8;text-align:left;font-weight:600;padding:6px 8px;white-space:nowrap}
+.ideas-pane .itbl th{background:#24364a;color:#d7e7f8;text-align:left;font-weight:600;padding:6px 8px;white-space:nowrap}
 .ideas-pane .itbl td{padding:6px 8px;border-bottom:1px solid #243445;vertical-align:top}
 .ideas-pane .itbl td.num,.ideas-pane .itbl th.num{text-align:right;font-variant-numeric:tabular-nums}
 .ideas-pane .irow{cursor:pointer}

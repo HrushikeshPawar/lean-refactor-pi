@@ -564,7 +564,8 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
   function showSide(tab) {
     sideTab = tab; store.set('arena-side', tab);
     document.querySelectorAll('[data-side]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.side === tab)));
-    document.querySelector('.workspace').classList.toggle('wide-side', tab === 'ideas'); $('detail').hidden = tab !== 'detail'; $('cards').hidden = tab !== 'cards'; $('ideas').hidden = tab !== 'ideas';
+    document.querySelector('.workspace').classList.toggle('grow', tab !== 'detail');
+    $('detail').hidden = tab !== 'detail'; $('cards').hidden = tab !== 'cards'; $('ideas').hidden = tab !== 'ideas';
   }
   document.querySelectorAll('[data-side]').forEach(el => el.onclick = () => showSide(el.dataset.side));
   showSide(sideTab);
@@ -1025,7 +1026,8 @@ function callsHtml(payload, go) {
   }
   if (payload.lineage && payload.lineage !== 'recorded') lines.push(`<p>${tagHtml(`lineage ${payload.lineage}`, 'bad')}</p>`);
   lines.push(attemptsHtml(payload.attempts, [], true), derivationsHtml(payload.derivations));
-  const refs = (payload.call_refs || []).filter(ref => ref.call);
+  const seenCalls = new Set(), mainId = call?.tool_call_id;
+  const refs = (payload.call_refs || []).filter(ref => ref.call && ref.call.tool_call_id !== mainId && (!ref.call.tool_call_id || !seenCalls.has(ref.call.tool_call_id) && seenCalls.add(ref.call.tool_call_id)));
   if (refs.length) lines.push(`<details><summary>Calls by every attempt (${refs.length})</summary>${refs.map(ref => window.CallView.html(ref.call, {extra: `<span class="muted small">actor ${esc(ref.actor_id ?? '?')}</span>`})).join('')}</details>`);
   if (payload.records?.length) lines.push(`<details><summary>Original ledger records (${payload.records.length})</summary>${payload.records.map(r => `<div class="muted small">${esc(r.kind)} bytes ${esc(r.start)}-${esc(r.end)} sha256 ${esc(String(r.sha256).slice(0, 12))}</div><pre>${esc(r.line)}</pre>`).join('')}</details>`);
   if (payload.artifact?.bytes != null) lines.push(`<details><summary>Original artifact ${esc(payload.artifact.path ?? '')}</summary><pre>${esc(payload.artifact.bytes)}</pre></details>`);

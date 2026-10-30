@@ -121,7 +121,7 @@
     else rows.push(`<tr><td class="rl">Score</td><td colspan="${head.length - 1}" class="muted">no score: a probe is a quick compile and is not evaluated</td></tr>`);
     const table = `<table class="rtab"><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.join('')}</table>`;
     const out = [];
-    const outcomeBadge = row ? `<span class="badge ${row.closed ? 'good' : row.status === 'failed' ? 'bad' : 'mid'}" title="${esc(row.outcome)}">${esc(row.outcome)}</span>${row.new_best ? ' <span class="badge good">new best</span>' : ''}` : null;
+    const outcomeBadge = row ? `<span class="badge wrap ${row.closed ? 'good' : row.status === 'failed' ? 'bad' : 'mid'}" title="${esc(row.outcome)}">${esc(row.outcome)}</span>${row.new_best ? ' <span class="badge good">new best</span>' : ''}` : null;
     out.push(['Outcome', outcomeBadge]);
     if (kind === 'draft' || kind === 'merge') {
       if (pn) {

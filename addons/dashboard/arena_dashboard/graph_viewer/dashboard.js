@@ -26,7 +26,7 @@
   /* ---- header and KPIs ---- */
   function statusInfo() {
     const s = data.summary || {};
-    if (data.finished) return {text: `done · ${s.stop_reason || 'stopped'}`, kind: s.stop_reason === 'finished' ? 'good' : 'mid'};
+    if (data.finished) return {text: data.stop_label, kind: data.stop_reason === 'finished' ? 'good' : 'mid'};
     if (data.last_activity && Date.now() / 1000 - data.last_activity > 900) return {text: 'stalled', kind: 'bad'};
     return {text: 'live', kind: 'good'};
   }

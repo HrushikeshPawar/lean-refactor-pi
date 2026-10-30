@@ -18,12 +18,21 @@ def graph_state(run_id: str) -> dict:
     if not history:
         return {
             "run_id": run_id,
+            "theorem": "",
             "nodes": [],
+            "ledger_events": 0,
             "evaluations": 0,
+            "timeline": [],
             "merge_checks": [],
             "milestones": [],
             "frontier": [],
+            "probes": [],
+            "routes": [],
+            "route_progress": _route_progress([]),
             "focus": None,
+            "job_log": [],
+            "experiments": [],
+            "actors": [],
         }
     theorem = history[0]["theorem"]
     total_versions = len(history[0].get("versions") or versions(problem(theorem)))

@@ -353,7 +353,6 @@ pre.wrap,.wrapnote pre{white-space:pre-wrap;word-break:break-word;overflow:visib
 .popup .tags{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}
 .popup .facts{margin-bottom:0}.popup .tpanel{margin-top:6px}.popup .diff-controls{margin:4px 0}.popup pre.wrap{max-height:300px;overflow:auto}
 .popup .feed-row{border-top:1px solid var(--line);padding:6px 0}
-.workspace.wide-side{grid-template-columns:minmax(380px,1fr) minmax(900px,62%)}
 
 /* node details modal: a full-viewport overlay that scrolls, holding a wide card sized to its content */
 #node-modal{max-width:none;max-height:none;width:100vw;height:100vh;margin:0;padding:24px 16px;border:0;background:transparent;color:var(--text);overflow:auto}
@@ -398,3 +397,12 @@ button.linkish{background:none;border:0;color:var(--blue);padding:2px 0}
 .cfold-btn{font-size:12px;padding:2px 10px}
 .cl.k-split,.cl.k-splithead{grid-template-columns:44px max-content max-content max-content}.cl.k-split>.sbar,.cl.k-splithead>.slegend{grid-column:4}.cl.k-split .cl-t,.cl.k-splithead .cl-t{padding-right:12px}
 .cl.k-note .cl-t{color:var(--muted);font-style:italic}
+
+/* Ideas and Cards: the side pane grows with its content and the page scrolls; the column width never changes. */
+.workspace.grow{height:auto;min-height:max(620px,80vh);overflow:visible;grid-template-rows:auto}
+.workspace.grow .graph-pane{position:sticky;top:0;align-self:start;height:max(620px,80vh)}
+.workspace.grow .side{min-width:0;overflow:visible}
+.workspace.grow #ideas,.workspace.grow #cards{overflow:visible;min-height:0;flex:none}
+body.embed .workspace.grow{height:100vh;overflow:hidden}
+.view-ctrl{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 24px - 340px - 12px)}
+.popup .badge.wrap{white-space:normal;max-width:none;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;border-radius:9px}

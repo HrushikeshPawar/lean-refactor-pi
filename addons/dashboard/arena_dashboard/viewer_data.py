@@ -170,6 +170,16 @@ def _live_summary(directory: Path, ttl: float = 10.0) -> dict:
     return summary
 
 
+def run_end(directory: Path) -> dict:
+    """Whether the run ended and why: summary.json (older writer) or result.json (v10)."""
+    ended = read_json(directory / "summary.json") or read_json(directory / "result.json")
+    if not ended:
+        return {"finished": False, "stop_reason": None, "stop_label": None}
+    reason = ended.get("stop_reason")
+    label = "stopped \u00b7 budget" if reason == "spend_threshold" else f"done \u00b7 {(reason or 'stopped').replace('_', ' ')}"
+    return {"finished": True, "stop_reason": reason, "stop_label": label}
+
+
 def _start_end(directory: Path) -> tuple[float | None, float | None]:
     ledger = read_jsonl(directory / "ledger.jsonl")
     start = next((e["ts"] for e in ledger if e.get("kind") == "init" and isinstance(e.get("ts"), (int, float))), None)
@@ -201,7 +211,8 @@ def hub_row(run_id: str, directory: Path, campaign: str | None = None, now: floa
     config, answer = (read_json(directory / name) for name in ("run-config.json", "submission.json"))
     state = _run_state(run_id)
     summary = _live_summary(directory)
-    finished = bool(read_json(directory / "summary.json"))
+    end = run_end(directory)
+    finished = end["finished"]
     cost = summary.get("cost") or {}
     cache = summary.get("cache") or {}
     tools = summary.get("tools") or {}
@@ -321,7 +332,8 @@ def hub_row(run_id: str, directory: Path, campaign: str | None = None, now: floa
         "full_check_age_s": round(max(0, now - full_ts), 1) if full_ts else None,
         "fast_check_stale": fast_check_stale,
         "full_check_stale": full_check_stale,
-        "stop_reason": summary.get("stop_reason") if finished else None,
+        "stop_reason": end["stop_reason"],
+        "stop_label": end["stop_label"],
         "submission": answer.get("candidate"),
         "submission_info": {
             "candidate": answer.get("candidate"),
@@ -610,7 +622,7 @@ def run_dashboard(run_id: str, directory: Path) -> dict:
         "run_id": run_id,
         "started": start,
         "last_activity": last,
-        "finished": bool(read_json(directory / "summary.json")),
+        **run_end(directory),
         "config": read_json(directory / "run-config.json"),
         "summary": summary,
         "submission": read_json(directory / "submission.json") or None,
