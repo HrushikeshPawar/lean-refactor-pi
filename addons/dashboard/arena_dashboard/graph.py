@@ -15,8 +15,12 @@ def build_snapshot(run_id: str, output: Path) -> Path:
     payload = graph_payload(run_id)
     markup = (ASSETS / "index.html").read_text()
     style = (ASSETS / "style.css").read_text()
-    script = (ASSETS / "app.js").read_text()
-    markup = markup.replace('<link rel="stylesheet" href="style.css">', f"<style>{style}</style>")
+    script = "\n".join((ASSETS / name).read_text() for name in ("highlight.js", "popup.js", "ideas.js", "app.js"))
+    ideas_style = (ASSETS / "ideas.css").read_text()
+    markup = markup.replace('  <link rel="stylesheet" href="ideas.css">\n', "")
+    for name in ("highlight.js", "popup.js", "ideas.js"):
+        markup = markup.replace(f'  <script src="{name}" defer></script>\n', "")
+    markup = markup.replace('<link rel="stylesheet" href="style.css">', f"<style>{style}\n{ideas_style}</style>")
     embedded = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
     markup = markup.replace(
         '<script src="app.js" defer></script>',

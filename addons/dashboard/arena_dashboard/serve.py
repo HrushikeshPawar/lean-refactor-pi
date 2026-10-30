@@ -29,6 +29,7 @@ from arena_legacy_runs.summary import configured_cap
 
 from arena.campaign import run_dir
 from arena_dashboard.graph_state import graph_state
+from arena_dashboard.ideas_view import ideas_block, read_cost_events
 from arena_dashboard.viewer_data import (
     Langfuse,
     campaign_of,
@@ -85,6 +86,13 @@ def slim_probes(payload: dict, history: list[dict]) -> list[dict]:
                 "first_goal": _clip(goals[0].get("goals") if goals and isinstance(goals[0], dict) else "", 600),
                 "errors": counts.get("errors") if isinstance(counts, dict) else None,
                 "headlines": [_clip(h, 220) for h in headlines[:3]],
+                "errors_full": [
+                    {
+                        "line": d.get("proof_line"), "file_line": d.get("file_line"), "column": d.get("column"),
+                        "message": str(d.get("message", ""))[:900], "source": d.get("source_line_text"),
+                    }
+                    for d in diagnostics if isinstance(d, dict) and d.get("severity") == "error"
+                ],
                 "result": {
                     "tokens": result.get("tokens"),
                     "compat": {v: {"passed": bool(r.get("passed"))} for v, r in compat.items()},
@@ -137,6 +145,37 @@ MEMO_SECONDS = 10.0
 _MEMO: dict[tuple[str, str], tuple[float, bytes]] = {}
 _MEMO_LOCKS: dict[tuple[str, str], threading.Lock] = {}
 _MEMO_GUARD = threading.Lock()
+
+
+def enrich_lineage(payload: dict, directory: Path, history: list[dict]) -> None:
+    """Per node and probe: the graph's holes and label, the named and the measured parent (as proof ids), and for a
+    probe its proof text, its salvage record and the failed probe it was salvaged from. Read from the ledger only."""
+    from arena.orchestration import proof_nodes
+
+    graph = proof_nodes(directory)
+    salvage = {e["proof_id"]: e for e in history if e.get("kind") == "salvage" and e.get("proof_id")}
+    salvaged_from = {e["sketch_id"]: e["proof_id"] for e in salvage.values() if e.get("sketch_id")}
+    for item in [*payload.get("nodes", []), *payload.get("probes", [])]:
+        identifier = item.get("id") or item.get("proof_id")
+        node = graph.get(identifier)
+        edge = (node.edge if node else None) or {}
+        item["named_parent"] = edge.get("named_parent")
+        item["measured_parent"] = edge.get("measured_parent")
+        item["measured_similarity"] = edge.get("measured_similarity")
+        item["label"] = node.label if node else None
+        item["holes"] = [
+            {"id": h.get("id") or "", "goal": _clip(h.get("goal"), 400), "status": h.get("status") or "open", "fills": list(h.get("fills") or [])}
+            for h in (node.holes if node else [])
+        ]
+        item["step_count"] = len(node.steps) if node else None
+    for probe in payload.get("probes", []):
+        path = directory / "proofs" / f"{probe['proof_id']}.lean"
+        probe["proof"] = path.read_text(encoding="utf-8") if path.is_file() else ""
+        record = salvage.get(probe["proof_id"])
+        probe["salvage"] = record and {
+            k: record.get(k) for k in ("status", "compiles", "rounds", "kept", "sketch_id", "seconds")
+        }
+        probe["salvaged_from"] = salvaged_from.get(probe["proof_id"])
 
 
 def job_roles(delegations: list[dict]) -> dict[str, dict]:
@@ -214,6 +253,7 @@ def graph_payload(run_id: str) -> dict:
     ledger = read_jsonl(directory / "ledger.jsonl")
     payload["probes"] = slim_probes(payload, ledger)
     recorded_lineage(payload, directory, ledger)
+    enrich_lineage(payload, directory, ledger)
     payload["cards"] = card_payload(directory)
     charged = 0.0
     pi_embedded = 0.0
@@ -256,6 +296,7 @@ def graph_payload(run_id: str) -> dict:
             }
         )
     payload["cost_timeline"] = costs
+    payload["ideas"] = ideas_block(directory, (payload.get("cards") or {}).get("run_start"), cost_events)
     payload["spend"] = _read_spend(directory, cost_events)
     spent = float(Decimal(payload["spend"]["total"]))
     payload["cost"] = {
@@ -385,6 +426,9 @@ VIEWER_FILES = {
     "index.html": ("index.html", "text/html; charset=utf-8"),
     "app.js": ("app.js", "text/javascript; charset=utf-8"),
     "highlight.js": ("highlight.js", "text/javascript; charset=utf-8"),
+    "popup.js": ("popup.js", "text/javascript; charset=utf-8"),
+    "ideas.js": ("ideas.js", "text/javascript; charset=utf-8"),
+    "ideas.css": ("ideas.css", "text/css; charset=utf-8"),
     "style.css": ("style.css", "text/css; charset=utf-8"),
     "dashboard.html": ("dashboard.html", "text/html; charset=utf-8"),
     "dashboard.js": ("dashboard.js", "text/javascript; charset=utf-8"),
@@ -438,6 +482,7 @@ def dashboard_payload(run_id: str) -> dict:
     payload = run_dashboard(run_id, directory)
     theorem = (payload.get("summary") or {}).get("theorem") or (payload.get("config") or {}).get("theorem")
     payload["target"] = target_to_beat(theorem, directory.parent)
+    payload["ideas"] = ideas_block(directory, payload.get("started"), read_cost_events(directory))
     return payload
 
 
@@ -490,7 +535,7 @@ def handler_for(runs: Runs | str, langfuse: Langfuse | None = None):
                 body = (
                     langfuse.session(run_id, started, refresh="refresh=1" in self.path)
                     if langfuse
-                    else {"available": False, "error": "Langfuse is not configured for this server", "run_id": run_id}
+                    else {"available": False, "disabled": True, "error": "Langfuse is not configured for this server", "run_id": run_id}
                 )
                 self.send(json.dumps(body, ensure_ascii=False).encode(), "application/json; charset=utf-8")
             elif rest in VIEWER_FILES:

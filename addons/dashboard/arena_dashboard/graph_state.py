@@ -298,6 +298,13 @@ def _served_experiments(history: list[dict]) -> list[dict]:
         at = (event.get("request") or {}).get("at")
         if at is not None:
             row["at"] = at
+        note = (event.get("request") or {}).get("note")
+        if note:
+            row["note"] = note
+        if event.get("code") and not row.get("code"):
+            row["code"] = event["code"]
+        if event.get("phase") == "accepted" and isinstance(event.get("ts"), (int, float)):
+            row["ts"] = event["ts"]
         if event.get("phase") == "outcome":
             row["outcome"] = event.get("outcome")
             for field in ("promotion", "validity", "compatibility", "cold"):
