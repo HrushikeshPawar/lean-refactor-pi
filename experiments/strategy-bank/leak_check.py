@@ -80,6 +80,14 @@ ACCEPTED_SUBSTRINGS = frozenset({
     "uctionnusingNat.strong_in", "usingNat.strong_induction",
 })
 
+# Dotted identifiers accepted by owner decision, exact names only.
+ACCEPTED_IDENTIFIERS = frozenset({
+    "Nat.strong_induction_on",  # owner-accepted standard idiom, S68
+})
+
+# Local hypothesis and variable names (h, h1, xs, l'), the head of a projection such as h.symm or xs.length.
+LOCAL_NAME = re.compile(r"h[A-Za-z0-9_']*|[a-z]\d*|[a-z][a-z0-9]?'*")
+
 def generic(i: str) -> bool:
     if '.' not in i and i in LEAN_SYNTAX:
         return True
@@ -87,7 +95,7 @@ def generic(i: str) -> bool:
         return True
     if i in LEAN_WORDS or len(i) <= 3 or GENERIC_PREFIX.match(i):
         return True
-    if re.fullmatch(r"h[A-Za-z0-9_']*|[a-z]\d*|[a-z][a-z0-9]?'*", i):  # hypotheses / variables
+    if LOCAL_NAME.fullmatch(i):  # hypotheses / variables
         return True
     return False
 
@@ -113,6 +121,12 @@ cards_ids = set(ID.findall("\n".join(code_lines)))
 cards_ids |= {i for l in prose_lines for i in ID.findall(l) if re.search(r"[_.'!?]|[a-z][A-Z]", i) or i[0].isupper()}
 flagged_ids = sorted(i for i in cards_ids if i in bench_ids and i not in allow_tail and not generic(i))
 flagged_soft = sorted(i for i in cards_ids if i in allow_tail)  # reported for manual review
+# Dotted library names (Nat.le_refl, Or.inl) are flagged when a benchmark text contains the exact name.
+# GENERIC_PREFIX still exempts the dotted names no benchmark text contains.
+bench_dotted = {i for t in texts for i in ID.findall(code_only(t)) if "." in i}
+flagged_dotted = sorted(i for i in cards_ids if "." in i and i in bench_dotted and i not in ACCEPTED_IDENTIFIERS
+                        and not LOCAL_NAME.fullmatch(i.split(".")[0]))
+flagged_ids = sorted(set(flagged_ids) | set(flagged_dotted))
 
 # --- 25-char shingles
 def norm(s): return re.sub(r"\s+", "", s)
