@@ -56,7 +56,33 @@ LEAN_NS_LEMMA = re.compile(r"^[a-z]+(_[a-z0-9']+)+$")  # snake_case generic lemm
 EXTRA_GENERIC = set("""by_contra! fun_prop exact? grind? rw? apply? simp? with_reducible continuity measurability generalizing conv if_pos if_neg continuous_const
  le_trans lt_of_lt_of_le split_ifs push_neg arith split this exact_mod_cast simp_arith decide cast const defs""".split())
 
+# Lean syntax that is not benchmark material: keywords, core and Mathlib tactic names, and syntax
+# category names. Core tactics already in LEAN_WORDS are not repeated. Bare identifiers only: a dotted
+# name such as Name.foo or Classical.foo is never exempt here, so declaration names stay flagged.
+LEAN_SYNTAX = frozenset("""
+ case fun match with have show from at let do if then else where instance structure class inductive abbrev
+ namespace section variable open import end in calc suffices obtain this true false sorry admit
+ skip subst_vars linear_combination fun_induction fun_cases nofun nomatch contradiction exfalso absurd
+ injection native_decide bv_decide abel module conv abel_nf infer_instance
+ Name Term Ident Syntax Tactic Command
+""".split())
+
+# Accepted 25-char substrings, exact strings only. They are the windows of S68's standard Lean idiom
+# `induction n using Nat.strong_induction_on with` (whitespace removed), including the window that
+# runs into the next match arm's `|`. Any other 25-char match is still flagged.
+ACCEPTED_SUBSTRINGS = frozenset({
+    ".strong_induction_onwith|", "Nat.strong_induction_onwi", "at.strong_induction_onwit",
+    "ctionnusingNat.strong_ind", "ductionnusingNat.strong_i", "gNat.strong_induction_onw",
+    "inductionnusingNat.strong", "ingNat.strong_induction_o", "ionnusingNat.strong_induc",
+    "nductionnusingNat.strong_", "ngNat.strong_induction_on", "nnusingNat.strong_inducti",
+    "nusingNat.strong_inductio", "onnusingNat.strong_induct", "singNat.strong_induction_",
+    "strong_induction_onwith|_", "t.strong_induction_onwith", "tionnusingNat.strong_indu",
+    "uctionnusingNat.strong_in", "usingNat.strong_induction",
+})
+
 def generic(i: str) -> bool:
+    if '.' not in i and i in LEAN_SYNTAX:
+        return True
     if i in EXTRA_GENERIC or ('.' in i and generic(i.split('.')[0])):
         return True
     if i in LEAN_WORDS or len(i) <= 3 or GENERIC_PREFIX.match(i):
@@ -97,7 +123,7 @@ for t in texts:
     for k in range(0, max(0, len(n) - K + 1)):
         shingles.add(n[k:k + K])
 cn = norm(CARDS)
-hits = sorted({cn[k:k + K] for k in range(0, len(cn) - K + 1) if cn[k:k + K] in shingles})
+hits = sorted({cn[k:k + K] for k in range(0, len(cn) - K + 1) if cn[k:k + K] in shingles} - ACCEPTED_SUBSTRINGS)
 
 print("benchmark rows:", len(rows), "| identifier pool:", len(bench_ids), "| texts:", len(texts))
 print("FLAGGED identifiers:", flagged_ids)
