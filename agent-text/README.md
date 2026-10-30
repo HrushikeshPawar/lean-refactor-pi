@@ -124,8 +124,6 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `messages/errors.toolchains_missing` | 6 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.turn_cut` | 23 | Agent messages and notices | when the matching event occurs |
 | `messages/footer` | 8 | Agent messages and notices | after each tool result |
-| `messages/footer_last.cost` | 5 | Agent messages and notices | after each tool result |
-| `messages/footer_last.unknown` | 5 | Agent messages and notices | after each tool result |
 | `messages/notices.block_shell` | 7 | Agent messages and notices | when the matching event occurs |
 | `messages/notices.block_workspace` | 4 | Agent messages and notices | when the matching event occurs |
 | `messages/notices.closest_tool` | 4 | Agent messages and notices | when the matching event occurs |
@@ -661,9 +659,9 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.try_replaces_step` | 32 | Tool replies | when the matching tool result occurs |
 | `replies/tools.try_timeout` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/tools.warnings_more` | 5 | Tool replies | when the matching tool result occurs |
-| `skill/SKILL` | 191 | Agent skill instructions | once per run |
+| `skill/SKILL` | 178 | Agent skill instructions | once per run |
 | `skill/lean-facts` | 137 | Agent skill instructions | once per run |
-| `tools/await_results.description` | 29 | Model tool definitions | every request |
+| `tools/await_results.description` | 27 | Model tool definitions | every request |
 | `tools/await_results.params.cursor` | 9 | Model tool definitions | every request |
 | `tools/await_results.params.job_ids` | 15 | Model tool definitions | every request |
 | `tools/cancel.description` | 13 | Model tool definitions | every request |
@@ -703,7 +701,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/delegate.params.objective` | 29 | Model tool definitions | every request |
 | `tools/delegate.params.scope` | 142 | Model tool definitions | every request |
 | `tools/delegate.params.task` | 52 | Model tool definitions | every request |
-| `tools/diagnose.description` | 67 | Model tool definitions | every request |
+| `tools/diagnose.description` | 42 | Model tool definitions | every request |
 | `tools/diagnose.params.node` | 9 | Model tool definitions | every request |
 | `tools/goal.description` | 41 | Model tool definitions | every request |
 | `tools/goal.params.hole` | 6 | Model tool definitions | every request |
