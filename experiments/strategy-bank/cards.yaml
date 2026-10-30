@@ -721,7 +721,7 @@ cards:
     move: "\\.imp\\b"
     at: {}
     when: "The goal maps a disjunction, conjunction or existential to another with a per-case function; a case split whose two branches only wrap the case's result in inl / inr."
-    how: "Or.imp f g, And.imp, Exists.imp, h.imp f g; when the per-side proofs are hypotheses, repeat' apply Or.imp then all_goals assumption. Classical.or_iff_not_imp_right turns a disjunction goal into an implication."
+    how: "Or.imp f g, And.imp, Exists.imp, h.imp f g; when the per-side proofs are hypotheses, apply Or.imp, then close the remaining goals with assumption. For a disjunction goal, the classical move is to turn it into an implication whose hypothesis is the negation of one side, then introduce that negated side."
     before: |-
       example (p q r s : Prop) (f : p → r) (g : q → s) : p ∨ q → r ∨ s := by
         intro h
