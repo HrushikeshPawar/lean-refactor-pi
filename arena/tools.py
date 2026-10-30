@@ -2198,8 +2198,11 @@ def _body_tokens(span: str) -> int:
 
 
 def _warning_text(message: str) -> str:
-    """A warning on one line: its first line, without notes and strikethrough marks."""
-    first = next((line for line in plain_diff(message).splitlines() if line.strip()), "")
+    """A warning on one line: its first line (plus the next when the first ends in a colon), without notes and strikethrough marks."""
+    lines = [line for line in plain_diff(message).splitlines() if line.strip()]
+    first = lines[0] if lines else ""
+    if first.endswith(":") and len(lines) > 1:  # "This simp argument is unused:" names the argument on the next line
+        first += " " + lines[1]
     return " ".join(first.split())
 
 

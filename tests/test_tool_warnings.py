@@ -23,6 +23,11 @@ class ToolWarningTests(CascadeCase):
         self.assertIn("line 2 warning: 'all_goals assumption' tactic does nothing (also lines 5)", shown)
         self.assertNotIn("sorry", shown)
 
+    def test_a_colon_ending_first_line_keeps_the_name_on_the_next_line(self):
+        result = {"diagnostics": [_warning(39, "This simp argument is unused:\n  smul_eq_mul\n\nHint: Omit it")]}
+        with patch.object(tools, "_primary", return_value=result):
+            self.assertEqual(tools._proof_warnings(result), ["line 39 warning: This simp argument is unused: smul_eq_mul"])
+
     def test_warning_list_is_capped(self):
         diagnostics = [_warning(i, f"w{i}") for i in range(1, 12)]
         result = {"diagnostics": diagnostics}
