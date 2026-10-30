@@ -37,6 +37,15 @@ def _indent(line: str) -> int:
     return len(line) - len(line.lstrip())
 
 
+def _body_start(lines: list[str], start: int, end: int) -> int:
+    """First line after a step's header. A calc relation (`_ = a -`) states its term over several lines up to `:=`."""
+    if re.match(r"_\s", lines[start].lstrip()):
+        for i in range(start, end):
+            if ":=" in lines[i]:
+                return i + 1
+    return start + 1
+
+
 def build(lines: list[str], lo: int, hi: int, parent: StepNode | None) -> list[StepNode]:
     indexes = [i for i in range(lo, hi) if lines[i].strip() and not lines[i].lstrip().startswith("--")]
     if not indexes:
@@ -47,7 +56,7 @@ def build(lines: list[str], lo: int, hi: int, parent: StepNode | None) -> list[S
     for offset, start in enumerate(starts):
         end = starts[offset + 1] if offset + 1 < len(starts) else hi
         node = StepNode(start, end, parent, [])
-        node.kids = build(lines, start + 1, end, node)
+        node.kids = build(lines, _body_start(lines, start, end), end, node)
         nodes.append(node)
     return nodes
 

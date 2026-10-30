@@ -653,7 +653,8 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.try_goals_cut` | 10 | Tool replies | when the matching tool result occurs |
 | `replies/tools.try_item` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/tools.try_open` | 3 | Tool replies | when the matching tool result occurs |
-| `replies/tools.try_replaces` | 29 | Tool replies | when the matching tool result occurs |
+| `replies/tools.try_replaces` | 22 | Tool replies | when the matching tool result occurs |
+| `replies/tools.try_replaces_step` | 32 | Tool replies | when the matching tool result occurs |
 | `replies/tools.try_timeout` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/tools.warnings_more` | 5 | Tool replies | when the matching tool result occurs |
 | `skill/SKILL` | 191 | Agent skill instructions | once per run |

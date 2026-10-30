@@ -44,10 +44,11 @@ def render_node(lines: list[str], node: Node, actions: dict, errors: set[int]) -
         return [actions["header"][key]]
     if key in actions["sorry"]:
         first = lines[node.start]
-        opens = bool(OPENER.search(first.rstrip())) or first.strip() == "·"
+        header = lines[node.start : hdr_end(node)] if node.kids else [first]
+        opens = bool(OPENER.search(header[-1].rstrip())) or first.strip() == "·"
         keep = bool(node.kids) and opens and not any(node.start <= line < hdr_end(node) for line in errors)
         if keep:
-            return [first, " " * (len(lines[node.kids[0].start]) - len(lines[node.kids[0].start].lstrip())) + "sorry"]
+            return [*header, " " * (len(lines[node.kids[0].start]) - len(lines[node.kids[0].start].lstrip())) + "sorry"]
         return [" " * (len(first) - len(first.lstrip())) + "sorry"]
     return [lines[node.start], *render(lines, node.kids, node.start + 1, node.end, actions, errors)]
 

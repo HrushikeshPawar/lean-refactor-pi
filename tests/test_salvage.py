@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from arena import campaign, graph, salvage
+from arena.steps import parse
 from tests.graph_support import FakeRunCase
 
 
@@ -37,6 +38,27 @@ def diagnostics(*lines):
 
 
 class SalvagePlanningTests(unittest.TestCase):
+    def test_a_multi_line_calc_relation_keeps_its_statement_and_by(self):
+        lines = [
+            "theorem t (a b : Nat) : a = b := by",
+            "  calc a = a := by",
+            "      rfl",
+            "    _ = a + 0 +",
+            "      0 := by",
+            "      simp",
+            "      skip",
+            "    _ = b := by",
+            "      simp",
+        ]
+        planned, _used, reason = salvage.plan(lines, parse(lines), {5})
+        self.assertIsNone(reason)
+        self.assertEqual(
+            planned,
+            [*lines[:5], "      sorry", "      skip", *lines[7:]],
+        )
+        planned, _used, reason = salvage.plan(lines, parse(lines), {5, 6})
+        self.assertEqual(planned[3:8], [lines[3], lines[4], "      sorry", "      sorry", lines[7]])
+
     def test_deferred_salvage_resumes_at_the_next_compile(self):
         proof = "theorem t : True := by\n  bad\n  exact True.intro"
         compile, seen = scripted([diagnostics(2), {"clean": True, "error_lines": [], "unlocated": False, "result": {}}])

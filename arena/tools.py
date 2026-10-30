@@ -1297,7 +1297,16 @@ def goal_tool(theorem: str, run_id: str, request: dict) -> dict:
         goals = [str(goal).strip() for goal in (answer or {}).get("goals") or [] if str(goal).strip()]
         raw_goal = (answer or {}).get("rendered") or "\n".join(goals)
         rendered = raw_goal
-        extra = [_render("try_replaces")] if tries else []
+        extra = []
+        if tries and hole is not None:
+            extra = [_render("try_replaces")]
+        elif tries:
+            owner = next(item for item in split_steps(proof) if item.first_line <= proof_line <= item.last_line)
+            extra = [
+                _render(
+                    "try_replaces_step", line=proof_line, step=owner.id, first=owner.first_line, last=owner.last_line
+                )
+            ]
         if len(goals) > 1:
             cap = int(text.numbers().get("goal_cases_max", 12))
             rendered = _goal_cases(goals, cap)
