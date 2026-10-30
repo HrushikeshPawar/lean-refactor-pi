@@ -188,8 +188,9 @@
     if (kind === 'root') return group(3, 'Structure', '', body + '<p class="muted small">Idea, holes, evaluations and attempt fields are hidden because a reference proof has none.</p>');
     if (kind === 'draft' || kind === 'merge') {
       body += c.attemptsHtml(it.attempts, it.evaluations) + c.derivationsHtml(it.alternate_derivations, 'Alternate derivations');
-      const chain = c.ancestry(it);
-      body += `<h4 class="sub-h">Ancestry (${chain.length}) <span class="muted small">scrolls inside this card; nothing is clipped</span></h4><div class="evals anc-scroll">${chain.map(n => `<div class="eval-line">${c.goBtn(n.id, n.id === it.id)}<span class="tag ${n.kind === 'probe' ? (n.status === 'fail' ? 'bad' : '') : n.status === 'full' ? 'good' : n.status === 'fail' ? 'bad' : ''}">${esc(n.kind === 'probe' ? (n.status === 'fail' ? 'probe fail' : 'probe') : c.status(n))}</span><span>${esc(n.tokens ?? '?')} tok · ${n.heartbeat != null ? `${esc(n.heartbeat)} hb` : 'not scored'}${n.local_proxy != null ? ` · ${esc(n.local_proxy.toFixed(2))}` : ''}</span></div>`).join('')}</div>`;
+      const chain = c.ancestry(it), FOLD = 8;
+      const line = n => `<div class="eval-line">${c.goBtn(n.id, n.id === it.id)}<span class="tag ${n.kind === 'probe' ? (n.status === 'fail' ? 'bad' : '') : n.status === 'full' ? 'good' : n.status === 'fail' ? 'bad' : ''}">${esc(n.kind === 'probe' ? (n.status === 'fail' ? 'probe fail' : 'probe') : c.status(n))}</span><span>${esc(n.tokens ?? '?')} tok · ${n.heartbeat != null ? `${esc(n.heartbeat)} hb` : 'not scored'}${n.local_proxy != null ? ` · ${esc(n.local_proxy.toFixed(2))}` : ''}</span></div>`;
+      body += `<h4 class="sub-h">Ancestry (${chain.length})</h4><div class="evals foldlist">${chain.map((n, i) => i < FOLD ? line(n) : line(n).replace('class="eval-line"', 'class="eval-line more" hidden')).join('')}</div>${chain.length > FOLD ? `<button type="button" class="linkish" data-showall>show all ${chain.length}</button>` : ''}`;
       body += `<button type="button" data-collapse="${esc(it.id)}">${c.isCollapsed(it.id) ? 'Expand descendants' : 'Collapse descendants'}</button>`;
     }
     return group(3, 'Structure', '', body);
@@ -267,6 +268,11 @@
     const kind = kindOf(it, c);
     root.querySelectorAll('[data-go]').forEach(el => el.onclick = () => c.select(el.dataset.go));
     root.querySelectorAll('[data-idea]').forEach(el => el.onclick = () => c.openIdea(el.dataset.idea));
+    root.querySelectorAll('[data-showall]').forEach(b => b.onclick = () => {
+      const open = b.previousElementSibling.classList.toggle('open');
+      b.previousElementSibling.querySelectorAll('.more').forEach(x => { x.hidden = !open; });
+      b.textContent = open ? 'show fewer' : `show all ${b.previousElementSibling.children.length}`;
+    });
     root.querySelectorAll('[data-collapse]').forEach(el => el.onclick = () => c.toggleCollapse(el.dataset.collapse));
     root.querySelectorAll('[data-t]').forEach(b => b.onclick = () => showTab(root, it, c, kind, b.dataset.t));
     const first = root.querySelector('[data-t]');
@@ -276,5 +282,13 @@
     }
   }
 
-  window.NodePopup = {render, bind, kindOf, delta};
+  // One line for the side tab: what the node is, its numbers, and the button that opens the modal.
+  function summary(it, c) {
+    const kind = kindOf(it, c), isScratch = it.kind === 'scratch', isProbe = it.kind === 'probe';
+    const name = isScratch ? `Scratch ${esc(it.index)}` : `${isProbe ? 'Probe ' : ''}${esc(c.label(it.id))}`;
+    const nums = isScratch || isProbe ? '' : ` · ${esc(it.tokens ?? '?')} tok · ${it.heartbeat != null ? esc(it.heartbeat) + ' hb' : 'not scored'}${it.local_proxy != null ? ' · ' + esc(it.local_proxy.toFixed(2)) : ''}`;
+    return `<div class="card nsum"><div><b>${name}</b> <span class="tag kind-tag ${KIND_CLASS[kind] || ''}">${KIND_TEXT[kind]}</span><span class="muted small">${nums}</span></div><button type="button" data-open-modal>open details</button></div>`;
+  }
+
+  window.NodePopup = {render, bind, kindOf, delta, summary};
 })();

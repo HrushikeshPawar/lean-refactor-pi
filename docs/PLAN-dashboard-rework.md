@@ -10,7 +10,7 @@ Run reh6-Cslib.SKI.parallelReduction_diamond-gpt-6.1-sol-r1. Left is today’s w
 Header gets two real numbers the run already has: ideas (wins / kept / failed) and spend per new best; “Best proxy −11.00” stops being red noise and reads as a gap to the target.
 Progress charts colour every point by who made the proof (role) and star the new bests, taken from the idea log.
 Graph fill defaults to role; the legend starts collapsed so it no longer covers the graph; a third side tab, Ideas, opens the attempt log.
-The Node tab now shows the reworked popup (section 3) instead of the thin facts list.
+Clicking a node opens the reworked popup (section 3) in a centred modal, wide and sized to its content; the page scrolls when it is long, and Esc or a click on the backdrop closes it. The side Node tab keeps a one-line summary with an "open details" button.
 BEFORE today’s widget, real screenshot
 [img]main overview (header, charts, graph, node panel)[img]graph viewport
 AFTER static mockup, real run data

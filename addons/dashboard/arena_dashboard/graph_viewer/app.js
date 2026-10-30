@@ -383,7 +383,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
   // One delegated handler: click selects, a second click on the selected node clears it.
   graph.addEventListener('click', e => {
     const el = e.target.closest('.node'); if (!el) return;
-    el.dataset.id === selected ? clearSelection() : select(el.dataset.id, {focus: false});
+    select(el.dataset.id, {focus: false});
   });
   // Hover card.
   const stTag = st => `<span class="tag st-tag st-${st}">${esc(STATUSES.find(x => x[0] === st)?.[1] || st)}</span>`;
@@ -512,17 +512,34 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
     toggleCollapse: id => { collapsed.has(id) ? collapsed.delete(id) : collapsed.add(id); view = null; layout(); renderGraph(); detail(); },
     bestId: data.milestones.at(-1)?.proof_id, bestItem: byId.get(data.milestones.at(-1)?.proof_id), runStart: data.cards?.run_start,
     bestEval: best, verificationHtml, attemptsHtml, derivationsHtml, leanFeedback, loadCalls: renderCalls,
-    statusLabel: st => STATUSES.find(x => x[0] === st)?.[1] || st, openIdea: id => { showSide('ideas'); ideasView?.focus(id); },
+    statusLabel: st => STATUSES.find(x => x[0] === st)?.[1] || st, openIdea: id => { closeModal(); showSide('ideas'); ideasView?.focus(id); },
   });
+  // The side tab keeps a one-line summary; the full popup lives in the centred modal (#node-modal).
   function detail() {
     const it = itemOf(selected);
-    if (!it) { overview(); return; }
+    if (!it) { closeModal(); overview(); return; }
     const c = popupContext();
-    $('detail').innerHTML = window.NodePopup.render(it, c);
-    paintSwatches($('detail'));
-    window.NodePopup.bind($('detail'), it, c);
+    $('detail').innerHTML = window.NodePopup.summary(it, c);
+    $('detail').querySelector('[data-open-modal]').onclick = () => openModal();
+    if ($('node-modal').open) renderModal(it, c);
     ideasView?.highlight(ideaFor(it)?.id ?? null);
   }
+  function renderModal(it, c) {
+    const body = $('node-modal-body');
+    body.innerHTML = window.NodePopup.render(it, c);
+    paintSwatches(body);
+    window.NodePopup.bind(body, it, c);
+  }
+  function openModal() {
+    const it = itemOf(selected), dlg = $('node-modal');
+    if (!it) return;
+    renderModal(it, popupContext());
+    if (!dlg.open) dlg.showModal();
+    dlg.scrollTop = 0;
+  }
+  function closeModal() { if ($('node-modal').open) $('node-modal').close(); }
+  $('close-node').onclick = closeModal;
+  $('node-modal').addEventListener('click', e => { if (e.target === $('node-modal')) closeModal(); });
   let callsToken = 0;
   function renderCalls(node, box) {
     const token = ++callsToken;
@@ -556,17 +573,18 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
     $('ideas-count').textContent = ideas?.rows?.length ? `(${ideas.rows.length})` : '';
     if (!ideasView) ideasView = window.IdeasView.mount($('ideas'), {
       lookup: label => itemOf(labelToId.get(label)) || null,
-      onNode: (label, {popup} = {}) => { const id = labelToId.get(label); if (!id) return; select(id); if (!popup) showSide('ideas'); },
+      onNode: (label, {popup} = {}) => { const id = labelToId.get(label); if (!id) return; select(id, {modal: !!popup}); if (!popup) showSide('ideas'); },
     });
     ideasView.update(ideas);
     ideasView.highlight(selected && itemOf(selected) ? ideaFor(itemOf(selected))?.id ?? null : null);
   }
-  function select(id,{focus=true}={}) {
+  function select(id,{focus=true,modal=true}={}) {
     if(!itemOf(id))return;
     showSide('detail');
     if(isProbe(itemOf(id))&&!showProbes){showProbes=true;store.set('arena-probes','1');layout();}
     if(isScratch(itemOf(id))&&!showScratch){showScratch=true;store.set('arena-scratch','1');layout();}
     selected=id; store.set('arena-selected',id); if(focus&&coords.has(id))focusOn(id); renderGraph(); detail(); renderCharts();
+    if(modal)openModal();
   }
   function clearSelection() {
     if(!selected)return;
@@ -581,7 +599,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
     clearSelection();
   });
   // The run dashboard embeds this page and asks it to select a candidate when a chart point is clicked.
-  addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'arena-select' && itemOf(e.data.id)) select(e.data.id); });
+  addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'arena-select' && itemOf(e.data.id)) select(e.data.id, {modal: false}); });
 
   // Stacked bottom to top: cheap cache reads first, the usually dominant output last.
   const COST_PARTS=[['cache_read','Cache read','#5fd3a5'],['input','Input','#c792ea'],['cache_write','Cache write','#edc475'],['output','Output','#78baff']];
