@@ -6,6 +6,7 @@
       "search",
       "read",
       "scratch",
+      "diagnose",
       "card",
       "ideas"
     ],
@@ -15,6 +16,7 @@
       "search",
       "read",
       "scratch",
+      "diagnose",
       "card",
       "ideas",
       "delegate",
@@ -320,6 +322,15 @@
         "idea": {
           "type": "string",
           "description": "idea"
+        }
+      }
+    },
+    "diagnose": {
+      "handler": true,
+      "properties": {
+        "node": {
+          "type": "string",
+          "description": "node"
         }
       }
     },

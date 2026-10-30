@@ -2859,7 +2859,6 @@ def cost_tree(name: str, run_id: str, reference: str, page: int = 1, page_size: 
         "attributed": (profile or {}).get("profiled_total"),
         "unattributed": (profile or {}).get("unattributed"),
         "floor": floor,
-        "split": (profile or {}).get("split") or [],
         "evidence": evidence,
         "detail": render_cost_detail(evidence),
     }
@@ -3004,11 +3003,7 @@ def _line_costs(proof: str, profile: dict | None) -> dict:
     tactic = sorted(spent, key=lambda line: -spent[line])[:LINE_COSTS_SHOWN]
     quiet = [line for line in range(1, len(lines) + 1) if line not in spent and isinstance(count(line), int)]
     quiet = sorted(quiet, key=lambda line: (-int(count(line)), -stated.get(line, 0)))[:LINE_COSTS_SHOWN]
-    return {
-        "tactic": [row(line, spent) for line in tactic],
-        "quiet": [row(line, stated) for line in quiet],
-        "split": profile.get("split") or [],
-    }
+    return {"tactic": [row(line, spent) for line in tactic], "quiet": [row(line, stated) for line in quiet]}
 
 
 def _cold_view(directory: Path, history: list[dict], event: dict | None) -> dict | None:
@@ -3251,6 +3246,33 @@ def profile_in_call(name: str, run_id: str, node_refs: list[str]) -> None:
         except Exception as error:  # the background job does not retry a node that failed here
             event = {"kind": "profile_error", "proof_id": proof_id, "error": str(error)[:300]}
         _append(directory, {**event, "seconds": round(time.monotonic() - started, 2), "trigger": "in_call"})
+
+
+def diagnose_split(name: str, run_id: str, node: Node) -> list[dict]:
+    """The costliest steps of a closed node with their kinds-of-work shares, cached per proof hash.
+
+    The steps and their heartbeats come from the node's ordinary profile (run first, in this call, when missing);
+    the shares come from one extra traced run on the model lane. Every call leaves one ledger row; only the first
+    for a proof carries the split and the seconds."""
+    directory = run_dir(run_id)
+    proof_id = node.proof_id
+    for event in reversed(events(directory)):
+        if event.get("kind") == "diagnose" and event.get("proof_id") == proof_id and "split" in event:
+            _append(directory, {"kind": "diagnose", "proof_id": proof_id, "cached": True})
+            return event["split"]
+    profile_in_call(name, run_id, [proof_id])
+    normal = _cached_profiles(name, events(directory)).get(proof_id)
+    if normal is None:
+        raise ValueError("no profile")
+    started = time.monotonic()
+    from arena import profile as profiler
+
+    split = profiler.split_shares(name, node.proof_text, normal, lane="model")
+    _append(
+        directory,
+        {"kind": "diagnose", "proof_id": proof_id, "split": split, "seconds": round(time.monotonic() - started, 2)},
+    )
+    return split
 
 
 def _run_profile_job(name: str, run_id: str, node: Node) -> None:

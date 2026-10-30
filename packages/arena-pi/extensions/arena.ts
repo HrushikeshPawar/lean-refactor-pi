@@ -27,7 +27,7 @@ import { runSnippet } from "./codemode.ts";
 const root = resolve(import.meta.dirname, "../../..");
 const workspaces = resolve(root, "workspaces");
 const MAX_ERROR_STREAK = 3;
-const ARENA_TOOLS = new Set(["compile", "goal", "search", "read", "scratch"]);
+const ARENA_TOOLS = new Set(["compile", "goal", "search", "read", "scratch", "diagnose"]);
 
 function inside(path: string, parent: string): boolean {
   const rel = relative(parent, path);
@@ -798,10 +798,18 @@ export default async function arenaExtension(pi: ExtensionAPI) {
     },
   });
 
+  const diagnoseParams = await parametersFor("diagnose", toolSchemas.tools.diagnose, sharedNumbers);
+  await registerTool({ name: "diagnose", label: "diagnose",
+    description: await renderText("tools/diagnose.description"), parameters: diagnoseParams,
+    async execute(_id: string, params: Record<string, unknown>) {
+      return invokeTool("diagnose", params, Object.keys(diagnoseParams.properties));
+    },
+  });
+
   // Code mode (--code-mode): one tool runs a snippet whose tool calls take the same path as the direct tools above.
   if (process.env.ARENA_CODE_MODE === "1") {
     const runParams = await parametersFor("run", toolSchemas.tools.run, sharedNumbers);
-    const innerParams: Record<string, any> = { compile: compileParams, goal: goalParams, search: searchParams, read: readParams, scratch: scratchParams };
+    const innerParams: Record<string, any> = { compile: compileParams, goal: goalParams, search: searchParams, read: readParams, scratch: scratchParams, diagnose: diagnoseParams };
     // Placeholders are filled per call, since the snippet's messages are sync; the markers stand in until then.
     const [countMark, toolsMark, messageMark] = ["\u0001", "\u0002", "\u0003"];
     const fill = (template: string, mark: string) => (value: string) => template.replace(mark, () => value);

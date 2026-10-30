@@ -8,7 +8,7 @@ from pathlib import Path
 
 from arena.run_dir import Identity, open_run
 
-WORKER_TOOLS = ("compile", "goal", "search", "read", "scratch", "card", "ideas")
+WORKER_TOOLS = ("compile", "goal", "search", "read", "scratch", "diagnose", "card", "ideas")
 CARDS_TOOL = "patterns"  # added to the worker tools only in a run started with --cards
 CODE_TOOL = "run"  # added to the worker tools only in a run started with --code-mode workers or all
 

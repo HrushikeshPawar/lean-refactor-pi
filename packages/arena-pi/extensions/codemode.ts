@@ -26,7 +26,7 @@ type ChildMessage =
   | { type: "done"; json?: string }
   | { type: "fail"; message: string };
 
-const TOOL_NAMES = ["compile", "goal", "search", "read", "scratch"];
+const TOOL_NAMES = ["compile", "goal", "search", "read", "scratch", "diagnose"];
 const SECRET_ENV = /KEY|TOKEN|SECRET|PASSW|AUTH|CRED/i;
 
 // The snippet is a plain Node program (`tools`, `print`, `require`) in a child Node with the permission model on and

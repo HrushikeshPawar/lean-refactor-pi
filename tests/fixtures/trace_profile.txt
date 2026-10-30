@@ -1,0 +1,955 @@
+ARENA_PROFILE 513 2 0 514 91 tactic 283
+ARENA_PROFILE_TOTAL 6885
+        [Elab.step] [283393.000000] ✅️ arena_hb_tac 513 2 0 514
+              91have gauss :=
+                congrArg (fderiv ℝ · x (Space.basis i))
+                  (funext fun y => ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t y).1)
+          [Elab.step] [283085.000000] ✅️ have gauss :=
+                  congrArg (fderiv ℝ · x (Space.basis i))
+                    (funext fun y => ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t y).1)
+            [Elab.step] [283000.000000] ✅️ have gauss :=
+                    congrArg (fderiv ℝ · x (Space.basis i))
+                      (funext fun y => ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t y).1)
+              [Elab.step] [282913.000000] ✅️ have gauss :=
+                    congrArg (fderiv ℝ · x (Space.basis i))
+                      (funext fun y => ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t y).1)
+                [Elab.step] [282814.000000] ✅️ refine_lift
+                      have gauss :=
+                        congrArg (fderiv ℝ · x (Space.basis i))
+                          (funext fun y => ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t y).1);
+                      ?_
+                  [Elab.step] [282702.000000] ✅️ focus
+                        (refine
+                            no_implicit_lambda%
+                              (have gauss :=
+                                congrArg (fderiv ℝ · x (Space.basis i))
+                                  (funext fun y =>
+                                    ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t y).1);
+                              ?_);
+                          rotate_right)
+                    [Elab.step] [282585.000000] ✅️ (refine
+                              no_implicit_lambda%
+                                (have gauss :=
+                                  congrArg (fderiv ℝ · x (Space.basis i))
+                                    (funext fun y =>
+                                      ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t y).1);
+                                ?_);
+                            rotate_right)
+                      [Elab.step] [282505.000000] ✅️ (refine
+                                no_implicit_lambda%
+                                  (have gauss :=
+                                    congrArg (fderiv ℝ · x (Space.basis i))
+                                      (funext fun y =>
+                                        ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t y).1);
+                                  ?_);
+                              rotate_right)
+                        [Elab.step] [282423.000000] ✅️ (refine
+                                no_implicit_lambda%
+                                  (have gauss :=
+                                    congrArg (fderiv ℝ · x (Space.basis i))
+                                      (funext fun y =>
+                                        ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t y).1);
+                                  ?_);
+                              rotate_right)
+                          [Elab.step] [282341.000000] ✅️ refine
+                                  no_implicit_lambda%
+                                    (have gauss :=
+                                      congrArg (fderiv ℝ · x (Space.basis i))
+                                        (funext fun y =>
+                                          ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t y).1);
+                                    ?_);
+                                rotate_right
+                            [Elab.step] [282261.000000] ✅️ refine
+                                    no_implicit_lambda%
+                                      (have gauss :=
+                                        congrArg (fderiv ℝ · x (Space.basis i))
+                                          (funext fun y =>
+                                            ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t y).1);
+                                      ?_);
+                                  rotate_right
+                              [Elab.step] [282092.000000] ✅️ refine
+                                    no_implicit_lambda%
+                                      (have gauss :=
+                                        congrArg (fderiv ℝ · x (Space.basis i))
+                                          (funext fun y =>
+                                            ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t y).1);
+                                      ?_)
+                                [Elab.step] [249728.000000] ✅️ expected type: ∂ₜ
+                                        (fun x_1 =>
+                                          1 / (𝓕.μ₀ * 𝓕.ε₀) *
+                                              ∑ j, Space.deriv j (fun x => magneticFieldMatrix 𝓕.c A x_1 x (j, i)) x -
+                                            1 / 𝓕.ε₀ * (LorentzCurrentDensity.currentDensity 𝓕.c J x_1 x).ofLp i)
+                                        t =
+                                      𝓕.c.val ^ 2 *
+                                            ∑ j,
+                                              Space.deriv j (Space.deriv j fun x => (electricField 𝓕.c A t x).ofLp i)
+                                                x -
+                                          𝓕.c.val ^ 2 / 𝓕.ε₀ *
+                                            Space.deriv i (fun x => LorentzCurrentDensity.chargeDensity 𝓕.c J t x) x -
+                                        𝓕.c.val ^ 2 * 𝓕.μ₀ *
+                                          ∂ₜ (fun x_1 => (LorentzCurrentDensity.currentDensity 𝓕.c J x_1 x).ofLp i)
+                                            t, term
+                                    no_implicit_lambda%
+                                      (have gauss :=
+                                        congrArg (fderiv ℝ · x (Space.basis i))
+                                          (funext fun y =>
+                                            ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t y).1);
+                                      ?_)
+                                  [Elab.step] [249645.000000] ✅️ expected type: ∂ₜ
+                                          (fun x_1 =>
+                                            1 / (𝓕.μ₀ * 𝓕.ε₀) *
+                                                ∑ j, Space.deriv j (fun x => magneticFieldMatrix 𝓕.c A x_1 x (j, i)) x -
+                                              1 / 𝓕.ε₀ * (LorentzCurrentDensity.currentDensity 𝓕.c J x_1 x).ofLp i)
+                                          t =
+                                        𝓕.c.val ^ 2 *
+                                              ∑ j,
+                                                Space.deriv j (Space.deriv j fun x => (electricField 𝓕.c A t x).ofLp i)
+                                                  x -
+                                            𝓕.c.val ^ 2 / 𝓕.ε₀ *
+                                              Space.deriv i (fun x => LorentzCurrentDensity.chargeDensity 𝓕.c J t x) x -
+                                          𝓕.c.val ^ 2 * 𝓕.μ₀ *
+                                            ∂ₜ (fun x_1 => (LorentzCurrentDensity.currentDensity 𝓕.c J x_1 x).ofLp i)
+                                              t, term
+                                      have gauss :=
+                                        congrArg (fderiv ℝ · x (Space.basis i))
+                                          (funext fun y =>
+                                            ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t y).1);
+                                      ?_
+                                    [Elab.step] [51.000000] ✅️ expected type: Sort ?u.113, term
+                                        _
+                                    [Elab.step] [247751.000000] ✅️ expected type: (fderiv ℝ
+                                              (Space.div (electricField 𝓕.c A t)) x)
+                                            (Space.basis i) =
+                                          (fderiv ℝ (fun y => LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀) x)
+                                            (Space.basis i), term
+                                        congrArg (fderiv ℝ · x (Space.basis i))
+                                          (funext fun y =>
+                                            ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t y).1)
+                                      [Elab.app.args] [246344.000000] ✅️ elabAppArgs (2 args) `@congrArg`
+                                        [Elab.step] [219081.000000] ✅️ expected type: (Space d → ?m.260) → ?m.260, term
+                                            (fderiv ℝ · x (Space.basis i))
+                                          [Elab.step] [218860.000000] ✅️ expected type: (Space d → ?m.260) →
+                                                ?m.260, term
+                                              fun x✝ => fderiv ℝ x✝ x (Space.basis i)
+                                            [Elab.step] [53.000000] ✅️ expected type: Sort ?u.116, term
+                                                _
+                                            [Meta.isDefEq] [222.000000] ✅️ ?m.249 =?= ?m.245
+                                              [Meta.isDefEq.assign] [166.000000] ✅️ ?m.249 := ?m.245
+                                                [Meta.isDefEq.assign.checkTypes] [87.000000] ✅️ (?m.249 : Sort
+                                                      ?u.116) := (?m.245 : Sort ?u.115)
+                                            [Elab.step] [217693.000000] ✅️ expected type: ?m.260, term
+                                                fderiv ℝ x✝ x (Space.basis i)
+                                              [Elab.app.args] [216181.000000] ✅️ elabAppArgs (4 args) `fderiv`
+                                                [Elab.step] [2020.000000] ✅️ expected type: Type, term
+                                                    ℝ
+                                                  [Elab.step] [1824.000000] ✅️ expected type: Type, term
+                                                      Real✝
+                                                    [Elab.app.args] [202.000000] ✅️ elabAppArgs  `ℝ`
+                                                      [Elab.app.finalize] [133.000000] ✅️ ℝ : Type
+                                                        [Elab.app.finalize] [84.000000] ✅️ propagating expected type: Type
+                                                [Meta.isDefEq] [68.000000] ✅️ Type =?= Type
+                                                [Elab.app.propagateExpectedType] [120.000000] ❌️ resulting type: <not-available>
+                                                [Elab.step] [721.000000] ✅️ expected type: ?m.259 → ?m.260, term
+                                                    x✝
+                                                  [Elab.app.args] [565.000000] ✅️ elabAppArgs  `x✝`
+                                                    [Elab.app.finalize] [505.000000] ✅️ x✝ : ?m.259 → ?m.260
+                                                      [Elab.app.finalize] [457.000000] ✅️ propagating expected type: ?m.251 →
+                                                        [Meta.isDefEq] [406.000000] ✅️ ?m.251 → ?m.255 =?= ?m.245
+                                                [Meta.isDefEq] [111.000000] ✅️ ?m.259 → ?m.260 =?= ?m.259 → ?m.260
+                                                [Elab.step] [535.000000] ✅️ expected type: Space d, term
+                                                    x
+                                                  [Elab.app.args] [398.000000] ✅️ elabAppArgs  `x`
+                                                    [Elab.app.finalize] [315.000000] ✅️ x : Space d
+                                                      [Elab.app.finalize] [267.000000] ✅️ propagating expected type: ?m.259 =?= Space
+                                                        [Meta.isDefEq] [215.000000] ✅️ ?m.259 =?= Space d
+                                                [Meta.synthInstance] [84.000000] ✅️ NontriviallyNormedField ℝ
+                                                [Meta.isDefEq] [334.000000] ✅️ ?m.250 =?= DenselyNormedField.toNontriviallyNormedField
+                                                  [Meta.isDefEq.assign] [289.000000] ✅️ ?m.250 := DenselyNormedField.toNontriviallyNormedField
+                                                    [Meta.isDefEq.assign.checkTypes] [227.000000] ✅️ (?m.250 : NontriviallyNormedField
+                                                      [Meta.isDefEq] [170.000000] ✅️ NontriviallyNormedField
+                                                [Meta.synthInstance] [1409.000000] ✅️ AddCommGroup (Space d)
+                                                  [Meta.synthInstance] [171.000000] ✅️ new goal AddCommGroup (Space d)
+                                                  [Meta.synthInstance.apply] [915.000000] ✅️ apply @Space.instAddCommGroup to AddCommGroup
+                                                        (Space d)
+                                                    [Meta.synthInstance.tryResolve] [742.000000] ✅️ AddCommGroup
+                                                      [Meta.isDefEq] [461.000000] ✅️ AddCommGroup
+                                                        [Meta.isDefEq] [287.000000] ✅️ Space d =?= Space ?m.262
+                                                      [Meta.isDefEq] [185.000000] ✅️ ?m.261 =?= Space.instAddCommGroup
+                                                        [Meta.isDefEq.assign] [140.000000] ✅️ ?m.261 := Space.instAddCommGroup
+                                                  [Meta.check] [65.000000] ✅️ Space.instAddCommGroup
+                                                [Meta.isDefEq] [357.000000] ✅️ ?m.252 =?= Space.instAddCommGroup
+                                                  [Meta.isDefEq.assign] [312.000000] ✅️ ?m.252 := Space.instAddCommGroup
+                                                    [Meta.isDefEq.assign.checkTypes] [231.000000] ✅️ (?m.252 : AddCommGroup
+                                                      [Meta.isDefEq] [177.000000] ✅️ AddCommGroup
+                                                [Meta.synthInstance] [27277.000000] ✅️ Module ℝ (Space d)
+                                                  [Meta.synthInstance] [321.000000] ✅️ new goal Module ℝ (Space d)
+                                                  [Meta.synthInstance.apply] [961.000000] ❌️ apply @Semiring.toModule to Module
+                                                        ℝ (Space d)
+                                                    [Meta.synthInstance.tryResolve] [788.000000] ❌️ Module ℝ
+                                                      [Meta.isDefEq] [739.000000] ❌️ Module ℝ
+                                                        [Meta.isDefEq] [187.000000] ✅️ ℝ =?= ?m.262
+                                                        [Meta.isDefEq] [214.000000] ❌️ Space d =?= ℝ
+                                                  [Meta.synthInstance.apply] [15616.000000] ✅️ apply @Space.instModuleReal to Module
+                                                        ℝ (Space d)
+                                                    [Meta.synthInstance.tryResolve] [15436.000000] ✅️ Module ℝ
+                                                      [Meta.isDefEq] [9867.000000] ✅️ Module ℝ
+                                                        [Meta.isDefEq] [279.000000] ✅️ Space d =?= Space ?m.262
+                                                        [Meta.isDefEq] [7448.000000] ✅️ Field.toSemifield.toDivisionSemiring.toSemiring =?= Real.semiring
+                                                        [Meta.isDefEq] [1812.000000] ✅️ Space.instAddCommGroup.toAddCommMonoid =?= Space.instAddCommMonoid
+                                                      [Meta.isDefEq] [5474.000000] ✅️ ?m.261 =?= Space.instModuleReal
+                                                        [Meta.isDefEq.assign] [5429.000000] ✅️ ?m.261 := Space.instModuleReal
+                                                  [Meta.isDefEq] [10015.000000] ✅️ Module ℝ
+                                                        (Space d) =?= Module ℝ (Space d)
+                                                    [Meta.isDefEq] [7970.000000] ✅️ Field.toSemifield.toDivisionSemiring.toSemiring =?= Real.semiring
+                                                      [Meta.whnf] [116.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring
+                                                      [Meta.whnf] [269.000000] ✅️ Non-easy whnf: Field.toSemifield.toCommSemiring
+                                                        [Meta.whnf] [204.000000] ✅️ Non-easy whnf: Field.toSemifield.1
+                                                      [Meta.whnf] [636.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toRing
+                                                        [Meta.whnf] [571.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toCommRing.1
+                                                      [Meta.isDefEq] [6627.000000] ✅️ Field.toSemifield.toDivisionSemiring.toSemiring =?= inferInstance
+                                                        [Meta.isDefEq] [6361.000000] ✅️ Field.toSemifield.toDivisionSemiring.toSemiring =?= Real.instCommSemirin
+                                                    [Meta.isDefEq] [1733.000000] ✅️ Space.instAddCommGroup.toAddCommMonoid =?= Space.instAddCommMonoid
+                                                      [Meta.isDefEq] [1559.000000] ✅️ {
+                                                        [Meta.isDefEq] [1379.000000] ✅️ {
+                                                  [Meta.check] [65.000000] ✅️ Space.instModuleReal
+                                                [Meta.isDefEq] [10280.000000] ✅️ ?m.253 =?= Space.instModuleReal
+                                                  [Meta.isDefEq.assign] [10235.000000] ✅️ ?m.253 := Space.instModuleReal
+                                                    [Meta.isDefEq.assign.checkTypes] [10150.000000] ✅️ (?m.253 : Module
+                                                      [Meta.isDefEq] [10096.000000] ✅️ Module ℝ
+                                                        [Meta.isDefEq] [7972.000000] ✅️ Field.toSemifield.toDivisionSemiring.toSemiring =?= Real.semiring
+                                                        [Meta.isDefEq] [1732.000000] ✅️ Space.instAddCommGroup.toAddCommMonoid =?= Space.instAddCommMonoid
+                                                [Meta.synthInstance] [6761.000000] ✅️ TopologicalSpace (Space d)
+                                                  [Meta.synthInstance] [107.000000] ✅️ new goal TopologicalSpace
+                                                        (Space d)
+                                                  [Meta.synthInstance.apply] [1052.000000] ✅️ apply @UpgradedStandardBorel.toTopologicalSpace to TopologicalSpac
+                                                        (Space d)
+                                                    [Meta.synthInstance.tryResolve] [750.000000] ✅️ TopologicalSpace
+                                                      [Meta.isDefEq] [408.000000] ✅️ TopologicalSpace
+                                                        [Meta.isDefEq] [198.000000] ✅️ Space d =?= ?m.262
+                                                      [Meta.isDefEq] [246.000000] ✅️ ?m.261 =?= UpgradedStandardBorel.toTopologicalSpace
+                                                        [Meta.isDefEq.assign] [201.000000] ✅️ ?m.261 := UpgradedStandardBorel.toTopologicalSpace
+                                                    [Meta.synthInstance] [72.000000] ✅️ no instances for UpgradedStandardBorel
+                                                  [Meta.synthInstance.apply] [1089.000000] ✅️ apply @UniformSpace.toTopologicalSpace to TopologicalSpace
+                                                        (Space d)
+                                                    [Meta.synthInstance.tryResolve] [742.000000] ✅️ TopologicalSpace
+                                                      [Meta.isDefEq] [402.000000] ✅️ TopologicalSpace
+                                                        [Meta.isDefEq] [199.000000] ✅️ Space d =?= ?m.262
+                                                      [Meta.isDefEq] [245.000000] ✅️ ?m.261 =?= UniformSpace.toTopologicalSpace
+                                                        [Meta.isDefEq.assign] [200.000000] ✅️ ?m.261 := UniformSpace.toTopologicalSpace
+                                                    [Meta.synthInstance] [116.000000] ✅️ new goal UniformSpace (Space d)
+                                                  [Meta.synthInstance.apply] [1389.000000] ✅️ apply @PseudoMetricSpace.toUniformSpace to UniformSpace
+                                                        (Space d)
+                                                    [Meta.synthInstance.tryResolve] [940.000000] ✅️ UniformSpace
+                                                      [Meta.isDefEq] [430.000000] ✅️ UniformSpace
+                                                        [Meta.isDefEq] [200.000000] ✅️ Space d =?= ?m.264
+                                                      [Meta.isDefEq] [415.000000] ✅️ ?m.263 =?= PseudoMetricSpace.toUniformSpace
+                                                        [Meta.isDefEq.assign] [370.000000] ✅️ ?m.263 := PseudoMetricSpace.toUniformSpace
+                                                    [Meta.synthInstance] [207.000000] ✅️ new goal PseudoMetricSpace
+                                                  [Meta.synthInstance.apply] [1104.000000] ✅️ apply @instPseudoMetricSpace to PseudoMetricSpace
+                                                        (Space d)
+                                                    [Meta.synthInstance.tryResolve] [924.000000] ✅️ PseudoMetricSpace
+                                                      [Meta.isDefEq] [476.000000] ✅️ PseudoMetricSpace
+                                                        [Meta.isDefEq] [279.000000] ✅️ Space d =?= Space ?m.266
+                                                      [Meta.isDefEq] [353.000000] ✅️ ?m.265 =?= instPseudoMetricSpace
+                                                        [Meta.isDefEq.assign] [308.000000] ✅️ ?m.265 := instPseudoMetricSpace
+                                                  [Meta.isDefEq] [327.000000] ✅️ ?m.265 =?= instPseudoMetricSpace
+                                                    [Meta.isDefEq.assign] [282.000000] ✅️ ?m.265 := instPseudoMetricSpace
+                                                      [Meta.isDefEq.assign.checkTypes] [214.000000] ✅️ (?m.265 : PseudoMetricSpace
+                                                        [Meta.isDefEq] [160.000000] ✅️ PseudoMetricSpace
+                                                  [Meta.synthInstance.resume] [62.000000] ✅️ propagating PseudoMetricSpace
+                                                        (Space
+                                                        (Space d) of UniformSpace (Space d)
+                                                  [Meta.isDefEq] [329.000000] ✅️ ?m.263 =?= PseudoMetricSpace.toUniformSpace
+                                                    [Meta.isDefEq.assign] [284.000000] ✅️ ?m.263 := PseudoMetricSpace.toUniformSpace
+                                                      [Meta.isDefEq.assign.checkTypes] [210.000000] ✅️ (?m.263 : UniformSpace
+                                                        [Meta.isDefEq] [156.000000] ✅️ UniformSpace
+                                                  [Meta.synthInstance.resume] [61.000000] ✅️ propagating UniformSpace
+                                                        (Space
+                                                        (Space d) of TopologicalSpace (Space d)
+                                                  [Meta.check] [612.000000] ✅️ PseudoMetricSpace.toUniformSpace.toTopologicalSpace
+                                                    [Meta.isDefEq] [125.000000] ✅️ optParam ℕ 3 =?= ℕ
+                                                [Meta.isDefEq] [368.000000] ✅️ ?m.254 =?= PseudoMetricSpace.toUniformSpace.toTopologicalSpace
+                                                  [Meta.isDefEq.assign] [323.000000] ✅️ ?m.254 := PseudoMetricSpace.toUniformSpace.toTopologicalSpace
+                                                    [Meta.isDefEq.assign.checkTypes] [228.000000] ✅️ (?m.254 : TopologicalSpace
+                                                      [Meta.isDefEq] [174.000000] ✅️ TopologicalSpace
+                                                [Meta.synthInstance] [3640.000000] 💥️ AddCommGroup ?m.260
+                                                  [Meta.synthInstance] [2955.000000] ✅️ new goal AddCommGroup ?m.260
+                                                  [Meta.synthInstance.apply] [510.000000] 💥️ apply @ModuleCat.instAddCommGroupCarrierMkOfSMul' to AddCommGroup
+                                                        ?m.260
+                                                    [Meta.synthInstance.tryResolve] [223.000000] 💥️ AddCommGroup
+                                                      [Meta.isDefEq] [175.000000] 💥️ AddCommGroup
+                                                [Meta.synthInstance] [10176.000000] 💥️ Module ℝ ?m.260
+                                                  [Meta.synthInstance] [9134.000000] ✅️ new goal Module ℝ ?m.260
+                                                  [Meta.synthInstance.apply] [854.000000] 💥️ apply @ModuleCat.isModule to Module
+                                                        ℝ ?m.260
+                                                    [Meta.synthInstance.tryResolve] [618.000000] 💥️ Module ℝ
+                                                      [Meta.isDefEq] [570.000000] 💥️ Module ℝ
+                                                        [Meta.isDefEq] [192.000000] ✅️ ℝ =?= ?m.262
+                                                [Meta.synthInstance] [2179.000000] 💥️ TopologicalSpace ?m.260
+                                                  [Meta.synthInstance] [1588.000000] ✅️ new goal TopologicalSpace ?m.260
+                                                  [Meta.synthInstance.apply] [416.000000] 💥️ apply @Pi.topologicalSpace to TopologicalSpace
+                                                        ?m.260
+                                                    [Meta.synthInstance.tryResolve] [227.000000] 💥️ TopologicalSpace
+                                                      [Meta.isDefEq] [179.000000] 💥️ TopologicalSpace
+                                                [Meta.synthInstance] [71601.000000] ✅️ CoeFun (Space d →L[ℝ] ?m.260)
+                                                      fun x => Space d → ?m.260
+                                                  [Meta.synthInstance] [142.000000] ✅️ new goal CoeFun
+                                                        (Space d →L[ℝ] ?m.260) _tc.1
+                                                  [Meta.synthInstance.apply] [3972.000000] ✅️ apply @DFunLike.toCoeFun to CoeFun
+                                                        (Space d →L[ℝ] ?m.260) fun x => (a : ?m.265) → ?m.266 a
+                                                    [Meta.synthInstance.tryResolve] [3213.000000] ✅️ CoeFun
+                                                      [Meta.isDefEq] [2012.000000] ✅️ CoeFun (Space d →L[ℝ] ?m.260)
+                                                        [Meta.isDefEq] [507.000000] ✅️ Space d →L[ℝ] ?m.260 =?= ?m.264
+                                                        [Meta.isDefEq] [903.000000] ✅️ ?m.262 =?= fun x =>
+                                                      [Meta.isDefEq] [1105.000000] ✅️ ?m.263 =?= DFunLike.toCoeFun
+                                                        [Meta.isDefEq.assign] [1060.000000] ✅️ ?m.263 := DFunLike.toCoeFun
+                                                    [Meta.synthInstance] [392.000000] ✅️ new goal DFunLike
+                                                  [Meta.synthInstance.apply] [21226.000000] ✅️ apply @ContinuousLinearMap.funLike to DFunLike
+                                                        (Space d →L[ℝ] ?m.260) (Space d) fun x => ?m.260
+                                                    [Meta.whnf] [93.000000] ✅️ Non-easy whnf: FunLike
+                                                    [Meta.synthInstance.tryResolve] [20470.000000] ✅️ DFunLike
+                                                      [Meta.isDefEq] [19565.000000] ✅️ DFunLike (Space d →L[ℝ] ?m.260)
+                                                        [Meta.whnf] [53.000000] ✅️ Non-easy whnf: outParam (Sort ?u.123)
+                                                        [Meta.isDefEq] [17950.000000] ✅️ Space d →L[ℝ]
+                                                        [Meta.isDefEq] [212.000000] ✅️ ?m.265 =?= Space d
+                                                        [Meta.isDefEq] [368.000000] ✅️ ?m.266 =?= fun x => ?m.260
+                                                      [Meta.isDefEq] [810.000000] ✅️ ?m.267 =?= ContinuousLinearMap.funLike
+                                                        [Meta.isDefEq.assign] [765.000000] ✅️ ?m.267 := ContinuousLinearMap.funLike
+                                                    [Meta.synthInstance.answer] [84.000000] ✅️ DFunLike
+                                                  [Meta.isDefEq] [1869.000000] ✅️ ?m.267 =?= ContinuousLinearMap.funLike
+                                                    [Meta.isDefEq.assign] [1824.000000] ✅️ ?m.267 := ContinuousLinearMap.funLike
+                                                      [Meta.isDefEq.assign.checkTypes] [1560.000000] ✅️ (?m.267 : DFunLike
+                                                        [Meta.isDefEq] [1485.000000] ✅️ DFunLike (Space d →L[ℝ] ?m.260)
+                                                  [Meta.synthInstance.resume] [269.000000] ✅️ propagating FunLike
+                                                        (Space d →L[ℝ] ?m.260) (Space d)
+                                                        ?m.260 to subgoal DFunLike (Space d →L[ℝ] ?m.260) (Space d)
+                                                        fun x =>
+                                                        ?m.260 of CoeFun (Space d →L[ℝ] ?m.260) fun x =>
+                                                        Space d → ?m.260
+                                                    [Meta.synthInstance.answer] [207.000000] ✅️ CoeFun
+                                                  [Meta.isDefEq] [10549.000000] ✅️ CoeFun (Space d →L[ℝ] ?m.260)
+                                                        ?m.261 =?= CoeFun (Space d →L[ℝ] ?m.260) fun x =>
+                                                        Space d → ?m.260
+                                                    [Meta.isDefEq] [9928.000000] ✅️ ?m.261 =?= fun x => Space d → ?m.260
+                                                      [Meta.isDefEq.assign] [9884.000000] ✅️ ?m.261 := fun x =>
+                                                        [Meta.isDefEq.assign.checkTypes] [9491.000000] ✅️ (?m.261 : (Space
+                                                  [Meta.check] [32854.000000] ✅️ DFunLike.toCoeFun
+                                                    [Meta.isDefEq] [104.000000] ✅️ optParam ℕ 3 =?= ℕ
+                                                    [Meta.isDefEq] [207.000000] ✅️ TopologicalSpace
+                                                    [Meta.isDefEq] [204.000000] ✅️ AddCommGroup
+                                                    [Meta.isDefEq] [6747.000000] ✅️ Module ℝ
+                                                      [Meta.isDefEq] [4691.000000] ✅️ Field.toSemifield.toDivisionSemiring.toSemiring =?= Real.semiring
+                                                        [Meta.whnf] [111.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring
+                                                        [Meta.whnf] [260.000000] ✅️ Non-easy whnf: Field.toSemifield.toCommSemiring
+                                                        [Meta.whnf] [605.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toRing
+                                                        [Meta.isDefEq] [3424.000000] ✅️ Field.toSemifield.toDivisionSemiring.toSemiring =?= inferInstance
+                                                      [Meta.isDefEq] [1707.000000] ✅️ Space.instAddCommGroup.toAddCommMonoid =?= Space.instAddCommMonoid
+                                                        [Meta.isDefEq] [1526.000000] ✅️ {
+                                                    [Meta.isDefEq] [7902.000000] ✅️ Module ℝ ?m.260 =?= Module ℝ ?m.260
+                                                      [Meta.synthInstance] [3601.000000] 💥️ AddCommGroup ?m.260
+                                                        [Meta.synthInstance] [2953.000000] ✅️ new goal AddCommGroup
+                                                        [Meta.synthInstance.apply] [470.000000] 💥️ apply @ModuleCat.instAddCommGroupCarrierMkOfSMul' to AddCommG
+                                                      [Meta.synthInstance] [3593.000000] 💥️ AddCommGroup ?m.260
+                                                        [Meta.synthInstance] [2953.000000] ✅️ new goal AddCommGroup
+                                                        [Meta.synthInstance.apply] [462.000000] 💥️ apply @ModuleCat.instAddCommGroupCarrierMkOfSMul' to AddCommG
+                                                    [Meta.isDefEq] [170.000000] ✅️ TopologicalSpace
+                                                    [Meta.isDefEq] [4183.000000] ✅️ Module ℝ
+                                                      [Meta.isDefEq] [2401.000000] ✅️ Field.toSemifield.toDivisionSemiring.toSemiring =?= Real.semiring
+                                                        [Meta.isDefEq] [2179.000000] ✅️ Field.toSemifield.toDivisionSemiring.toSemiring =?= inferInstance
+                                                      [Meta.isDefEq] [1445.000000] ✅️ Space.instAddCommGroup.toAddCommMonoid =?= Space.instAddCommMonoid
+                                                        [Meta.isDefEq] [1264.000000] ✅️ {
+                                                    [Meta.isDefEq] [7719.000000] ✅️ Module ℝ ?m.260 =?= Module ℝ ?m.260
+                                                      [Meta.synthInstance] [3598.000000] 💥️ AddCommGroup ?m.260
+                                                        [Meta.synthInstance] [2954.000000] ✅️ new goal AddCommGroup
+                                                        [Meta.synthInstance.apply] [467.000000] 💥️ apply @ModuleCat.instAddCommGroupCarrierMkOfSMul' to AddCommG
+                                                      [Meta.synthInstance] [3591.000000] 💥️ AddCommGroup ?m.260
+                                                        [Meta.synthInstance] [2956.000000] ✅️ new goal AddCommGroup
+                                                        [Meta.synthInstance.apply] [458.000000] 💥️ apply @ModuleCat.instAddCommGroupCarrierMkOfSMul' to AddCommG
+                                                    [Meta.isDefEq] [175.000000] ✅️ DFunLike (Space d →L[ℝ] ?m.260)
+                                                [Meta.whnf] [124.000000] ✅️ Non-easy whnf: DFunLike.toCoeFun
+                                                [Meta.synthInstance] [3635.000000] 💥️ AddCommGroup ?m.260
+                                                  [Meta.synthInstance] [2952.000000] ✅️ new goal AddCommGroup ?m.260
+                                                  [Meta.synthInstance.apply] [508.000000] 💥️ apply @ModuleCat.instAddCommGroupCarrierMkOfSMul' to AddCommGroup
+                                                        ?m.260
+                                                    [Meta.synthInstance.tryResolve] [219.000000] 💥️ AddCommGroup
+                                                      [Meta.isDefEq] [171.000000] 💥️ AddCommGroup
+                                                [Meta.synthInstance] [10212.000000] 💥️ Module ℝ ?m.260
+                                                  [Meta.synthInstance] [9169.000000] ✅️ new goal Module ℝ ?m.260
+                                                  [Meta.synthInstance.apply] [855.000000] 💥️ apply @ModuleCat.isModule to Module
+                                                        ℝ ?m.260
+                                                    [Meta.synthInstance.tryResolve] [620.000000] 💥️ Module ℝ
+                                                      [Meta.isDefEq] [572.000000] 💥️ Module ℝ
+                                                        [Meta.isDefEq] [194.000000] ✅️ ℝ =?= ?m.263
+                                                [Meta.synthInstance] [2177.000000] 💥️ TopologicalSpace ?m.260
+                                                  [Meta.synthInstance] [1596.000000] ✅️ new goal TopologicalSpace ?m.260
+                                                  [Meta.synthInstance.apply] [406.000000] 💥️ apply @Pi.topologicalSpace to TopologicalSpace
+                                                        ?m.260
+                                                    [Meta.synthInstance.tryResolve] [219.000000] 💥️ TopologicalSpace
+                                                      [Meta.isDefEq] [171.000000] 💥️ TopologicalSpace
+                                                [Elab.app.propagateExpectedType] [274.000000] ✅️ ?m.246 =?= ?m.260
+                                                  [Meta.isDefEq] [224.000000] ✅️ ?m.246 =?= ?m.260
+                                                    [Meta.isDefEq.assign] [168.000000] ✅️ ?m.246 := ?m.260
+                                                      [Meta.isDefEq.assign.checkTypes] [89.000000] ✅️ (?m.246 : Sort
+                                                [Elab.step] [26042.000000] ✅️ expected type: Space d, term
+                                                    (Space.basis i)
+                                                  [Elab.step] [25948.000000] ✅️ expected type: Space d, term
+                                                      Space.basis i
+                                                    [Elab.app.args] [25557.000000] ✅️ elabAppArgs (1 args) `@Space.basis`
+                                                      [Meta.synthInstance] [22996.000000] ✅️ CoeFun
+                                                        [Meta.synthInstance] [141.000000] ✅️ new goal CoeFun
+                                                        [Meta.synthInstance.apply] [3427.000000] ✅️ apply @DFunLike.toCoeFun to CoeFun
+                                                        [Meta.synthInstance.apply] [8404.000000] ✅️ apply @OrthonormalBasis.instFunLike to DFunLike
+                                                        [Meta.isDefEq] [1820.000000] ✅️ ?m.269 =?= OrthonormalBasis.instFunLike
+                                                        [Meta.synthInstance.resume] [239.000000] ✅️ propagating FunLike
+                                                        [Meta.isDefEq] [1207.000000] ✅️ CoeFun
+                                                        [Meta.check] [7131.000000] ✅️ DFunLike.toCoeFun
+                                                      [Meta.whnf] [124.000000] ✅️ Non-easy whnf: DFunLike.toCoeFun
+                                                      [Elab.app.propagateExpectedType] [335.000000] ✅️ Space
+                                                        [Meta.isDefEq] [285.000000] ✅️ Space d =?= Space ?m.262
+                                                      [Elab.step] [471.000000] ✅️ expected type: Fin d, term
+                                                        [Elab.app.args] [311.000000] ✅️ elabAppArgs  `i`
+                                                      [Meta.isDefEq] [122.000000] ✅️ Fin d =?= Fin d
+                                                      [Elab.app.finalize] [242.000000] ✅️ Space.basis i : Space d
+                                                        [Elab.app.finalize] [171.000000] ✅️ propagating expected type: Space
+                                                [Meta.isDefEq] [122.000000] ✅️ Space d =?= Space d
+                                                [Elab.app.finalize] [31981.000000] ✅️ (fderiv ℝ x✝ x)
+                                                      (Space.basis i) : ?m.260
+                                                  [Meta.synthInstance] [3605.000000] 💥️ AddCommGroup ?m.260
+                                                    [Meta.synthInstance] [2956.000000] ✅️ new goal AddCommGroup ?m.260
+                                                    [Meta.synthInstance.apply] [474.000000] 💥️ apply @ModuleCat.instAddCommGroupCarrierMkOfSMul' to AddCommGroup
+                                                      [Meta.synthInstance.tryResolve] [186.000000] 💥️ AddCommGroup
+                                                        [Meta.isDefEq] [138.000000] 💥️ AddCommGroup
+                                                  [Meta.synthInstance] [9972.000000] 💥️ Module ℝ ?m.260
+                                                    [Meta.synthInstance] [9158.000000] ✅️ new goal Module ℝ ?m.260
+                                                    [Meta.synthInstance.apply] [627.000000] 💥️ apply @ModuleCat.isModule to Module
+                                                      [Meta.synthInstance.tryResolve] [399.000000] 💥️ Module ℝ
+                                                        [Meta.isDefEq] [351.000000] 💥️ Module ℝ
+                                                  [Meta.synthInstance] [2132.000000] 💥️ TopologicalSpace ?m.260
+                                                    [Meta.synthInstance] [1596.000000] ✅️ new goal TopologicalSpace
+                                                    [Meta.synthInstance.apply] [361.000000] 💥️ apply @Pi.topologicalSpace to TopologicalSpace
+                                                      [Meta.synthInstance.tryResolve] [175.000000] 💥️ TopologicalSpace
+                                                        [Meta.isDefEq] [127.000000] 💥️ TopologicalSpace
+                                                  [Elab.app.finalize] [54.000000] ✅️ propagating expected type: ?m.260 =?= ?m.260
+                                                  [Meta.synthInstance] [3586.000000] 💥️ AddCommGroup ?m.260
+                                                    [Meta.synthInstance] [2951.000000] ✅️ new goal AddCommGroup ?m.260
+                                                    [Meta.synthInstance.apply] [460.000000] 💥️ apply @ModuleCat.instAddCommGroupCarrierMkOfSMul' to AddCommGroup
+                                                      [Meta.synthInstance.tryResolve] [175.000000] 💥️ AddCommGroup
+                                                        [Meta.isDefEq] [127.000000] 💥️ AddCommGroup
+                                                  [Meta.synthInstance] [9974.000000] 💥️ Module ℝ ?m.260
+                                                    [Meta.synthInstance] [9152.000000] ✅️ new goal Module ℝ ?m.260
+                                                    [Meta.synthInstance.apply] [634.000000] 💥️ apply @ModuleCat.isModule to Module
+                                                      [Meta.synthInstance.tryResolve] [404.000000] 💥️ Module ℝ
+                                                        [Meta.isDefEq] [356.000000] 💥️ Module ℝ
+                                                  [Meta.synthInstance] [2136.000000] 💥️ TopologicalSpace ?m.260
+                                                    [Meta.synthInstance] [1599.000000] ✅️ new goal TopologicalSpace
+                                                    [Meta.synthInstance.apply] [362.000000] 💥️ apply @Pi.topologicalSpace to TopologicalSpace
+                                                      [Meta.synthInstance.tryResolve] [175.000000] 💥️ TopologicalSpace
+                                                        [Meta.isDefEq] [127.000000] 💥️ TopologicalSpace
+                                        [Meta.isDefEq] [100.000000] ✅️ (Space d → ?m.260) →
+                                              ?m.260 =?= (Space d → ?m.260) → ?m.260
+                                        [Elab.app.propagateExpectedType] [165.000000] ✅️ resulting type: (fderiv ℝ
+                                                  ?m.247 x)
+                                                (Space.basis i) =
+                                              (fderiv ℝ ?m.248 x) (Space.basis i)
+                                        [Elab.app.propagateExpectedType] [814.000000] ✅️ ?m.244 =?= (fderiv ℝ ?m.247 x)
+                                                (Space.basis i) =
+                                              (fderiv ℝ ?m.248 x) (Space.basis i)
+                                          [Meta.isDefEq] [764.000000] ✅️ ?m.244 =?= (fderiv ℝ ?m.247 x)
+                                                  (Space.basis i) =
+                                                (fderiv ℝ ?m.248 x) (Space.basis i)
+                                            [Meta.isDefEq.assign] [719.000000] ✅️ ?m.244 := (fderiv ℝ ?m.247 x)
+                                                    (Space.basis i) =
+                                                  (fderiv ℝ ?m.248 x) (Space.basis i)
+                                              [Meta.isDefEq.assign.checkTypes] [90.000000] ✅️ (?m.244 : Sort
+                                                    ?u.113) := ((fderiv ℝ ?m.247 x) (Space.basis i) =
+                                                    (fderiv ℝ ?m.248 x) (Space.basis i) : Prop)
+                                        [Elab.step] [24285.000000] ✅️ expected type: Space.div (electricField 𝓕.c A t) =
+                                              fun y => LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀, term
+                                            (funext fun y =>
+                                              ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t y).1)
+                                          [Elab.step] [24187.000000] ✅️ expected type: Space.div
+                                                  (electricField 𝓕.c A t) =
+                                                fun y => LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀, term
+                                              funext fun y =>
+                                                ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t y).1
+                                            [Elab.app.args] [22759.000000] ✅️ elabAppArgs (1 args) `@funext`
+                                              [Elab.app.propagateExpectedType] [2018.000000] ✅️ ?m.247 =
+                                                    ?m.248 =?= ?m.269 = ?m.270
+                                                [Meta.isDefEq] [1967.000000] ✅️ ?m.247 = ?m.248 =?= ?m.269 = ?m.270
+                                                  [Meta.isDefEq] [1134.000000] ✅️ ?m.247 =?= ?m.269
+                                                    [Meta.isDefEq.assign] [1078.000000] ✅️ ?m.247 := ?m.269
+                                                      [Meta.isDefEq.assign.checkTypes] [980.000000] ✅️ (?m.247 : Space
+                                                        [Meta.isDefEq] [924.000000] ✅️ Space d →
+                                                  [Meta.isDefEq] [329.000000] ✅️ ?m.248 =?= ?m.270
+                                                    [Meta.isDefEq.assign] [273.000000] ✅️ ?m.248 := ?m.270
+                                                      [Meta.isDefEq.assign.checkTypes] [167.000000] ✅️ (?m.248 : Space
+                                                        [Meta.isDefEq] [115.000000] ✅️ Space d →
+                                                  [Meta.isDefEq] [108.000000] ✅️ Space d → ?m.271 =?= Space d → ?m.271
+                                              [Elab.step] [19456.000000] ✅️ expected type: ∀ (x : Space d),
+                                                    Space.div (electricField 𝓕.c A t) x =
+                                                      LorentzCurrentDensity.chargeDensity 𝓕.c J t x / 𝓕.ε₀, term
+                                                  fun y =>
+                                                    ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t
+                                                        y).1
+                                                [Elab.step] [52.000000] ✅️ expected type: Sort ?u.124, term
+                                                    _
+                                                [Meta.isDefEq] [216.000000] ✅️ ?m.272 =?= Space d
+                                                  [Meta.isDefEq.assign] [159.000000] ✅️ ?m.272 := Space d
+                                                    [Meta.isDefEq.assign.checkTypes] [91.000000] ✅️ (?m.272 : Sort
+                                                [Elab.step] [18128.000000] ✅️ expected type: Space.div
+                                                        (electricField 𝓕.c A t) y =
+                                                      LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀, term
+                                                    ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t
+                                                        y).1
+                                                  [Elab.step] [14855.000000] ✅️ expected type: <not-available>, term
+                                                      ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t
+                                                        y)
+                                                    [Elab.step] [14757.000000] ✅️ expected type: <not-available>, term
+                                                        (isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t
+                                                      [Elab.step] [10035.000000] ✅️ expected type: <not-available>, term
+                                                        [Elab.step] [9940.000000] ✅️ expected type: <not-available>, term
+                                                      [Elab.app.args] [4098.000000] ✅️ elabAppArgs (3 args) (1 namedArgs) `@Iff.mp`
+                                                        [Meta.isDefEq] [1518.000000] ✅️ IsExtrema ?m.274 A J ↔
+                                                        [Elab.step] [1075.000000] ✅️ expected type: IsExtrema 𝓕 A
+                                                        [Elab.step] [302.000000] ✅️ expected type: Time, term
+                                                        [Elab.step] [355.000000] ✅️ expected type: Space d, term
+                                                        [Elab.app.finalize] [66.000000] ✅️ (isExtrema_iff_gauss_ampere_magneticFieldMatrix
+                                                  [Elab.app.args] [2862.000000] ✅️ elabAppArgs (1 namedArgs) `@And.left`
+                                                    [Meta.isDefEq] [1044.000000] ✅️ Space.div (electricField 𝓕.c A t)
+                                                      [Meta.isDefEq] [262.000000] ✅️ Space.div (electricField 𝓕.c A t)
+                                                        [Meta.isDefEq.assign] [217.000000] ✅️ ?m.278 := Space.div
+                                                      [Meta.isDefEq] [529.000000] ✅️ ∀ (i : Fin d),
+                                                        [Meta.isDefEq.assign] [484.000000] ✅️ ?m.279 := ∀ (i : Fin d),
+                                                    [Elab.app.finalize] [1550.000000] ✅️ ((isExtrema_iff_gauss_ampere_magneticFieldMatrix
+                                                      [Elab.app.finalize] [1487.000000] ✅️ propagating expected type: ?m.269
+                                                        [Meta.isDefEq] [1437.000000] ✅️ ?m.269 y =
+                                                [Meta.isDefEq] [335.000000] ✅️ Space.div (electricField 𝓕.c A t) y =
+                                                      LorentzCurrentDensity.chargeDensity 𝓕.c J t y /
+                                                        𝓕.ε₀ =?= Space.div (electricField 𝓕.c A t) y =
+                                                      LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀
+                                                  [Meta.isDefEq] [266.000000] ✅️ Space.div (electricField 𝓕.c A t) y =
+                                                        LorentzCurrentDensity.chargeDensity 𝓕.c J t y /
+                                                        LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀
+                                              [Meta.isDefEq] [339.000000] ✅️ ∀ (y : Space d),
+                                                    Space.div (electricField 𝓕.c A t) y =
+                                                      LorentzCurrentDensity.chargeDensity 𝓕.c J t y /
+                                                        𝓕.ε₀ =?= ∀ (x : Space d),
+                                                    Space.div (electricField 𝓕.c A t) x =
+                                                      LorentzCurrentDensity.chargeDensity 𝓕.c J t x / 𝓕.ε₀
+                                                [Meta.isDefEq] [235.000000] ✅️ Space.div (electricField 𝓕.c A t) y =
+                                                      LorentzCurrentDensity.chargeDensity 𝓕.c J t y /
+                                                        𝓕.ε₀ =?= Space.div (electricField 𝓕.c A t) y =
+                                                      LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀
+                                              [Elab.app.finalize] [425.000000] ✅️ funext fun y =>
+                                                    ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t
+                                                        y).left : Space.div (electricField 𝓕.c A t) = fun y =>
+                                                    LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀
+                                                [Elab.app.finalize] [320.000000] ✅️ propagating expected type: Space.div
+                                                        (electricField 𝓕.c A t) =
+                                                      fun y =>
+                                                      LorentzCurrentDensity.chargeDensity 𝓕.c J t y /
+                                                        𝓕.ε₀ =?= Space.div (electricField 𝓕.c A t) = fun y =>
+                                                      LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀
+                                                  [Meta.isDefEq] [270.000000] ✅️ Space.div (electricField 𝓕.c A t) =
+                                                        fun y =>
+                                                        LorentzCurrentDensity.chargeDensity 𝓕.c J t y /
+                                                        LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀
+                                        [Meta.isDefEq] [255.000000] ✅️ Space.div (electricField 𝓕.c A t) = fun y =>
+                                              LorentzCurrentDensity.chargeDensity 𝓕.c J t y /
+                                                𝓕.ε₀ =?= Space.div (electricField 𝓕.c A t) = fun y =>
+                                              LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀
+                                        [Elab.app.finalize] [941.000000] ✅️ congrArg
+                                              (fun x_1 => (fderiv ℝ x_1 x) (Space.basis i))
+                                              (funext fun y =>
+                                                ((isExtrema_iff_gauss_ampere_magneticFieldMatrix hA J hJ).mp h t
+                                                    y).left) : (fderiv ℝ (Space.div (electricField 𝓕.c A t)) x)
+                                                (Space.basis i) =
+                                              (fderiv ℝ (fun y => LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀)
+                                                  x)
+                                                (Space.basis i)
+                                          [Elab.app.finalize] [755.000000] ✅️ propagating expected type: (fderiv ℝ
+                                                    (Space.div (electricField 𝓕.c A t)) x)
+                                                  (Space.basis i) =
+                                                (fderiv ℝ
+                                                    (fun y => LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀) x)
+                                                  (Space.basis
+                                                    i) =?= (fderiv ℝ (Space.div (electricField 𝓕.c A t)) x)
+                                                  (Space.basis i) =
+                                                (fderiv ℝ
+                                                    (fun y => LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀) x)
+                                                  (Space.basis i)
+                                            [Meta.isDefEq] [705.000000] ✅️ (fderiv ℝ (Space.div (electricField 𝓕.c A t))
+                                                      x)
+                                                    (Space.basis i) =
+                                                  (fderiv ℝ
+                                                      (fun y => LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀) x)
+                                                    (Space.basis
+                                                      i) =?= (fderiv ℝ (Space.div (electricField 𝓕.c A t)) x)
+                                                    (Space.basis i) =
+                                                  (fderiv ℝ
+                                                      (fun y => LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀) x)
+                                                    (Space.basis i)
+                                              [Meta.isDefEq] [481.000000] ✅️ (fderiv ℝ
+                                                        (Space.div (electricField 𝓕.c A t)) x)
+                                                      (Space.basis i) =
+                                                    (fderiv ℝ
+                                                        (fun y => LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀)
+                                                        x)
+                                                      (Space.basis
+                                                        i) =?= (fderiv ℝ (Space.div (electricField 𝓕.c A t)) x)
+                                                      (Space.basis i) =
+                                                    (fderiv ℝ
+                                                        (fun y => LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀)
+                                                        x)
+                                                      (Space.basis i)
+                                    [Meta.isDefEq] [541.000000] ✅️ (fderiv ℝ (Space.div (electricField 𝓕.c A t)) x)
+                                            (Space.basis i) =
+                                          (fderiv ℝ (fun y => LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀) x)
+                                            (Space.basis
+                                              i) =?= (fderiv ℝ (Space.div (electricField 𝓕.c A t)) x) (Space.basis i) =
+                                          (fderiv ℝ (fun y => LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀) x)
+                                            (Space.basis i)
+                                      [Meta.isDefEq] [459.000000] ✅️ (fderiv ℝ (Space.div (electricField 𝓕.c A t)) x)
+                                              (Space.basis i) =
+                                            (fderiv ℝ (fun y => LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀) x)
+                                              (Space.basis
+                                                i) =?= (fderiv ℝ (Space.div (electricField 𝓕.c A t)) x)
+                                              (Space.basis i) =
+                                            (fderiv ℝ (fun y => LorentzCurrentDensity.chargeDensity 𝓕.c J t y / 𝓕.ε₀) x)
+                                              (Space.basis i)
+                                    [Elab.step] [52.000000] ✅️ expected type: ∂ₜ
+                                            (fun x_1 =>
+                                              1 / (𝓕.μ₀ * 𝓕.ε₀) *
+                                                  ∑ j,
+                                                    Space.deriv j (fun x => magneticFieldMatrix 𝓕.c A x_1 x (j, i)) x -
+                                                1 / 𝓕.ε₀ * (LorentzCurrentDensity.currentDensity 𝓕.c J x_1 x).ofLp i)
+                                            t =
+                                          𝓕.c.val ^ 2 *
+                                                ∑ j,
+                                                  Space.deriv j
+                                                    (Space.deriv j fun x => (electricField 𝓕.c A t x).ofLp i) x -
+                                              𝓕.c.val ^ 2 / 𝓕.ε₀ *
+                                                Space.deriv i (fun x => LorentzCurrentDensity.chargeDensity 𝓕.c J t x)
+                                                  x -
+                                            𝓕.c.val ^ 2 * 𝓕.μ₀ *
+                                              ∂ₜ (fun x_1 => (LorentzCurrentDensity.currentDensity 𝓕.c J x_1 x).ofLp i)
+                                                t, term
+                                        ?_
+                                [Meta.synthInstance] [689.000000] ✅️ AddCommGroup ℝ
+                                  [Meta.synthInstance] [129.000000] ✅️ new goal AddCommGroup ℝ
+                                  [Meta.synthInstance.apply] [331.000000] ✅️ apply Real.instAddCommGroup to AddCommGroup
+                                        ℝ
+                                    [Meta.synthInstance.tryResolve] [229.000000] ✅️ AddCommGroup ℝ ≟ AddCommGroup ℝ
+                                      [Meta.isDefEq] [140.000000] ✅️ ?m.282 =?= Real.instAddCommGroup
+                                        [Meta.isDefEq.assign] [95.000000] ✅️ ?m.282 := Real.instAddCommGroup
+                                [Meta.isDefEq] [578.000000] ✅️ ?m.265 x✝ =?= Real.instAddCommGroup
+                                  [Meta.isDefEq.assign] [533.000000] ✅️ ?m.265 x✝ := Real.instAddCommGroup
+                                    [Meta.isDefEq.assign.checkTypes] [390.000000] ✅️ (?m.265 : (Space d → ℝ) →
+                                          AddCommGroup
+                                            ℝ) := (fun x => Real.instAddCommGroup : (Space d → ℝ) → AddCommGroup ℝ)
+                                      [Meta.isDefEq] [336.000000] ✅️ (Space d → ℝ) →
+                                            AddCommGroup ℝ =?= (Space d → ℝ) → AddCommGroup ℝ
+                                        [Meta.isDefEq] [83.000000] ✅️ Space d → ℝ =?= Space d → ℝ
+                                        [Meta.isDefEq] [165.000000] ✅️ AddCommGroup ℝ =?= AddCommGroup ℝ
+                                [Meta.synthInstance] [17773.000000] ✅️ Module ℝ ℝ
+                                  [Meta.synthInstance] [240.000000] ✅️ new goal Module ℝ ℝ
+                                  [Meta.synthInstance.apply] [10549.000000] ✅️ apply @Semiring.toModule to Module ℝ ℝ
+                                    [Meta.synthInstance.tryResolve] [10338.000000] ✅️ Module ℝ ℝ ≟ Module ℝ ℝ
+                                      [Meta.isDefEq] [7326.000000] ✅️ Module ℝ ℝ =?= Module ?m.283 ?m.283
+                                        [Meta.isDefEq] [193.000000] ✅️ ℝ =?= ?m.283
+                                          [Meta.isDefEq.assign] [148.000000] ✅️ ?m.283 := ℝ
+                                            [Meta.isDefEq.assign.checkTypes] [90.000000] ✅️ (?m.283 : Type
+                                                  ?u.132) := (ℝ : Type)
+                                        [Meta.isDefEq] [379.000000] ✅️ Field.toSemifield.toDivisionSemiring.toSemiring =?= ?m.284
+                                          [Meta.isDefEq.assign] [334.000000] ✅️ ?m.284 := Field.toSemifield.toDivisionSemiring.toSemiring
+                                            [Meta.isDefEq.assign.checkTypes] [226.000000] ✅️ (?m.284 : Semiring
+                                                  ℝ) := (Field.toSemifield.toDivisionSemiring.toSemiring : Semiring ℝ)
+                                              [Meta.isDefEq] [172.000000] ✅️ Semiring ℝ =?= Semiring ℝ
+                                        [Meta.whnf] [1977.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring.toSemiring
+                                          [Meta.whnf] [1897.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring.1
+                                            [Meta.whnf] [247.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring
+                                            [Meta.whnf] [1538.000000] ✅️ Non-easy whnf: Field.toSemifield.toCommSemiring.1
+                                              [Meta.whnf] [453.000000] ✅️ Non-easy whnf: Field.toSemifield.toCommSemiring
+                                                [Meta.whnf] [375.000000] ✅️ Non-easy whnf: Field.toSemifield.1
+                                                  [Meta.whnf] [326.000000] ✅️ Non-easy whnf: Field.toSemifield
+                                                    [Meta.whnf] [53.000000] ✅️ Non-easy whnf: let __src :=
+                                                        { toSemiring := __src.toSemiring, mul_comm := ⋯,
+                                              [Meta.whnf] [977.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toRing.1
+                                                [Meta.whnf] [928.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toRing
+                                                  [Meta.whnf] [849.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toCommRing.1
+                                                    [Meta.whnf] [800.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toCommRing
+                                                      [Meta.whnf] [720.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toField.1
+                                                        [Meta.whnf] [671.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toField
+                                        [Meta.isDefEq] [4145.000000] ✅️ Real.instAddCommGroup.toAddCommMonoid =?= Field.toSemifield.toDivisionSemiring.toAddComm
+                                          [Meta.isDefEq] [3845.000000] ✅️ {
+                                                toAddMonoid := Real.instAddCommGroup.toAddMonoid,
+                                                add_comm := ⋯ } =?= Field.toSemifield.toDivisionSemiring.toAddCommMonoid
+                                            [Meta.isDefEq] [3646.000000] ✅️ {
+                                                  toAddMonoid := Real.instAddCommGroup.toAddMonoid,
+                                                  add_comm := ⋯ } =?= Field.toSemifield.toDivisionSemiring.toSemiring.1
+                                              [Meta.whnf] [1516.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring.toSemiring
+                                                [Meta.whnf] [1453.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring.1
+                                                  [Meta.whnf] [114.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring
+                                                  [Meta.whnf] [1247.000000] ✅️ Non-easy whnf: Field.toSemifield.toCommSemiring.1
+                                                    [Meta.whnf] [287.000000] ✅️ Non-easy whnf: Field.toSemifield.toCommSemiring
+                                                      [Meta.whnf] [223.000000] ✅️ Non-easy whnf: Field.toSemifield.1
+                                                        [Meta.whnf] [173.000000] ✅️ Non-easy whnf: Field.toSemifield
+                                                    [Meta.whnf] [868.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toRing.1
+                                                      [Meta.whnf] [818.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toRing
+                                                        [Meta.whnf] [755.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toCommRing.1
+                                              [Meta.isDefEq] [2041.000000] ✅️ {
+                                                    toAddMonoid := Real.instAddCommGroup.toAddMonoid,
+                                                    add_comm :=
+                                                      ⋯ } =?= { toAddMonoid := Real.normedAddCommGroup.toAddMonoid,
+                                                    add_comm := Real.normedField._proof_1 }
+                                                [Meta.isDefEq] [1827.000000] ✅️ Real.instAddCommGroup.toAddMonoid =?= Real.normedAddCommGroup.toAddMonoid
+                                                  [Meta.isDefEq] [1608.000000] ✅️ Real.instAddCommGroup.toSubNegMonoid.1 =?= Real.normedAddCommGroup.toSubNegMon
+                                                    [Meta.whnf] [620.000000] ✅️ Non-easy whnf: Real.instAddCommGroup.toSubNegMonoid
+                                                      [Meta.whnf] [541.000000] ✅️ Non-easy whnf: Real.instAddCommGroup.toAddGroup.1
+                                                        [Meta.whnf] [484.000000] ✅️ Non-easy whnf: Real.instAddCommGroup.toAddGroup
+                                                    [Meta.whnf] [418.000000] ✅️ Non-easy whnf: Real.normedAddCommGroup.toSubNegMonoid
+                                                      [Meta.whnf] [355.000000] ✅️ Non-easy whnf: Real.normedAddCommGroup.toAddGroup.1
+                                                        [Meta.whnf] [304.000000] ✅️ Non-easy whnf: Real.normedAddCommGroup.toAddGroup
+                                      [Meta.isDefEq] [2916.000000] ✅️ ?m.282 =?= Semiring.toModule
+                                        [Meta.isDefEq.assign] [2871.000000] ✅️ ?m.282 := Semiring.toModule
+                                          [Meta.isDefEq.assign.checkTypes] [2745.000000] ✅️ (?m.282 : Module ℝ
+                                                ℝ) := (Semiring.toModule : Module ℝ ℝ)
+                                            [Meta.isDefEq] [2691.000000] ✅️ Module ℝ ℝ =?= Module ℝ ℝ
+                                              [Meta.isDefEq] [2392.000000] ✅️ Real.instAddCommGroup.toAddCommMonoid =?= Field.toSemifield.toDivisionSemiring.toA
+                                                [Meta.whnf] [1496.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring.toSemiring
+                                                  [Meta.whnf] [1432.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring.1
+                                                    [Meta.whnf] [115.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring
+                                                    [Meta.whnf] [1219.000000] ✅️ Non-easy whnf: Field.toSemifield.toCommSemiring.1
+                                                      [Meta.whnf] [278.000000] ✅️ Non-easy whnf: Field.toSemifield.toCommSemiring
+                                                        [Meta.whnf] [208.000000] ✅️ Non-easy whnf: Field.toSemifield.1
+                                                      [Meta.whnf] [847.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toRing.1
+                                                        [Meta.whnf] [801.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toRing
+                                                [Meta.isDefEq] [674.000000] ✅️ {
+                                                      toAddMonoid := Real.instAddCommGroup.toAddMonoid,
+                                                      add_comm :=
+                                                        ⋯ } =?= Field.toSemifield.toDivisionSemiring.toAddCommMonoid
+                                                  [Meta.isDefEq] [543.000000] ✅️ {
+                                                        toAddMonoid := Real.instAddCommGroup.toAddMonoid,
+                                                        add_comm :=
+                                                    [Meta.isDefEq] [474.000000] ✅️ {
+                                                      [Meta.isDefEq] [259.000000] ✅️ Real.instAddCommGroup.toAddMonoid =?= Real.normedAddCommGroup.toAddMonoid
+                                                        [Meta.isDefEq] [88.000000] ✅️ Real.instAddCommGroup.toSubNegMonoid.1 =?= Real.normedAddCommGroup.toSubNe
+                                  [Meta.isDefEq] [5408.000000] ✅️ Module ℝ ℝ =?= Module ℝ ℝ
+                                    [Meta.isDefEq] [5108.000000] ✅️ Real.instAddCommGroup.toAddCommMonoid =?= Field.toSemifield.toDivisionSemiring.toAddCommMono
+                                      [Meta.whnf] [1549.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring.toSemiring
+                                        [Meta.whnf] [1479.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring.1
+                                          [Meta.whnf] [115.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring
+                                          [Meta.whnf] [1272.000000] ✅️ Non-easy whnf: Field.toSemifield.toCommSemiring.1
+                                            [Meta.whnf] [286.000000] ✅️ Non-easy whnf: Field.toSemifield.toCommSemiring
+                                              [Meta.whnf] [222.000000] ✅️ Non-easy whnf: Field.toSemifield.1
+                                                [Meta.whnf] [176.000000] ✅️ Non-easy whnf: Field.toSemifield
+                                                  [Meta.whnf] [55.000000] ✅️ Non-easy whnf: let __src :=
+                                                        DenselyNormedField.toNontriviallyNormedField.toField;
+                                                      { toSemiring := __src.toSemiring, mul_comm := ⋯,
+                                                        toInv := __src.toInv, toDiv := __src.toDiv,
+                                                        toZPow := __src.toZPow, div_eq_mul_inv := ⋯, zpow_zero' := ⋯,
+                                                        zpow_succ' := ⋯, zpow_neg' := ⋯, toNontrivial := ⋯,
+                                                        inv_zero := ⋯, mul_inv_cancel := ⋯,
+                                                        toNNRatCast := __src.toNNRatCast, nnratCast_def := ⋯,
+                                                        nnqsmul := Field.nnqsmul, nnqsmul_def := ⋯ }
+                                            [Meta.whnf] [892.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toRing.1
+                                              [Meta.whnf] [839.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toRing
+                                                [Meta.whnf] [769.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toCommRing.1
+                                                  [Meta.whnf] [718.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toCommRing
+                                                    [Meta.whnf] [655.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toField.1
+                                                      [Meta.whnf] [607.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toField
+                                                        [Meta.whnf] [537.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toNormedField.2
+                                      [Meta.isDefEq] [3337.000000] ✅️ {
+                                            toAddMonoid := Real.instAddCommGroup.toAddMonoid,
+                                            add_comm := ⋯ } =?= Field.toSemifield.toDivisionSemiring.toAddCommMonoid
+                                        [Meta.isDefEq] [3206.000000] ✅️ {
+                                              toAddMonoid := Real.instAddCommGroup.toAddMonoid,
+                                              add_comm := ⋯ } =?= Field.toSemifield.toDivisionSemiring.toSemiring.1
+                                          [Meta.whnf] [1527.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring.toSemiring
+                                            [Meta.whnf] [1457.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring.1
+                                              [Meta.whnf] [114.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring
+                                              [Meta.whnf] [1251.000000] ✅️ Non-easy whnf: Field.toSemifield.toCommSemiring.1
+                                                [Meta.whnf] [288.000000] ✅️ Non-easy whnf: Field.toSemifield.toCommSemiring
+                                                  [Meta.whnf] [225.000000] ✅️ Non-easy whnf: Field.toSemifield.1
+                                                    [Meta.whnf] [174.000000] ✅️ Non-easy whnf: Field.toSemifield
+                                                      [Meta.whnf] [53.000000] ✅️ Non-easy whnf: let __src :=
+                                                [Meta.whnf] [871.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toRing.1
+                                                  [Meta.whnf] [820.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toRing
+                                                    [Meta.whnf] [755.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toCommRing.1
+                                                      [Meta.whnf] [706.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toCommRing
+                                                        [Meta.whnf] [643.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toField.1
+                                          [Meta.isDefEq] [1587.000000] ✅️ {
+                                                toAddMonoid := Real.instAddCommGroup.toAddMonoid,
+                                                add_comm :=
+                                                  ⋯ } =?= { toAddMonoid := Real.normedAddCommGroup.toAddMonoid,
+                                                add_comm := Real.normedField._proof_1 }
+                                            [Meta.isDefEq] [1372.000000] ✅️ Real.instAddCommGroup.toAddMonoid =?= Real.normedAddCommGroup.toAddMonoid
+                                              [Meta.isDefEq] [1201.000000] ✅️ Real.instAddCommGroup.toSubNegMonoid.1 =?= Real.normedAddCommGroup.toSubNegMonoid.
+                                                [Meta.whnf] [464.000000] ✅️ Non-easy whnf: Real.instAddCommGroup.toSubNegMonoid
+                                                  [Meta.whnf] [399.000000] ✅️ Non-easy whnf: Real.instAddCommGroup.toAddGroup.1
+                                                    [Meta.whnf] [348.000000] ✅️ Non-easy whnf: Real.instAddCommGroup.toAddGroup
+                                                      [Meta.whnf] [285.000000] ✅️ Non-easy whnf: Real.instAddCommGroup.1
+                                                        [Meta.whnf] [228.000000] ✅️ Non-easy whnf: Real.instAddCommGroup
+                                                [Meta.whnf] [421.000000] ✅️ Non-easy whnf: Real.normedAddCommGroup.toSubNegMonoid
+                                                  [Meta.whnf] [351.000000] ✅️ Non-easy whnf: Real.normedAddCommGroup.toAddGroup.1
+                                                    [Meta.whnf] [302.000000] ✅️ Non-easy whnf: Real.normedAddCommGroup.toAddGroup
+                                                      [Meta.whnf] [239.000000] ✅️ Non-easy whnf: Real.normedAddCommGroup.toAddCommGroup.1
+                                                        [Meta.whnf] [188.000000] ✅️ Non-easy whnf: Real.normedAddCommGroup.toAddCommGroup
+                                  [Meta.check] [1338.000000] ✅️ Semiring.toModule
+                                [Meta.isDefEq] [5907.000000] ✅️ ?m.266 x✝ =?= Semiring.toModule
+                                  [Meta.isDefEq.assign] [5862.000000] ✅️ ?m.266 x✝ := Semiring.toModule
+                                    [Meta.isDefEq.assign.checkTypes] [5693.000000] ✅️ (?m.266 : (Space d → ℝ) →
+                                          Module ℝ ℝ) := (fun x => Semiring.toModule : (Space d → ℝ) → Module ℝ ℝ)
+                                      [Meta.isDefEq] [5638.000000] ✅️ (Space d → ℝ) →
+                                            Module ℝ ℝ =?= (Space d → ℝ) → Module ℝ ℝ
+                                        [Meta.isDefEq] [83.000000] ✅️ Space d → ℝ =?= Space d → ℝ
+                                        [Meta.isDefEq] [5465.000000] ✅️ Module ℝ ℝ =?= Module ℝ ℝ
+                                          [Meta.isDefEq] [5072.000000] ✅️ Real.instAddCommGroup.toAddCommMonoid =?= Field.toSemifield.toDivisionSemiring.toAddCo
+                                            [Meta.whnf] [1499.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring.toSemiring
+                                              [Meta.whnf] [1434.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring.1
+                                                [Meta.whnf] [116.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring
+                                                [Meta.whnf] [1226.000000] ✅️ Non-easy whnf: Field.toSemifield.toCommSemiring.1
+                                                  [Meta.whnf] [270.000000] ✅️ Non-easy whnf: Field.toSemifield.toCommSemiring
+                                                    [Meta.whnf] [204.000000] ✅️ Non-easy whnf: Field.toSemifield.1
+                                                      [Meta.whnf] [156.000000] ✅️ Non-easy whnf: Field.toSemifield
+                                                  [Meta.whnf] [862.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toRing.1
+                                                    [Meta.whnf] [814.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toRing
+                                                      [Meta.whnf] [749.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toCommRing.1
+                                                        [Meta.whnf] [703.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toCommRing
+                                            [Meta.isDefEq] [3351.000000] ✅️ {
+                                                  toAddMonoid := Real.instAddCommGroup.toAddMonoid,
+                                                  add_comm :=
+                                                    ⋯ } =?= Field.toSemifield.toDivisionSemiring.toAddCommMonoid
+                                              [Meta.isDefEq] [3220.000000] ✅️ {
+                                                    toAddMonoid := Real.instAddCommGroup.toAddMonoid,
+                                                    add_comm :=
+                                                      ⋯ } =?= Field.toSemifield.toDivisionSemiring.toSemiring.1
+                                                [Meta.whnf] [1528.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring.toSemiring
+                                                  [Meta.whnf] [1463.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring.1
+                                                    [Meta.whnf] [114.000000] ✅️ Non-easy whnf: Field.toSemifield.toDivisionSemiring
+                                                    [Meta.whnf] [1257.000000] ✅️ Non-easy whnf: Field.toSemifield.toCommSemiring.1
+                                                      [Meta.whnf] [288.000000] ✅️ Non-easy whnf: Field.toSemifield.toCommSemiring
+                                                        [Meta.whnf] [223.000000] ✅️ Non-easy whnf: Field.toSemifield.1
+                                                      [Meta.whnf] [877.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toRing.1
+                                                        [Meta.whnf] [828.000000] ✅️ Non-easy whnf: DenselyNormedField.toNontriviallyNormedField.toRing
+                                                [Meta.isDefEq] [1600.000000] ✅️ {
+                                                      toAddMonoid := Real.instAddCommGroup.toAddMonoid,
+                                                      add_comm :=
+                                                        ⋯ } =?= { toAddMonoid := Real.normedAddCommGroup.toAddMonoid,
+                                                      add_comm := Real.normedField._proof_1 }
+                                                  [Meta.isDefEq] [1379.000000] ✅️ Real.instAddCommGroup.toAddMonoid =?= Real.normedAddCommGroup.toAddMonoid
+                                                    [Meta.isDefEq] [1208.000000] ✅️ Real.instAddCommGroup.toSubNegMonoid.1 =?= Real.normedAddCommGroup.toSubNegM
+                                                      [Meta.whnf] [458.000000] ✅️ Non-easy whnf: Real.instAddCommGroup.toSubNegMonoid
+                                                        [Meta.whnf] [393.000000] ✅️ Non-easy whnf: Real.instAddCommGroup.toAddGroup.1
+                                                      [Meta.whnf] [426.000000] ✅️ Non-easy whnf: Real.normedAddCommGroup.toSubNegMonoid
+                                                        [Meta.whnf] [357.000000] ✅️ Non-easy whnf: Real.normedAddCommGroup.toAddGroup.1
+                                [Meta.synthInstance] [5956.000000] ✅️ TopologicalSpace ℝ
+                                  [Meta.synthInstance] [76.000000] ✅️ new goal TopologicalSpace ℝ
+                                  [Meta.synthInstance.apply] [1029.000000] ✅️ apply @UpgradedStandardBorel.toTopologicalSpace to TopologicalSpace
+                                        ℝ
+                                    [Meta.synthInstance.tryResolve] [742.000000] ✅️ TopologicalSpace
+                                          ℝ ≟ TopologicalSpace ℝ
+                                      [Meta.isDefEq] [407.000000] ✅️ TopologicalSpace ℝ =?= TopologicalSpace ?m.283
+                                        [Meta.isDefEq] [188.000000] ✅️ ℝ =?= ?m.283
+                                          [Meta.isDefEq.assign] [143.000000] ✅️ ?m.283 := ℝ
+                                            [Meta.isDefEq.assign.checkTypes] [85.000000] ✅️ (?m.283 : Type
+                                                  ?u.126) := (ℝ : Type)
+                                      [Meta.isDefEq] [239.000000] ✅️ ?m.282 =?= UpgradedStandardBorel.toTopologicalSpace
+                                        [Meta.isDefEq.assign] [194.000000] ✅️ ?m.282 := UpgradedStandardBorel.toTopologicalSpace
+                                          [Meta.isDefEq.assign.checkTypes] [56.000000] ✅️ (?m.282 : TopologicalSpace
+                                                ℝ) := (UpgradedStandardBorel.toTopologicalSpace : TopologicalSpace ℝ)
+                                    [Meta.synthInstance] [80.000000] ✅️ no instances for UpgradedStandardBorel ℝ
+                                  [Meta.synthInstance.apply] [1050.000000] ✅️ apply @UniformSpace.toTopologicalSpace to TopologicalSpace
+                                        ℝ
+                                    [Meta.synthInstance.tryResolve] [725.000000] ✅️ TopologicalSpace
+                                          ℝ ≟ TopologicalSpace ℝ
+                                      [Meta.isDefEq] [390.000000] ✅️ TopologicalSpace ℝ =?= TopologicalSpace ?m.283
+                                        [Meta.isDefEq] [187.000000] ✅️ ℝ =?= ?m.283
+                                          [Meta.isDefEq.assign] [142.000000] ✅️ ?m.283 := ℝ
+                                            [Meta.isDefEq.assign.checkTypes] [84.000000] ✅️ (?m.283 : Type
+                                                  ?u.125) := (ℝ : Type)
+                                      [Meta.isDefEq] [240.000000] ✅️ ?m.282 =?= UniformSpace.toTopologicalSpace
+                                        [Meta.isDefEq.assign] [195.000000] ✅️ ?m.282 := UniformSpace.toTopologicalSpace
+                                          [Meta.isDefEq.assign.checkTypes] [56.000000] ✅️ (?m.282 : TopologicalSpace
+                                                ℝ) := (UniformSpace.toTopologicalSpace : TopologicalSpace ℝ)
+                                    [Meta.synthInstance] [115.000000] ✅️ new goal UniformSpace ℝ
+                                  [Meta.synthInstance.apply] [1362.000000] ✅️ apply @PseudoMetricSpace.toUniformSpace to UniformSpace
+                                        ℝ
+                                    [Meta.synthInstance.tryResolve] [925.000000] ✅️ UniformSpace ℝ ≟ UniformSpace ℝ
+                                      [Meta.isDefEq] [422.000000] ✅️ UniformSpace ℝ =?= UniformSpace ?m.285
+                                        [Meta.isDefEq] [188.000000] ✅️ ℝ =?= ?m.285
+                                          [Meta.isDefEq.assign] [143.000000] ✅️ ?m.285 := ℝ
+                                            [Meta.isDefEq.assign.checkTypes] [85.000000] ✅️ (?m.285 : Type
+                                                  ?u.128) := (ℝ : Type)
+                                      [Meta.isDefEq] [408.000000] ✅️ ?m.284 =?= PseudoMetricSpace.toUniformSpace
+                                        [Meta.isDefEq.assign] [363.000000] ✅️ ?m.284 := PseudoMetricSpace.toUniformSpace
+                                          [Meta.isDefEq.assign.checkTypes] [224.000000] ✅️ (?m.284 : UniformSpace
+                                                ℝ) := (PseudoMetricSpace.toUniformSpace : UniformSpace ℝ)
+                                            [Meta.isDefEq] [163.000000] ✅️ UniformSpace ℝ =?= UniformSpace ℝ
+                                    [Meta.synthInstance] [196.000000] ✅️ new goal PseudoMetricSpace ℝ
+                                  [Meta.synthInstance.apply] [728.000000] ✅️ apply Real.pseudoMetricSpace to PseudoMetricSpace
+                                        ℝ
+                                    [Meta.synthInstance.tryResolve] [592.000000] ✅️ PseudoMetricSpace
+                                          ℝ ≟ PseudoMetricSpace ℝ
+                                      [Meta.isDefEq] [174.000000] ✅️ PseudoMetricSpace ℝ =?= PseudoMetricSpace ℝ
+                                      [Meta.isDefEq] [323.000000] ✅️ ?m.286 =?= Real.pseudoMetricSpace
+                                        [Meta.isDefEq.assign] [278.000000] ✅️ ?m.286 := Real.pseudoMetricSpace
+                                          [Meta.isDefEq.assign.checkTypes] [220.000000] ✅️ (?m.286 : PseudoMetricSpace
+                                                ℝ) := (Real.pseudoMetricSpace : PseudoMetricSpace ℝ)
+                                            [Meta.isDefEq] [167.000000] ✅️ PseudoMetricSpace ℝ =?= PseudoMetricSpace ℝ
+                                  [Meta.isDefEq] [315.000000] ✅️ ?m.286 =?= Real.pseudoMetricSpace
+                                    [Meta.isDefEq.assign] [270.000000] ✅️ ?m.286 := Real.pseudoMetricSpace
+                                      [Meta.isDefEq.assign.checkTypes] [212.000000] ✅️ (?m.286 : PseudoMetricSpace
+                                            ℝ) := (Real.pseudoMetricSpace : PseudoMetricSpace ℝ)
+                                        [Meta.isDefEq] [159.000000] ✅️ PseudoMetricSpace ℝ =?= PseudoMetricSpace ℝ
+                                  [Meta.synthInstance.resume] [60.000000] ✅️ propagating PseudoMetricSpace
+                                        ℝ to subgoal PseudoMetricSpace ℝ of UniformSpace ℝ
+                                  [Meta.isDefEq] [315.000000] ✅️ ?m.284 =?= PseudoMetricSpace.toUniformSpace
+                                    [Meta.isDefEq.assign] [270.000000] ✅️ ?m.284 := PseudoMetricSpace.toUniformSpace
+                                      [Meta.isDefEq.assign.checkTypes] [211.000000] ✅️ (?m.284 : UniformSpace
+                                            ℝ) := (PseudoMetricSpace.toUniformSpace : UniformSpace ℝ)
+                                        [Meta.isDefEq] [157.000000] ✅️ UniformSpace ℝ =?= UniformSpace ℝ
+                                  [Meta.synthInstance.resume] [62.000000] ✅️ propagating UniformSpace
+                                        ℝ to subgoal UniformSpace ℝ of TopologicalSpace ℝ
+                                  [Meta.check] [349.000000] ✅️ PseudoMetricSpace.toUniformSpace.toTopologicalSpace
+                                [Meta.isDefEq] [604.000000] ✅️ ?m.264
+                                      x✝ =?= PseudoMetricSpace.toUniformSpace.toTopologicalSpace
+                                  [Meta.isDefEq.assign] [559.000000] ✅️ ?m.264
+                                        x✝ := PseudoMetricSpace.toUniformSpace.toTopologicalSpace
+                                    [Meta.isDefEq.assign.checkTypes] [397.000000] ✅️ (?m.264 : (Space d → ℝ) →
+                                          TopologicalSpace
+                                            ℝ) := (fun x =>
+                                          PseudoMetricSpace.toUniformSpace.toTopologicalSpace : (Space d → ℝ) →
+                                          TopologicalSpace ℝ)
+                                      [Meta.isDefEq] [343.000000] ✅️ (Space d → ℝ) →
+                                            TopologicalSpace ℝ =?= (Space d → ℝ) → TopologicalSpace ℝ
+                                        [Meta.isDefEq] [83.000000] ✅️ Space d → ℝ =?= Space d → ℝ
+                                        [Meta.isDefEq] [173.000000] ✅️ TopologicalSpace ℝ =?= TopologicalSpace ℝ
+                                [Meta.isDefEq] [61.000000] ✅️ ∂ₜ
+                                        (fun x_1 =>
+                                          1 / (𝓕.μ₀ * 𝓕.ε₀) *
+                                              ∑ j, Space.deriv j (fun x => magneticFieldMatrix 𝓕.c A x_1 x (j, i)) x -
+                                            1 / 𝓕.ε₀ * (LorentzCurrentDensity.currentDensity 𝓕.c J x_1 x).ofLp i)
+                                        t =
+                                      𝓕.c.val ^ 2 *
+                                            ∑ j,
+                                              Space.deriv j (Space.deriv j fun x => (electricField 𝓕.c A t x).ofLp i)
+                                                x -
+                                          𝓕.c.val ^ 2 / 𝓕.ε₀ *
+                                            Space.deriv i (fun x => LorentzCurrentDensity.chargeDensity 𝓕.c J t x) x -
+                                        𝓕.c.val ^ 2 * 𝓕.μ₀ *
+                                          ∂ₜ (fun x_1 => (LorentzCurrentDensity.currentDensity 𝓕.c J x_1 x).ofLp i)
+                                            t =?= ∂ₜ
+                                        (fun x_1 =>
+                                          1 / (𝓕.μ₀ * 𝓕.ε₀) *
+                                              ∑ j, Space.deriv j (fun x => magneticFieldMatrix 𝓕.c A x_1 x (j, i)) x -
+                                            1 / 𝓕.ε₀ * (LorentzCurrentDensity.currentDensity 𝓕.c J x_1 x).ofLp i)
+                                        t =
+                                      𝓕.c.val ^ 2 *
+                                            ∑ j,
+                                              Space.deriv j (Space.deriv j fun x => (electricField 𝓕.c A t x).ofLp i)
+                                                x -
+                                          𝓕.c.val ^ 2 / 𝓕.ε₀ *
+                                            Space.deriv i (fun x => LorentzCurrentDensity.chargeDensity 𝓕.c J t x) x -
+                                        𝓕.c.val ^ 2 * 𝓕.μ₀ *
+                                          ∂ₜ (fun x_1 => (LorentzCurrentDensity.currentDensity 𝓕.c J x_1 x).ofLp i) t

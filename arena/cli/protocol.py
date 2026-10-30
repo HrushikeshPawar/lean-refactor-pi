@@ -38,6 +38,7 @@ ACTIONS = (
     "search",
     "read",
     "scratch",
+    "diagnose",
     "reset_delivered",
     "await_results",
     "delegate",
@@ -51,7 +52,7 @@ ACTIONS = (
 
 
 # Tool calls the model makes. Each may carry sol's new notices in its `context` (team_reply.sol_notices), not its text.
-NOTICE_ACTIONS = ("compile", "goal", "search", "read", "scratch", "patterns", "ideas", "await_results", "delegate",
+NOTICE_ACTIONS = ("compile", "goal", "search", "read", "scratch", "diagnose", "patterns", "ideas", "await_results", "delegate",
                   "jobs", "cancel", "card")
 
 
@@ -67,7 +68,7 @@ def _run(args: SimpleNamespace) -> dict:
         # Compaction calls this with no request: it only forgets what was delivered.
         tool_reply.reset_delivered(args.run_id)
         return tool_reply.reply()
-    if args.action in ("compile", "goal", "search", "read", "scratch"):
+    if args.action in ("compile", "goal", "search", "read", "scratch", "diagnose"):
         if args.request_file is None:
             raise ValueError("request-file is required")
         request = json.loads(args.request_file.read_text())
@@ -79,6 +80,7 @@ def _run(args: SimpleNamespace) -> dict:
             "search": v7_tools.search_tool,
             "read": v7_tools.read_tool,
             "scratch": v7_tools.scratch_tool,
+            "diagnose": v7_tools.diagnose_tool,
         }[args.action]
         # The outer call counts this tool call for a worker's compile nudge; the handler's own attach does not.
         return tool_reply.attach_context(args.run_id, handler(args.theorem, args.run_id, request), action=args.action)
@@ -240,7 +242,7 @@ def execute(options: ProtocolOptions) -> int:
         return 0
     except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as error:
         message = " ".join(str(error).split()) or type(error).__name__
-        if args.action in ("compile", "goal", "search", "read", "scratch", "reset_delivered"):
+        if args.action in ("compile", "goal", "search", "read", "scratch", "diagnose", "reset_delivered"):
             log_tool_error(args.run_id, args.action)
             forms = v7_tools.TOOL_FORMS.get(args.action, [])
             print(json.dumps(tool_reply.error_reply("internal_error", message[:400], [], forms), ensure_ascii=False))
@@ -249,7 +251,7 @@ def execute(options: ProtocolOptions) -> int:
         return 2
     except Exception as error:
         message = " ".join(str(error).split()) or type(error).__name__
-        if args.action in ("compile", "goal", "search", "read", "scratch", "reset_delivered"):
+        if args.action in ("compile", "goal", "search", "read", "scratch", "diagnose", "reset_delivered"):
             log_tool_error(args.run_id, args.action)
             forms = v7_tools.TOOL_FORMS.get(args.action, [])
             print(json.dumps(tool_reply.error_reply("internal_error", message[:400], [], forms), ensure_ascii=False))

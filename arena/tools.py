@@ -31,6 +31,7 @@ TOOL_FORMS = {
         "against:nN (with view diff)",
     ],
     "scratch": ["code:<lean commands>", "replacement+at", "helpers:[experiment ids]"],
+    "diagnose": ["node:nN (default: your focus)"],
 }
 
 
@@ -1805,6 +1806,31 @@ def _hole_choices(run_id: str, hole_ref: object) -> list[str]:
     return choices[:8] or ["nN.hK"]
 
 
+@_ledgered("diagnose")
+def diagnose_tool(theorem: str, run_id: str, request: dict) -> dict:
+    """Kinds-of-work shares for the costliest steps of a closed node; measurement only, files nothing."""
+    valid = ["node"]
+    unknown = sorted(set(request) - set(valid))
+    if unknown:
+        return _invalid("unknown_argument", unknown[0], valid, TOOL_FORMS["diagnose"])
+    try:
+        node = _node(run_id, request.get("node") or _focus_ref(run_id))
+    except (ValueError, StopIteration):
+        return _invalid("unknown_node", request.get("node"), _node_choices(run_id), TOOL_FORMS["diagnose"])
+    if node.status != "closed":
+        return _invalid("not_closed", node.id, [_render("diagnose_not_closed", node=node.id)], TOOL_FORMS["diagnose"])
+    try:
+        rows = campaign.diagnose_split(theorem, run_id, node)
+    except ValueError as error:
+        return _invalid("diagnose_failed", node.id, [_render("diagnose_failed", detail=str(error)[:120])], TOOL_FORMS["diagnose"])
+    lines = reply.split_lines(node.id, rows)
+    return reply.attach_context(
+        run_id,
+        reply.reply(items=[{"ref": node.id, "ok": True, "lines": lines, "error": None, "split": rows}]),
+        include_map=False,
+    )
+
+
 @_ledgered("read")
 def read_tool(theorem: str, run_id: str, request: dict) -> dict:
     if _is_empty(request, "read"):
@@ -1969,7 +1995,6 @@ def read_tool(theorem: str, run_id: str, request: dict) -> dict:
                 )
             else:
                 lines.append(_render("read_tree_total", **totals))
-            lines += reply.split_lines(tree.get("split"))
         data["tree"] = tree
     elif view == "map":
         result = reply.attach_context(

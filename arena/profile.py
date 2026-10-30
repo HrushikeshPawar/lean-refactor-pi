@@ -34,14 +34,17 @@ MAX_DEPTH = 4
 # not-model-facing: parser for structured output printed by the Lean profiler.
 _ENTRY = re.compile(r"^ARENA_PROFILE (\d+) (\d+) (\d+) (\d+) (\d+) (tactic|term) (\d+)$", re.M)
 _TOTAL = re.compile(r"^ARENA_PROFILE_TOTAL (\d+)$", re.M)
-TRACE_THRESHOLD = 1  # not-model-facing: Lean trace.profiler.threshold, in thousands of heartbeats
 ENTRY_LIMIT = 60
+TRACE_THRESHOLD = 50  # not-model-facing: Lean trace.profiler.threshold; 50 keeps the shares within 2 points of 1 at half the time
 SPLIT_STEPS = 3
 MIN_SHARE = 0.5
 
 
-def preamble(max_depth: int) -> str:
-    return (LEAN_DIR / "profile.lean").read_text().replace("@@MAX_DEPTH@@", str(max_depth)).replace("@@TRACE_THRESHOLD@@", str(TRACE_THRESHOLD))
+def preamble(max_depth: int, trace: bool = False) -> str:
+    """The profiler wrapper. Lean's own trace options go in only when asked: they slow the run down a lot and
+    change its heartbeat counts, so the default run carries none."""
+    options = (LEAN_DIR / "profile_trace.lean").read_text().replace("@@TRACE_THRESHOLD@@", str(TRACE_THRESHOLD)) if trace else ""
+    return (LEAN_DIR / "profile.lean").read_text().replace("@@MAX_DEPTH@@", str(max_depth)).replace("@@TRACE_OPTIONS@@", options)
 
 
 # not-model-facing: parsers for Lean's own profiler trace (`trace.profiler`), printed in the same run.
@@ -334,19 +337,6 @@ def summarize(
                 "cumulative_share_pct": round(running, 1),
             }
         )
-    costly = []
-    for record in sorted(records, key=lambda r: -r["self_hb"])[:SPLIT_STEPS]:
-        parts = {kind: round(value) for kind, value in (record.get("split") or {}).items() if round(value) >= 1}
-        if parts:
-            words = (source_lines[record["file_line"] - 1].strip() if 0 < record["file_line"] <= len(source_lines) else "").lstrip("· ").split()
-            costly.append(
-                {
-                    "proof_line": record["proof_line"],
-                    "head": words[0] if words else "",
-                    "hb": record["self_hb"],
-                    "parts": dict(sorted(parts.items(), key=lambda part: -part[1])),
-                }
-            )
     token_total = sum(line_tokens.values()) if line_tokens is not None else None
     token_ok = line_tokens is not None and proof_tokens is not None and token_total == proof_tokens
     hotspots: list[dict] = []
@@ -450,7 +440,6 @@ def summarize(
         "entries": entries,
         "omitted_entries": omitted,
         "top_self_cost": top,
-        "split": costly,
         "line_profile": line_profile,
         "line_tokens": line_tokens if token_ok else None,
         "line_tokens_total": token_total if token_ok else None,
@@ -462,10 +451,10 @@ def summarize(
 
 
 def _instrumented(
-    row: dict, proof: str, version: str, commit: str, depth: int, lane: str = "model"
+    row: dict, proof: str, version: str, commit: str, depth: int, lane: str = "model", trace: bool = False
 ) -> tuple[list[dict], int | None, dict, str]:
     built = candidate_file(row, proof, version, commit)
-    inserted = preamble(depth)
+    inserted = preamble(depth, trace)
     text = built["text"][: built["head"]] + inserted + built["text"][built["head"] :]
     ran = run_lean(
         row, built["path"], text, prefix_end=built["head"], lane=lane, request_class="opportunistic"
@@ -516,7 +505,6 @@ def profile(name: str, proof: str, measured: int | None = None, lane: str = "mod
             row, proof, version, commit, measure=True, lane=lane, request_class="opportunistic"
         )
         measured = measure.get("heartbeats")
-    instrumented = _untraced(records, instrumented, measured)
     whole_tokens = _proof_length(proof, row.get("statement"))
     token_lines = _line_token_counts(proof, whole_tokens)
     rates = exchange_rates(name, len(versions(row)))
@@ -542,16 +530,32 @@ def profile(name: str, proof: str, measured: int | None = None, lane: str = "mod
     }
 
 
-def _untraced(records: list[dict], instrumented: int | None, measured: int | None) -> int | None:
-    """The profiler trace makes Lean count more heartbeats than the official run does. When the run carried the
-    trace, scale the step heartbeats, their kinds-of-work split and the command total to the measured count."""
-    if not measured or not instrumented or not any(record.get("split") for record in records):
-        return instrumented
-    factor = measured / instrumented
-    for record in records:
-        record["hb"] = round(record["hb"] * factor)
-        record["split"] = {kind: value * factor for kind, value in (record.get("split") or {}).items()}
-    return measured
+def split_shares(name: str, proof: str, normal: dict, lane: str = "model") -> list[dict]:
+    """Where the costliest steps' heartbeats go, as percent shares by kind of work.
+
+    `normal` is the proof's ordinary profile: it picks the steps and supplies their heartbeats. One extra run with
+    Lean's trace on gives only the shares; its own heartbeat counts are inflated by the tracing and are never kept."""
+    row = problem(name)
+    version, commit = measure_version(row)
+    depth = MAX_DEPTH if normal.get("granularity") == "tactic" else 0
+    records, _, _, _ = _instrumented(row, proof, version, commit, depth, lane, trace=True)
+    parts = {(r["file_line"], r["column"], r["depth"]): r.get("split") or {} for r in records}
+    steps = sorted((e for e in normal.get("entries") or [] if e.get("kind") == "tactic"), key=lambda e: -e["self_hb"])
+    return split_rows(steps[:SPLIT_STEPS], parts)
+
+
+def split_rows(steps: list[dict], parts: dict) -> list[dict]:
+    """Profile entries and the trace's per-step kinds of work -> `{proof_line, head, hb, parts}` with percent shares."""
+    rows = []
+    for entry in steps:
+        found = parts.get((entry["file_line"], entry["column"], entry["depth"])) or {}
+        total = sum(found.values())
+        shares = {kind: round(100 * value / total) for kind, value in found.items()} if total > 0 else {}
+        shares = {kind: share for kind, share in sorted(shares.items(), key=lambda item: -item[1]) if share >= 1}
+        words = entry["text"].lstrip("· ").split()
+        if shares:
+            rows.append({"proof_line": entry["proof_line"], "head": words[0] if words else "", "hb": entry["self_hb"], "parts": shares})
+    return rows
 
 
 def _degraded_note(failures: list) -> str | None:

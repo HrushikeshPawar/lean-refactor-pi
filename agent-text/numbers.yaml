@@ -78,7 +78,8 @@ budget:
   # 317: 2026-10-28 the board of lines of work and its optional label on a compile or scratch.
   # 336: 2026-10-28 the worker packet says to name with `from` the node or nodes each draft was built from.
   # 350: 2026-10-28 the worker packet names `from` for every scratch with code as well.
-  worker_words: 350
+  # 351: 2026-10-30 the worker packet lists the diagnose tool.
+  worker_words: 351
   reply_words: 60
   # Continuation nudges are sent only after a turn with no tool call, a few times a run.
   nudge_words: 60

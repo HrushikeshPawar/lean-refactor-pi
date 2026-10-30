@@ -197,12 +197,13 @@ class TextRendererTests(unittest.TestCase):
         self.assertEqual(result["theorem"], "Core.InitsUpdatesComm")
         self.assertEqual([part["part"] for part in parts[:3]], ["system prompt", "skill", "tools/compile"])
         self.assertEqual(
-            [part["part"] for part in parts[3:13]],
+            [part["part"] for part in parts[3:14]],
             [
                 "tools/goal",
                 "tools/search",
                 "tools/read",
                 "tools/scratch",
+                "tools/diagnose",
                 "tools/card",
                 "tools/ideas",
                 "tools/delegate",
@@ -345,9 +346,9 @@ class TextRendererTests(unittest.TestCase):
 
         sol = [tool["name"] for tool in registered_tools("sol")]
         worker = [tool["name"] for tool in registered_tools("worker")]
-        self.assertEqual(worker, ["compile", "goal", "search", "read", "scratch", "card", "ideas"])
+        self.assertEqual(worker, ["compile", "goal", "search", "read", "scratch", "diagnose", "card", "ideas"])
         self.assertEqual(
-            sol, ["compile", "goal", "search", "read", "scratch", "card", "ideas", "delegate", "jobs", "await_results", "cancel"]
+            sol, ["compile", "goal", "search", "read", "scratch", "diagnose", "card", "ideas", "delegate", "jobs", "await_results", "cancel"]
         )
         live = dict(render_tool_sections(registered_tools("sol")))
         self.assertIn("fill: object, optional", live["compile"])
@@ -389,7 +390,7 @@ class TextRendererTests(unittest.TestCase):
         parts = json.loads(output.getvalue())["parts"]
         self.assertEqual(
             [part["part"] for part in parts if part["part"].startswith("tools/")],
-            ["tools/compile", "tools/goal", "tools/search", "tools/read", "tools/scratch", "tools/card", "tools/ideas"],
+            ["tools/compile", "tools/goal", "tools/search", "tools/read", "tools/scratch", "tools/diagnose", "tools/card", "tools/ideas"],
         )
         compile = next(part["text"] for part in parts if part["part"] == "tools/compile")
         self.assertIn("  hole: string, required", compile)

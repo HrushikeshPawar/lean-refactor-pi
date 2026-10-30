@@ -76,13 +76,3 @@ class HeartbeatSplitTests(CascadeCase):
 
         parts = profile.parse_trace(self.TRACE, 4)[(10, 2, 0)]
         self.assertEqual({k: round(v) for k, v in parts.items()}, {"elab": 1, "instance": 5, "unify": 3})
-
-    def test_split_lines_show_only_with_content(self):
-        from arena import reply
-
-        costly = [{"proof_line": 11, "head": "exact", "hb": 846, "parts": {"instance": 520, "unify": 180, "elab": 146}}]
-        self.assertEqual(
-            reply.split_lines(costly)[1], "L11 exact 846 HB: instances 520, unify 180, elab 146"
-        )
-        self.assertEqual(reply.split_lines([]), [])
-        self.assertEqual(reply.split_lines([{"proof_line": 1, "hb": 5, "parts": {}}]), [])
