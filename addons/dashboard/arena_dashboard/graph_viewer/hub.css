@@ -1,6 +1,5 @@
-/* Arena run hub. Desktop only; dark by default, light follows the OS. */
+/* Arena run hub. Desktop only; always dark, like every other page. */
 :root{color-scheme:dark;--bg:#0e141b;--panel:#151e28;--panel2:#1c2835;--line:#2f4155;--text:#e4edf6;--muted:#9db0c3;--good:#6bd6a5;--mid:#edc475;--bad:#ed8795;--blue:#78baff;--head:#233548;--hover:#1d3046;--best:#16302a}
-@media (prefers-color-scheme:light){:root{color-scheme:light;--bg:#f6f8fa;--panel:#fff;--panel2:#eef2f6;--line:#d0d9e2;--text:#1b2733;--muted:#5d6f80;--good:#12805c;--mid:#a86b00;--bad:#c2303f;--blue:#1d6fd0;--head:#e3eaf1;--hover:#e9f1fb;--best:#e6f6ee}}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,sans-serif;min-width:1200px}
@@ -47,3 +46,11 @@ table.overview{width:100%;table-layout:fixed;border-collapse:collapse;font-size:
 .rowtip{position:fixed;z-index:30;pointer-events:none;background:var(--panel2);border:1px solid var(--blue);border-radius:8px;padding:8px 12px;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.4);display:grid;grid-template-columns:auto auto;gap:2px 14px}
 .rowtip .id{grid-column:1/3;font-weight:650;margin-bottom:3px}.rowtip .k{color:var(--muted)}
 .filters>*{height:30px}.filters #f-count{white-space:nowrap}.filters .legend-note{height:auto}
+
+header{flex-wrap:wrap}
+.strip{flex-wrap:wrap;gap:6px 18px;padding:6px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.strip:empty{display:none}
+.overview th,.overview td{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;vertical-align:top}
+.overview th{white-space:nowrap}
+.overview .l1,.overview .l2{overflow-wrap:anywhere}
+.badge{white-space:normal}

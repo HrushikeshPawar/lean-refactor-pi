@@ -29,7 +29,7 @@
     const suffix = (run.run_id.match(/-(r\d+)$/) || [])[1];
     return suffix ? `${model} · ${suffix}` : model;
   }
-  const statusText = run => run.status === 'finished' ? `done · ${run.stop_reason || 'stopped'}` : run.status;
+  const statusText = run => run.status === 'stalled' && run.limit_usd && run.spent_usd >= run.limit_usd ? 'stopped · budget' : run.status === 'finished' ? `done · ${run.stop_reason || 'stopped'}` : run.status;
   const capShare = run => run.limit_usd ? run.spent_usd / run.limit_usd : null;
 
   const shortModel = r => String(r.model || '—').replace(/^.*\//, '');
@@ -40,28 +40,30 @@
     const diff = +(v - base).toFixed(d), better = lowerBetter ? diff < 0 : diff > 0;
     return `<span class="${diff === 0 ? '' : better ? 'up' : 'down'}">${diff > 0 ? '+' : diff < 0 ? '−' : '±'}${Math.abs(diff)}</span>`;
   };
-  const stat = r => r.status === 'finished' ? (r.stop_reason || 'stopped').replace(/_/g, ' ') : r.status;
+  // A run that spent its budget and then went quiet is stopped, not stalled.
+  const spentOut = r => r.status === 'stalled' && r.limit_usd && r.spent_usd >= r.limit_usd;
+  const stat = r => spentOut(r) ? 'stopped · budget' : r.status === 'finished' ? (r.stop_reason || 'stopped').replace(/_/g, ' ') : r.status;
   // Column definitions: label, width, sort value, cell html. Eight columns so the table never needs a horizontal scroll.
   const COLS = [
-    {k: 'run', label: 'Run', w: 21, v: r => r.run_id, h: r => `<div class="l1"><span class="dot ${r.status}"></span>${esc(title(r))}${r.langfuse_url ? ` <a href="${esc(r.langfuse_url)}" target="_blank" rel="noopener" title="Langfuse session">&#8599;</a>` : ''}</div><div class="l2">${esc(shortTheorem(r.theorem))} · ${esc(r.campaign || '—')}</div>`},
-    {k: 'status', label: 'Status', w: 14, v: r => statusText(r), h: r => {
-      const kind = r.status === 'live' ? 'good' : r.status === 'stalled' ? 'bad' : r.stop_reason === 'finished' ? 'good' : r.stop_reason ? 'mid' : '';
+    {k: 'run', label: 'Run', w: 17, v: r => r.run_id, h: r => `<div class="l1"><span class="dot ${r.status}"></span>${esc(title(r))}${r.langfuse_url ? ` <a href="${esc(r.langfuse_url)}" target="_blank" rel="noopener" title="Langfuse session">&#8599;</a>` : ''}</div><div class="l2">${esc(shortTheorem(r.theorem))} · ${esc(r.campaign || '—')}</div>`},
+    {k: 'status', label: 'Status', w: 11, v: r => statusText(r), h: r => {
+      const kind = r.status === 'live' ? 'good' : spentOut(r) ? 'mid' : r.status === 'stalled' ? 'bad' : r.stop_reason === 'finished' ? 'good' : r.stop_reason ? 'mid' : '';
       return `<span class="badge ${kind}" title="${esc(statusText(r))}">${esc(stat(r))}</span>`; }},
-    {k: 'phase', label: 'Phase / checks', w: 13, v: r => r.phase || '', h: r => {
+    {k: 'phase', label: 'Phase / checks', w: 12, v: r => r.phase || '', h: r => {
       const job = r.active_job ? `${r.active_job.job} ${dur(r.active_job_elapsed_s)}` : 'idle';
       const checks = `fast ${dur(r.fast_check_age_s)} · full ${dur(r.full_check_age_s)}`;
       return `<div class="l1"><span class="badge ${r.full_check_stale ? 'bad' : 'mid'}" title="${esc(checks)}">${esc(r.phase || 'idle')}</span> ${esc(job)}</div><div class="l2 ${r.full_check_stale ? 'down' : ''}">${r.active_checker ? `checker: ${esc(r.active_checker.phase)} · ` : ''}${esc(checks)}${r.full_check_stale ? ' · full stale' : ''}</div>`; }},
-    {k: 'proxy', label: 'Best proxy', w: 10, v: r => r.best?.proxy ?? -1, h: (r, top) => r.best?.proxy == null ? '—' :
+    {k: 'proxy', label: 'Best proxy', w: 12, v: r => r.best?.proxy ?? -1, h: (r, top) => r.best?.proxy == null ? '—' :
       `<div class="l1"><span class="${top ? 'best' : ''}">${r.best.proxy.toFixed(2)}</span> <span class="${r.delta_proxy >= 0 ? 'up' : 'down'}">${r.delta_proxy >= 0 ? '+' : ''}${r.delta_proxy}</span></div><div class="l2">${esc(r.best.candidate || '')}${r.target ? ` · beat ${r.target.proxy.toFixed(2)} ${beat(r.best.proxy, r.target.proxy, false, 2)}` : ''}</div>`},
-    {k: 'tokens', label: 'Tokens / heartbeats', w: 12, v: r => r.best?.tokens ?? 1e9, h: r => r.best?.tokens == null ? '—' :
+    {k: 'tokens', label: 'Tokens / heartbeats', w: 11, v: r => r.best?.tokens ?? 1e9, h: r => r.best?.tokens == null ? '—' :
       `<div class="l1">${esc(r.best.tokens)} / ${esc(r.best.heartbeats)}</div><div class="l2">${pctChange(r.best.tokens, r.reference?.tokens)} / ${pctChange(r.best.heartbeats, r.reference?.heartbeats)}</div>${r.target && (r.target.tokens != null || r.target.heartbeats != null) ? `<div class="l2">beat ${esc(r.target.tokens ?? '—')} / ${esc(r.target.heartbeats ?? '—')}: ${beat(r.best.tokens, r.target.tokens, true) || '—'} / ${beat(r.best.heartbeats, r.target.heartbeats, true) || '—'}</div>` : ''}`},
-    {k: 'spend', label: 'Spend / limit', w: 14, v: r => r.spent_usd, h: r => {
+    {k: 'spend', label: 'Spend / limit', w: 11, v: r => r.spent_usd, h: r => {
       const share = capShare(r), kind = share > 1 ? ' over' : share > 0.8 ? ' warn' : '';
       return `<div class="l1"><span class="bar${kind}"><span data-width="${Math.min(100, 100 * (share || 0)).toFixed(1)}"></span></span>${money(r.spent_usd)}</div><div class="l2">of ${money(r.limit_usd)}</div>`; }},
-    {k: 'requests', label: 'Requests · tools · errors', w: 13, v: r => r.requests, h: r => `<div class="l1">${esc(r.requests ?? '—')} req · ${esc(r.tool_results ?? '—')} tools</div><div class="l2">${r.tool_errors ? `<span class="down">${r.tool_errors} errors</span>` : '0 errors'}</div>`},
-    {k: 'submission', label: 'Submission', w: 7, v: r => r.submission_info?.cold_verified ? 2 : r.submission ? 1 : 0, h: r =>
+    {k: 'requests', label: 'Requests · tools · errors', w: 11, v: r => r.requests, h: r => `<div class="l1">${esc(r.requests ?? '—')} req · ${esc(r.tool_results ?? '—')} tools</div><div class="l2">${r.tool_errors ? `<span class="down">${r.tool_errors} errors</span>` : '0 errors'}</div>`},
+    {k: 'submission', label: 'Submission', w: 9, v: r => r.submission_info?.cold_verified ? 2 : r.submission ? 1 : 0, h: r =>
       r.submission_info?.cold_verified ? `<span class="badge good" title="cold-verified">✓ ${esc(r.submission)}</span>` : r.submission ? `<span class="badge mid">${esc(r.submission)}</span>` : '<span class="muted">—</span>'},
-    {k: 'started', label: 'Started', w: 9, v: r => r.started ?? 0, h: r => `<div class="l1">${when(r.started)}</div><div class="l2">${dur(r.duration_s)}</div>`},
+    {k: 'started', label: 'Started', w: 8, v: r => r.started ?? 0, h: r => `<div class="l1">${when(r.started)}</div><div class="l2">${dur(r.duration_s)}</div>`},
   ];
   // Secondary metrics live in the row's hover card instead of more columns.
   const detail = r => [['Run', r.run_id], ['Thinking', r.thinking || '—'], ['Original proof', r.reference ? `${r.reference.tokens} tokens / ${r.reference.heartbeats} heartbeats` : '—'],
