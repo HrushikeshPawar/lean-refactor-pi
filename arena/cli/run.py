@@ -463,6 +463,18 @@ def code_mode_packet(mode: str) -> str:
     return "\n" + intro + "\n" + text.render("packet/code-mode.ideas") + "\n"
 
 
+def run_prompt(args) -> tuple[str, str]:
+    """(the prompt Pi gets, the certified packet inside it); the recorded hash covers the packet alone, as campaigns compare."""
+    if args.preflight:
+        prompt = text.render("messages/run.preflight")
+        return prompt, prompt
+    certified = packet(args.theorem, args.model, worker=args.worker_model)
+    extras = ("\n" + text.render("packet/cards-team") + "\n" if args.cards else "") + (
+        code_mode_packet(args.code_mode) if args.code_mode in ("sol", "all") else ""
+    )
+    return certified + extras, certified
+
+
 def _extension_file(path: Path) -> Path:
     """A `--pi-extension` directory loads through its index.ts."""
     path = path.resolve()
@@ -582,13 +594,7 @@ def run(options: RunOptions) -> int:
         args.code_mode = config.code_mode
         prompt = text.render("messages/run.resume")
     else:
-        prompt = (
-            text.render("messages/run.preflight")
-            if args.preflight
-            else packet(args.theorem, args.model, worker=args.worker_model)
-            + ("\n" + text.render("packet/cards-team") + "\n" if args.cards else "")
-            + (code_mode_packet(args.code_mode) if args.code_mode in ("sol", "all") else "")
-        )
+        prompt, certified = run_prompt(args)
     missing = [path for path in args.pi_extension if not _extension_file(path).is_file()]
     if missing:
         print(f"error: --pi-extension path not found: {', '.join(map(str, missing))}", file=sys.stderr)
@@ -649,7 +655,7 @@ def run(options: RunOptions) -> int:
                 "model": args.model,
                 "pi_model": model_config.pi_model(args.model, CONFIG),
                 "limit_usd": args.limit_usd,
-                "packet_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
+                "packet_sha256": hashlib.sha256(certified.encode()).hexdigest(),
                 "thinking": args.thinking,
                 "worker_model": args.worker_model,
                 "worker_thinking": CONFIG["models"][args.worker_model]["worker_thinking"],
