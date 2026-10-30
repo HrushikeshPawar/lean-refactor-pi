@@ -56,3 +56,10 @@ test("the footer states spend and percent left", async () => {
   assert.ok((await spendFooter(0.125, 0.5)).startsWith("budget:"));
   assert.ok((await spendFooter(0.7, 0.5)).startsWith("budget:"));
 });
+
+test("the footer shows this actor's last settled call cost, or unknown, never an estimate", async () => {
+  assert.ok(!(await spendFooter(0.09, 0.2)).includes("last call"));
+  assert.equal(await spendFooter(0.09, 0.2, 0.003), "budget: $0.09 of $0.20 spent · 55% left · your last call $0.003");
+  assert.ok((await spendFooter(0.09, 0.2, 0.0012)).endsWith("your last call $0.0012"));
+  assert.ok((await spendFooter(0.09, 0.2, null)).endsWith("your last call unknown"));
+});

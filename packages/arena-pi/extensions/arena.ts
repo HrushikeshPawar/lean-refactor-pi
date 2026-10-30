@@ -99,6 +99,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
   const outputLimit = Number(process.env.ARENA_REQUEST_OUTPUT_TOKENS ?? 0);
   let spentUsd = 0;
   let settledCalls = 0;
+  let lastCallUsd: number | null | undefined;  // this actor's latest settled call: dollars, null when its usage was unknown
   let unknownUsageStreak = 0;  // consecutive Sol message settles with unknown usage
   let limitHit = false;
   // Tool calls of the message that crossed the limit still running; the run aborts when the last one ends.
@@ -491,6 +492,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
     if (known) unknownUsageStreak = 0;
     else if (!failedWithoutUsage) unknownUsageStreak += 1;
     const settledUsd = await settle(id, usage, { response_id: message.responseId ?? null }, ctx, blocks.filter(block => block.type === "toolCall").length);
+    lastCallUsd = known ? settledUsd : null;
     appendTrace({ ...delivered, settled_usd: known ? settledUsd : null,
       usage: { input: message.usage?.input ?? 0, output: message.usage?.output ?? 0,
         cache_read: message.usage?.cacheRead ?? 0, cache_write: message.usage?.cacheWrite ?? 0 } });
@@ -691,7 +693,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
     turnToolResults = 0;
     if (!active || !toolResults) return;
     let spend: string | undefined;
-    try { spend = await spendFooter(spentUsd, limit); } catch { /* the spend line is best effort */ }
+    try { spend = await spendFooter(spentUsd, limit, lastCallUsd); } catch { /* the spend line is best effort */ }
     const message = turnContext(contexts, spend);
     if (!message) return;
     try {

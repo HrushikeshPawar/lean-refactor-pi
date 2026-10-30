@@ -63,10 +63,22 @@ export function limitReached(spentUsd: number, limit: number): boolean {
   return spentUsd >= limit;
 }
 
-/** One factual footer line: spend against the limit. No advice. */
-export async function spendFooter(spentUsd: number, limit: number): Promise<string> {
+/** Dollars at three decimals, a fourth only when the cost needs it. */
+function callUsd(usd: number): string {
+  const text = usd.toFixed(4);
+  return text.endsWith("0") ? text.slice(0, -1) : text;
+}
+
+/** One factual footer line: spend against the limit and, once this actor has a settled call, that call's actual
+ *  cost (`null` = its usage was unknown). No advice. */
+export async function spendFooter(spentUsd: number, limit: number, lastCallUsd?: number | null): Promise<string> {
   const left = limit > 0 ? Math.max(0, Math.round(100 * (1 - spentUsd / limit))) : 0;
-  return render("messages/footer", { spent: spentUsd.toFixed(2), limit: limit.toFixed(2), left });
+  const line = await render("messages/footer", { spent: spentUsd.toFixed(2), limit: limit.toFixed(2), left });
+  if (lastCallUsd === undefined) return line;
+  const last = lastCallUsd === null
+    ? await render("messages/footer_last.unknown", {})
+    : await render("messages/footer_last.cost", { cost: callUsd(lastCallUsd) });
+  return line + last;
 }
 
 // Cache hit rate in the provider-standard sense: cache_read over every prompt token
