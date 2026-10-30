@@ -241,8 +241,8 @@
    "at": {},
    "when": "An induction, cases or refine leaves several goals that the same one to three tactics (or lemma applications) close, written out goal by goal.",
    "how": "Attach the tail with <;>, or all_goals for the leftovers: induction x <;> simp [f]; refine ⟨?_, ?_⟩ <;> assumption. A long chain a <;> b <;> c runs c on every goal b leaves and pays every failed first alternative per goal: split it into steps with all_goals, one tactic each. When the siblings need different but cheap closers, try the cheap one on all goals first (any_goals assumption), then the expensive one on what is left, so no goal pays for failed alternatives.",
-   "before": "example (p q : Prop) (hp : p) (hq : q) : (p ∧ q) ∧ (q ∧ p) := by\n  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩\n  · exact hp\n  · exact hq\n  · exact hq\n  · exact hp\n\ninductive Tree where\n  | leaf : Tree\n  | node : Tree → Tree → Tree\n\ndef Tree.size : Tree → ℕ\n  | .leaf => 1\n  | .node l r => l.size + r.size + 1\n\nexample (t : Tree) : 0 < t.size := by\n  induction t with\n  | leaf => simp [Tree.size]\n  | node l r ihl ihr => simp [Tree.size]",
-   "after": "example (p q : Prop) (hp : p) (hq : q) : (p ∧ q) ∧ (q ∧ p) := by\n  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩ <;> assumption\n\nexample (t : Tree) : 0 < t.size := by\n  induction t <;> simp [Tree.size]",
+   "before": "example (p q : Prop) (hp : p) (hq : q) : (p ∧ q) ∧ (q ∧ p) := by\n  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩\n  · exact hp\n  · exact hq\n  · exact hq\n  · exact hp\n\ninductive ToyTree20 where\n  | leaf : ToyTree20\n  | node : ToyTree20 → ToyTree20 → ToyTree20\n\ndef ToyTree20.size : ToyTree20 → ℕ\n  | .leaf => 1\n  | .node l r => l.size + r.size + 1\n\nexample (t : ToyTree20) : 0 < t.size := by\n  induction t with\n  | leaf => simp [ToyTree20.size]\n  | node l r ihl ihr => simp [ToyTree20.size]",
+   "after": "example (p q : Prop) (hp : p) (hq : q) : (p ∧ q) ∧ (q ∧ p) := by\n  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩ <;> assumption\n\nexample (t : ToyTree20) : 0 < t.size := by\n  induction t <;> simp [ToyTree20.size]",
    "effect": {
     "tokens": "down",
     "heartbeats": {

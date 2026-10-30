@@ -260,24 +260,24 @@ cards:
         · exact hq
         · exact hp
 
-      inductive Tree where
-        | leaf : Tree
-        | node : Tree → Tree → Tree
+      inductive ToyTree20 where
+        | leaf : ToyTree20
+        | node : ToyTree20 → ToyTree20 → ToyTree20
 
-      def Tree.size : Tree → ℕ
+      def ToyTree20.size : ToyTree20 → ℕ
         | .leaf => 1
         | .node l r => l.size + r.size + 1
 
-      example (t : Tree) : 0 < t.size := by
+      example (t : ToyTree20) : 0 < t.size := by
         induction t with
-        | leaf => simp [Tree.size]
-        | node l r ihl ihr => simp [Tree.size]
+        | leaf => simp [ToyTree20.size]
+        | node l r ihl ihr => simp [ToyTree20.size]
     after: |-
       example (p q : Prop) (hp : p) (hq : q) : (p ∧ q) ∧ (q ∧ p) := by
         refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩ <;> assumption
 
-      example (t : Tree) : 0 < t.size := by
-        induction t <;> simp [Tree.size]
+      example (t : ToyTree20) : 0 < t.size := by
+        induction t <;> simp [ToyTree20.size]
     effect:
       tokens: "down"
       heartbeats:
