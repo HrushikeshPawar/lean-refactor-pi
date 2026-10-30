@@ -2061,7 +2061,7 @@ def _read_experiment(run_id: str, reference: str) -> dict:
             lines = [
                 _render(
                     "read_experiment",
-                    experiment=found["experiment_id"],
+                    experiment=experiments.short_id(run_id, found["experiment_id"]),
                     outcome=found["outcome"],
                     validity=found["validity"],
                 ),
@@ -2595,7 +2595,7 @@ def _scratch_promote(
             promotion["reason"] = "incomplete" if not complete else status
         outcome = "success" if passed else "failure" if status == "proof_error" else "incomplete" if not complete else status
         lines = [
-            _render("scratch_experiment", experiment=experiment_id, outcome=outcome),
+            _render("scratch_experiment", experiment=experiments.short_id(run_id, experiment_id), outcome=outcome),
             _render(
                 "scratch_promoted" if passed else "scratch_filed_unpromoted",
                 node=node.id,
@@ -3029,7 +3029,7 @@ def _scratch_check(theorem, run_id, code, helpers, accepted, earlier, started, e
         if errors
         else "success"
     )
-    lines.append(_render("scratch_experiment", experiment=experiment_id, outcome=outcome))
+    lines.append(_render("scratch_experiment", experiment=experiments.short_id(run_id, experiment_id), outcome=outcome))
     lines.append(_render("scratch_not_promoted", reason=_nonpromotion_reason(code)))
     raw = None if output is None else output[1]
     experiments.finish(

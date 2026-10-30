@@ -48,6 +48,9 @@ def script() -> tuple[list[tuple[str, dict, str | None]], int]:
         ("compile", {"base": "n2", "drafts": [broken], "check": "lean"}, "n8"),
         ("goal", {"node": "n2", "line": 13}, None),
         ("goal", {"node": "n2", "line": 13, "try": [FILLED, "simp"]}, None),
+        ("scratch", {"from": ["n2"], "code": "def golden_helper : Nat := 1"}, None),  # a scratch experiment: its id is e1, never 64 hex
+        ("read", {"experiment": "e1"}, None),
+        ("scratch", {"from": ["n2"], "code": "#check golden_helper", "helpers": ["e1"]}, None),
         ("diagnose", {"node": "n2"}, None),  # first call: a real traced run
         ("diagnose", {"node": "n2"}, None),  # same proof: served from the cache
         ("diagnose", {"node": "n5"}, None),  # a sketch with a hole is not closed
@@ -172,6 +175,13 @@ class GoldenSessionTests(unittest.TestCase):
         for where, text in self.delivered():
             with self.subTest(where=where):
                 self.assertEqual(sorted(set(LEAKED_ID.findall(text))), [], text[:3000])
+
+    def test_scratch_experiments_are_named_e1_and_read_back_by_that_name(self):
+        scratch = [row for row in self.results() if row.get("name") == "scratch"]
+        self.assertEqual(len(scratch), 2, [row.get("delivered_text") for row in scratch])
+        self.assertIn("experiment e1;", scratch[0].get("delivered_text") or "")
+        read = [row for row in self.results() if row.get("name") == "read" and "experiment e1" in (row.get("delivered_text") or "")]
+        self.assertTrue(read, "reading e1 did not return the experiment")
 
     def test_delivered_text_never_shows_python_none(self):
         for where, text in self.delivered():

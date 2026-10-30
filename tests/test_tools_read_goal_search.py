@@ -113,6 +113,14 @@ class ScratchResultTests(ToolCase):
         ):
             failed = tools.scratch_tool("T", "logic", {"from": ["new"], "code": "#check Nat"})["items"][0]
             self.assertEqual(failed["outcome"], "failure")
+            short = tools.experiments.short_id("logic", failed["experiment_id"])
+            self.assertRegex(short, r"^e\d+$")
+            shown = "\n".join(failed["lines"])
+            self.assertIn(f"experiment {short};", shown)
+            self.assertNotRegex(shown, r"[0-9a-f]{64}")
+            readback = tools.read_tool("T", "logic", {"experiment": short})["items"][0]
+            self.assertEqual(readback["experiment_id"], failed["experiment_id"])
+            self.assertNotRegex("\n".join(readback["lines"]), r"[0-9a-f]{64}")
             repeated = tools.scratch_tool("T", "logic", {"from": ["new"], "code": "#check Nat"})
             self.assertTrue(any("seen 2 times" in fact for fact in repeated["facts"]))
             with patch.object(tools.engine, "run_lean", side_effect=OSError("transport unavailable")):

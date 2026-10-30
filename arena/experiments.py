@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import time
 import uuid
 from pathlib import Path
@@ -263,9 +264,25 @@ def original_lines(directory: Path, match) -> list[dict]:
     return found
 
 
+def _accepted_ids(rows: list[dict]) -> list[str]:
+    return list(dict.fromkeys(row["experiment_id"] for row in rows if row.get("phase") == "accepted" and row.get("experiment_id")))
+
+
+def short_id(run_id: str, experiment_id: str) -> str:
+    """The name the model sees: e1, e2, ... in acceptance order, like nodes n1, n2. Never the 64-hex id."""
+    accepted = _accepted_ids(_scratch(campaign.run_dir(run_id)))
+    return f"e{accepted.index(experiment_id) + 1}" if experiment_id in accepted else experiment_id
+
+
 def retrieve(run_id: str, reference: str) -> dict | None:
-    """Return one experiment, or an explicit missing-code record for a hash-only row."""
+    """Return one experiment, or an explicit missing-code record for a hash-only row.
+
+    `reference` is a short id (e3), the full id, or a code hash."""
     rows = _scratch(campaign.run_dir(run_id))
+    if shorthand := re.fullmatch(r"e(\d+)", reference):
+        accepted = _accepted_ids(rows)
+        index = int(shorthand.group(1))
+        reference = accepted[index - 1] if 1 <= index <= len(accepted) else reference
     matched = [row for row in rows if row.get("experiment_id") == reference]
     if matched:
         found = _joined(matched)
