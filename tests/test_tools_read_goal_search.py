@@ -778,3 +778,11 @@ class ScratchRealLeanTests(ToolCase):
         self.assertIn("`inl`: inl", lines)
         self.assertNotIn("x.inlinl", lines)
         self.assertNotIn("\u0335", lines)
+
+
+class SearchPlaceTests(ToolCase):
+    def test_project_hits_show_the_file_handle_read_takes_and_core_hits_the_module(self):
+        project = tools._search_row({"name": "B.g", "signature": "Nat", "module": "Physlib.X.Y", "line": 5, "why": "name"})
+        core = tools._search_row({"name": "C.h", "signature": "Nat", "module": "Init.Core", "line": 7, "why": "name"})
+        self.assertIn("| Physlib/X/Y.lean:5 |", project)
+        self.assertIn("| Init.Core:7 |", core)

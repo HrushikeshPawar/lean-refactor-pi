@@ -1477,12 +1477,18 @@ def _relevant_suggestion(query: str, suggestion: str) -> bool:
     return len(left) >= 3 and (right.startswith(left) or left.startswith(right))
 
 
+# Lean's own library: its files are not in the project, so their hits keep the module name.
+_CORE_ROOTS = {"Init", "Std", "Lean", "Lake"}
+
+
 def _search_row(hit: dict) -> str:
     """One table row: the name once, its signature without the restated name, the place, and why it matched."""
     name = str(hit.get("name") or str(hit.get("handle", "")).removeprefix("decl:"))
     signature = str(hit.get("signature", ""))
     signature = signature.removeprefix(f"{name} : ")
     module = hit.get("module", "")
+    if re.fullmatch(r"[A-Za-z_][\w']*(?:\.[A-Za-z_][\w']*)*", module) and module.split(".")[0] not in _CORE_ROOTS:
+        module = module.replace(".", "/") + ".lean"  # the form read takes as a handle
     place = module if hit.get("line") is None else _render("search_place", module=module, line=hit["line"])
     why = hit.get("why", "")
     if hit.get("match"):
