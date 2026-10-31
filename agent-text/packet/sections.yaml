@@ -25,7 +25,7 @@ required:
   reference: "Original proof and step prices"
 fixed:
   standalone_source: "Source: {source} standalone problem (file = header + statement + proof)"
-  source: "Source: {source}:{path}:{start}-{end}"
+  source: "Source, a read handle: {source}:{path}:{start}-{end}"
   pins: "Lean toolchain and source revisions: {pins}. Must pass every required environment. Raw revision hashes stay in provenance."
   pin: "Lean {version}"
   catalog_statement: "statement proof lines {lines}"

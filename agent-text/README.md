@@ -211,7 +211,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/sections.fixed.profile_total` | 16 | Initial theorem packet | once per run |
 | `packet/sections.fixed.root_namespace` | 2 | Initial theorem packet | once per run |
 | `packet/sections.fixed.signature` | 6 | Initial theorem packet | once per run |
-| `packet/sections.fixed.source` | 2 | Initial theorem packet | once per run |
+| `packet/sections.fixed.source` | 5 | Initial theorem packet | once per run |
 | `packet/sections.fixed.standalone_source` | 11 | Initial theorem packet | once per run |
 | `packet/sections.fixed.type_construct` | 4 | Initial theorem packet | once per run |
 | `packet/sections.fixed.type_coverage` | 10 | Initial theorem packet | once per run |
