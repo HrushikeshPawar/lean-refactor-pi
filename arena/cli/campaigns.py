@@ -305,6 +305,8 @@ def resume_specs(run_ids: list[str], lanes: list[dict], limit_usd: float | None 
                 "resume": True,
                 "limit_usd": limit_usd or config.limit_usd,
                 "thinking": config.thinking,
+                # A resumed run continues its own session, so it keeps the packet it started with.
+                "packet_sha256": config.packet_sha256,
                 "lane": lane["name"],
                 "agent_dir": lane["agent_dir"],
             }
@@ -1188,7 +1190,7 @@ def _campaign_body(
                     args.thinking,
                     run_flags,
                     out,
-                    expected.get(f'{spec["row"]}|{spec["model"]}', expected[spec["row"]]),
+                    spec.get("packet_sha256") or expected.get(f'{spec["row"]}|{spec["model"]}', expected[spec["row"]]),
                     housekeeping=housekeeping,
                     prewarm=prewarm,
                     sampler=sampler,
