@@ -37,4 +37,4 @@ uv run arena provision --rest
 uv run arena doctor
 ```
 
-Provisioning is slow. About 5 hours for 12 versions was measured, and 60 rows may need about 25 hours.
+Provisioning time grows with the number of new project and Lean version pairs, not with rows. Rows on a pair that is already provisioned cost nothing. One new pair took 5 to 50 minutes here, and the 12 warm-up pairs about 4 hours in a row.

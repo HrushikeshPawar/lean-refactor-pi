@@ -140,7 +140,7 @@ uv run arena provision --primary
 uv run arena provision --rest
 ```
 
-`--primary` clones and builds the Lean version each row is scored on, so runs can start. `--rest` builds the other versions, which `arena submit` needs for its cold checks. This takes hours: about 5 hours for 12 versions was measured, and 60 rows may need about 25 hours. `--dry-run` prints the plan first:
+`--primary` clones and builds the Lean version each row is scored on, so runs can start. `--rest` builds the other versions, which `arena submit` needs for its cold checks. Time depends on the number of distinct project and Lean version pairs, not on the number of rows: rows that share a project at the same commit share one workspace. Each pair is a clone, a Mathlib cache download and a `lake build` of the modules the rows need. Measured here, one pair took 5 to 50 minutes (cslib about 5 to 15, arklib and physlib up to 50), and the 12 pairs of the warm-up rows took about 4 hours one after another. `--dry-run` prints the plan first:
 
 ```
 strata v4.26.0 451e5f047baf -> workspaces/strata-v4.26.0  build Strata.Transform.CallElimCorrect
@@ -244,4 +244,3 @@ The fast suite runs in under a minute. It needs the workspaces from step 6, and 
 
 - [`docs/`](docs/) holds the tutorial, how-to guides, reference and explanation pages. [Architecture](docs/explanation/architecture.md) is the place to start reading the code.
 - [`addons/README.md`](addons/README.md) lists the optional operator tools (dashboard, Langfuse tracing, account lanes and others). A reproduction needs none of them.
-- `models.yaml` also has a `subscription` profile (the same two models through a ChatGPT/Codex login and OpenCode Go) used during development. Submitted runs use `openrouter`.
