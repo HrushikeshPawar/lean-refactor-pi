@@ -47,19 +47,25 @@ class ProfileFlagTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("unknown profile 'no-such-profile'", err)
 
-    def test_resume_refuses_a_different_profile(self):
+    def test_resume_under_another_profile_switches_the_models_and_records_it(self):
         with tempfile.TemporaryDirectory() as directory:
-            Path(directory, "run-config.json").write_text(json.dumps(
-                {"run_schema": "v10", "theorem": THEOREM, "profile": "openrouter", "model": "gpt-6.1-sol-or",
-                 "worker_model": "deepseek-v4.1-flash-or", "limit_usd": 1.0, "thinking": "high", "skill": None}))
-            options = run_cli.RunOptions(agent_dir=Path("/tmp"), profile="subscription", theorem=THEOREM, run_id="profile-resume-test",
-                                         limit_usd=1.0, resume_run=True, dry_run=True, plain=True)
-            err = io.StringIO()
-            with (patch.object(run_cli, "run_dir", return_value=Path(directory)),
-                  contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO())):
-                code = run_cli.run(options)
-        self.assertEqual(code, 2)
-        self.assertIn("resume theorem or profile differs", err.getvalue())
+            config = Path(directory, "run-config.json")
+            config.write_text(json.dumps(
+                {"run_schema": "v10", "theorem": THEOREM, "profile": "subscription", "model": "gpt-6.1-sol",
+                 "worker_model": "deepseek-v4.1-flash", "worker_thinking": "low", "limit_usd": 1.0, "thinking": "high",
+                 "skill": None}))
+            options = run_cli.RunOptions(agent_dir=Path("/tmp"), profile="deepseek", theorem=THEOREM, run_id="profile-resume-test",
+                                         limit_usd=1.0, resume_run=True, plain=True)
+            self.assertEqual(run_cli.run_models(options, Path(directory)),
+                             [("orchestrator", "deepseek-v4.1-flash"), ("worker", "deepseek-v4.1-flash")])
+            run_cli.switch_profile(Path(directory), "subscription", "deepseek", "deepseek-v4.1-flash", "deepseek-v4.1-flash")
+            saved = json.loads(config.read_text())
+            self.assertEqual((saved["profile"], saved["model"], saved["worker_model"]),
+                             ("deepseek", "deepseek-v4.1-flash", "deepseek-v4.1-flash"))
+            self.assertEqual([(s["from"], s["to"]) for s in saved["profile_switches"]], [("subscription", "deepseek")])
+            # Resumed again under the same profile, the run keeps the models it recorded.
+            self.assertEqual(run_cli.run_models(options, Path(directory)),
+                             [("orchestrator", "deepseek-v4.1-flash"), ("worker", "deepseek-v4.1-flash")])
 
 
 class WorkerPacketTests(unittest.TestCase):

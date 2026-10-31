@@ -288,18 +288,21 @@ def assign_lanes(specs: list[dict], lanes: list[dict]) -> list[dict]:
     return [{**spec, "lane": lane_of[spec["row"]]["name"], "agent_dir": lane_of[spec["row"]]["agent_dir"]} for spec in specs]
 
 
-def resume_specs(run_ids: list[str], lanes: list[dict], limit_usd: float | None = None) -> list[dict]:
+def resume_specs(
+    run_ids: list[str], lanes: list[dict], limit_usd: float | None = None, profile: str | None = None
+) -> list[dict]:
     """One resume spec per run, from its own run-config.json (same schema only), spread over the lanes in turn;
-    `limit_usd`, when given, continues each run under that higher limit."""
+    `limit_usd`, when given, continues each run under that higher limit, and `profile` under those models."""
     specs = []
     for number, run_id in enumerate(run_ids):
         config = open_run(RUNS / run_id)
         lane = lanes[number % len(lanes)]
+        chosen = profile or config.profile
         specs.append(
             {
                 "row": config.theorem,
-                "profile": config.profile,
-                "model": model_config.profile_models(config.profile, CONFIG)[0],
+                "profile": chosen,
+                "model": model_config.profile_models(chosen, CONFIG)[0],
                 "replicate": 0,
                 "run_id": run_id,
                 "resume": True,
@@ -896,8 +899,8 @@ def cli_execute(options: CampaignOptions) -> int:
         print("--jobs does not combine with --lanes: each lane runs one run at a time", file=sys.stderr)
         return 2
     if args.resume:
-        if args.rows or args.profile:
-            print("--resume takes its rows and profile from the runs themselves; drop --rows and --profile", file=sys.stderr)
+        if args.rows:
+            print("--resume takes its rows from the runs themselves; drop --rows", file=sys.stderr)
             return 2
     elif not args.rows:
         print("--rows is required", file=sys.stderr)
@@ -916,12 +919,12 @@ def cli_execute(options: CampaignOptions) -> int:
         return 2
     if args.resume:
         try:
-            specs = resume_specs(args.resume, lanes, resume_limit)
+            specs = resume_specs(args.resume, lanes, resume_limit, args.profile)
         except (RunSchemaError, OSError) as error:
             print(f"error: {error}", file=sys.stderr)
             return 2
         if len({spec["profile"] for spec in specs}) != 1 or len(set(args.resume)) != len(args.resume):
-            print("--resume needs distinct runs that share one profile", file=sys.stderr)
+            print("--resume needs distinct runs that share one profile; pass --profile to continue them under one", file=sys.stderr)
             return 2
         args.profile = specs[0]["profile"]
         rows = list(dict.fromkeys(spec["row"] for spec in specs))

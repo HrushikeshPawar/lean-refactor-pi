@@ -368,12 +368,26 @@ def raise_limit(directory: Path, old: float, new: float) -> None:
 
 
 def run_models(args, directory: Path) -> list[tuple[str, str]]:
-    """(role, model) for each model the run calls: the orchestrator and the worker, from the profile (a resume uses
-    the models run-config recorded)."""
+    """(role, model) for each model the run calls: the orchestrator and the worker, from the profile (a resume under
+    the same profile keeps the models run-config recorded)."""
     if args.resume_run:
         recorded = open_run(directory)
-        return [("orchestrator", recorded.model), ("worker", recorded.worker_model)]
+        if recorded.profile == args.profile:
+            return [("orchestrator", recorded.model), ("worker", recorded.worker_model)]
     return list(zip(model_config.PROFILE_ROLES, model_config.profile_models(args.profile, CONFIG), strict=True))
+
+
+def switch_profile(directory: Path, old: str, new: str, orchestrator: str, worker: str) -> None:
+    """A resume may continue a run under another profile; run-config.json keeps the new models and a record of
+    each switch. The run's session and graph carry over; later calls are priced by the new models."""
+    path = directory / "run-config.json"
+    data = json.loads(path.read_text())
+    data.update(
+        profile=new, model=orchestrator, worker_model=worker,
+        worker_thinking=CONFIG["models"][worker]["worker_thinking"],
+    )
+    data.setdefault("profile_switches", []).append({"from": old, "to": new, "ts": time.time()})
+    path.write_text(json.dumps(data, indent=2) + "\n")
 
 
 def start_lean_session(directory: Path, row: dict, run_id: str) -> str | None:
@@ -589,11 +603,13 @@ def run(options: RunOptions) -> int:
         lease_error = start_lean_session(directory, row, args.run_id)
     if args.resume_run:
         config = open_run(directory)
-        if (config.theorem, config.profile) != (args.theorem, args.profile) or args.limit_usd < config.limit_usd:
-            print("error: resume theorem or profile differs from the original run, or the limit is lower", file=sys.stderr)
+        if config.theorem != args.theorem or args.limit_usd < config.limit_usd:
+            print("error: resume theorem differs from the original run, or the limit is lower", file=sys.stderr)
             return 2
         if args.limit_usd > config.limit_usd and not args.dry_run:
             raise_limit(directory, config.limit_usd, args.limit_usd)
+        if config.profile != args.profile and not args.dry_run:
+            switch_profile(directory, config.profile, args.profile, args.model, args.worker_model)
         if config.thinking not in ("", args.thinking) or (config.skill and config.skill["sha256"] != skill_hash()):
             print("error: resume thinking level or skill differs from the original run", file=sys.stderr)
             return 2
