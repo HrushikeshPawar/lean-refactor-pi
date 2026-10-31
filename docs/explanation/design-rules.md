@@ -1,22 +1,22 @@
 # About the design rules
 
-Two sets of rules shape the code. The final-shape plan lists five rules for how the code is built. The project's learned rules fix what a run may and may not do. This page states each rule and the reason behind it.
+Two sets of rules shape the code. Five rules fix how the code is built. The project's learned rules fix what a run may and may not do. This page states each rule and the reason behind it.
 
-## The five rules of the final-shape plan
+## The five build rules
 
-The plan in `docs/PLAN-final-shape.md` opens with one idea, one path per behavior, and states five rules that apply to every change.
+The rules start from one idea, one path per behavior, and apply to every change.
 
 1. **A behavior has one path.** There is no try-A-then-B and no autodetection of optional features. When two paths exist, a failure in the first quietly runs the second, and nobody can say which one produced a given proof. The Lean runtime shows the rule at work: a configured Lean session that refuses a check makes the check inconclusive, and the harness does not fall back to a cold compile ([Lean runtime](lean-runtime.md)).
 2. **Configuration numbers live once and are required.** Each number sits in `models.yaml` or `pyproject.toml`, and code carries no default for it. `spend.ts` throws if `ARENA_LIMIT_USD` is missing. A default in code is a second copy that drifts from the file, and a missing value should fail at start, not months later in a budget table.
 3. **Validate at boundaries and trust typed data inside.** The boundaries are CLI arguments, config parse, provider replies, the Lean process, and files from outside. `arena run` checks its arguments before any spend, and `open_run` rejects a run directory without the current `run_schema`. Code past those points does not re-check, so a guard in the middle of the code means a boundary is missing.
-4. **A removed feature removes everything it owned.** Its text, numbers, tests and docs go in the same change. Each removed flag first gets a line in `docs/history/RESULTS-v9-flags.md` with the runs that used it and the verdict. The reason is that dead text still reaches the model, and a dead number still gates a test.
+4. **A removed feature removes everything it owned.** Its text, numbers, tests and docs go in the same change. Each removed flag first gets a line in the results history with the runs that used it and the verdict. The reason is that dead text still reaches the model, and a dead number still gates a test.
 5. **Readers of older run shapes live in `addons/legacy-runs`.** The core reads only run directories stamped with the current schema. This keeps one reader per ledger file and keeps old formats out of the code that decides what a run spends.
 
-The plan also fixes the tree. The core is `arena/`, `packages/arena-pi/` and `agent-text/`. The addons are `addons/*`. Finished experiments are records in `experiments/`, and nothing imports them. The docs follow the four Diataxis modes, and old material sits under `docs/history/`. [The architecture page](architecture.md) shows how the first two connect.
+The rules also fix the tree. The core is `arena/`, `packages/arena-pi/` and `agent-text/`. The addons are `addons/*`. Finished experiments stay in the repository's history and out of the code archive; nothing imports them. The docs follow the four Diataxis modes. [The architecture page](architecture.md) shows how the first two connect.
 
 ## The project's learned rules
 
-The project's `CLAUDE.md` lists four more rules under "Learned rules".
+Four more rules govern what a run may do and how work is committed.
 
 - **Every run starts from scratch.** A run never seeds from a prior submission's proof, a previous run's graph, or a seed file. Each run begins at the pinned reference proof, as `campaign.init` writes it. The project states this as its from-scratch requirement, and a seeded run cannot show what the harness finds on its own. The flags `--seed-proof`, `--seed-run` and the campaign seed options were removed in the final-shape work for this reason.
 - **One total budget of 2.5 dollars, with no per-actor or per-island caps.** [The budget rule](budget-rule.md) gives the details.

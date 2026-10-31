@@ -1,0 +1,10 @@
+# Left out of `git archive`, and so of the code archive `arena submit --archive` builds.
+# These are records of finished experiments and internal plans; no harness code reads them.
+.gitattributes export-ignore
+experiments/* export-ignore
+experiments/strategy-bank -export-ignore
+docs/history export-ignore
+docs/parked export-ignore
+docs/PLAN-*.md export-ignore
+docs/DESIGN-*.md export-ignore
+addons/lean-bench/reports export-ignore

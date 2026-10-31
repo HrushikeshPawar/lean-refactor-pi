@@ -1,6 +1,6 @@
 # About the results history
 
-The harness went through versions, and each one answers a question the earlier one raised. This page lists the scores that came from official uploads or local runs and the negative results that shaped the rules. Raw reports sit under `docs/history/`.
+The harness went through versions, and each one answers a question the earlier one raised. This page lists the scores that came from official uploads or local runs and the negative results that shaped the rules. The raw reports stay in the repository's history and are not part of the code archive.
 
 Scores are the benchmark mean of token reduction, heartbeat reduction and compatibility on the 15 warm-up rows. "Official" means the competition's grader, and "local" means the harness's own proxy.
 

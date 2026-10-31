@@ -5,6 +5,7 @@ workspaces/
 # Agent and tool state
 .pi/mcp.json
 .pi/
+.pi-agent/
 .claude/
 .codex/
 accounts.yaml
@@ -38,3 +39,6 @@ handoffs/
 # Account names and agent dirs for addons/accounts; accounts.yaml.example is tracked.
 addons/accounts/accounts.yaml
 !.env.example
+
+# Local decision logs
+.audit/
