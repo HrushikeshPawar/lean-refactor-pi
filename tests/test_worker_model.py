@@ -59,7 +59,7 @@ class ProfileFlagTests(unittest.TestCase):
                   contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO())):
                 code = run_cli.run(options)
         self.assertEqual(code, 2)
-        self.assertIn("resume theorem, profile, or limit differs", err.getvalue())
+        self.assertIn("resume theorem or profile differs", err.getvalue())
 
 
 class WorkerPacketTests(unittest.TestCase):

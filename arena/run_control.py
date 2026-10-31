@@ -247,10 +247,24 @@ def _pread_all(fd: int, offset: int, length: int) -> bytes:
 
 
 def _control_rows(directory: Path) -> list[dict]:
+    """The control ledger; a limit_raise row voids every run_stop written before it."""
     path = directory / "control.jsonl"
     if not path.is_file():
         return []
-    return cached_jsonl_rows(path, dicts_only=True)
+    rows = cached_jsonl_rows(path, dicts_only=True)
+    raised = max((index for index, row in enumerate(rows) if row.get("kind") == "limit_raise"), default=-1)
+    if raised < 0:
+        return rows
+    return [row for index, row in enumerate(rows) if index > raised or row.get("kind") != "run_stop"]
+
+
+def record_limit_raise(directory: Path, old: float, new: float) -> None:
+    """Continue a stopped run under a higher limit: run-config.json already holds `new`; the earlier stops end here."""
+    with control_lock(directory):
+        _append_control(
+            directory,
+            {"schema_version": SCHEMA_VERSION, "kind": "limit_raise", "event_id": uuid.uuid4().hex, "from": old, "to": new},
+        )
 
 
 def _append_control(directory: Path, event: dict) -> dict:

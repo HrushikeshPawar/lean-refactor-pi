@@ -356,6 +356,17 @@ def reference_failure_message(directory: Path) -> str:
     )
 
 
+def raise_limit(directory: Path, old: float, new: float) -> None:
+    """A resume may continue a run under a higher limit (still at most spend_limit_usd); run-config.json keeps the
+    new limit and a record of each raise."""
+    path = directory / "run-config.json"
+    data = json.loads(path.read_text())
+    data["limit_usd"] = new
+    data.setdefault("limit_raises", []).append({"from": old, "to": new, "ts": time.time()})
+    path.write_text(json.dumps(data, indent=2) + "\n")
+    run_control.record_limit_raise(directory, old, new)
+
+
 def run_models(args, directory: Path) -> list[tuple[str, str]]:
     """(role, model) for each model the run calls: the orchestrator and the worker, from the profile (a resume uses
     the models run-config recorded)."""
@@ -578,9 +589,11 @@ def run(options: RunOptions) -> int:
         lease_error = start_lean_session(directory, row, args.run_id)
     if args.resume_run:
         config = open_run(directory)
-        if (config.theorem, config.profile, config.limit_usd) != (args.theorem, args.profile, args.limit_usd):
-            print("error: resume theorem, profile, or limit differs from the original run", file=sys.stderr)
+        if (config.theorem, config.profile) != (args.theorem, args.profile) or args.limit_usd < config.limit_usd:
+            print("error: resume theorem or profile differs from the original run, or the limit is lower", file=sys.stderr)
             return 2
+        if args.limit_usd > config.limit_usd and not args.dry_run:
+            raise_limit(directory, config.limit_usd, args.limit_usd)
         if config.thinking not in ("", args.thinking) or (config.skill and config.skill["sha256"] != skill_hash()):
             print("error: resume thinking level or skill differs from the original run", file=sys.stderr)
             return 2

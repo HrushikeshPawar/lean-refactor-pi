@@ -4,11 +4,14 @@ import json
 import tempfile
 import unittest
 from decimal import Decimal
+from importlib import import_module
 from pathlib import Path
 from unittest.mock import patch
 
 from arena import campaign, run_control
 from tests.graph_support import stamp_run
+
+run_cli = import_module("arena.cli.run")  # arena.cli.run the attribute is the command function
 
 
 class SubmissionReceiptTests(unittest.TestCase):
@@ -126,6 +129,10 @@ class SubmissionReceiptTests(unittest.TestCase):
             self.assertEqual((view["stop_reason"], view["limit_usd"]), ("spend_threshold", "0.3"))
             self.assertEqual(json.loads((directory / "cost.json").read_text())["limit_usd"], "0.3")
             self.assertEqual(run_control.run_threshold(directory), Decimal("0.3"))
+            # A resume under a higher limit continues the stopped run until spend reaches the new limit.
+            run_cli.raise_limit(directory, 0.3, 0.5)
+            view = run_control.read_state(directory)
+            self.assertEqual((view["stopped"], view["limit_usd"]), (False, "0.5"))
 
         with tempfile.TemporaryDirectory() as tmp:
             directory = stamp_run(tmp)

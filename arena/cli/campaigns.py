@@ -288,8 +288,9 @@ def assign_lanes(specs: list[dict], lanes: list[dict]) -> list[dict]:
     return [{**spec, "lane": lane_of[spec["row"]]["name"], "agent_dir": lane_of[spec["row"]]["agent_dir"]} for spec in specs]
 
 
-def resume_specs(run_ids: list[str], lanes: list[dict]) -> list[dict]:
-    """One resume spec per run, from its own run-config.json (same schema only), spread over the lanes in turn."""
+def resume_specs(run_ids: list[str], lanes: list[dict], limit_usd: float | None = None) -> list[dict]:
+    """One resume spec per run, from its own run-config.json (same schema only), spread over the lanes in turn;
+    `limit_usd`, when given, continues each run under that higher limit."""
     specs = []
     for number, run_id in enumerate(run_ids):
         config = open_run(RUNS / run_id)
@@ -302,7 +303,7 @@ def resume_specs(run_ids: list[str], lanes: list[dict]) -> list[dict]:
                 "replicate": 0,
                 "run_id": run_id,
                 "resume": True,
-                "limit_usd": config.limit_usd,
+                "limit_usd": limit_usd or config.limit_usd,
                 "thinking": config.thinking,
                 "lane": lane["name"],
                 "agent_dir": lane["agent_dir"],
@@ -877,6 +878,7 @@ def cli_execute(options: CampaignOptions) -> int:
         *("--code-mode", options.code_mode) * (options.code_mode != "off"),
         *[item for path in options.pi_extension for item in ("--pi-extension", str(path))],
     ]
+    resume_limit = args.limit_usd
     for name, default in (("replicates", 3), ("limit_usd", CONFIG["spend_limit_usd"]), ("jobs", 1)):
         if getattr(args, name) is None:
             setattr(args, name, default)
@@ -912,7 +914,7 @@ def cli_execute(options: CampaignOptions) -> int:
         return 2
     if args.resume:
         try:
-            specs = resume_specs(args.resume, lanes)
+            specs = resume_specs(args.resume, lanes, resume_limit)
         except (RunSchemaError, OSError) as error:
             print(f"error: {error}", file=sys.stderr)
             return 2
