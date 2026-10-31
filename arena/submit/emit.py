@@ -83,7 +83,7 @@ def _markdown(document: dict) -> str:
             [
                 f"## {row['name']}",
                 "",
-                f"- source: {row['source']} run `{row.get('run_id')}` candidate `{row.get('graph_id')}` ({row.get('label')})",
+                f"- source: {row['source']}; run `{row.get('run_id')}` candidate `{row.get('graph_id')}` ({row.get('label')})",
                 f"- candidate id: `{row.get('proof_id')}`",
                 f"- proxy: {row.get('proxy')} (recorded {row.get('recorded_proxy')}; {parts})",
                 f"- tokens: {row.get('tokens')}; heartbeats: {row.get('heartbeats')}",
