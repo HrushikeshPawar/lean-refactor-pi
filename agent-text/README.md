@@ -683,7 +683,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/compile.params.fill` | 7 | Model tool definitions | every request |
 | `tools/compile.params.fill_hole` | 6 | Model tool definitions | every request |
 | `tools/compile.params.fill_text` | 5 | Model tool definitions | every request |
-| `tools/compile.params.from` | 25 | Model tool definitions | every request |
+| `tools/compile.params.from` | 37 | Model tool definitions | every request |
 | `tools/compile.params.idea` | 9 | Model tool definitions | every request |
 | `tools/compile.params.merge` | 6 | Model tool definitions | every request |
 | `tools/compile.params.merge_base` | 8 | Model tool definitions | every request |
@@ -733,7 +733,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/read.params.handle` | 13 | Model tool definitions | every request |
 | `tools/read.params.hole` | 15 | Model tool definitions | every request |
 | `tools/read.params.node` | 8 | Model tool definitions | every request |
-| `tools/read.params.ref` | 3 | Model tool definitions | every request |
+| `tools/read.params.ref` | 21 | Model tool definitions | every request |
 | `tools/read.params.step` | 9 | Model tool definitions | every request |
 | `tools/read.params.view` | 17 | Model tool definitions | every request |
 | `tools/run.description` | 116 | Model tool definitions | every request |

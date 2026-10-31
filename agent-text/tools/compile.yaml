@@ -15,7 +15,7 @@ params:
   merge_step: "Id of the supplied step."
   base: "Node the drafts edit, which also names their parent; default base of a splice or merge."
   node: "Alias of base."
-  from: "Node or nodes each draft was built from, such as [\"n7\"] or [\"n7\",\"n12\"] when it combines them; [\"new\"] for a fresh structure. Required with drafts."
+  from: "One list for the whole call, not one entry per draft: the node or nodes the drafts were built from, such as [\"n7\"] or [\"n7\",\"n12\"] when they combine them; [\"new\"] alone for fresh structures. Required with drafts."
   move: "What this change does, in general words, at most {idea_field_chars} characters, no node ids. Written for an actor who cannot see your proof."
   when: "The goal shape or condition that makes the change apply, at most {idea_field_chars} characters. Written for an actor who cannot see your proof."
   idea: "Optional: an id like I3, or a new label."

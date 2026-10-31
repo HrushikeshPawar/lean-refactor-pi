@@ -60,7 +60,8 @@ budget:
   # 977: 2026-10-28 a compile of drafts names with `from` the node or nodes they were built from (schema, skill line).
   # 1038: 2026-10-28 scratch takes `from` too (schema, skill line).
   # 1075: 2026-10-31 diagnose token section strings, the `;` line in the skill.
-  static_words: 1075
+  # 1101: 2026-10-31 compile `from` says one list for the call; read `ref` says what an evidence id is.
+  static_words: 1101
   # 870: the team paragraph adds Sol's default stance (keep hill climbing) and a per-role guide (r12b analysis).
   # 920: keep every slot busy, refill ended islands, no best is final, combine axis extremes (r14 stall analysis).
   # 1040: the plan paragraph (ordered steps, one reshape and one merge step, re-plan after each best) and merge jobs.
