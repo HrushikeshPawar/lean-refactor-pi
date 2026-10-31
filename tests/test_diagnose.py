@@ -25,6 +25,17 @@ class DiagnoseRefusalTests(FakeRunCase):
         self.assertEqual(error["input"], "n5 is not a closed proof, so it has no profile")
         self.assertEqual(error["valid"], ["n1", "n2"])
 
+    def test_measure_tokens_answers_without_the_traced_run(self):
+        closed = SimpleNamespace(id="n1", status="closed", proof_text="theorem t : True := by\n  simp\n  simp")
+        with (
+            patch.object(tools, "_node", return_value=closed),
+            patch.object(campaign, "diagnose_split", side_effect=AssertionError("must not run")),
+        ):
+            result = tools.diagnose_tool("T", "logic", {"node": "n1", "measure": "tokens"})
+        lines = result["items"][0]["lines"]
+        self.assertTrue(any("tok" in line for line in lines), lines)
+        self.assertEqual(result["items"][0]["split"], [])
+
 
 class DiagnoseTests(unittest.TestCase):
     def test_recorded_trace_parses_to_percent_shares(self):

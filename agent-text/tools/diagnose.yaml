@@ -1,3 +1,4 @@
 description: "For a closed proof whose cost sits mostly in one step, say what kind of work that step's heartbeats go to (instances, unify, simplifier, reduction, elab), as percent shares for its {split_steps_max} costliest steps. The reply also shows where the proof's graded tokens go: its costliest lines, repeated text and same-shape repeats. Measures only; files nothing and changes no score."
 params:
   node: "Node id of a closed proof. Default: your focus."
+  measure: "tokens: only where the graded tokens go; heartbeats: only the kinds of work of the costliest steps, which needs a traced Lean run; both (default)."

@@ -331,6 +331,16 @@
         "node": {
           "type": "string",
           "description": "node"
+        },
+        "measure": {
+          "type": "string",
+          "enum": [
+            "tokens",
+            "heartbeats",
+            "both"
+          ],
+          "description": "measure",
+          "default": "both"
         }
       }
     },

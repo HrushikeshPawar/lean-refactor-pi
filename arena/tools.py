@@ -31,7 +31,7 @@ TOOL_FORMS = {
         "against:nN (with view diff)",
     ],
     "scratch": ["code:<lean commands>", "replacement+at", "helpers:[experiment ids]"],
-    "diagnose": ["node:nN (default: your focus)"],
+    "diagnose": ["node:nN (default: your focus)", "measure:tokens|heartbeats|both"],
 }
 
 
@@ -1837,17 +1837,24 @@ def _hole_choices(run_id: str, hole_ref: object) -> list[str]:
 @_ledgered("diagnose")
 def diagnose_tool(theorem: str, run_id: str, request: dict) -> dict:
     """Kinds-of-work shares for the costliest steps of a closed node; measurement only, files nothing."""
-    valid = ["node"]
+    valid = ["node", "measure"]
     unknown = sorted(set(request) - set(valid))
     if unknown:
         return _invalid("unknown_argument", unknown[0], valid, TOOL_FORMS["diagnose"])
+    measure = request.get("measure") or "both"
+    if measure not in ("tokens", "heartbeats", "both"):
+        return _invalid("bad_argument", measure, ["tokens", "heartbeats", "both"], TOOL_FORMS["diagnose"])
     try:
         node = _node(run_id, request.get("node") or _focus_ref(run_id))
     except (ValueError, StopIteration):
         return _invalid("unknown_node", request.get("node"), _node_choices(run_id), TOOL_FORMS["diagnose"])
     if node.status != "closed":
         return _invalid("not_closed", _render("diagnose_not_closed", node=node.id), _closed_choices(run_id), TOOL_FORMS["diagnose"])
-    tokens = tokview.token_lines(node.id, node.proof_text)
+    tokens = tokview.token_lines(node.id, node.proof_text) if measure != "heartbeats" else []
+    if measure == "tokens":
+        return reply.attach_context(
+            run_id, reply.reply(items=[{"ref": node.id, "ok": True, "lines": tokens, "error": None, "split": []}]), include_map=False
+        )
     try:
         rows = campaign.diagnose_split(theorem, run_id, node)
     except ValueError as error:

@@ -709,6 +709,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/delegate.params.scope` | 142 | Model tool definitions | every request |
 | `tools/delegate.params.task` | 52 | Model tool definitions | every request |
 | `tools/diagnose.description` | 60 | Model tool definitions | every request |
+| `tools/diagnose.params.measure` | 25 | Model tool definitions | every request |
 | `tools/diagnose.params.node` | 9 | Model tool definitions | every request |
 | `tools/goal.description` | 41 | Model tool definitions | every request |
 | `tools/goal.params.hole` | 6 | Model tool definitions | every request |
