@@ -6,7 +6,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from arena.forbidden import FORBIDDEN, remove_comments
+from arena.forbidden import forbidden_label
 
 
 @dataclass(frozen=True)
@@ -43,7 +43,6 @@ def execute(args: CheckOptions) -> int:
 
     proof_path = args.task_dir / "current_proof.txt"
     proof = proof_path.read_text()
-    clean = remove_comments(proof)
 
     occurrences = temp_file.read_text().count(proof.strip())
     if occurrences != 1:
@@ -53,10 +52,10 @@ def execute(args: CheckOptions) -> int:
         )
         return 2
 
-    for label, pattern in FORBIDDEN:
-        if pattern.search(clean):
-            print(f"ARENA_REJECTED: proof contains forbidden construct `{label}`")
-            return 0
+    label = forbidden_label(proof)
+    if label:
+        print(f"ARENA_REJECTED: proof contains forbidden construct `{label}`")
+        return 0
 
     cmd = [
         sys.executable,

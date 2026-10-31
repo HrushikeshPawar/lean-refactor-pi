@@ -62,7 +62,7 @@ budget:
   # 1075: 2026-10-31 diagnose token section strings, the `;` line in the skill.
   # 1101: 2026-10-31 compile `from` says one list for the call; read `ref` says what an evidence id is.
   # 1140: 2026-10-31 scratch at takes lines [first,last] as well as steps (schema, at_lines, anchor form).
-  static_words: 1140
+  static_words: 1148
   # 870: the team paragraph adds Sol's default stance (keep hill climbing) and a per-role guide (r12b analysis).
   # 920: keep every slot busy, refill ended islands, no best is final, combine axis extremes (r14 stall analysis).
   # 1040: the plan paragraph (ordered steps, one reshape and one merge step, re-plan after each best) and merge jobs.

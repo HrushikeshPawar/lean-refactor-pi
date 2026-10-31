@@ -21,7 +21,7 @@ Every run starts from the benchmark's reference proof. Nothing is seeded from ea
 | --- | --- | --- |
 | Python packages | exact versions | `uv.lock` |
 | Pi coding agent | 1.4.0 | `pyproject.toml` `[tool.arena.pins]`, checked by `arena doctor` |
-| Organizer files (grader, token counter, benchmark, heartbeats) | arena-space `56aa7b8f`, lean-refactor `a2372caa`, each file by sha256 | `pyproject.toml`, fetched by `arena fetch-official` |
+| Organizer files (grader, token counter, benchmark, heartbeats) | arena-space `8c9c3905`, lean-refactor `a2372caa`, each file by sha256 | `pyproject.toml`, fetched by `arena fetch-official` |
 | Benchmark file | sha256 `6209680c…` | `benchmark/SHA256SUMS`, path in `pyproject.toml` `[tool.arena] benchmark` |
 | Lean projects and toolchains | one git commit per project and Lean version | `benchmark/derived/workspaces.tsv`; each workspace's `lean-toolchain` at that commit picks the toolchain |
 | Model ids, endpoints and prices | per model | `models.yaml` |
@@ -57,8 +57,8 @@ uv run arena fetch-official
 ```
 
 ```
-arena-space @ 56aa7b8f738d1d6a0a24a55e03cdea1a84007b6c
-  ok       app.py e75c63bfb1f3c97254d2b0fcdc59f92a4d583c70394a472ab3cfa9429204681b
+arena-space @ 8c9c3905443976dc62333d2be83f0ef54dd8903e
+  ok       app.py 3aa830480dbe0c611bdde0518826409b0cc899a3bdb434ae50392aff8706d78c
   ok       benchmark.py 3374ad5dc51e72c54b0d7629a3506d3750e2780df594eb635359a087d39c2bdc
   ok       leaderboard.py 04475298b1058d74f945d07706f33c889926c40442eb388a828f5a30394f8e84
   ok       benchmark_data_warmup.jsonl 6209680cf00cde0765b77b24834cd72c64dd585b2f7e3f2a58209980ab59a804
@@ -90,7 +90,7 @@ uv run arena doctor
 ┃ Check                  ┃ Status ┃ Detail                                     ┃
 ┡━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
 │ Pins                   │ ok     │ Pi 1.4.0 (pinned 1.4.0)                    │
-│ Vendor files           │ ok     │ arena-space: 5 files match 56aa7b8;        │
+│ Vendor files           │ ok     │ arena-space: 5 files match 8c9c390;        │
 │                        │        │ lean-refactor: 2 files match a2372ca       │
 │ Benchmark hash         │ ok     │ 6209680cf00cde0765b77b24834cd72c64dd585b2… │
 │                        │        │ (expected                                  │

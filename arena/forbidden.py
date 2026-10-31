@@ -14,40 +14,6 @@ from arena.vendor import require
 _APP = Path(__file__).resolve().parents[1] / "vendor" / "arena-space" / "app.py"
 _WANTED = ("_MAX_PROOF_BYTES", "_FORBIDDEN_PATTERNS", "_strip_lean_comments", "_check_forbidden")
 
-# Synced from pinned Lean Refactor Arena Space app.py.
-FORBIDDEN = [
-    ("#eval", re.compile(r"#\s*eval\b")),
-    ("#reduce", re.compile(r"#\s*reduce\b")),
-    ("IO.", re.compile(r"\bIO\.")),
-    ("unsafe def/fun/theorem", re.compile(r"\bunsafe\s+(def|fun|theorem|lemma)\b")),
-    ("extern", re.compile(r"\bextern\b")),
-    ("initialize", re.compile(r"\binitialize\b")),
-    ("@[implemented_by]", re.compile(r"@\[\s*implemented[_]?[Bb]y\b")),
-    ("@[extern]", re.compile(r"@\[\s*extern\b")),
-    ("sorry", re.compile(r"\bsorry\b")),
-    ("sorryAx", re.compile(r"\bsorryAx\b")),
-    ("admit", re.compile(r"\badmit\b")),
-    ("axiom", re.compile(r"\baxiom\b")),
-    ("native_decide", re.compile(r"\bnative_decide\b")),
-    ("ofReduceBool", re.compile(r"\bofReduceBool\b")),
-    ("ofReduceNat", re.compile(r"\bofReduceNat\b")),
-    ("run_cmd", re.compile(r"\brun_cmd\b")),
-    ("run_elab", re.compile(r"\brun_elab\b")),
-    ("#exit", re.compile(r"#\s*exit\b")),
-    ("#count_heartbeats", re.compile(r"#\s*count_heartbeats\b")),
-    ("attribute command", re.compile(r"(?m)^\s*attribute\b")),
-    (
-        "macro/elab/notation",
-        re.compile(r"\b(macro|macro_rules|elab|elab_rules|notation|syntax)\b"),
-    ),
-    ("deriving instance", re.compile(r"\bderiving\s+instance\b")),
-    (
-        "auxiliary declaration",
-        re.compile(r"(?m)^\s*(def|abbrev|instance|structure|inductive|class|opaque)\b"),
-    ),
-]
-
-
 def remove_comments(text: str) -> str:
     out = []
     i = 0
@@ -152,3 +118,11 @@ def official_filter() -> Callable[[str], str | None]:
     fragment with `re` in a fresh namespace.
     """
     return _load_official(_APP)
+
+
+def forbidden_label(proof: str, allow_sorry: bool = False) -> str | None:
+    """What the official Space filter rejects `proof` for, or None. With `allow_sorry`, `sorry` and
+    `admit` pass as plain words (sketches and probes), and every other construct is still refused."""
+    if allow_sorry:
+        proof = re.sub(r"\b(?:sorry|admit)\b", "trivial", proof)
+    return official_filter()(proof)

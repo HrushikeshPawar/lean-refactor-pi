@@ -116,16 +116,14 @@ def validate_proof(row: dict, proof: str, allow_sorry: bool = False) -> int:
                 "messages/errors.statement_modified_suffix", suffix=repr(proof[len(statement) : len(statement) + 30])
             )
         )
-    from arena.forbidden import FORBIDDEN, remove_comments
+    from arena.forbidden import forbidden_label, remove_comments
 
     clean = remove_comments(proof)
     if re.search(r"(?m)^(?:theorem|lemma|end|namespace|section|open|set_option)\b", clean[len(statement) :]):
         raise ValueError(text.render("messages/errors.extra_command"))
-    for label, pattern in FORBIDDEN:
-        if allow_sorry and label in ("sorry", "admit"):
-            continue
-        if pattern.search(clean):
-            raise ValueError(text.render("messages/errors.forbidden_construct", label=label))
+    label = forbidden_label(proof, allow_sorry)
+    if label:
+        raise ValueError(text.render("messages/errors.forbidden_construct", label=label))
     return _proof_length(proof, statement)
 
 
