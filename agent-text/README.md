@@ -601,7 +601,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.same_diagnostic` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/tools.same_goal` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/tools.scratch_also` | 3 | Tool replies | when the matching tool result occurs |
-| `replies/tools.scratch_anchor_form` | 22 | Tool replies | when the matching tool result occurs |
+| `replies/tools.scratch_anchor_form` | 26 | Tool replies | when the matching tool result occurs |
 | `replies/tools.scratch_best` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/tools.scratch_cancelled` | 5 | Tool replies | when the matching tool result occurs |
 | `replies/tools.scratch_decl_cost` | 11 | Tool replies | when the matching tool result occurs |
@@ -625,7 +625,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.scratch_repeat` | 12 | Tool replies | when the matching tool result occurs |
 | `replies/tools.scratch_result` | 5 | Tool replies | when the matching tool result occurs |
 | `replies/tools.scratch_result_body` | 10 | Tool replies | when the matching tool result occurs |
-| `replies/tools.scratch_steps_count` | 23 | Tool replies | when the matching tool result occurs |
+| `replies/tools.scratch_steps_count` | 28 | Tool replies | when the matching tool result occurs |
 | `replies/tools.scratch_steps_line` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/tools.scratch_timeout` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/tools.scratch_unknown_names` | 6 | Tool replies | when the matching tool result occurs |
@@ -740,8 +740,9 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/run.description` | 116 | Model tool definitions | every request |
 | `tools/run.params.code` | 6 | Model tool definitions | every request |
 | `tools/scratch.description` | 67 | Model tool definitions | every request |
-| `tools/scratch.params.at` | 34 | Model tool definitions | every request |
-| `tools/scratch.params.at_hole` | 12 | Model tool definitions | every request |
+| `tools/scratch.params.at` | 45 | Model tool definitions | every request |
+| `tools/scratch.params.at_hole` | 14 | Model tool definitions | every request |
+| `tools/scratch.params.at_lines` | 26 | Model tool definitions | every request |
 | `tools/scratch.params.code` | 22 | Model tool definitions | every request |
 | `tools/scratch.params.from` | 48 | Model tool definitions | every request |
 | `tools/scratch.params.helpers` | 25 | Model tool definitions | every request |

@@ -290,6 +290,15 @@
               "minItems": 2,
               "maxItems": 2
             },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "at_lines"
+            },
             "hole": {
               "type": "string",
               "description": "at_hole"
@@ -297,6 +306,7 @@
           },
           "exclusive": [
             "steps",
+            "lines",
             "hole"
           ],
           "requireOne": true

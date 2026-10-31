@@ -786,3 +786,15 @@ class SearchPlaceTests(ToolCase):
         core = tools._search_row({"name": "C.h", "signature": "Nat", "module": "Init.Core", "line": 7, "why": "name"})
         self.assertIn("| Physlib/X/Y.lean:5 |", project)
         self.assertIn("| Init.Core:7 |", core)
+
+
+class LinesAnchorTests(ToolCase):
+    def test_lines_select_the_steps_holding_them(self):
+        node = SimpleNamespace(id="n4", steps=[
+            SimpleNamespace(first_line=2, last_line=3), SimpleNamespace(first_line=4, last_line=9),
+            SimpleNamespace(first_line=10, last_line=12),
+        ])
+        with patch.object(tools, "_node", return_value=node):
+            self.assertEqual(tools._lines_as_steps("logic", {"node": "n4", "lines": [5, 11]}), {"node": "n4", "steps": [2, 3]})
+            self.assertEqual(tools._lines_as_steps("logic", {"node": "n4", "lines": [1, 3]}), "lines")
+            self.assertEqual(tools._lines_as_steps("logic", {"node": "n4", "lines": [5, 6], "steps": [1, 1]}), "anchor")

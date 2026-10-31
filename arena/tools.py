@@ -2357,6 +2357,26 @@ def _steps_hint(run_id: str, request: dict) -> list[str]:
     return lines
 
 
+def _lines_as_steps(run_id: str, at: dict) -> dict | str:
+    """`at: {node, lines: [first, last]}` names source lines; the anchor is the step range that holds them."""
+    lines = at.get("lines")
+    if "steps" in at or "hole" in at or not isinstance(lines, list) or len(lines) != 2:
+        return "anchor"
+    if not all(isinstance(line, int) for line in lines) or lines[0] > lines[1]:
+        return "lines"
+    try:
+        node = _node(run_id, at.get("node"))
+    except (KeyError, StopIteration, ValueError, TypeError):
+        return "node"
+    holding = [
+        next((index for index, step in enumerate(node.steps, 1) if step.first_line <= line <= step.last_line), None)
+        for line in lines
+    ]
+    if None in holding:
+        return "lines"
+    return {**{key: value for key, value in at.items() if key != "lines"}, "steps": holding}
+
+
 def _scratch_anchor(run_id: str, request: dict, *, full_target: bool = False) -> dict | str:
     """Resolve once; caller hashes confer no authority. A step job keeps its recorded step; a whole-proof job
     may name any saved step, as compile may name any saved parent."""
@@ -2384,6 +2404,10 @@ def _scratch_anchor(run_id: str, request: dict, *, full_target: bool = False) ->
         return "anchor"
     if not isinstance(supplied, dict):
         return "anchor"
+    if "lines" in supplied:
+        supplied = _lines_as_steps(run_id, supplied)
+        if isinstance(supplied, str):
+            return supplied
     resolved = _resolve_anchor(campaign.run_dir(run_id), "step", supplied)
     if isinstance(resolved, str):
         return resolved
