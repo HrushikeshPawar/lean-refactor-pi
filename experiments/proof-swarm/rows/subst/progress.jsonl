@@ -1,0 +1,3 @@
+{"ts": "2026-10-30T11:01:53", "epoch": 1793338313, "lane": "D", "kind": "diag", "details": {"cand": "substOldPostSubset_candidate.lean", "secs": 34.9, "messages": 0, "top": [[9, 1837], [10, 554], [8, 22]]}}
+{"ts": "2026-10-30T11:09:14", "epoch": 1793338754, "lane": "D", "kind": "diag", "details": {"cand": "best.lean", "secs": 28.9, "messages": 0, "top": [[11, 932], [9, 32], [8, 22]]}}
+{"ts": "2026-10-30T11:10:13", "epoch": 1793338813, "lane": "R", "kind": "diag", "details": {"cand": "subst_case_guarded.lean", "secs": 33.8, "messages": 0, "top": [[13, 254], [13, 220], [13, 178]]}}

@@ -158,5 +158,21 @@
    "versions": 1
   },
   "ver": "v4.32.0"
+ },
+ "subst": {
+  "row": "CallElimCorrect.substOldPostSubset",
+  "ws": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/strata-v4.26.0",
+  "file": "/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/workspaces/strata-v4.26.0/Strata/Transform/CallElimCorrect.lean",
+  "rates": {
+   "points_per_token": 0.106,
+   "points_per_100_heartbeats": 0.644,
+   "points_per_lost_version": 33.33,
+   "heartbeats_per_token": 16.5,
+   "tokens_per_lost_version": 313,
+   "reference_tokens": 313,
+   "reference_heartbeats": 5175,
+   "versions": 1
+  },
+  "ver": "v4.26.0"
  }
 }
