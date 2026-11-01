@@ -82,3 +82,23 @@ class PerRunLimitTests(Base):
             slot = session._acquire(entry, 5, "model", HEADER, "sol_foreground", run)
             self.assertEqual(slot.run, run)
             session._release(entry, slot)
+
+
+class BackgroundLaneTests(Base):
+    lease = PerRunLimitTests.lease
+    start = PerRunLimitTests.start
+    entry = PerRunLimitTests.entry
+
+    def test_each_leasing_run_gets_its_own_background_worker(self):
+        session = self.session()
+        for run in ("a", "b"):
+            self.lease(session, run)
+        threads = self.start(session, 2, "a", lane="background") + self.start(session, 1, "b", lane="background")
+        self.wait_for("didChange", 2)  # a's first and b's: a's second waits for a's worker
+        time.sleep(0.2)
+        entry = self.entry(session)
+        self.assertEqual(len(entry.lane_slots("background")), 2)
+        self.assertEqual({slot.run for slot in entry.lane_slots("background")}, {"a", "b"})
+        self.assertEqual(session._run_busy(entry, "a", "background"), lean_session.OTHER_WORKERS)
+        for thread in threads:
+            thread.join()

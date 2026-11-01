@@ -820,12 +820,15 @@ def normalize_request_class(value: object) -> str:
     return "opportunistic"
 
 
-def select_waiter(waiters: list[_Waiter], *, ds_compiling: dict[str | None, int], lane: str) -> _Waiter | None:
-    """Highest priority class, then FIFO. A run's second DeepSeek compilation waits while one of its own executes."""
+def select_waiter(
+    waiters: list[_Waiter], *, ds_compiling: dict[str | None, int], lane: str, capped_runs: frozenset = frozenset()
+) -> _Waiter | None:
+    """Highest priority class, then FIFO. A run's second DeepSeek compilation waits while one of its own executes;
+    a run at its lane cap does not hold up another run's request."""
     eligible = [
         waiter
         for waiter in waiters
-        if waiter.lane == lane and not (waiter.request_class == "ds_experiment" and ds_compiling.get(waiter.run, 0) >= DS_LEAN_LIMIT)
+        if waiter.lane == lane and waiter.run not in capped_runs and not (waiter.request_class == "ds_experiment" and ds_compiling.get(waiter.run, 0) >= DS_LEAN_LIMIT)
     ]
     if not eligible:
         return None
@@ -1082,21 +1085,24 @@ class Session:
     def _workers(self) -> int:
         return sum(len([s for s in e.slots if s.text is not None]) for e in self.entries.values())
 
-    def _run_busy(self, entry: _Entry, run: str | None) -> int:
-        """Busy model workers of `run` on this toolchain. Caller holds `self.lock` or `entry.condition`."""
-        return sum(slot.busy and slot.run == run for slot in entry.lane_slots("model"))
+    def _run_busy(self, entry: _Entry, run: str | None, lane: str = "model") -> int:
+        """Busy `lane` workers of `run` on this toolchain. Caller holds `self.lock` or `entry.condition`."""
+        return sum(slot.busy and slot.run == run for slot in entry.lane_slots(lane))
 
     def _may_open(
         self, entry: _Entry, lane: str = "model", reserve: bool = False, run: str | None = None
     ) -> str | None:
         """None when another worker fits; otherwise why not."""
         background = lane == "background"
+        name = str(entry.project)
+        leases = sum(name == lease["primary"] for lease in self.leases.values())
         if background:
-            if len(entry.lane_slots("background")) >= OTHER_WORKERS:
+            # Each leasing run gets its own background worker; holds and ad-hoc keep one.
+            if len(entry.lane_slots("background")) >= OTHER_WORKERS * max(1, leases):
+                return "slots"
+            if run is not None and self._run_busy(entry, run, "background") >= OTHER_WORKERS:
                 return "slots"
         else:
-            name = str(entry.project)
-            leases = sum(name == lease["primary"] for lease in self.leases.values())
             held = any(name in hold["projects"] for hold in self.holds.values())
             if leases:
                 limit = PRIMARY_MAX_WORKERS * leases  # each leasing run gets its own share
@@ -1192,7 +1198,12 @@ class Session:
                     if not entry.server.alive():
                         raise SessionError("Lean server crashed")
                     ds_compiling = self._ds_compiling()
-                    chosen = select_waiter(entry.waiters, ds_compiling=ds_compiling, lane=lane)
+                    cap = PRIMARY_MAX_WORKERS if lane == "model" else OTHER_WORKERS
+                    capped_runs = frozenset(
+                        w.run for w in entry.waiters
+                        if w.lane == lane and w.run is not None and self._run_busy(entry, w.run, lane) >= cap
+                    )
+                    chosen = select_waiter(entry.waiters, ds_compiling=ds_compiling, lane=lane, capped_runs=capped_runs)
                     if request_class == "ds_experiment" and ds_compiling.get(run, 0) >= DS_LEAN_LIMIT:
                         waiter.queue_reason = "queued: one DeepSeek Lean compilation is in flight"
                     elif chosen is not None and chosen is not waiter:
@@ -1200,7 +1211,7 @@ class Session:
                     mine = entry.lane_slots(lane)
                     if chosen is waiter:
                         idle = [slot for slot in mine if not slot.busy]
-                        capped = lane == "model" and run is not None and self._run_busy(entry, run) >= PRIMARY_MAX_WORKERS
+                        capped = run in capped_runs
                         if idle and not capped:
                             # Same header first, then a slot this run used last (its header stays loaded), then recency.
                             slot = max(
