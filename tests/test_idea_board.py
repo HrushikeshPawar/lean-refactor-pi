@@ -158,6 +158,20 @@ class StatusTests(unittest.TestCase):
         self.assertEqual((idea["best"], idea["status"]), (90, "promising"))
 
 
+    def test_a_trim_island_is_never_refuted_and_the_portfolio_names_the_unit(self):
+        published = [delegation("jt", "trim", "tighten the best", 1.0), delegation("jh", "heartbeats", "fewer HB", 1.0)]
+        closed = {"closed": True, "verified": True}
+        stale = text.numbers()["idea_refuted_structure_attempts"] + 2
+        rows = [attempt(1, idea="top", ts=1.0, score=60.0, hb=900, **closed),
+                *[attempt(10 + n, "job1", ts=10.0 + n, score=11.0, hb=1000, **closed) for n in range(stale)],
+                *[attempt(30 + n, "job2", ts=30.0 + n, score=11.0, hb=1000, **closed) for n in range(stale)]]
+        board = board_of(published, rows)
+        status = {item["label"]: item["status"] for item in board["ideas"]}
+        self.assertEqual((status["tighten the best"], status["fewer HB"]), ("trying", "refuted"))
+        self.assertEqual(ideas._island_best(board["by_id"]["I2"]), "1000 HB")
+        self.assertEqual(ideas._island_best(board["by_id"]["I3"]), "60.0 score")
+
+
 def _team(*extra):
     published = [delegation("jt", "trim", "tighten the best", 1.0), delegation("jk", "tokens", "fewer branches", 1.0),
                  delegation("jf", "family", "another family", 1.0), *extra]
