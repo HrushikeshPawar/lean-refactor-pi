@@ -695,3 +695,12 @@ class RepeatedTextTests(unittest.TestCase):
         self.assertEqual((items[0]["tokens"], items[0]["saved_tokens"]), (7, 3 * 7 - 11))
         self.assertEqual(items[0]["points"], round(items[0]["saved_tokens"] * 0.5, 2))
         self.assertEqual(repeated_text("theorem t : True := by\n  simp\n  rfl\n", 0.5), [])
+
+
+class SlugTests(unittest.TestCase):
+    def test_long_names_sharing_a_prefix_get_distinct_run_ids(self):
+        a = rc.slug("FTheory.SU5.ChargeSpectrum.isPhenoClosedQ5_viableCharges")
+        b = rc.slug("FTheory.SU5.ChargeSpectrum.isPhenoClosedQ10_viableCharges")
+        self.assertNotEqual(a, b)
+        self.assertLessEqual(len(a), 40)
+        self.assertEqual(rc.slug("putnam_1964_a4"), "putnam_1964_a4")

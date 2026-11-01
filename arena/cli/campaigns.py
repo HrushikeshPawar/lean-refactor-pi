@@ -236,7 +236,11 @@ def run_child(command: list[str], stop: StopControl | None = None, **kwargs) -> 
 
 
 def slug(text: str, limit: int = 40) -> str:
-    return re.sub(r"[^A-Za-z0-9._-]+", "-", text)[:limit].strip("-._") or "row"
+    """A path-safe run-ID part; a cut name ends in a short hash so two long names that share a prefix stay distinct."""
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "-", text)
+    if len(safe) <= limit:
+        return safe.strip("-._") or "row"
+    return safe[: limit - 9].strip("-._") + "-" + hashlib.sha1(text.encode()).hexdigest()[:8]
 
 
 def read_lanes_single(agent_dir: Path) -> list[dict]:
