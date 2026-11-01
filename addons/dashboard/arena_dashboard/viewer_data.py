@@ -201,7 +201,8 @@ def _run_state(run_id: str) -> dict:
     from arena.campaign import state
 
     try:
-        return state(run_id)
+        # The hub row reads best / leading / checking only; the skeleton (a full price table) costs seconds per poll.
+        return state(run_id, skeleton=False)
     except Exception:
         return {}
 

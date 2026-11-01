@@ -4043,7 +4043,7 @@ def _skeleton(history: list[dict], rows: list[dict], best: dict | None, run_id: 
     }
 
 
-def state(run_id: str) -> dict:
+def state(run_id: str, skeleton: bool = True) -> dict:
     """Everything the model should know without asking: the best verified candidate, a
     better unverified one if any, what is being checked, and the harness's check results."""
     history = events(run_dir(run_id))
@@ -4208,7 +4208,7 @@ def state(run_id: str) -> dict:
         "leading_unverified": _brief(leading),
         "checking": [f"#{r['n']}" for r in _autocheck_jobs(rows)],
         "updates": updates[-10:],
-        "skeleton": _skeleton(history, rows, _best(rows), run_id),
+        "skeleton": _skeleton(history, rows, _best(rows), run_id) if skeleton else None,
     }
 
 

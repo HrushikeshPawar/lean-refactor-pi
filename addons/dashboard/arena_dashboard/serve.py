@@ -192,17 +192,28 @@ def job_roles(delegations: list[dict]) -> dict[str, dict]:
     return roles
 
 
-def memo_json(kind: str, run_id: str, build) -> bytes:
+def memo_json(kind: str, run_id: str, build, seconds: float = MEMO_SECONDS) -> bytes:
     key = (kind, run_id)
     with _MEMO_GUARD:
         lock = _MEMO_LOCKS.setdefault(key, threading.Lock())
     with lock:
         hit = _MEMO.get(key)
-        if hit and time.monotonic() - hit[0] < MEMO_SECONDS:
+        if hit and time.monotonic() - hit[0] < seconds:
             return hit[1]
         body = json.dumps(build(), ensure_ascii=False).encode()
         _MEMO[key] = (time.monotonic(), body)
         return body
+
+
+FINISHED_MEMO_SECONDS = 300.0
+
+
+def card_json(run_id: str, langfuse: Langfuse | None) -> bytes:
+    """A hub row, rebuilt at most once per MEMO_SECONDS while the run is live and once per
+    FINISHED_MEMO_SECONDS after it ended (its files no longer change)."""
+    directory = run_dir(run_id)
+    ended = (directory / "result.json").is_file() or (directory / "summary.json").is_file()
+    return memo_json("card", run_id, lambda: run_card(run_id, langfuse), FINISHED_MEMO_SECONDS if ended else MEMO_SECONDS)
 
 
 def _request_amount(event: dict) -> Decimal:
@@ -564,10 +575,8 @@ def handler_for(runs: Runs | str, langfuse: Langfuse | None = None):
                     self.viewer(runs.ids()[0], path.lstrip("/"))
                     return
                 if path == "/runs.json":
-                    self.send(
-                        json.dumps([run_card(run_id, langfuse) for run_id in runs.ids()], ensure_ascii=False).encode(),
-                        "application/json; charset=utf-8",
-                    )
+                    body = b"[" + b",".join(card_json(run_id, langfuse) for run_id in runs.ids()) + b"]"
+                    self.send(body, "application/json; charset=utf-8")
                     return
                 match = re.fullmatch(r"/run/([A-Za-z0-9._-]+)(/(.*))?", path)
                 if match:
