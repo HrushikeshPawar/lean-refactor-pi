@@ -179,8 +179,11 @@ def _node_result(run_id: str, proof_id: str) -> dict:
 
 
 def _filing_line(node, projection, result: dict) -> str:
-    """How a node was filed, without its id: the operation and the node it came from."""
+    """How a node was filed, without its id: the operation and the node it came from. A draft whose text is one of
+    its own named sources keeps that node's first filing: it is not a new combination of its parents."""
     edge = result.get("edge") or node.edge or {}
+    if node.proof_id in (edge.get("from") or []):
+        edge = node.edge or {}
     sources = edge.get("from") or []
 
     def node_id(source: str) -> str:
@@ -526,7 +529,7 @@ def _compile_evidence(name: str, run_id: str, item: dict, history: list[dict], p
     verification = {"primary": primary, "full": full_status,
                     "cold": (cold or {}).get("outcome", "not_checked")}
     comparisons = []
-    for source in inputs:
+    for source in [] if any(item["proof_id"] == node.proof_id for item in inputs) else inputs:
         parent = next((other for other in projection.nodes if other.proof_id == source["proof_id"]), None)
         if parent is None:
             continue
@@ -625,7 +628,7 @@ def _error_lines(name: str, run_id: str, node, projection, result: dict) -> tupl
     return lines, errors, incomplete
 
 
-def _compile_item(name: str, run_id: str, node_ref: str, result: dict, filing: str) -> dict:
+def _compile_item(name: str, run_id: str, node_ref: str, result: dict, filing: str, ref: str = "") -> dict:
     _history_rows, projection = _nodes(run_id)
     node = next((item for item in projection.nodes if item.id == node_ref), None)
     if node is None:
@@ -688,7 +691,7 @@ def _compile_item(name: str, run_id: str, node_ref: str, result: dict, filing: s
     # A node first saved by another actor means this text duplicates their work.
     author = reply.node_authors(run_id).get(node.id) if len(node.attempts) > 1 else None
     if author:
-        facts.append(_render("same_as_author", node=node.id, author=author))
+        lines.insert(1, _render("same_as_author", ref=ref, node=node.id, author=author))
     return {
         "item": {
             "ref": node.id,
@@ -1040,7 +1043,7 @@ def _compile_tool(theorem: str, run_id: str, request: dict) -> dict:
                     )
                     continue
                 item_result = _compile_item(
-                    theorem, run_id, node.id, outcome, _filing_line(node, _nodes(run_id)[1], outcome)
+                    theorem, run_id, node.id, outcome, _filing_line(node, _nodes(run_id)[1], outcome), ref
                 )
                 item_result["item"]["ref"] = ref
                 refs[key] = (ref, item_result["item"])
@@ -1082,7 +1085,7 @@ def _compile_tool(theorem: str, run_id: str, request: dict) -> dict:
                 if campaign.proof_eligibility(_history(run_id), node.proof_id) != "eligible":
                     campaign.select_proof(run_id, node.proof_id)
                 item_result = _compile_item(
-                    theorem, run_id, node.id, result, _filing_line(node, _nodes(run_id)[1], result)
+                    theorem, run_id, node.id, result, _filing_line(node, _nodes(run_id)[1], result), ref
                 )
                 item_result["item"]["ref"] = ref
                 items.append(item_result["item"])
@@ -1094,7 +1097,7 @@ def _compile_tool(theorem: str, run_id: str, request: dict) -> dict:
                     evidence_by_ref[ref] = evidence
                     node = _node(run_id, evidence["node"])
                     item_result = _compile_item(theorem, run_id, node.id, evidence,
-                                                _filing_line(node, _nodes(run_id)[1], evidence))
+                                                _filing_line(node, _nodes(run_id)[1], evidence), ref)
                     item_result["item"]["ref"] = ref
                     items.append(item_result["item"])
                     facts.extend(item_result["facts"])

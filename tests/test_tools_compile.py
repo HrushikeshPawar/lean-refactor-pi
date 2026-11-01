@@ -58,6 +58,24 @@ class CompileToolTests(CascadeCase):
             self.assertTrue(error["valid"])
             self.assertTrue(error["forms"])
 
+    def test_a_draft_identical_to_a_named_source_is_not_filed_as_a_combination(self):
+        run_id = "logic"
+        one = tools.compile_tool("T", run_id, {"from": ["new"], "drafts": ["by\n  trivial"]})["items"][0]["node"]
+        other = tools.compile_tool("T", run_id, {"from": ["new"], "drafts": ["by\n  simp"]})["items"][0]["node"]
+        same, fresh = tools.compile_tool("T", run_id, {"from": [one, other], "drafts": ["by\n  trivial", "by\n  omega"]})["items"]
+        shown = "\n".join(same["lines"])
+        self.assertNotIn("combining", shown)
+        self.assertNotIn("donor", shown)
+        self.assertIn("combining", "\n".join(fresh["lines"]))
+
+    def test_read_tree_on_an_unprofiled_closed_node_says_it_is_being_measured(self):
+        tools.compile_tool("T", "logic", {"from": ["new"], "drafts": ["by\n  simp"]})
+        with patch.object(campaign, "profile_pending", return_value=True), \
+                patch.object(campaign, "cost_tree", return_value={"profiled": False}):
+            lines = tools.read_tool("T", "logic", {"node": "n1", "view": "tree"})
+        self.assertIn("being measured", str(lines))
+        self.assertNotIn("no cached profile", str(lines))
+
     def test_two_drafts_return_closed_and_all_cascading_errors(self):
         result = tools.compile_tool(
             "T",
@@ -350,7 +368,8 @@ class CompileToolTests(CascadeCase):
         edge = next(e for e in campaign.events(self.directory) if e.get("kind") == "edge"
                     and e.get("proof_id") == tools._node(run_id, made["items"][0]["node"]).proof_id)
         self.assertIn(anchor_proof, edge.get("from") or [])
-        self.assertIn(f"Same as {anchor} by orchestrator.", "\n".join(same["facts"]))
+        self.assertIn(f"d1 is the same as {anchor} by orchestrator.", same["items"][0]["lines"])
+        self.assertEqual(same["facts"], [])
 
     def test_v8_actor_focus_delivery_eligibility(self):
         import os
