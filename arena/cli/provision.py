@@ -169,6 +169,7 @@ STAGES = [
     ("build", "lake build", 0.50),
 ]
 BAR = 28
+INDEX_WORKERS = 3  # each index is one Lean process of up to ~3 GB
 
 
 def status(name: str) -> tuple[float, str, bool, bool]:
@@ -432,38 +433,43 @@ def _execute(options: ProvisionOptions) -> int:
         return 0
     LOGS.mkdir(parents=True, exist_ok=True)
     failed = 0
-    for row, step in work:
-        measure = engine.measure_version(row)[0]  # search reads only this toolchain's index
-        log_path = LOGS / f"{row['source']}-{step['version']}.log"
-        with log_path.open("a") as log:
-            log.write(f"\n=== provisioning {step['worktree'].name} at {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
-            try:
-                if step["build"]:
-                    provision(
-                        step,
-                        log,
-                        options.build_timeout,
-                        not options.full_cache,
-                        options.allow_full_fallback,
-                    )
-                    print(f"ok      {step['worktree'].name}", flush=True)
-                if step["version"] != measure:
-                    continue
-                try:
-                    from arena.index import build_index
+    # Builds run one at a time (lake already uses every core); each row's index is one
+    # single-core Lean run, so indexes run beside the builds in a small pool.
+    from concurrent.futures import ThreadPoolExecutor
 
-                    result = build_index(row["name"], step["version"])
-                    print(
-                        f"index   {step['worktree'].name}: {result['declarations']} declarations, "
-                        f"{result['bytes']} bytes in {result['seconds']:.3f}s",
-                        flush=True,
-                    )
-                except (OSError, RuntimeError, ValueError) as error:
+    from arena.index import build_index
+
+    def index_row(name: str, version: str, worktree: str) -> None:
+        result = build_index(name, version)
+        print(
+            f"index   {worktree} {name}: {result['declarations']} declarations, "
+            f"{result['bytes']} bytes in {result['seconds']:.3f}s",
+            flush=True,
+        )
+
+    indexes = []
+    with ThreadPoolExecutor(max_workers=INDEX_WORKERS) as pool:
+        for row, step in work:
+            measure = engine.measure_version(row)[0]  # search reads only this toolchain's index
+            log_path = LOGS / f"{row['source']}-{step['version']}.log"
+            with log_path.open("a") as log:
+                log.write(f"\n=== provisioning {step['worktree'].name} at {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+                try:
+                    if step["build"]:
+                        provision(step, log, options.build_timeout, not options.full_cache, options.allow_full_fallback)
+                        print(f"ok      {step['worktree'].name}", flush=True)
+                except (RuntimeError, subprocess.TimeoutExpired) as error:
                     failed += 1
-                    print(f"index FAILED: {error}", file=sys.stderr, flush=True)
-            except (RuntimeError, subprocess.TimeoutExpired) as error:
+                    print(f"FAILED  {step['worktree'].name}: {error}", file=sys.stderr, flush=True)
+                    continue
+            if step["version"] == measure:
+                indexes.append((row["name"], pool.submit(index_row, row["name"], step["version"], step["worktree"].name)))
+        for name, future in indexes:
+            try:
+                future.result()
+            except (OSError, RuntimeError, ValueError) as error:
                 failed += 1
-                print(f"FAILED  {step['worktree'].name}: {error}", file=sys.stderr, flush=True)
+                print(f"index FAILED {name}: {str(error)[:300]}", file=sys.stderr, flush=True)
     return 1 if failed else 0
 
 

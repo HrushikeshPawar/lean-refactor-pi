@@ -49,7 +49,7 @@ class IndexProvisionTests(unittest.TestCase):
 
             self.assertEqual(result, 1)
             self.assertTrue(worktree.is_dir())
-            self.assertIn("index FAILED: fixture index failure", output.getvalue())
+            self.assertIn("index FAILED Fixture.Target: fixture index failure", output.getvalue())
 
 
 class ProgressTests(unittest.TestCase):
