@@ -815,19 +815,24 @@ def compile_version(
             body = proof.rstrip("\n")
             text = text[: built["offset"]] + instrument_sorries(body) + text[built["offset"] + len(body) :]
         if measure:
-            text = text[: built["head"]] + HEARTBEAT_WRAPPER + text[built["head"] :]
+            head = text[: built["head"]]
+            if module_file_needs_lean(head):  # Strata: the wrapper's `elab` needs Lean; no line moves
+                head = with_meta_lean(head)
+            text = head + HEARTBEAT_WRAPPER + text[built["head"] :]
         return text
 
     wrapper_start = built["text"][: built["head"]].count("\n") + 1 if measure else None
+    head_text = built["text"][: built["head"]]
+    prefix_end = len(with_meta_lean(head_text)) if measure and module_file_needs_lean(head_text) else built["head"]
     timeout = lean_timeout()
     try:
         output = run_lean(
-            row, built["path"], assemble(True), timeout=timeout, prefix_end=built["head"], lane=lane, request_class=request_class
+            row, built["path"], assemble(True), timeout=timeout, prefix_end=prefix_end, lane=lane, request_class=request_class
         )
         if output is not None and probe and output[0] != 0 and _HARNESS_ERROR.search(output[1]):
             # Harness-origin error: the model must see only the plain draft's own result.
             output = run_lean(
-                row, built["path"], assemble(False), timeout=timeout, prefix_end=built["head"], lane=lane, request_class=request_class
+                row, built["path"], assemble(False), timeout=timeout, prefix_end=prefix_end, lane=lane, request_class=request_class
             )
     except LeanInconclusive as error:
         return {
