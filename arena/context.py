@@ -92,8 +92,10 @@ def parse_context(
     proof_boundary: tuple[int, int] | None = None,
     *,
     insertion_line: int | None = None,
+    first_line_indent: int = 0,
 ) -> dict:
-    """Group the wrapper's JSON records. `shift` is the instrumentation's line count."""
+    """Group the wrapper's JSON records. `shift` is the instrumentation's line count; `first_line_indent` is the
+    width of the command word written in front of the theorem's first line."""
     groups: dict[str, list[dict]] = {
         "goal": [],
         "used": [],
@@ -126,6 +128,8 @@ def parse_context(
             return "unknown"
         file_line = item["line"] - (shift if item["line"] >= insertion_line + shift else 0)
         relative = file_line - start_line + 1
+        if relative == 1 and first_line_indent and "column" in item:  # each item is placed once
+            item["column"] = max(0, item["column"] - first_line_indent)
         if relative < 1:
             item["source_line"] = file_line
             item.pop("proof_line", None)
@@ -157,6 +161,9 @@ def parse_context(
     for item in groups["local"]:
         if place(item) == "external":
             item["origin"] = "external"
+    for item in groups["earlier"]:  # earlier declarations sit below the wrapper's definitions: report file lines
+        if item["line"] >= insertion_line + shift:
+            item["line"] -= shift
     return {"complete": complete and not groups["failure"], **groups}
 
 
@@ -229,6 +236,21 @@ def _module_salt(row: dict, version: str, commit: str) -> str:
     return _MODULE_SALT if built["meta_lean"] else ""
 
 
+INVOCATION = "arena_context"
+_IMPORT_LINE = re.compile(r"^(module|prelude|(public\s+)?(meta\s+)?import)\b", re.M)
+
+
+def _imports_end(head: str) -> int:
+    """Offset just past the file's last import line (0 when it has none)."""
+    last = None
+    for last in _IMPORT_LINE.finditer(head):
+        pass
+    if last is None:
+        return 0
+    end = head.find("\n", last.start())
+    return len(head) if end < 0 else end + 1
+
+
 def _module_wrapper(inserted: str) -> str:
     """The wrapper rewritten for a module file: private meta defs and a hand-declared command syntax."""
     inserted = inserted.replace("\nmeta ", "\nprivate meta ")
@@ -267,16 +289,22 @@ def lean_context(name: str) -> dict:
         "" if is_standalone(row) else ", ".join(json.dumps(part) for part in sorted({row["file_path"].split("/")[0]}))
     )
     inserted = source.replace("@@ROOTS@@", roots).replace("@@TARGET@@", _lean_name(name))
+    # Lean v4.35 has no Lean.ofReduceBool / Lean.trustCompiler: name them without the existence check.
+    inserted = inserted.replace("``Lean.ofReduceBool, ``Lean.trustCompiler", "`Lean.ofReduceBool, `Lean.trustCompiler")
     built = candidate_file(row, row["src"], version, commit)
     head = built["text"][: built["head"]]
     if built["meta_lean"]:
         # Module-system files without Mathlib/Lean cannot see Lean names: import Lean for meta code only
         # (no line shift) and keep the helper private so it stays out of public signatures.
         inserted = _module_wrapper(inserted)
-    text = head + inserted + built["text"][built["head"] :]
+    # The wrapper's definitions go right after the imports, before any notation the file declares (a file's
+    # `local prefix "s"` makes `s` a token); only the command word stays in front of the theorem, on its first line.
+    definitions = inserted[: inserted.rindex(INVOCATION)]
+    at = _imports_end(head)
+    text = head[:at] + definitions + head[at:] + INVOCATION + " " + built["text"][built["head"] :]
     try:
         ran = run_lean(
-            row, built["path"], text, timeout=CONTEXT_TIMEOUT, prefix_end=len(head), request_class="opportunistic"
+            row, built["path"], text, timeout=CONTEXT_TIMEOUT, prefix_end=at, request_class="opportunistic"
         )
     except LeanInconclusive as error:
         return {"error": render_text("messages/errors.lean_admission", cause=error.cause, admission=error.admission)}
@@ -285,10 +313,11 @@ def lean_context(name: str) -> dict:
     _returncode, output = ran
     parsed = parse_context(
         output,
-        inserted.count("\n"),
+        definitions.count("\n"),
         built["start_line"],
         _proof_boundary(row["src"], 1),
-        insertion_line=built["text"][: built["head"]].count("\n") + 1,
+        insertion_line=head[:at].count("\n") + 1,
+        first_line_indent=len(INVOCATION) + 1,
     )
     if not parsed["complete"]:
         reason = (

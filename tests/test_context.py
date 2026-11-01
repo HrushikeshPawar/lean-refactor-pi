@@ -81,6 +81,22 @@ class ParseTests(unittest.TestCase):
         self.assertEqual((parsed["goal"][0]["proof_line"], parsed["goal"][0]["end_proof_line"]), (11, 12))
         self.assertEqual(parsed["used"][0]["proof_line"], 13)
 
+    def test_wrapper_after_imports_maps_earlier_lines_and_the_first_line_column(self):
+        head = "/- c -/\nimport Mathlib\npublic import X\n\nlocal prefix:100 \"s\" => f\n"
+        self.assertEqual(head[: context._imports_end(head)], "/- c -/\nimport Mathlib\npublic import X\n")
+        self.assertEqual(context._imports_end("theorem t : True := trivial\n"), 0)
+        # Wrapper of 100 lines inserted at line 4; the file's earlier declaration (line 10) and the theorem (line 20).
+        output = "\n".join(
+            [
+                "ARENA_CTX " + json.dumps({"kind": "earlier", "line": 110, "name": "helper"}),
+                "ARENA_CTX " + json.dumps({"kind": "source", "line": 120, "column": 20, "name": "foo"}),
+                "ARENA_CTX " + json.dumps({"kind": "end"}),
+            ]
+        )
+        parsed = context.parse_context(output, shift=100, start_line=20, insertion_line=4, first_line_indent=14)
+        self.assertEqual(parsed["earlier"][0]["line"], 10)
+        self.assertEqual((parsed["source"][0]["proof_line"], parsed["source"][0]["column"]), (1, 6))
+
     def test_occurrences_keep_position_and_origin_and_dependencies_stay_separate(self):
         output = "\n".join(
             [
