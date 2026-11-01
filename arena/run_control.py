@@ -247,12 +247,13 @@ def _pread_all(fd: int, offset: int, length: int) -> bytes:
 
 
 def _control_rows(directory: Path) -> list[dict]:
-    """The control ledger; a limit_raise row voids every run_stop written before it."""
+    """The control ledger; a limit_raise or resume row voids every run_stop written before it. The spend limit still
+    stops a resumed run: the extension compares the settled total with run-config.json's limit on its own."""
     path = directory / "control.jsonl"
     if not path.is_file():
         return []
     rows = cached_jsonl_rows(path, dicts_only=True)
-    raised = max((index for index, row in enumerate(rows) if row.get("kind") == "limit_raise"), default=-1)
+    raised = max((index for index, row in enumerate(rows) if row.get("kind") in ("limit_raise", "resume")), default=-1)
     if raised < 0:
         return rows
     return [row for index, row in enumerate(rows) if index > raised or row.get("kind") != "run_stop"]
@@ -265,6 +266,12 @@ def record_limit_raise(directory: Path, old: float, new: float) -> None:
             directory,
             {"schema_version": SCHEMA_VERSION, "kind": "limit_raise", "event_id": uuid.uuid4().hex, "from": old, "to": new},
         )
+
+
+def record_resume(directory: Path) -> None:
+    """An operator resume continues a stopped run; the earlier stops (operator, health, spend) end here."""
+    with control_lock(directory):
+        _append_control(directory, {"schema_version": SCHEMA_VERSION, "kind": "resume", "event_id": uuid.uuid4().hex})
 
 
 def _append_control(directory: Path, event: dict) -> dict:

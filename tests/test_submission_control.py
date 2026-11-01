@@ -141,3 +141,16 @@ class SubmissionReceiptTests(unittest.TestCase):
             self.assertEqual(view["limit_usd"], "2.5")
             (directory / "run-config.json").write_text('{"run_schema": "v10", "limit_usd": 9}')
             self.assertEqual(run_control.run_threshold(directory), Decimal("2.50"))
+
+
+class ResumeAfterStopTests(unittest.TestCase):
+    def test_a_resume_clears_an_operator_stop_and_a_later_stop_still_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            (directory / "run-config.json").write_text('{"run_schema": "v10", "limit_usd": 0.5}')
+            run_control.stop_run(directory, "operator_stop")
+            self.assertTrue(run_control.read_state(directory)["stopped"])
+            run_control.record_resume(directory)
+            self.assertFalse(run_control.read_state(directory)["stopped"])
+            run_control.stop_run(directory, "operator_stop")
+            self.assertTrue(run_control.read_state(directory)["stopped"])

@@ -608,6 +608,8 @@ def run(options: RunOptions) -> int:
             return 2
         if args.limit_usd > config.limit_usd and not args.dry_run:
             raise_limit(directory, config.limit_usd, args.limit_usd)
+        if not args.dry_run:
+            run_control.record_resume(directory)
         if config.profile != args.profile and not args.dry_run:
             switch_profile(directory, config.profile, args.profile, args.model, args.worker_model)
         if config.thinking not in ("", args.thinking) or (config.skill and config.skill["sha256"] != skill_hash()):
