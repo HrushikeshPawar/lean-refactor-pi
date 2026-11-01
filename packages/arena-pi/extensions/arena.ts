@@ -590,7 +590,14 @@ export default async function arenaExtension(pi: ExtensionAPI) {
     description: "Select a benchmark theorem: /arena Core.InitsUpdatesComm", // log: slash-command help shown only in the operator UI. // not-model-facing
     handler: async (name, ctx) => {
       const wanted = name.trim();
-      const rows = (await readFile(resolve(root, "benchmark/original/warmup.jsonl"), "utf8"))
+      // The runner names the benchmark it was configured with ([tool.arena] benchmark in pyproject.toml).
+      const benchmark = process.env.ARENA_BENCHMARK;
+      if (!benchmark) {
+        // not-model-facing: slash-command error shown to the operator.
+        ctx.ui.notify("ARENA_BENCHMARK is not set; start the run through `arena run`.", "error");
+        return;
+      }
+      const rows = (await readFile(benchmark, "utf8"))
         .split("\n").filter(Boolean).map((line) => JSON.parse(line));
       const row = rows.find((item) => item.name === wanted);
       if (!row) {

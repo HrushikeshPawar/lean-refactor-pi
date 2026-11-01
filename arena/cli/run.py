@@ -703,6 +703,7 @@ def run(options: RunOptions) -> int:
     env["ARENA_BUDGET_REQUIRED"] = "1"
     env["ARENA_AUTOCONTINUE"] = "0" if args.preflight else "1"
     env["ARENA_RUN_ID"] = args.run_id
+    env["ARENA_BENCHMARK"] = str(engine.benchmark_path())  # `/arena <theorem>` looks the row up here
     if args.cards:
         env["ARENA_CARDS"] = "1"
     if args.code_mode in ("sol", "all"):
