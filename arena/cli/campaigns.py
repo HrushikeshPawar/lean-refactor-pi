@@ -466,7 +466,22 @@ def run_row(
         "best_candidate": best.get("candidate") if best else None,
         "best_proxy": best.get("score") if best else None,
         "helpers": helper_discovery(directory, best.get("candidate") if best else None) if directory else None,
-        "spent_usd": result.get("spent_usd"),
+        **_spend(result, directory),
+    }
+
+
+def _spend(result: dict, directory: Path | None) -> dict:
+    """Spend from the run's own authority (control.jsonl), which a stopped or crashed run still has;
+    result.json is written only by a run that ends normally."""
+    from arena import run_control
+
+    view = run_control.observed_spend(directory) if directory else None
+    if view is None:
+        return {"spent_usd": result.get("spent_usd"), "unknown_cost_requests": 0}
+    return {
+        "spent_usd": float(view["total"]),
+        "unknown_cost_requests": len(view.get("unknown_requests") or []),
+        "stop_reason": result.get("stop_reason") or view.get("stop_reason"),
     }
 
 
@@ -851,6 +866,7 @@ def execute(
     progress.event(
         f"{verb} {spec['run_id']} ({where}, exit {proc.returncode}): "
         f"stop reason {row['stop_reason'] or 'none'}, spend ${row['spent_usd'] or 0:.4f}"
+        + (f" (+{row['unknown_cost_requests']} requests of unknown cost)" if row.get("unknown_cost_requests") else "")
     )
     if proc.returncode == LEAN_UNHEALTHY_EXIT:
         progress.event(f"skipped {spec['run_id']}: Lean unhealthy, no model spend; continuing with the next row")
