@@ -570,6 +570,25 @@ def _observe_tool(directory: Path, delegation: dict, record: dict) -> bool:
     return True
 
 
+def _note_steer_delivered(directory: Path, delegation: dict, message) -> None:
+    """Pi writes the steered message into the worker's conversation as a user message_end; that is its delivery."""
+    if not isinstance(message, dict) or message.get("role") != "user":
+        return
+    content = message.get("content")
+    body = content if isinstance(content, str) else "\n".join(
+        block.get("text", "") for block in content or [] if isinstance(block, dict))
+    prefix = text.render("replies/team.steer_task", task="").strip()
+    if not body.startswith(prefix):
+        return
+    with run_control.control_lock(directory):
+        _append(directory, {
+            "schema_version": run_control.SCHEMA_VERSION, "event_id": uuid.uuid4().hex, "type": "job_message_seen",
+            "run_id": delegation["run_id"], "actor_id": delegation["worker_actor_id"],
+            "session_id": delegation["worker_session_id"], "job_id": delegation["job_id"],
+            "activation_id": delegation["activation_id"], "text": body[len(prefix):].strip(),
+        })
+
+
 _state_records = frozenset({"response", "assignment_exhausted", "agent_settled", "tool_execution_end"})
 REPORT_CHARS = 1200  # a settled worker's last message, as delivered to the orchestrator
 
@@ -631,6 +650,7 @@ def _take(directory: Path, delegation: dict, command_id: str, current: dict, rec
         if record.get("type") == "message_end":
             message = record.get("message")
             current["report"] = _assistant_text(message) or current.get("report")
+            _note_steer_delivered(directory, delegation, message)
             if isinstance(message, dict) and message.get("role") == "assistant":
                 current["stop_reason"] = message.get("stopReason")
                 current["error"] = message.get("errorMessage")
@@ -1102,7 +1122,7 @@ def _steer_job(directory: Path, current: dict, arguments: dict, operation_id: st
         message = text.render("replies/team.steer_task", task=task)
         _steer(directory, activation_id, f"{operation_id}:steer", message)
         writer.append_ledger({"type": "job_message", "job_id": current["job_id"], "text": task,
-                              "disposition": "sent",
+                              "disposition": "sent", "best": _best_id(directory),
                               **({"idea": idea} if idea else {})})
         return []
 
@@ -1824,18 +1844,42 @@ def card_floor_text(unmeasured: list[str]) -> str:
     return f"{body} " + text.render("replies/team.card_unmeasured", names=", ".join(f"`{n}`" for n in unmeasured))
 
 
-def open_ask(directory: Path, job_id: str) -> str | None:
-    """The orchestrator's newest message to a running job that its card has not answered, as one line of text.
-    A card version saved after the message, with a field changed, answers it; a newer message replaces it."""
+def message_state(directory: Path, job_id: str) -> dict | None:
+    """The orchestrator's newest message to a job that its card has not answered: its text, its status
+    (queued, delivered when the worker's turn took it in, acted when the worker saved a node after that) and the
+    run best when it was sent. A card version saved after the message with a field changed answers it."""
     ask = None
     for row in _history(directory):
         if row.get("job_id") != job_id:
             continue
         if row.get("type") == "job_message" and row.get("disposition") == "sent":
-            ask = " ".join(str(row.get("text", "")).split()) or None
+            ask = {"text": " ".join(str(row.get("text", "")).split()), "status": "queued",
+                   **({"best": row["best"]} if "best" in row else {})}
+            ask = ask if ask["text"] else None
+        elif row.get("type") == "job_message_seen" and ask is not None and ask["status"] == "queued":
+            if " ".join(str(row.get("text", "")).split()) == ask["text"]:
+                ask["status"] = "delivered"
+        elif row.get("kind") == "attempt" and ask is not None and ask["status"] == "delivered":
+            ask["status"] = "acted"
         elif row.get("type") == "card" and ask is not None and row.get("changed"):
             ask = None
     return ask
+
+
+def open_ask(directory: Path, job_id: str) -> str | None:
+    """The text a worker is still reminded of: its newest message while no card answered it, no node was saved
+    after it arrived, and the run best is still the one it was written against."""
+    ask = message_state(directory, job_id)
+    if ask is None or ask["status"] == "acted":
+        return None
+    if "best" in ask and ask["best"] != _best_id(directory):
+        return None
+    return ask["text"]
+
+
+def _best_id(directory: Path) -> str:
+    best = run_best(directory)
+    return best.id if best is not None else ""
 
 
 def node_author_job(node) -> str | None:

@@ -146,6 +146,31 @@ class CardDeliveryTests(unittest.TestCase):
             self.assertIsNone(orchestration.open_ask(Path(tmp), "j1"))
             self.assertEqual(proof_reply._open_ask_note("run-1", "worker-a"), [])
 
+    def test_an_ask_goes_quiet_when_the_best_moves_and_its_status_follows_the_worker(self):
+        steer = "The orchestrator adds: try n2"
+        rows = [{"type": "job_message", "job_id": "j1", "text": "try n2", "disposition": "sent", "best": "n2"}]
+        best = ["n2"]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(orchestration, "_history", side_effect=lambda _d: list(rows)), \
+                patch.object(orchestration, "_best_id", side_effect=lambda _d: best[0]):
+            d = Path(tmp)
+            self.assertEqual(orchestration.message_state(d, "j1")["status"], "queued")
+            rows.append({"type": "job_message_seen", "job_id": "j1", "text": "other"})
+            self.assertEqual(orchestration.message_state(d, "j1")["status"], "queued")
+            rows.append({"type": "job_message_seen", "job_id": "j1", "text": "try n2"})
+            self.assertEqual(orchestration.message_state(d, "j1")["status"], "delivered")
+            self.assertEqual(orchestration.open_ask(d, "j1"), "try n2")
+            best[0] = "n16"
+            self.assertIsNone(orchestration.open_ask(d, "j1"))
+            self.assertEqual(orchestration.message_state(d, "j1")["status"], "delivered")
+            best[0] = "n2"
+            rows.append({"kind": "attempt", "job_id": "j1"})
+            self.assertEqual(orchestration.message_state(d, "j1")["status"], "acted")
+            self.assertIsNone(orchestration.open_ask(d, "j1"))
+            from arena import team_reply
+            line = team_reply._render("job_open_ask", ask="try n2", status=orchestration.text.render("replies/team.message_acted"))
+            self.assertEqual(line, "  open ask (acted on, the worker saved a node after it): try n2")
+            self.assertTrue(steer.startswith(orchestration.text.render("replies/team.steer_task", task="").strip()))
+
     def test_a_worker_sees_the_orchestrators_and_peers_cards_but_not_its_own(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)

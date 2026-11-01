@@ -863,6 +863,28 @@ def _open_ask_note(run_id: str, actor: str) -> list[str]:
     return [text.render("replies/team.open_ask_line", task=ask if len(ask) <= limit else ask[:limit].rstrip() + "…")]
 
 
+def _message_status_note(run_id: str, actor: str, bucket: dict) -> list[str]:
+    """The orchestrator is told where each message to a live job stands, whenever one of those statuses changes."""
+    from arena import orchestration
+
+    if actor != "sol":
+        return []
+    try:
+        directory = campaign.run_dir(run_id)
+        labels = orchestration.job_labels(directory)
+        live = {row["job_id"] for row in orchestration.jobs(directory)["jobs"] if row.get("state") in orchestration._live_states}
+        states = {labels.get(job, job): orchestration.message_state(directory, job) for job in sorted(live)}
+    except (OSError, ValueError, KeyError):
+        return []
+    shown = {label: ask["status"] for label, ask in states.items() if ask}
+    if shown == bucket.get("messages_shown", {}):
+        return []
+    bucket["messages_shown"] = shown
+    return [text.render("replies/team.message_status_line", job=label,
+                        status=text.render(f"replies/team.message_{status}"), task=states[label]["text"][:text.numbers()["open_ask_chars"]])
+            for label, status in shown.items()]
+
+
 def _compile_nudge(actor: str, bucket: dict, action: str | None) -> list[str]:
     """A worker that made `compile_nudge_calls` tool calls in a row without a compile is told to test its drafts with
     compile. The count lives in the worker's own delivery bucket, one per job, so it is deterministic and per job.
@@ -1135,6 +1157,7 @@ def attach_context(
         "plateau": _plateau_note(run_id, actor, bucket),
         "compile_nudge": _compile_nudge(actor, bucket, action),
         "open_ask": _open_ask_note(run_id, actor),
+        "messages": _message_status_note(run_id, actor, bucket),
     }
     for lines in notes.values():
         facts += lines

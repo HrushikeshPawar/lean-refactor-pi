@@ -159,9 +159,10 @@ def _jobs(result: dict, directory: Path, job) -> str:
             lines.append(_render("job_line", job=job(item["job_id"]), state=item.get("state", "?"),
                                  scope=item.get("scope", "?"), anchor=_anchor(item.get("anchor")), nodes=listed))
         lines.append(_render("job_task", task=" ".join(str(item.get("task", "")).split())))
-        ask = orchestration.open_ask(directory, item["job_id"]) if item.get("state") in orchestration._live_states else None
+        ask = orchestration.message_state(directory, item["job_id"]) if item.get("state") in orchestration._live_states else None
         if ask:
-            lines.append(_render("job_open_ask", ask=ask[: text.numbers()["open_ask_chars"]]))
+            lines.append(_render("job_open_ask", ask=ask["text"][: text.numbers()["open_ask_chars"]],
+                                 status=text.render(f"replies/team.message_{ask['status']}")))
         card = cards.get(item["job_id"])
         shown = [f"{name}: {' '.join(card['fields'][name].split())}" for name in ("focus", "asks")
                  if card and card["fields"].get(name)]
