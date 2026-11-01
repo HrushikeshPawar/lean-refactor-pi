@@ -1066,3 +1066,16 @@ class ProfileSectionTests(unittest.TestCase):
         self.assertRegex(packet, r"\d+ \(\d+\.\d%\) are not tied to any line")
         self.assertIn("proof lines 11, 12", packet)
         self.assertLessEqual(len(packet), context.MAX_PACKET_CHARS)
+
+
+def test_module_file_without_lean_gets_meta_import_and_private_wrapper():
+    head = "module\n\npublic import Foo\nimport all Bar\n\nnamespace X\n"
+    assert context._module_file_needs_lean(head)
+    assert not context._module_file_needs_lean(head + "import Mathlib\n")
+    assert not context._module_file_needs_lean("import Foo\n")
+    patched = context._with_meta_lean(head)
+    assert "import all Bar public meta import Lean\n" in patched
+    assert patched.count("\n") == head.count("\n")
+    wrapper = context._module_wrapper(context.LEAN_FILE.read_text())
+    assert "\nprivate meta unsafe def arena_moduleRanges" in wrapper
+    assert "@[command_elab arena_ctxSyntax]" in wrapper

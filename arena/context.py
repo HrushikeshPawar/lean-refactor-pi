@@ -220,12 +220,60 @@ def _proof_boundary(source: str, start_line: int) -> tuple[int, int] | None:
     return None
 
 
+_MODULE_SALT = "module-wrapper-v2"
+_IMPORT_LINE = re.compile(r"^(?:(?:public|meta|all) +)*import\b.*$", re.MULTILINE)
+_LEAN_IMPORT = re.compile(r"^(?:(?:public|meta|all) +)*import +(?:Lean|Mathlib)\b", re.MULTILINE)
+
+
+def _module_file_needs_lean(head: str) -> bool:
+    """True for module-system files that import neither Lean nor Mathlib."""
+    return re.search(r"^module\s*$", head, re.MULTILINE) is not None and not _LEAN_IMPORT.search(head)
+
+
+def _with_meta_lean(head: str) -> str:
+    """Append `meta import Lean` to the last import line (no line shift)."""
+    last = list(_IMPORT_LINE.finditer(head))[-1]
+    return head[: last.end()] + " public meta import Lean" + head[last.end() :]
+
+
+def _module_salt(row: dict, version: str, commit: str) -> str:
+    """Cache salt for rows whose wrapper is rewritten, so other rows keep their cache keys."""
+    built = candidate_file(row, row["src"], version, commit)
+    return _MODULE_SALT if _module_file_needs_lean(built["text"][: built["head"]]) else ""
+
+
+def _module_wrapper(inserted: str) -> str:
+    """The wrapper rewritten for a module file: private meta defs and a hand-declared command syntax."""
+    inserted = inserted.replace("\nmeta ", "\nprivate meta ")
+    elab = 'elab "arena_context " cmd:command : command => do'
+    assert elab in inserted
+    declared = (
+        'syntax (name := arena_ctxSyntax) "arena_context " command : command\n'
+        "open Lean Elab Command Meta in\n@[command_elab arena_ctxSyntax] public meta def arena_ctxRun : CommandElab := fun stx => do\n"
+        "  let cmd : TSyntax `command := ⟨stx[1]⟩"
+    )
+    inserted = inserted.replace("open Lean Elab Command Meta in\n" + elab, declared)
+    # Module files make declarations private by default: find the target under its private name, keep
+    # private lemmas in the earlier list, and report every name as the user wrote it.
+    inserted = inserted.replace(
+        "  let env ← getEnv\n",
+        "  let env ← getEnv\n"
+        "  let targetName := if env.contains targetName then targetName else Lean.mkPrivateName env targetName\n",
+        1,
+    )
+    inserted = inserted.replace(
+        "n.isInternal || isPrivateName n || ((toString n)",
+        "(Lean.privateToUserName? n |>.getD n).isInternal || ((toString n)",
+    )
+    return re.sub(r"\b([nu])\.toString", r"(Lean.privateToUserName? \1 |>.getD \1).toString", inserted)
+
+
 def lean_context(name: str) -> dict:
     """Elaboration data for the reference proof; cached per row, commit and wrapper source."""
     row = problem(name)
     version, commit = measure_version(row)
     source = LEAN_FILE.read_text()
-    cache = _cache("context", name, commit, source + row["src"])
+    cache = _cache("context", name, commit, source + row["src"] + _module_salt(row, version, commit))
     if cache.exists():
         return json.loads(cache.read_text())
     roots = (
@@ -233,10 +281,16 @@ def lean_context(name: str) -> dict:
     )
     inserted = source.replace("@@ROOTS@@", roots).replace("@@TARGET@@", _lean_name(name))
     built = candidate_file(row, row["src"], version, commit)
-    text = built["text"][: built["head"]] + inserted + built["text"][built["head"] :]
+    head = built["text"][: built["head"]]
+    if _module_file_needs_lean(head):
+        # Module-system files without Mathlib/Lean cannot see Lean names: import Lean for meta code only
+        # (no line shift) and keep the helper private so it stays out of public signatures.
+        head = _with_meta_lean(head)
+        inserted = _module_wrapper(inserted)
+    text = head + inserted + built["text"][built["head"] :]
     try:
         ran = run_lean(
-            row, built["path"], text, timeout=CONTEXT_TIMEOUT, prefix_end=built["head"], request_class="opportunistic"
+            row, built["path"], text, timeout=CONTEXT_TIMEOUT, prefix_end=len(head), request_class="opportunistic"
         )
     except LeanInconclusive as error:
         return {"error": render_text("messages/errors.lean_admission", cause=error.cause, admission=error.admission)}
@@ -266,8 +320,8 @@ def cached_context(name: str) -> dict:
     """The kickoff context if it is already cached, else {}; never starts Lean."""
     try:
         row = problem(name)
-        _version, commit = measure_version(row)
-        cache = _cache("context", name, commit, LEAN_FILE.read_text() + row["src"])
+        version, commit = measure_version(row)
+        cache = _cache("context", name, commit, LEAN_FILE.read_text() + row["src"] + _module_salt(row, version, commit))
         return json.loads(cache.read_text()) if cache.exists() else {}
     except (ValueError, OSError, KeyError):
         return {}
