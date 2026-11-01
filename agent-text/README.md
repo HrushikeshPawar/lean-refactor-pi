@@ -606,6 +606,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.read_target_none` | 22 | Tool replies | when the matching tool result occurs |
 | `replies/tools.read_tree_cols` | 15 | Tool replies | when the matching tool result occurs |
 | `replies/tools.read_tree_head` | 26 | Tool replies | when the matching tool result occurs |
+| `replies/tools.read_tree_measuring` | 17 | Tool replies | when the matching tool result occurs |
 | `replies/tools.read_tree_more` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/tools.read_tree_pending` | 10 | Tool replies | when the matching tool result occurs |
 | `replies/tools.read_tree_row` | 13 | Tool replies | when the matching tool result occurs |

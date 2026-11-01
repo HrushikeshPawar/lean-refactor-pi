@@ -103,23 +103,27 @@ def notices(directory: Path, bucket: dict, action: str | None) -> tuple[list[str
             kinds.append("gap_started")
             lines.append(_render("gap_started", job=item["label"]))
     for item in orchestration.token_short(directory):
-        if _take(sent, f"token_short:{item['node']}", True, calls):
+        steps = _costly_steps(directory, item["proof_id"])
+        if steps and _take(sent, f"token_short:{item['node']}", True, calls):
             if "token_short" not in kinds:
                 kinds.append("token_short")
             lines.append(_render("token_short", node=item["node"], saved=item["saved"], best=item["best"],
                                  tokens=item["tokens"], heartbeats=item["heartbeats"],
-                                 steps=_costly_steps(directory, item["proof_id"])))
+                                 steps=steps))
     return kinds, lines
 
 
 def _costly_steps(directory: Path, proof_id: str) -> str:
-    """The node's costliest steps with their tokens and heartbeats, by points at stake."""
+    """The node's costliest steps with their tokens and heartbeats, by points at stake; empty while no step has a
+    measured heartbeat figure (the heartbeat island advice built on it waits for the profile)."""
     from arena import campaign, reply
 
     try:
         rows = campaign.step_costs(directory, proof_id)[: text.numbers()["token_short_steps"]]
     except (OSError, ValueError, KeyError):
         rows = []
+    if all(row["heartbeats"] is None for row in rows):
+        return ""
     return ", ".join(_render("token_short_step", step=row["step"], tokens=reply.shown(row["tokens"]),
                              heartbeats=reply.shown(row["heartbeats"])) for row in rows)
 

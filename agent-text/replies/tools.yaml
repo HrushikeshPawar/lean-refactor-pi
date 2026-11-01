@@ -119,6 +119,7 @@ read_tree_row: "| {line} | `{text}` | {kind} | {tokens} | {heartbeats} | {own} |
 read_tree_more: "{count} measured spans remain after this page. Continue: {retrieval}."
 read_tree_total: "Measured {measured} heartbeats; {attributed} attributed across the full measured tree; {rest} not attributed to a measured span."
 read_tree_total_floor: "Measured {measured} heartbeats; {attributed} attributed across the full measured tree; {rest} not attributed to a measured span. Cached statement floor: {floor}; unattributed beyond that floor: {after}."
+read_tree_measuring: "{node} is being measured; its profile is shown in a later reply. Missing measurements are not zero."
 read_tree_pending: "{node} has no cached profile. Missing measurements are not zero."
 read_hole: "{hole} line {line} goal {goal}"
 goal_untagged: "goal {index} of {count} (no case tag)"

@@ -2051,7 +2051,8 @@ def read_tool(theorem: str, run_id: str, request: dict) -> dict:
     elif view == "tree":
         tree = campaign.cost_tree(theorem, run_id, node.id, page=tree_page, page_size=TREE_ROWS)
         if not tree["profiled"]:
-            lines = [_render("read_tree_pending", node=node.id)]
+            measuring = campaign.profile_pending(run_id, node.proof_id)
+            lines = [_render("read_tree_measuring" if measuring else "read_tree_pending", node=node.id)]
         else:
             evidence = tree["evidence"]
             shown_rows = evidence["page"]

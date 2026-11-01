@@ -3212,6 +3212,18 @@ def _profile_jobs(history: list[dict], graph: Graph) -> list[Node]:
     ]
 
 
+def profile_pending(run_id: str, proof_id: str) -> bool:
+    """True when the background loop will profile this node but has not yet: it is closed, not the reference, and no
+    profile or profile error is recorded for it."""
+    history = events(run_dir(run_id))
+    if any(event.get("kind") in {"profile", "profile_error"} and event.get("proof_id") == proof_id for event in history):
+        return False
+    graph = Graph.from_history(
+        history, _proof_reader(run_dir(run_id)), committed_operations=committed_operation_ids(run_dir(run_id))
+    )
+    return any(node.proof_id == proof_id and node.status == "closed" and node.origin != "reference" for node in graph.nodes)
+
+
 def _mark_queued(directory: Path, history: list[dict], phase: str, kind: str, ids: list[str]) -> dict[str, dict]:
     queued = {
         (event.get("job"), event.get("proof_id")): event for event in history if event.get("kind") == "job_queued"

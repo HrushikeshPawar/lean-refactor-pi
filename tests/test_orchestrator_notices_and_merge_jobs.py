@@ -56,6 +56,15 @@ class NoticeTests(unittest.TestCase):
         self.assertIn("n9 is 12 tokens shorter than the run best 100 (88 tokens, 40 HB). Its costliest steps: s3", first[1][0])
         self.assertEqual(again, ([], []))
 
+    def test_no_heartbeat_island_advice_while_the_steps_have_no_heartbeats(self):
+        short = {"node": "n9", "proof_id": "p9", "saved": 12, "best": 100, "tokens": 88, "heartbeats": None}
+        rows = [{"step": "s9", "tokens": 169, "heartbeats": None, "points": None}]
+        with patch.object(orchestration, "token_short", return_value=[short]), \
+                patch("arena.campaign.step_costs", return_value=rows):
+            self.assertEqual(self.notice({}, best=node("n5", 70.0)), ([], []))
+            rows[0]["heartbeats"] = 50
+            self.assertEqual(self.notice({}, best=node("n5", 70.0))[0], ["token_short"])
+
     def test_await_and_jobs_replies_carry_no_merge_lines(self):
         with patch.object(orchestration, "run_best", return_value=node("n5", 70.0)), \
                 patch.object(orchestration, "merge_jobs", return_value=[]):
