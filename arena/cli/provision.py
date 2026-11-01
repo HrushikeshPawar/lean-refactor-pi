@@ -212,22 +212,142 @@ def status(name: str) -> tuple[float, str, bool, bool]:
     return done_share + share * inner, f"{STAGES[stage_index][0]}{detail}", False, False
 
 
-def render(names: list[str]) -> tuple[str, bool]:
-    lines, overall, finished = [], 0.0, True
-    for name in names:
-        fraction, what, done, failed = status(name)
-        overall += fraction
-        finished &= done
+def _built(step: dict) -> bool:
+    worktree = step["worktree"]
+    if step["module"]:
+        return (worktree / ".lake/build/lib/lean" / (step["module"].replace(".", "/") + ".olean")).is_file()
+    return (worktree / ".lake/packages/mathlib/.lake/build").exists()
+
+
+def _index_state(row: dict, version: str) -> tuple[bool, float | None, bool]:
+    """(indexed, seconds since lean started if an index build is in flight, last build failed)."""
+    from datetime import UTC, datetime
+
+    from arena import index
+
+    if index.index_path(row["name"], version) is not None:
+        return True, None, False
+    try:
+        log = index._path(row["name"], version).with_suffix(".log.jsonl")
+        events = [json.loads(line) for line in log.read_text().splitlines()[-200:] if line.strip()]
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        return False, None, False
+    if not events:
+        return False, None, False
+    last = events[-1]
+    if last["event"] == "build_failed":
+        return False, None, True
+    started = next((e for e in reversed(events) if e["event"] == "lean_started"), None)
+    if started is None or last["event"] in ("build_finished", "cache_hit"):
+        return False, None, False
+    return False, max(0.0, (datetime.now(UTC) - datetime.fromisoformat(started["at"])).total_seconds()), False
+
+
+def _elapsed(started: str) -> float | None:
+    from datetime import datetime
+
+    try:
+        return max(0.0, datetime.now().astimezone().timestamp() - datetime.fromisoformat(started).timestamp())
+    except (TypeError, ValueError):
+        return None
+
+
+def snapshot(options: ProvisionOptions) -> dict:
+    """Progress derived from artifacts on disk: object files, index databases, the lock, the logs."""
+    work = _work(options)
+    holder = scheduler.holder()
+    running = holder is not None and str(holder.get("prefix", "")).startswith("provision")
+    steps = []
+    for row, step in work:
+        measure = engine.measure_version(row)[0]
+        needs_index = step["version"] == measure
+        built = _built(step)
+        indexed, index_seconds, index_failed = _index_state(row, measure) if needs_index and built else (False, None, False)
+        steps.append((row, step, built, built and (indexed or not needs_index), index_seconds, index_failed))
+    current = next((i for i, item in enumerate(steps) if not item[3]), None) if running else None
+    groups: dict[str, list[int]] = {}
+    for i, (_, step, *_rest) in enumerate(steps):
+        groups.setdefault(step["worktree"].name, []).append(i)
+    workspaces = []
+    for name, indices in groups.items():
+        done = sum(steps[i][3] for i in indices)
+        total = len(indices)
+        live = current in indices
+        entry = {"name": name, "rows": total, "done": done, "current": None, "stage": "", "failed": None, "last": ""}
+        fraction = done
+        log_status = status(name)
+        if log_status[2] and not log_status[3]:
+            entry["last"] = log_status[1].removeprefix("done (").removesuffix(")")
+        if log_status[3]:
+            entry["last"] = f"{log_status[1].replace('see ', 'see ' + str(LOGS) + '/')}"
+        if live:
+            row, step, built, _, index_seconds, index_failed = steps[current]
+            entry["current"] = row["name"]
+            has_index = step["version"] == engine.measure_version(row)[0]
+            if built and index_failed:
+                entry["stage"], entry["failed"] = "index FAILED (see the index .log.jsonl)", "index"
+            elif built:
+                entry["stage"] = "indexing (lean" + (f", {index_seconds:.0f}s)" if index_seconds is not None else ", starting)")
+                fraction += 0.5
+            else:
+                f, detail, finished, failed = log_status
+                if failed:
+                    entry["stage"], entry["failed"] = detail.replace("see ", "see " + str(LOGS) + "/"), "build"
+                elif finished:  # the latest attempt is an earlier row's
+                    entry["stage"] = "starting"
+                else:
+                    entry["stage"] = detail
+                    fraction += f * (0.5 if has_index else 1.0)
+        else:
+            first = next((i for i in indices if not steps[i][3]), None)
+            if first is not None:
+                entry["stage"] = "waiting"
+                if log_status[3]:
+                    entry["failed"] = "build"
+        entry["fraction"] = fraction / total
+        workspaces.append(entry)
+    return {
+        "running": running,
+        "holder": holder if running else None,
+        "elapsed": _elapsed(holder.get("started", "")) if running else None,
+        "rows": len(steps),
+        "rows_done": sum(item[3] for item in steps),
+        "workspaces": workspaces,
+        "workspaces_done": sum(w["done"] == w["rows"] for w in workspaces),
+        "finished": all(item[3] for item in steps),
+    }
+
+
+def render(data: dict) -> str:
+    holder = data["holder"]
+    if data["running"]:
+        elapsed = data["elapsed"]
+        header = f"running: pid {holder.get('pid')} {holder.get('prefix')}" + (f", up {elapsed / 60:.0f} min" if elapsed else "")
+    else:
+        header = "not running"
+    table = Table(title=header)
+    for column in ("Workspace", "Rows", "Progress", "Now", "Last result"):
+        table.add_column(column)
+    for w in data["workspaces"]:
+        fraction = w["fraction"]
         filled = int(BAR * fraction)
-        mark = "✗" if failed else "✓" if done else "…"
-        lines.append(f"{mark} {name:20} [{'█' * filled}{'·' * (BAR - filled)}] {100 * fraction:3.0f}%  {what}")
-    overall /= max(1, len(names))
-    filled = int(BAR * overall)
-    lines.append(
-        f"\n  {'overall':20} [{'█' * filled}{'·' * (BAR - filled)}] {100 * overall:3.0f}%  "
-        f"({time.strftime('%H:%M:%S')})"
-    )
-    return "\n".join(lines), finished
+        mark = "[red]✗[/]" if w["failed"] else "[green]✓[/]" if w["done"] == w["rows"] else "…"
+        now = w["stage"] if not w["current"] else f"{w['current'][:36]}: {w['stage']}"
+        table.add_row(
+            f"{mark} {w['name']}",
+            f"{w['done']}/{w['rows']}",
+            f"[{'█' * filled}{'·' * (BAR - filled)}] {100 * fraction:3.0f}%",
+            now,
+            w["last"],
+        )
+    console = Console(record=True, width=200)
+    with console.capture() as captured:
+        console.print(table)
+        console.print(
+            f"rows {data['rows_done']}/{data['rows']}, workspaces {data['workspaces_done']}/{len(data['workspaces'])}"
+            f"  ({time.strftime('%H:%M:%S')})"
+        )
+    return captured.get()
 
 
 @dataclass(frozen=True)
@@ -275,45 +395,16 @@ def _campaign_lock_error(campaign: dict) -> None:
 
 def _execute(options: ProvisionOptions) -> int:
     if options.progress:
-        names = options.only or list(dict.fromkeys(f"{row['source']}-{step['version']}" for row, step in _work(options)))
-        console = Console()
         while True:
-            readings = [(name, *status(name)) for name in names]
-            finished = all(item[3] for item in readings)
+            data = snapshot(options)
             if options.json_output:
-                if not options.watch or finished:
-                    print(
-                        json.dumps(
-                            {
-                                "items": [
-                                    {
-                                        "name": name,
-                                        "fraction": fraction,
-                                        "detail": detail,
-                                        "finished": done,
-                                        "failed": failed,
-                                    }
-                                    for name, fraction, detail, done, failed in readings
-                                ],
-                                "finished": finished,
-                            },
-                            ensure_ascii=False,
-                        ),
-                        flush=True,
-                    )
+                if not options.watch or data["finished"]:
+                    print(json.dumps(data, ensure_ascii=False), flush=True)
             else:
                 if options.watch:
-                    console.clear()
-                table = Table(title="Workspace provisioning")
-                table.add_column("Environment")
-                table.add_column("Progress", justify="right")
-                table.add_column("Status")
-                for name, fraction, detail, done, failed in readings:
-                    table.add_row(
-                        name, f"{100 * fraction:.0f}%", ("FAILED · " if failed else "done · " if done else "") + detail
-                    )
-                console.print(table)
-            if not options.watch or finished:
+                    print("\033[2J\033[H", end="")
+                print(render(data), end="", flush=True)
+            if not options.watch or data["finished"]:
                 return 0
             time.sleep(3)
     work = _work(options)
