@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -24,6 +25,7 @@ from typing import Annotated
 
 from cyclopts import Parameter
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from arena import engine, scheduler
@@ -171,7 +173,7 @@ STAGES = [
     ("Mathlib cache", "lake exe cache get", 0.35),
     ("build", "lake build", 0.50),
 ]
-BAR = 28
+BAR = 16
 
 
 def status(name: str) -> tuple[float, str, bool, bool]:
@@ -353,9 +355,16 @@ def render(data: dict) -> str:
         header = f"running: pid {holder.get('pid')} {holder.get('prefix')}" + (f", up {elapsed / 60:.0f} min" if elapsed else "")
     else:
         header = "not running"
+    # Cells truncate rather than wrap, so the table keeps its shape at any terminal width.
+    width = shutil.get_terminal_size((120, 40)).columns
+    fixed = {"Workspace": 22, "Rows": 5, "Progress": BAR + 7, "Last": 12}
+    now_width = max(16, width - sum(fixed.values()) - 3 * (len(fixed) + 1) - 1)
     table = Table(title=header)
-    for column in ("Workspace", "Rows", "Progress", "Now", "Last result"):
-        table.add_column(column)
+    table.add_column("Workspace", no_wrap=True, width=fixed["Workspace"])
+    table.add_column("Rows", no_wrap=True, justify="right", width=fixed["Rows"])
+    table.add_column("Progress", no_wrap=True, width=fixed["Progress"])
+    table.add_column("Now", no_wrap=True, overflow="ellipsis", width=now_width)
+    table.add_column("Last", no_wrap=True, overflow="ellipsis", width=fixed["Last"])
     for w in data["workspaces"]:
         fraction = w["fraction"]
         filled = int(BAR * fraction)
@@ -364,11 +373,11 @@ def render(data: dict) -> str:
         table.add_row(
             f"{mark} {w['name']}",
             f"{w['done']}/{w['rows']}",
-            f"[{'█' * filled}{'·' * (BAR - filled)}] {100 * fraction:3.0f}%",
-            now,
-            w["last"],
+            escape(f"[{'█' * filled}{'·' * (BAR - filled)}]") + f" {100 * fraction:3.0f}%",
+            escape(now),
+            escape(w["last"]),
         )
-    console = Console(record=True, width=200)
+    console = Console(record=True, width=width)
     with console.capture() as captured:
         console.print(table)
         console.print(
