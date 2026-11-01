@@ -320,20 +320,21 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
     visit(id);
     return {nodes,edges,edgeKeys:seenEdges};
   }
-  // The route from the original proof to the best verified candidate (first-parent chain).
+  // The golden lineage: the best verified candidate and every node it was built from, following each
+  // derivation's parents recursively (merges bring all their parents), back to the first node.
   function computeBestPath() {
     bestPath = {nodes: new Set(), edges: new Set()};
-    // Every item the best proof came through: real parents, else the focus it was filed under; probes and a
-    // scratch experiment promoted into a node on the path count too.
-    let current = data.milestones.at(-1)?.proof_id;
-    while (current && itemOf(current) && !bestPath.nodes.has(current)) {
-      bestPath.nodes.add(current);
-      const promoted = scratchItems.find(x => x.promotedTo === current);
-      if (promoted) { bestPath.nodes.add(promoted.id); bestPath.edges.add(`${promoted.id}>${current}`); }
-      const parent = placeParents(itemOf(current))[0];
-      if (parent && itemOf(parent)) bestPath.edges.add(`${parent}:${current}`);
-      current = parent;
-    }
+    const visit = id => {
+      const it = itemOf(id);
+      if (!it || bestPath.nodes.has(id)) return;
+      bestPath.nodes.add(id);
+      const promoted = scratchItems.find(x => x.promotedTo === id);
+      if (promoted) { bestPath.edges.add(`${promoted.id}>${id}`); visit(promoted.id); }
+      const parents = new Set(it.derivations?.length ? it.derivations.flatMap(d => d.parents || []) : []);
+      placeParents(it).forEach(p => parents.add(p));
+      for (const p of parents) if (itemOf(p)) { bestPath.edges.add(`${p}:${id}`); visit(p); }
+    };
+    visit(data.milestones.at(-1)?.proof_id);
     if (bestPath.nodes.size < 2) bestPath = {nodes: new Set(), edges: new Set()};
   }
   function renderGraph() {
@@ -377,6 +378,8 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
         boxes.push(`<g class="${cls}" ${data_} transform="translate(${p.x},${p.y})"><rect class="hit" x="${-w / 2 - 3}" y="${-R - 3}" width="${w + 6}" height="${h + 6}"/>${colorBy === 'actor' ? `<rect class="actor-ring" fill="none" stroke="${actorColor(actorOf(it))}" x="${-w / 2 - 4}" y="${-R - 4}" width="${w + 8}" height="${h + 8}" rx="9"/>` : ''}<rect class="node-body" fill="${fill}" x="${-w / 2}" y="${-R}" width="${w}" height="${h}" rx="7"/><text class="node-tag" text-anchor="middle" dominant-baseline="central">${esc(lab)}</text></g>`); }
       else boxes.push(`<g class="${cls}" ${data_} transform="translate(${p.x},${p.y})"><circle class="hit" r="${R + 4}"/>${it.origin === 'auto_merge' ? `<circle class="merge-ring" r="${R + 6}"/><text class="merge-badge" x="${R - 1}" y="${-R + 2}">⊕</text>` : ''}<circle class="node-body" r="${R}" fill="${fill}"/><text class="node-number${shortLabel(it).length > 3 ? ' small' : ''}" text-anchor="middle" dominant-baseline="central">${esc(shortLabel(it))}</text>${it.id === topBest ? `<text class="best-star" x="${-R + 2}" y="${-R + 4}">★</text>` : ''}</g>`);
     }
+    edges.sort((x, y) => /class="[^"]* bestpath[ "]/.test(x) - /class="[^"]* bestpath[ "]/.test(y));
+    graph.classList.toggle('bp-on', showBest && bestPath.edges.size > 0);
     graph.innerHTML = edges.join('') + boxes.join(''); applyView();
     renderChips();
   }
