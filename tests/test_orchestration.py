@@ -2060,6 +2060,7 @@ class _IdleServer:
 
 
 class V8AdmissionSmokeTests(unittest.TestCase):
+    @patch("arena.lean_session.DS_LEAN_LIMIT", 1)  # the cap semantics, at a cap of one
     def test_v8_request_class_dispatch(self):
         from arena import lean_session
 

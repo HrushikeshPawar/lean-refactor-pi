@@ -798,7 +798,7 @@ def running(pid: int) -> bool:
 
 
 REQUEST_CLASSES = ("sol_foreground", "full_check", "ds_experiment", "opportunistic")
-DS_LEAN_LIMIT = 1  # one DeepSeek Lean compilation at a time per run, across every worker of every project
+DS_LEAN_LIMIT = 2  # DeepSeek Lean compilations at once per run: one model slot of PRIMARY_MAX_WORKERS stays free for Sol and full checks
 
 
 class _Waiter:

@@ -34,14 +34,15 @@ class PerRunLimitTests(Base):
         session = self.session()
         for run in ("a", "b"):
             self.lease(session, run)
-        threads = self.start(session, 2, "a", request_class="ds_experiment")
+        limit = lean_session.DS_LEAN_LIMIT
+        threads = self.start(session, limit + 1, "a", request_class="ds_experiment")
         threads += self.start(session, 1, "b", request_class="ds_experiment")
-        self.wait_for("didChange", 2)  # one compile of a and one of b; a's second waits
+        self.wait_for("didChange", limit + 1)  # a's limit plus b's own compile; a's extra one waits
         time.sleep(0.2)
-        self.assertEqual(len(self.events("didChange")), 2)
+        self.assertEqual(len(self.events("didChange")), limit + 1)
         for thread in threads:
             thread.join()
-        self.assertEqual(len(self.events("didChange")), 3)
+        self.assertEqual(len(self.events("didChange")), limit + 2)
 
     def test_a_second_run_raises_the_entrys_model_cap(self):
         session = self.session()
