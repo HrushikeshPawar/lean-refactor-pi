@@ -221,7 +221,10 @@ def _built(step: dict) -> bool:
     worktree = step["worktree"]
     if step["module"]:
         return (worktree / ".lake/build/lib/lean" / (step["module"].replace(".", "/") + ".olean")).is_file()
-    return (worktree / ".lake/packages/mathlib/.lake/build").exists()
+    # A workspace that is Mathlib itself (PutnamBench pins a Mathlib checkout) builds into its own .lake.
+    return (worktree / ".lake/packages/mathlib/.lake/build").exists() or (
+        worktree / ".lake/build/lib/lean/Mathlib.olean"
+    ).is_file()
 
 
 def _index_state(row: dict, version: str) -> tuple[bool, float | None, bool]:
