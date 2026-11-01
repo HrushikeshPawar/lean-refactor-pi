@@ -269,9 +269,12 @@ def record_limit_raise(directory: Path, old: float, new: float) -> None:
 
 
 def record_resume(directory: Path) -> None:
-    """An operator resume continues a stopped run; the earlier stops (operator, health, spend) end here."""
+    """An operator resume continues a stopped run; the earlier stops (operator, health, spend) end here. The run is live
+    again, so cost.json stops saying stopped and the previous ending's result.json goes until the run ends anew."""
     with control_lock(directory):
         _append_control(directory, {"schema_version": SCHEMA_VERSION, "kind": "resume", "event_id": uuid.uuid4().hex})
+        _projection(directory, _apply_coverage(_control_rows(directory)), False, None)
+    (directory / "result.json").unlink(missing_ok=True)
 
 
 def _append_control(directory: Path, event: dict) -> dict:
