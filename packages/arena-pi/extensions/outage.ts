@@ -1,14 +1,19 @@
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 
-export type FailureKind = "transport" | "model" | "usage_limit";
+export type FailureKind = "transport" | "model" | "usage_limit" | "rejected";
 
 // A subscription's usage window or prepaid credit is spent (Pi: "You have hit your ChatGPT usage limit ...",
 // OpenRouter: "402 Insufficient credits ..."): retrying cannot help.
 const USAGE_LIMIT = /usage limit|usage_limit_reached|"code":\s*402\b|insufficient credits/i;
 
+// The provider refused the request itself (Pi: "OpenAI API error (400): ... model_not_found"): a 4xx other than
+// 408 (timeout) or 429 (rate limit). The same request fails the same way on every retry.
+const REJECTED = /API error \((?!408|429)4\d\d\)/;
+
 export function classifyFailure(message: AssistantMessage | undefined): FailureKind | undefined {
   if (!message || message.stopReason !== "error") return undefined;
   if (USAGE_LIMIT.test(message.errorMessage ?? "")) return "usage_limit";
+  if (REJECTED.test(message.errorMessage ?? "")) return "rejected";
   if (message.usage?.totalTokens || message.content.length > 0) return "model";
   return "transport";
 }
@@ -26,7 +31,8 @@ export function usageToSettle(message: AssistantMessage): AssistantMessage["usag
   const reported = failedWithoutUsage ? undefined : message.usage;
   const total = reported?.cost?.total;
   const known = typeof total === "number" && Number.isFinite(total) && total >= 0;
-  if (classifyFailure(message) === "usage_limit" && !known) {
+  const kind = classifyFailure(message);
+  if ((kind === "usage_limit" || kind === "rejected") && !known) {
     return { ...ZERO_USAGE, cost: { ...ZERO_USAGE.cost } };
   }
   return reported;

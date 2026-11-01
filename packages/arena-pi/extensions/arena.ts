@@ -988,6 +988,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
       providerUnreachable: failure === "transport" && outageStartedAt !== undefined && nextWait(outageAttempt, numbers.retryBaseMs, outageStartedAt, Date.now(), numbers.outageLimitMs).stop,
       errorLoop: failure === "model" && errorStreak >= MAX_ERROR_STREAK,
       usageLimit: failure === "usage_limit",
+      rejected: failure === "rejected",
       unknownUsageStreak,
     });
     turnHadProofAttempt = false;

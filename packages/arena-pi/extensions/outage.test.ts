@@ -13,6 +13,13 @@ test("classifies transport failures separately from billed model failures", () =
     errorMessage: '402 {"error":{"code":402,"message":"Insufficient credits. Add more using https://openrouter.ai/settings/credits"}}' } as any), "usage_limit");
   assert.equal(classifyFailure({ role: "assistant", content: [], stopReason: "error", usage: { totalTokens: 0 },
     errorMessage: "stream ended after 402 events" } as any), "transport");
+  // The request itself is refused: retrying cannot help, so the run stops at once instead of backing off.
+  const refused = (code: number) => classifyFailure({ role: "assistant", content: [], stopReason: "error", usage: { totalTokens: 0 },
+    errorMessage: `OpenAI API error (${code}): {"type":"invalid_request_error","code":"model_not_found"}` } as any);
+  assert.equal(refused(400), "rejected");
+  assert.equal(refused(404), "rejected");
+  assert.equal(refused(429), "transport");
+  assert.equal(refused(408), "transport");
 });
 
 test("backs off exponentially and caps the wait at the outage deadline", () => {
