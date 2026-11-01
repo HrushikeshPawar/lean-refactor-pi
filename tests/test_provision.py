@@ -92,7 +92,7 @@ class ProgressTests(unittest.TestCase):
         workspace = data["workspaces"][0]
         self.assertEqual(workspace["done"], 0)
         self.assertEqual(workspace["current"], "Row0")
-        self.assertEqual(workspace["stage"], "indexing (lean, 42s)")
+        self.assertEqual(workspace["stage"], "indexing Row0 (42s)")
         self.assertAlmostEqual(workspace["fraction"], 0.25)
 
     def test_stale_log_never_shows_live_percent(self):

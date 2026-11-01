@@ -295,7 +295,17 @@ def snapshot(options: ProvisionOptions) -> dict:
             entry["last"] = log_status[1].removeprefix("done (").removesuffix(")")
         if log_status[3]:
             entry["last"] = f"{log_status[1].replace('see ', 'see ' + str(LOGS) + '/')}"
-        if live:
+        # Indexes run in a pool beside the builds, so several rows of a workspace can be in flight at once.
+        inflight = [
+            (steps[i][0]["name"], steps[i][4])
+            for i in indices
+            if running and steps[i][2] and not steps[i][3] and steps[i][4] is not None and steps[i][4] < 1800
+        ]
+        if inflight:
+            entry["current"] = inflight[0][0]
+            entry["stage"] = "indexing " + ", ".join(f"{name.rsplit('.', 1)[-1][:28]} ({seconds:.0f}s)" for name, seconds in inflight)
+            fraction += 0.5 * len(inflight)
+        elif live:
             row, step, built, _, index_seconds, index_failed = steps[current]
             entry["current"] = row["name"]
             has_index = step["version"] == engine.measure_version(row)[0]
@@ -351,7 +361,7 @@ def render(data: dict) -> str:
         fraction = w["fraction"]
         filled = int(BAR * fraction)
         mark = "[red]✗[/]" if w["failed"] else "[green]✓[/]" if w["done"] == w["rows"] else "…"
-        now = w["stage"] if not w["current"] else f"{w['current'][:36]}: {w['stage']}"
+        now = w["stage"] if not w["current"] or w["stage"].startswith("indexing ") else f"{w['current'][:36]}: {w['stage']}"
         table.add_row(
             f"{mark} {w['name']}",
             f"{w['done']}/{w['rows']}",
