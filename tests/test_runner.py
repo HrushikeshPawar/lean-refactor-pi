@@ -345,9 +345,9 @@ class AutomaticChecksTests(unittest.TestCase):
         self.runs.append(run)
         return run.run()
 
-    def test_cross_version_result_arrives_in_the_compile_reply_without_rewriting_history(self):
-        # No provider delay: the compile call itself waits for the cross-version check
-        # (cross_version_wait_seconds), so the result is in its own reply, not on a later tool result.
+    def test_cross_version_result_arrives_on_a_later_reply_without_rewriting_history(self):
+        # The compile reply returns the verdict at once; the full check runs in the background autocheck and its
+        # result arrives on a later tool result.
         run = self.fake(
             [
                 cheap_tool("compile", {"from": ["new"], "drafts": [FIXTURE.read_text()], "check": "lean"}),
@@ -364,7 +364,8 @@ class AutomaticChecksTests(unittest.TestCase):
         node, label, score = compiled_node(run, compiled["details"])
         self.assertEqual(score, FIXTURE_SCORE[2])
         # The cross-version fact names the filed node by its graph id and carries its score.
-        facts = [*compiled["details"]["facts"], *shown_context(compiled["details"])]
+        later = [result["details"] for name in ("compile", "read") for result in tool_results(requests[-1], name)]
+        facts = [fact for details in later for fact in (*details.get("facts", []), *shown_context(details))]
         self.assertTrue(any(re.search(rf"\b{node}\b", fact) and str(score) in fact for fact in facts), facts)
         self.assertIn(node, compiled["details"]["handles"])
         for earlier, after in itertools.pairwise(requests):
@@ -436,7 +437,8 @@ class AutomaticChecksTests(unittest.TestCase):
         [item] = compiled["details"]["items"]
         _, label, _ = compiled_node(run, compiled["details"])
         node = re.compile(rf"\b{item['node']}\b")
-        facts = [*compiled["details"]["facts"], *shown_context(compiled["details"])]
+        later = [result["details"] for name in ("compile", "read") for result in tool_results(requests[-1], name)]
+        facts = [fact for details in later for fact in (*details.get("facts", []), *shown_context(details))]
         self.assertFalse(any(node.search(fact) for fact in facts), "the check did not stay queued")
         submission = run.json("submission.json")
         self.assertEqual(submission["candidate"], label, run.stdout)

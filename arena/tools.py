@@ -1129,13 +1129,10 @@ def _compile_tool(theorem: str, run_id: str, request: dict) -> dict:
                         ["existing node id", "existing hole id", "existing step id"],
                         TOOL_FORMS["compile"],
                     ))
-    closed_nodes = [item.get("node") for item in items if item.get("status") == "closed"]
-    if closed_nodes:
-        seconds = float(text.numbers().get("cross_version_wait_seconds", 10))
-        campaign.autocheck(theorem, run_id, max_seconds=seconds, kinds=("full",))
-        # The step table describes the newest best node; without its profile every step would read "pending".
-        campaign.profile_in_call(theorem, run_id, [node for node in closed_nodes if node])
-    # Everything below reads one snapshot taken after the in-call check.
+    # The verdict returns as soon as the check is done. Full checks and profiles run in the background autocheck
+    # (kicked after every compile); their results arrive with later replies. Failed-check error diagnostics stay
+    # inline: the reply's error lines need them.
+    # Everything below reads one snapshot.
     history, projection = _nodes(run_id)
     for item in items:
         if item.get("status") == "closed" and item.get("node"):
