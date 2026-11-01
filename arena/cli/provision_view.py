@@ -318,8 +318,11 @@ def render(data: dict, root: Path, color: bool = False) -> str:
                     f"  index [bold]{escape(item['row'].rsplit('.', 1)[-1][:34])}[/] {escape('[' + item['workspace'] + ']')}  {escape(item['phase'])}  shards {shards}"
                     f"{escape(size)}  {escape(duration(item['elapsed']))} in, [cyan]~{duration(item['remaining'])} left[/]"
                 )
-                if item["reference_bytes"]:
+                if item["reference_bytes"] and item["jsonl_bytes"] < item["reference_bytes"]:
                     console.print("    " + progress_bar(item["jsonl_bytes"] / item["reference_bytes"]))
+                elif item["reference_bytes"]:
+                    # This row imports more than its workspace's finished indexes: their size no longer bounds it.
+                    console.print("    [yellow]larger than this workspace's other indexes; still writing, size unknown[/]")
             for item in now["builds"]:
                 modules = f"  modules {item['modules']}" if item["modules"] else ""
                 console.print(f"  build [bold]{escape(item['workspace'])}[/]  {escape(item['stage'])}{escape(modules)}")
