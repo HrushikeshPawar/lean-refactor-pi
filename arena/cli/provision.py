@@ -264,7 +264,18 @@ def snapshot(options: ProvisionOptions) -> dict:
         built = _built(step)
         indexed, index_seconds, index_failed = _index_state(row, measure) if needs_index and built else (False, None, False)
         steps.append((row, step, built, built and (indexed or not needs_index), index_seconds, index_failed))
-    current = next((i for i, item in enumerate(steps) if not item[3]), None) if running else None
+    # The live row is in the workspace whose provision log was written last; rows an older run
+    # skipped stay unfinished earlier in the order and must not be mistaken for it.
+    live_name = None
+    if running:
+        logs = [(LOGS / f"{step['worktree'].name}.log") for _, step, *_ in steps]
+        written = [(log.stat().st_mtime, log.stem) for log in set(logs) if log.exists()]
+        live_name = max(written)[1] if written else None
+    current = (
+        next((i for i, item in enumerate(steps) if not item[3] and not item[5] and item[1]["worktree"].name == live_name), None)
+        if running
+        else None
+    )
     groups: dict[str, list[int]] = {}
     for i, (_, step, *_rest) in enumerate(steps):
         groups.setdefault(step["worktree"].name, []).append(i)
@@ -304,6 +315,10 @@ def snapshot(options: ProvisionOptions) -> dict:
                 entry["stage"] = "waiting"
                 if log_status[3]:
                     entry["failed"] = "build"
+        index_failures = sum(1 for i in indices if steps[i][5])
+        if index_failures and not live:
+            entry["stage"] = f"{index_failures} index FAILED" + (f", {entry['stage']}" if entry["stage"] else "")
+            entry["failed"] = entry["failed"] or "index"
         entry["fraction"] = fraction / total
         workspaces.append(entry)
     return {
@@ -411,7 +426,7 @@ def _execute(options: ProvisionOptions) -> int:
     for row, step in work:
         print(
             f"{row['source']} {step['version']} {step['commit'][:12]} -> {step['worktree'].relative_to(ROOT)}"
-            f"  build {step['module'] or '(Mathlib cache only)'}"
+            f"  {'build' if step['build'] else 'index'} {step['module'] or '(Mathlib cache only)'}"
         )
     if options.dry_run:
         return 0
@@ -423,14 +438,15 @@ def _execute(options: ProvisionOptions) -> int:
         with log_path.open("a") as log:
             log.write(f"\n=== provisioning {step['worktree'].name} at {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
             try:
-                provision(
-                    step,
-                    log,
-                    options.build_timeout,
-                    not options.full_cache,
-                    options.allow_full_fallback,
-                )
-                print(f"ok      {step['worktree'].name}", flush=True)
+                if step["build"]:
+                    provision(
+                        step,
+                        log,
+                        options.build_timeout,
+                        not options.full_cache,
+                        options.allow_full_fallback,
+                    )
+                    print(f"ok      {step['worktree'].name}", flush=True)
                 if step["version"] != measure:
                     continue
                 try:
@@ -464,7 +480,8 @@ def _work(options: ProvisionOptions) -> list[tuple[dict, dict]]:
             primary = engine.measure_version(row)[0]
             steps = [step for step in steps if (step["version"] == primary) == options.primary]
         for step in steps:
-            if (step["worktree"], step["module"]) not in seen:
-                seen.add((step["worktree"], step["module"]))
-                work.append((row, step))
+            # A module two rows share is built once, but every row still gets its own search index.
+            key = (step["worktree"], step["module"])
+            work.append((row, {**step, "build": key not in seen}))
+            seen.add(key)
     return work

@@ -84,8 +84,11 @@ class ProgressTests(unittest.TestCase):
 
     def test_built_but_unindexed_row_shows_indexing_while_running(self):
         with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "logs").mkdir()
+            (root / "logs" / "ws-v1.log").write_text("=== provisioning ws-v1\n")
             holder = {"pid": 1, "prefix": "provision:progress", "started": "2026-01-01T00:00:00+00:00"}
-            data = self.snapshot(Path(temporary), [True, False], holder, (False, 42.0, False))
+            data = self.snapshot(root, [True, False], holder, (False, 42.0, False))
         workspace = data["workspaces"][0]
         self.assertEqual(workspace["done"], 0)
         self.assertEqual(workspace["current"], "Row0")
