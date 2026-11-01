@@ -15,20 +15,19 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
+import statistics
 import subprocess
 import sys
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated
 
 from cyclopts import Parameter
-from rich.console import Console
-from rich.markup import escape
-from rich.table import Table
 
 from arena import engine, scheduler
+from arena.cli import provision_view
 from arena.engine import ROOT, RUNS_ROOT
 
 WORKSPACES = ROOT / "workspaces"
@@ -227,28 +226,15 @@ def _built(step: dict) -> bool:
     ).is_file()
 
 
-def _index_state(row: dict, version: str) -> tuple[bool, float | None, bool]:
-    """(indexed, seconds since lean started if an index build is in flight, last build failed)."""
-    from datetime import UTC, datetime
-
+def _index_detail(row: dict, version: str, since: float | None) -> dict | None:
+    """Facts about the row's index file (see provision_view.index_facts); None when the row cannot name one."""
     from arena import index
 
-    if index.index_path(row["name"], version) is not None:
-        return True, None, False
     try:
-        log = index._path(row["name"], version).with_suffix(".log.jsonl")
-        events = [json.loads(line) for line in log.read_text().splitlines()[-200:] if line.strip()]
+        path = index.index_path(row["name"], version) or index._path(row["name"], version)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError):
-        return False, None, False
-    if not events:
-        return False, None, False
-    last = events[-1]
-    if last["event"] == "build_failed":
-        return False, None, True
-    started = next((e for e in reversed(events) if e["event"] == "lean_started"), None)
-    if started is None or last["event"] in ("build_finished", "cache_hit"):
-        return False, None, False
-    return False, max(0.0, (datetime.now(UTC) - datetime.fromisoformat(started["at"])).total_seconds()), False
+        return None
+    return provision_view.index_facts(path, since)
 
 
 def _elapsed(started: str) -> float | None:
@@ -262,132 +248,235 @@ def _elapsed(started: str) -> float | None:
 
 def snapshot(options: ProvisionOptions) -> dict:
     """Progress derived from artifacts on disk: object files, index databases, the lock, the logs."""
+    from dataclasses import replace
+
+    view = provision_view
     work = _work(options)
     holder = scheduler.holder(PROVISION_LOCK) or scheduler.holder()
     running = holder is not None and str(holder.get("prefix", "")).startswith("provision")
+    since = view.epoch(holder.get("started", "")) if running else None
+    details: dict[str, dict | None] = {}
     steps = []
     for row, step in work:
         measure = engine.measure_version(row)[0]
         needs_index = step["version"] == measure
         built = _built(step)
-        indexed, index_seconds, index_failed = _index_state(row, measure) if needs_index and built else (False, None, False)
-        steps.append((row, step, built, built and (indexed or not needs_index), index_seconds, index_failed))
+        detail = _index_detail(row, measure, since) if needs_index else None
+        if detail is not None:
+            detail = details.setdefault(detail["key"], detail)
+        done = built and (not needs_index or bool(detail and detail["done"]))
+        failed = bool(built and needs_index and detail and detail["failed"])
+        steps.append({"row": row, "step": step, "built": built, "needs_index": needs_index, "index": detail, "done": done, "failed": failed})
     # The live row is in the workspace whose provision log was written last; rows an older run
     # skipped stay unfinished earlier in the order and must not be mistaken for it.
     live_name = None
     if running:
-        logs = [(LOGS / f"{step['worktree'].name}.log") for _, step, *_ in steps]
-        written = [(log.stat().st_mtime, log.stem) for log in set(logs) if log.exists()]
+        written = [(log.stat().st_mtime, log.stem) for log in {LOGS / f"{s['step']['worktree'].name}.log" for s in steps} if log.exists()]
         live_name = max(written)[1] if written else None
-    current = (
-        next((i for i, item in enumerate(steps) if not item[3] and not item[5] and item[1]["worktree"].name == live_name), None)
-        if running
-        else None
-    )
-    groups: dict[str, list[int]] = {}
-    for i, (_, step, *_rest) in enumerate(steps):
-        groups.setdefault(step["worktree"].name, []).append(i)
-    workspaces = []
-    for name, indices in groups.items():
-        done = sum(steps[i][3] for i in indices)
-        total = len(indices)
-        live = current in indices
-        entry = {"name": name, "rows": total, "done": done, "current": None, "stage": "", "failed": None, "last": ""}
-        fraction = done
+    groups: dict[str, list[dict]] = {}
+    for item in steps:
+        groups.setdefault(item["step"]["worktree"].name, []).append(item)
+
+    folder = engine.RUNS_ROOT / "cache" / "index"
+    finished = view.finished_indexes(folder)
+    build_records: list[dict] = []
+    cache_seconds: list[int] = []
+    workspaces, failures, builds_now, indexes_now = [], [], [], []
+    for name, items in groups.items():
+        log_path = LOGS / f"{name}.log"
+        sections = view.provision_sections(log_path.read_text(errors="ignore") if log_path.exists() else "")
+        records = view.finished_builds(name, sections)
+        build_records += records
+        cache_seconds += [c["seconds"] for sec in sections for c in sec["commands"] if c["exit"] == 0 and "cache get" in c["command"]]
         log_status = status(name)
-        if log_status[2] and not log_status[3]:
-            entry["last"] = log_status[1].removeprefix("done (").removesuffix(")")
-        if log_status[3]:
-            entry["last"] = f"{log_status[1].replace('see ', 'see ' + str(LOGS) + '/')}"
-        # Indexes run in a pool beside the builds, so several rows of a workspace can be in flight at once.
-        inflight = [
-            (steps[i][0]["name"], steps[i][4])
-            for i in indices
-            if running and steps[i][2] and not steps[i][3] and steps[i][4] is not None and steps[i][4] < 1800
-        ]
-        if inflight:
-            entry["current"] = inflight[0][0]
-            entry["stage"] = "indexing " + ", ".join(f"{name.rsplit('.', 1)[-1][:28]} ({seconds:.0f}s)" for name, seconds in inflight)
-            fraction += 0.5 * len(inflight)
-        elif live:
-            row, step, built, _, index_seconds, index_failed = steps[current]
-            entry["current"] = row["name"]
-            has_index = step["version"] == engine.measure_version(row)[0]
-            if built and index_failed:
-                entry["stage"], entry["failed"] = "index FAILED (see the index .log.jsonl)", "index"
-            elif built:
-                entry["stage"] = "indexing (lean" + (f", {index_seconds:.0f}s)" if index_seconds is not None else ", starting)")
-                fraction += 0.5
-            else:
-                f, detail, finished, failed = log_status
-                if failed:
-                    entry["stage"], entry["failed"] = detail.replace("see ", "see " + str(LOGS) + "/"), "build"
-                elif finished:  # the latest attempt is an earlier row's
-                    entry["stage"] = "starting"
-                else:
-                    entry["stage"] = detail
-                    fraction += f * (0.5 if has_index else 1.0)
-        else:
-            first = next((i for i in indices if not steps[i][3]), None)
-            if first is not None:
+        live = running and name == live_name
+        done = sum(i["done"] for i in items)
+        keys = {i["index"]["key"]: i["index"] for i in items if i["needs_index"] and i["index"]}
+        shared_rows = Counter(i["index"]["key"] for i in items if i["needs_index"] and i["index"])
+        build_items = [i for i in items if i["step"].get("build", True)]
+        entry = {
+            "name": name,
+            "rows": len(items),
+            "done": done,
+            "ready": done == len(items),
+            "current": None,
+            "stage": "",
+            "failed": None,
+            "failure": None,
+            "failure_log": None,
+            "last": "",
+            "last_kind": "",
+            "last_seconds": None,
+            "last_at": None,
+            "indexes_needed": len(keys),
+            "indexes_done": sum(d["done"] for d in keys.values()),
+            "index_rows_shared": max([n for n in shared_rows.values() if n > 1], default=0),
+            "builds_needed": len(build_items),
+            "builds_done": sum(i["built"] for i in build_items),
+        }
+        # Last finished item: the newest of this workspace's index builds and provision-log builds.
+        candidates = [{"kind": "build", "seconds": r["seconds"], "at": r["at"]} for r in records]
+        candidates += [{"kind": "index", "seconds": d["seconds"], "at": d["finished_at"]} for d in keys.values() if d["done"] and d["seconds"] and d["finished_at"]]
+        if candidates:
+            newest = max(candidates, key=lambda c: c["at"] or 0)
+            entry.update(last_kind=newest["kind"], last_seconds=newest["seconds"], last_at=newest["at"], last=f"{newest['kind']} {view.duration(newest['seconds'])}")
+        fraction = float(done)
+        inflight = [i for i in items if running and i["built"] and not i["done"] and i["index"] and i["index"]["inflight"]]
+        mine = []
+        for i in inflight:
+            if i["index"]["key"] not in {d["key"] for d in mine}:
+                mine.append(_inflight_index(i["index"], i, name, finished))
+        indexes_now += mine
+        if mine:
+            entry["current"] = inflight[0]["row"]["name"]
+            entry["stage"] = "indexing " + ", ".join(f"{d['row'].rsplit('.', 1)[-1][:28]} (shards {d['shards_done']}/{d['shards']}, {d['elapsed']:.0f}s)" for d in mine)
+            fraction += 0.5 * len(mine)
+        unfinished = [i for i in items if not i["done"]]
+        first_open = next((i for i in unfinished if not i["failed"]), None)
+        if first_open is not None and not mine:
+            if not live:
                 entry["stage"] = "waiting"
-                if log_status[3]:
-                    entry["failed"] = "build"
-        index_failures = sum(1 for i in indices if steps[i][5])
-        if index_failures and not live:
-            entry["stage"] = f"{index_failures} index FAILED" + (f", {entry['stage']}" if entry["stage"] else "")
-            entry["failed"] = entry["failed"] or "index"
-        entry["fraction"] = fraction / total
+            else:
+                entry["current"] = first_open["row"]["name"]
+                if first_open["built"]:
+                    entry["stage"] = "indexing (starting)"
+                    fraction += 0.5
+                else:
+                    fraction_log, text, finished_log, failed_log = log_status
+                    if failed_log:
+                        entry["stage"] = text
+                    elif finished_log:  # the latest attempt is an earlier row's
+                        entry["stage"] = "starting"
+                    else:
+                        entry["stage"] = text
+                        fraction += fraction_log * (0.5 if first_open["needs_index"] else 1.0)
+                        modules = re.search(r"(\d+/\d+) modules", text)
+                        builds_now.append({"workspace": name, "stage": re.sub(r" \d+/\d+ modules", "", text), "modules": modules[1] if modules else None})
+        # Failures: index builds that ended in an error, and a provision-log command that failed or never finished.
+        for key, detail in keys.items():
+            if detail["failed"] and any(i["built"] and i["index"] is detail for i in items):
+                failures.append({"item": f"{name} index {detail['row'] or key}", "reason": detail["error"] or "build failed", "log": str(folder / key.replace(".sqlite", ".log.jsonl"))})
+                entry["failed"] = "index"
+        build_reason = view.log_failure(sections, live) if any(not i["built"] for i in unfinished) else None
+        if build_reason:
+            failures.append({"item": f"{name} build", "reason": build_reason, "log": str(LOGS / f"{name}.log")})
+            entry["failed"] = "build"
+        if entry["failed"]:
+            first = next(f for f in failures if f["item"].startswith(name + " "))
+            entry["failure"], entry["failure_log"] = first["reason"], first["log"]
+            if entry["stage"] in ("", "waiting"):
+                entry["stage"] = f"{entry['failed']} FAILED"
+        entry["fraction"] = fraction / len(items)
         workspaces.append(entry)
+
+    # Header numbers. Rows that share an index file count it once.
+    primary_items = [i for i in steps if i["needs_index"]]
+    other_items = [i for i in steps if not i["needs_index"] and i["step"].get("build", True)]
+    index_files = {i["index"]["key"]: i["index"] for i in primary_items if i["index"]}
+    others = {"builds": len(other_items), "builds_done": sum(i["built"] for i in other_items), "in_scope": True}
+    if options.primary and not options.rest:  # the other versions are not part of this run; still say what is pending
+        extra = [s for _, s in _work(replace(options, primary=False, rest=True)) if s.get("build", True)]
+        others.update(builds=len(extra), builds_done=sum(_built(s) for s in extra), in_scope=False)
+    primary_builds = [i for i in primary_items if i["step"].get("build", True)]
+    primary = {
+        "rows": len(primary_items),
+        "rows_done": sum(i["done"] for i in primary_items),
+        "indexes": len(index_files),
+        "indexes_done": sum(d["done"] for d in index_files.values()),
+        "index_rows_shared": sum(1 for i in primary_items if i["index"]) - len(index_files),
+        "builds": len(primary_builds),
+        "builds_done": sum(i["built"] for i in primary_builds),
+    }
+    build_typical = statistics.median([r["seconds"] for r in build_records]) if build_records else None
+    recent = sorted(
+        [
+            {
+                "kind": r["kind"],
+                "label": r["row"],
+                "seconds": r["seconds"],
+                "declarations": r.get("declarations"),
+                "at": r["at"],
+                "median": provision_view.project_median(finished, r.get("version"), str(r.get("commit", ""))) if r["kind"] == "index" else build_typical,
+            }
+            for r in finished + build_records
+        ],
+        key=lambda r: r["at"],
+    )[-5:][::-1]
     return {
         "running": running,
         "holder": holder if running else None,
         "elapsed": _elapsed(holder.get("started", "")) if running else None,
         "rows": len(steps),
-        "rows_done": sum(item[3] for item in steps),
+        "rows_done": sum(i["done"] for i in steps),
+        "primary": primary,
+        "others": others,
+        "eta": _eta(steps, indexes_now, build_records, cache_seconds, finished),
+        "ready": sorted(w["name"] for w in workspaces if w["ready"] and any(i["needs_index"] for i in groups[w["name"]])),
+        "now": {"indexes": indexes_now, "builds": builds_now, "processes": view.process_stats(ROOT) if running else None},
+        "recent": recent,
+        "failures": failures,
+        "failed_items": len(failures),
         "workspaces": workspaces,
         "workspaces_done": sum(w["done"] == w["rows"] for w in workspaces),
-        "finished": all(item[3] for item in steps),
+        "finished": all(i["done"] for i in steps),
     }
 
 
-def render(data: dict) -> str:
-    holder = data["holder"]
-    if data["running"]:
-        elapsed = data["elapsed"]
-        header = f"running: pid {holder.get('pid')} {holder.get('prefix')}" + (f", up {elapsed / 60:.0f} min" if elapsed else "")
-    else:
-        header = "not running"
-    # Cells truncate rather than wrap, so the table keeps its shape at any terminal width.
-    width = shutil.get_terminal_size((120, 40)).columns
-    fixed = {"Workspace": 22, "Rows": 5, "Progress": BAR + 7, "Last": 12}
-    now_width = max(16, width - sum(fixed.values()) - 3 * (len(fixed) + 1) - 1)
-    table = Table(title=header)
-    table.add_column("Workspace", no_wrap=True, width=fixed["Workspace"])
-    table.add_column("Rows", no_wrap=True, justify="right", width=fixed["Rows"])
-    table.add_column("Progress", no_wrap=True, width=fixed["Progress"])
-    table.add_column("Now", no_wrap=True, overflow="ellipsis", width=now_width)
-    table.add_column("Last", no_wrap=True, overflow="ellipsis", width=fixed["Last"])
-    for w in data["workspaces"]:
-        fraction = w["fraction"]
-        filled = int(BAR * fraction)
-        mark = "[red]✗[/]" if w["failed"] else "[green]✓[/]" if w["done"] == w["rows"] else "…"
-        now = w["stage"] if not w["current"] or w["stage"].startswith("indexing ") else f"{w['current'][:36]}: {w['stage']}"
-        table.add_row(
-            f"{mark} {w['name']}",
-            f"{w['done']}/{w['rows']}",
-            escape(f"[{'█' * filled}{'·' * (BAR - filled)}]") + f" {100 * fraction:3.0f}%",
-            escape(now),
-            escape(w["last"]),
-        )
-    console = Console(record=True, width=width)
-    with console.capture() as captured:
-        console.print(table)
-        console.print(
-            f"rows {data['rows_done']}/{data['rows']}, workspaces {data['workspaces_done']}/{len(data['workspaces'])}"
-            f"  ({time.strftime('%H:%M:%S')})"
-        )
-    return captured.get()
+def _inflight_index(detail: dict, item: dict, workspace: str, finished: list[dict]) -> dict:
+    view = provision_view
+    elapsed = max(0.0, time.time() - (detail["lean_started_at"] or detail["started_at"]))
+    version, commit = item["step"]["version"], str(item["step"].get("commit", ""))[:12]
+    median = view.project_median(finished, version, commit) or view.global_median(finished)
+    sizes = [r["jsonl_bytes"] for r in finished if r.get("version") == version and r.get("commit") == commit and r.get("jsonl_bytes")]
+    return {
+        "key": detail["key"],
+        "row": detail["row"] or item["row"]["name"],
+        "workspace": workspace,
+        "version": version,
+        "phase": detail["phase"],
+        "shards": detail["shards"],
+        "shards_done": detail["shards_done"],
+        "elapsed": elapsed,
+        "remaining": None if median is None else max(0.0, median - elapsed),
+        "jsonl_bytes": detail["jsonl_bytes"],
+        "reference_bytes": statistics.median(sizes[-5:]) if sizes else None,
+    }
+
+
+def _eta(steps: list[dict], indexes_now: list[dict], build_records: list[dict], cache_seconds: list[int], finished: list[dict]) -> dict:
+    """Seconds left: in-flight remainders plus every unstarted, unfailed unit at its project's median duration.
+    Rows sharing an index file count once; indexes and builds share the cores, so their times add."""
+    view = provision_view
+    pending: dict[str, dict] = {}
+    for i in steps:
+        detail = i["index"]
+        if i["needs_index"] and detail and not detail["done"] and not detail["failed"] and not detail["inflight"]:
+            pending.setdefault(detail["key"], i)
+    index_median = view.global_median(finished)
+    index_total = sum(
+        view.project_median(finished, i["step"]["version"], str(i["step"].get("commit", ""))) or index_median or 0.0 for i in pending.values()
+    )
+    build_seconds = [r["seconds"] for r in build_records]
+    build_median = statistics.median(build_seconds) if build_seconds else None
+    unbuilt = [i for i in steps if i["step"].get("build", True) and not i["built"]]
+    # A workspace with nothing built yet also pays for its Mathlib cache fetch once.
+    fresh = {i["step"]["worktree"] for i in unbuilt} - {i["step"]["worktree"] for i in steps if i["built"]}
+    build_total = len(unbuilt) * (build_median or 0.0) + len(fresh) * (statistics.median(cache_seconds) if cache_seconds else 0.0)
+    index_total += sum(d["remaining"] or 0.0 for d in indexes_now)
+    seconds = index_total + build_total if index_median is not None or not (pending or indexes_now) else None
+    return {
+        "seconds": seconds,
+        "indexes_left": len(pending) + len(indexes_now),
+        "index_median": index_median,
+        "index_seconds": index_total,
+        "builds_left": len(unbuilt),
+        "build_median": build_median,
+        "build_seconds": build_total,
+    }
+
+
+def render(data: dict, color: bool = False) -> str:
+    return provision_view.render(data, ROOT, color)
 
 
 @dataclass(frozen=True)
@@ -445,7 +534,7 @@ def _execute(options: ProvisionOptions) -> int:
             else:
                 if options.watch:
                     print("\033[2J\033[H", end="")
-                print(render(data), end="", flush=True)
+                print(render(data, sys.stdout.isatty()), end="", flush=True)
             if not options.watch or data["finished"]:
                 return 0
             time.sleep(3)
