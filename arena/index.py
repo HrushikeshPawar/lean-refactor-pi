@@ -267,6 +267,9 @@ def build_index(name: str, version: str | None = None) -> dict:
     database_path = path.with_suffix(".sqlite.tmp")
     index_source = LEAN_FILE.read_text()
     inserted = index_source.replace("@@INDEX_PATH@@", json.dumps(str(jsonl_path)))
+    # A row file may `open Set Multiset`, where a bare `range` pattern is ambiguous; rename the local.
+    # Done here, not in index.lean, so cached indexes (keyed by index.lean's text) stay valid.
+    inserted = re.sub(r"(?<![.\w])range(?!\w)", "arenaRange", inserted)
     built = engine.candidate_file(row, row["src"], version, commit)
     insertion_line = built["text"][: built["head"]].count("\n") + 1
     line_shift = inserted.count("\n") + 1
