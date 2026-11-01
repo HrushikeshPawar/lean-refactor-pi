@@ -1,8 +1,8 @@
 """`arena submit` takes one run per row, and `--archive` needs a clean, non-workspace `--commit`."""
 
 import subprocess
-import tarfile
 import unittest
+import zipfile
 
 from arena.submit import SubmitError
 from tests.test_submit import SubmitTests as Base
@@ -88,8 +88,8 @@ class OneRunTests(unittest.TestCase):
     def test_one_run_archive_lists_readme_at_top_and_no_vendor_scratch_runs(self):
         self.add_run("good")
         result = self.build("good", archive=True, commit="HEAD", repo=self.repo())
-        with tarfile.open(result.directory / "code.tar.gz") as bundle:
-            names = bundle.getnames()
+        with zipfile.ZipFile(result.directory / "code.zip") as bundle:
+            names = bundle.namelist()
         self.assertIn("README.md", names)
         self.assertFalse([n for n in names if n.split("/")[0] in {"vendor", ".scratch", "runs"}])
 

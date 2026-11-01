@@ -329,7 +329,7 @@ class SubmitTests(unittest.TestCase):
             [
                 "MANIFEST.md",
                 "REPRODUCE.md",
-                "code.tar.gz",
+                "code.zip",
                 "manifest.json",
                 "proofs.jsonl",
                 "provenance.json",
@@ -443,7 +443,7 @@ class SubmitTests(unittest.TestCase):
         text = output.getvalue()
         self.assertIn("prepares files only", text.lower())
         self.assertIn("owner uploads", text.lower())
-        self.assertIn("November 1, 2026", text)
+        self.assertIn("code.zip", text)
         self.assertIn("November 8, 2026", text)
         self.assertIn("Submit", text)
         self.assertNotIn("--hybrids", text)

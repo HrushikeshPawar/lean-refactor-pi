@@ -10,7 +10,8 @@ import io
 import json
 import subprocess
 import tarfile
-from pathlib import Path
+import zipfile
+from pathlib import Path, PurePosixPath
 
 from arena.engine import RUNS_ROOT, benchmark_path
 from arena.spend import ledger_spend, session_spend
@@ -162,26 +163,40 @@ candidate, model and every charged API attempt.
 """
 
 
-def build_archive(repo: Path, commit: str, destination: Path, extra: dict[str, str]) -> dict:
-    """`git archive <commit>` plus top-level files (REPRODUCE.md) appended; the repository is not modified."""
+ZIP_EPOCH = (1980, 1, 1, 0, 0, 0)
+
+
+def build_archive(repo: Path, commit: str, destination: Path, readme: str) -> dict:
+    """`git archive <commit>` as a zip whose top-level README.md is `readme`; the repository is not modified.
+
+    The Space accepts only such a zip. Entries are sorted with a fixed timestamp. Symlinks and other
+    non-file entries are refused, and `readme` replaces the commit's own README.md so no name repeats.
+    """
     commit = _git(repo, "rev-parse", "--verify", commit + "^{commit}").strip()
     raw = subprocess.run(
         ["git", "-C", str(repo), "archive", "--format=tar", commit], check=True, capture_output=True
     ).stdout
+    data: dict[str, bytes] = {}
+    modes: dict[str, int] = {}
     with tarfile.open(fileobj=io.BytesIO(raw)) as source:
-        existing = set(source.getnames())
-    present = [p for p in DEPENDENCY_FILES if p in existing]
-    buffer = io.BytesIO(raw)
-    with tarfile.open(fileobj=buffer, mode="a") as tar:
-        for path, text in extra.items():
-            data = text.encode()
-            member = tarfile.TarInfo(path)
-            member.size = len(data)
-            member.mtime = 0
-            tar.addfile(member, io.BytesIO(data))
-    with tarfile.open(destination, "w:gz") as out, tarfile.open(fileobj=io.BytesIO(buffer.getvalue())) as tar:
-        for member in tar:
-            out.addfile(member, tar.extractfile(member) if member.isfile() else None)
+        for member in source:
+            if member.isdir():
+                continue
+            if not member.isfile():
+                raise PackageError(f"{member.name} is not a regular file; the code archive refuses symlinks")
+            if member.name.startswith("/") or ".." in PurePosixPath(member.name).parts:
+                raise PackageError(f"unsafe path {member.name!r} in the code archive")
+            data[member.name] = source.extractfile(member).read()
+            modes[member.name] = member.mode & 0o777
+    data["README.md"] = readme.encode()
+    modes["README.md"] = 0o644
+    present = [p for p in DEPENDENCY_FILES if p in data]
+    with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as out:
+        for name in sorted(data):
+            info = zipfile.ZipInfo(name, date_time=ZIP_EPOCH)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = modes[name] << 16
+            out.writestr(info, data[name])
     return {
         "commit": commit,
         "path": str(destination),

@@ -177,5 +177,5 @@ def build_submission(
         ]
         text = reproduce_text(commit, run_ids, submodule_pins(repo, commit), toolchains, name)
         (destination / "REPRODUCE.md").write_text(text, encoding="utf-8")
-        build_archive(repo, commit, destination / "code.tar.gz", {"REPRODUCE.md": text})
+        build_archive(repo, commit, destination / "code.zip", text)
     return SubmissionResult(destination, 0, [], selection.missing, chosen)

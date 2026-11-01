@@ -2,9 +2,9 @@
 
 import json
 import subprocess
-import tarfile
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 from arena import package
@@ -79,10 +79,12 @@ class HelperTests(unittest.TestCase):
         run("add", ".")
         run("commit", "-qm", "init")
         text = "reproduce\n"
-        archive = package.build_archive(repo, "HEAD", self.root / "code.tar.gz", {"REPRODUCE.md": text})
-        with tarfile.open(self.root / "code.tar.gz") as bundle:
-            self.assertIn("REPRODUCE.md", bundle.getnames())
-            self.assertIn(".gitmodules", archive["dependency_files"])
+        archive = package.build_archive(repo, "HEAD", self.root / "code.zip", text)
+        with zipfile.ZipFile(self.root / "code.zip") as bundle:
+            self.assertEqual(bundle.read("README.md"), text.encode())
+            self.assertNotIn("REPRODUCE.md", bundle.namelist())
+            self.assertIn("packages/app.py", bundle.namelist())
+        self.assertIn(".gitmodules", archive["dependency_files"])
 
 
 if __name__ == "__main__":
