@@ -41,6 +41,14 @@ def duration(seconds: float | None) -> str:
     return f"{seconds // 3600}h{seconds % 3600 // 60:02d}m"
 
 
+def progress_bar(fraction: float, width: int = 40) -> str:
+    """A rich-markup bar for an estimated fraction (bytes written against a similar finished index); capped at 99%
+    until the build reports done, since the estimate can overshoot."""
+    fraction = max(0.0, min(fraction, 0.99))
+    filled = round(fraction * width)
+    return f"[cyan]{'█' * filled}[/][dim]{'░' * (width - filled)}[/] {fraction * 100:3.0f}%"
+
+
 def megabytes(size: float | None) -> str:
     return "?" if size is None else f"{size / 1e6:.0f}MB"
 
@@ -310,6 +318,8 @@ def render(data: dict, root: Path, color: bool = False) -> str:
                     f"  index [bold]{escape(item['row'].rsplit('.', 1)[-1][:34])}[/] {escape('[' + item['workspace'] + ']')}  {escape(item['phase'])}  shards {shards}"
                     f"{escape(size)}  {escape(duration(item['elapsed']))} in, [cyan]~{duration(item['remaining'])} left[/]"
                 )
+                if item["reference_bytes"]:
+                    console.print("    " + progress_bar(item["jsonl_bytes"] / item["reference_bytes"]))
             for item in now["builds"]:
                 modules = f"  modules {item['modules']}" if item["modules"] else ""
                 console.print(f"  build [bold]{escape(item['workspace'])}[/]  {escape(item['stage'])}{escape(modules)}")
