@@ -3203,13 +3203,18 @@ def _step_goal_jobs(history: list[dict], directory: Path) -> list[str]:
     return jobs
 
 
+PROFILE_HB_FACTOR = 10  # a node this many times the run best's heartbeats is not profiled: its trace is costly, its table moot
+
+
 def _profile_jobs(history: list[dict], graph: Graph) -> list[Node]:
     attempted = {event.get("proof_id") for event in history if event.get("kind") in {"profile", "profile_error"}}
-    return [
+    closed = [
         cell.node
         for cell in archive(graph)
         if cell.node.status == "closed" and cell.node.origin != "reference" and cell.node.proof_id not in attempted
     ]
+    best = min((node.heartbeats for node in closed if node.heartbeats), default=None)
+    return [node for node in closed if not (best and node.heartbeats and node.heartbeats > PROFILE_HB_FACTOR * best)]
 
 
 def profile_pending(run_id: str, proof_id: str) -> bool:

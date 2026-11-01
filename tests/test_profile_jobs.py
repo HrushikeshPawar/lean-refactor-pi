@@ -1,0 +1,17 @@
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from arena import campaign
+
+
+def cell(proof_id, heartbeats):
+    return SimpleNamespace(node=SimpleNamespace(proof_id=proof_id, status="closed", origin="model", heartbeats=heartbeats))
+
+
+class ProfileJobTests(unittest.TestCase):
+    def test_nodes_far_above_the_run_best_are_not_profiled(self):
+        cells = [cell("heavy", 3_200_000), cell("best", 25_000), cell("near", 29_000)]
+        with patch.object(campaign, "archive", return_value=cells):
+            jobs = campaign._profile_jobs([], None)
+        self.assertEqual([node.proof_id for node in jobs], ["best", "near"])
