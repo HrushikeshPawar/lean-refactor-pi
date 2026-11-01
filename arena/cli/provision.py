@@ -31,6 +31,9 @@ from arena.engine import ROOT, RUNS_ROOT
 
 WORKSPACES = ROOT / "workspaces"
 LOGS = RUNS_ROOT / "provision"
+# Provisioning locks against itself here; a campaign holds the campaign lock and only runs rows whose
+# index exists, so the two can share the machine. Provisioning still never starts under a campaign.
+PROVISION_LOCK = RUNS_ROOT / "provision.lock"
 MATHLIB = "https://github.com/leanprover-community/mathlib4"
 
 
@@ -256,7 +259,7 @@ def _elapsed(started: str) -> float | None:
 def snapshot(options: ProvisionOptions) -> dict:
     """Progress derived from artifacts on disk: object files, index databases, the lock, the logs."""
     work = _work(options)
-    holder = scheduler.holder()
+    holder = scheduler.holder(PROVISION_LOCK) or scheduler.holder()
     running = holder is not None and str(holder.get("prefix", "")).startswith("provision")
     steps = []
     for row, step in work:
@@ -389,11 +392,11 @@ def execute(options: ProvisionOptions) -> int:
     if active is not None:
         _campaign_lock_error(active)
         return 1
-    lock = scheduler.CampaignLock()
+    lock = scheduler.CampaignLock(PROVISION_LOCK)
     try:
-        lock.acquire({"prefix": f"provision:{options.row or 'progress'}", "argv": sys.argv})
+        lock.acquire({"prefix": f"provision:{options.row or 'all'}", "argv": sys.argv})
     except scheduler.CampaignLocked:
-        _campaign_lock_error(scheduler.holder() or {})
+        _campaign_lock_error(scheduler.holder(PROVISION_LOCK) or {})
         return 1
     try:
         return _execute(options)
