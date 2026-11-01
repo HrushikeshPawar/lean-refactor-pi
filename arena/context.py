@@ -40,6 +40,7 @@ from arena.text import render as render_text
 LEAN_FILE = Path(__file__).with_name("lean") / "context.lean"
 _RECORD = re.compile(r"^ARENA_CTX (\{.*\})$", re.M)
 MAX_PACKET_CHARS = int(numbers()["packet_max_chars"])
+REFERENCE_ALLOWANCE = int(numbers()["packet_reference_allowance"])
 CONTEXT_TIMEOUT = 360  # seconds; the library scan adds about 20-40 s to the largest environments
 LIMITS = {
     name: int(numbers()[f"packet_{name}"])
@@ -1071,13 +1072,14 @@ def packet_sections(
         for key in ("types", "scope", "goals", "source", "dependencies")
     }
     goal_facts = _goal_facts(context, row["src"])
+    reference_title = render_text("packet/sections.titles.reference", count=row["proof_length"])
     parts: list[tuple[str, list[str]]] = [
         ("", task),
         ("", scoring),
         _pinned_part(row, targets),
         (titles["scope"], _scope_section(row)),
         (
-            render_text("packet/sections.titles.reference", count=row["proof_length"]),
+            reference_title,
             [f"```lean\n{row['src']}\n```", template("packet/sections.fixed.numbered_source").strip(), *price_lines],
         ),
         (template("packet/sections.titles.profile").strip(), _profile_section(prof, row["src"], name)),
@@ -1099,13 +1101,17 @@ def packet_sections(
         raise ValueError(
             render_text("packet/sections.fixed.packet_not_certifiable", reasons="; ".join(result["reasons"]))
         )
+    # The reference proof and its step table are mandatory and grow with the proof; the budget covers
+    # everything else, so only the part of the reference beyond the allowance raises the limit.
+    reference = sum(len(line) + 1 for title, body in parts if title.startswith(reference_title) for line in body)
+    limit = MAX_PACKET_CHARS + max(0, reference - REFERENCE_ALLOWANCE)
     try:
-        fitted = _fit_sections(parts, MAX_PACKET_CHARS)
+        fitted = _fit_sections(parts, limit)
     except ValueError:
         # Keep every declaration and source coordinate when signature previews cannot fit.
         compact = [(title, _used_section(context, signatures=False) if title == titles["source"] else body)
                    for title, body in parts]
-        fitted = _fit_sections(compact, MAX_PACKET_CHARS)
+        fitted = _fit_sections(compact, limit)
     return [
         (
             title or ("Task" if index == 0 else "Scoring" if index == 1 else "Notice"),

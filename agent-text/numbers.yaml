@@ -35,6 +35,8 @@ search_hits_max: 30
 search_fuzzy_hits: 5
 search_signature_chars: 200
 packet_max_chars: 40000
+# Reference proof + step table size (chars) the packet_max_chars budget already covers; a longer reference raises the limit by the excess.
+packet_reference_allowance: 14000
 packet_goals: 40
 packet_goal_chars: 700
 packet_goal_floor: 8
