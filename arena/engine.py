@@ -197,6 +197,33 @@ def _prefix_combinator(before: str) -> int | None:
     return None
 
 
+_IMPORT_LINE = re.compile(r"^(?:(?:public|meta|all) +)*import\b.*$", re.MULTILINE)
+_LEAN_IMPORT = re.compile(r"^(?:(?:public|meta|all) +)*import +(?:Lean|Mathlib)\b", re.MULTILINE)
+MODULE_SALT = "module-wrapper-v1"
+
+
+def module_file_needs_lean(head: str) -> bool:
+    """True for module-system files that import neither Lean nor Mathlib (Strata rows)."""
+    return re.search(r"^module\s*$", head, re.MULTILINE) is not None and not _LEAN_IMPORT.search(head)
+
+
+def with_meta_lean(head: str) -> str:
+    """Append `public meta import Lean` to the last import line (no line shift)."""
+    last = list(_IMPORT_LINE.finditer(head))[-1]
+    return head[: last.end()] + " public meta import Lean" + head[last.end() :]
+
+
+def module_wrapper_salt(row: dict, version: str, commit: str) -> str:
+    """Cache salt for rows whose Lean wrappers are rewritten, so every other row keeps its cache key."""
+    built = candidate_file(row, row["src"], version, commit)
+    return MODULE_SALT if module_file_needs_lean(built["text"][: built["head"]]) else ""
+
+
+def private_meta(inserted: str) -> str:
+    """Helper defs private and meta, so they stay out of public signatures in module files."""
+    return inserted.replace("\nmeta ", "\nprivate meta ")
+
+
 def declaration_head(text: str, offset: int) -> int:
     """Start of the declaration at `offset`, including a doc comment and attributes right before it.
 

@@ -22,6 +22,7 @@ from arena.engine import (
     candidate_file,
     is_standalone,
     measure_version,
+    module_wrapper_salt,
     problem,
     run_lean,
     run_versions,
@@ -330,12 +331,13 @@ def cached_context(name: str) -> dict:
 def reference_profile(name: str, cache_only: bool = False) -> dict:
     """Heartbeat profile of the reference proof, cached like the context."""
     row = problem(name)
-    _version, commit = measure_version(row)
+    version, commit = measure_version(row)
     salt = (
         (Path(__file__).with_name("lean") / "profile.lean").read_text()
         + row["src"]
         + str(MAX_DEPTH)
         + "profile-schema-v3-innermost-span-token-hotspots"
+        + module_wrapper_salt(row, version, commit)
     )
     cache = _cache("profile", name, commit, salt)
     if cache.exists():

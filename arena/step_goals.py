@@ -6,7 +6,15 @@ import json
 import re
 from pathlib import Path
 
-from arena.engine import _HEADER, candidate_file, measure_version, problem, run_lean
+from arena.engine import (
+    _HEADER,
+    candidate_file,
+    measure_version,
+    module_file_needs_lean,
+    problem,
+    run_lean,
+    with_meta_lean,
+)
 from arena.steps import split_steps
 
 LEAN_FILE = Path(__file__).with_name("lean") / "steps.lean"
@@ -60,13 +68,24 @@ def step_goals(name: str, proof: str, lane: str = "background", warnings: list |
     source = LEAN_FILE.read_text()
     inserted = source.replace("@@TARGET@@", _lean_name(name))
     built = candidate_file(row, proof, version, commit)
-    text = built["text"][: built["head"]] + inserted + built["text"][built["head"] :]
+    head = built["text"][: built["head"]]
+    if module_file_needs_lean(head):
+        # Module files make declarations private by default: find the target under its private name too.
+        head = with_meta_lean(head)
+        inserted = inserted.replace(
+            "  match (← getEnv).find? targetName with",
+            "  let env ← getEnv\n"
+            "  let targetName := if env.contains targetName then targetName else Lean.mkPrivateName env targetName\n"
+            "  match env.find? targetName with",
+            1,
+        )
+    text = head + inserted + built["text"][built["head"] :]
     result = run_lean(
         row,
         built["path"],
         text,
         timeout=STEP_TIMEOUT,
-        prefix_end=built["head"],
+        prefix_end=len(head),
         lane=lane,
         request_class="opportunistic",
     )
