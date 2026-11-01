@@ -21,21 +21,22 @@ module-name = "arena"
 module-root = ""
 
 [tool.arena]
-benchmark = "benchmark/original/warmup.jsonl"
+benchmark = "benchmark/original/full.jsonl"
 
 [tool.arena.pins]
 pi_version = "1.4.0"
 
 [tool.arena.pins.arena-space]
 repo = "https://huggingface.co/spaces/delta-lab-ai/lean-refactor-arena"
-revision = "8c9c3905443976dc62333d2be83f0ef54dd8903e"
+revision = "da5f65085398d1d0ca7838fd56da3a9ec778af42"
 
 [tool.arena.pins.arena-space.files]
-"app.py" = "3aa830480dbe0c611bdde0518826409b0cc899a3bdb434ae50392aff8706d78c"
-"benchmark.py" = "3374ad5dc51e72c54b0d7629a3506d3750e2780df594eb635359a087d39c2bdc"
+"app.py" = "5beb19d4575c90eef15e2c2a61a8ae0bc88cd16ca7b94659ae95848c2d85b9ec"
+"benchmark.py" = "d7ce5863f9439ce7b4d3c0740b7609c8600770455278904a3a6cb6f3ea137344"
 "leaderboard.py" = "04475298b1058d74f945d07706f33c889926c40442eb388a828f5a30394f8e84"
 "benchmark_data_warmup.jsonl" = "6209680cf00cde0765b77b24834cd72c64dd585b2f7e3f2a58209980ab59a804"
 "benchmark_heartbeats.jsonl" = "f342873a128281f858b9514ca4f3079dac8703515ff8a5510d5edffeecc0b6cb"
+"release.py" = "ca9c00134c331a7af21dfc2d89ae3464ecdfbb144b0cec181b09952db18fd8a2"
 
 [tool.arena.pins.lean-refactor]
 repo = "https://github.com/delta-lab-ai/lean-refactor"
