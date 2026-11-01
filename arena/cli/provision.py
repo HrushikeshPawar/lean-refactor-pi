@@ -90,7 +90,12 @@ def provision(step: dict, log, build_timeout: int, minimal_cache: bool = True, f
         run(["git", "fetch", "--quiet", "origin", commit], repo, log, 1800)
         run(["git", "worktree", "add", "--detach", str(worktree), commit], repo, log, 600)
     seed_mathlib(worktree, log)
-    # Every corpus here builds on Mathlib; its prebuilt cache saves hours of compilation. On a
+    manifest = json.loads((worktree / "lake-manifest.json").read_text())
+    if not any(p["name"] == "mathlib" for p in manifest["packages"]):  # e.g. Strata from v4.31: no Mathlib cache to fetch
+        if step["module"]:
+            run(["lake", "build", step["module"]], worktree, log, build_timeout)
+        return
+    # Mathlib's prebuilt cache saves hours of compilation. On a
     # metered link fetch only the files the target module imports (and their dependencies).
     wanted = mathlib_entry_files(worktree, step["module"]) if step["module"] and minimal_cache else []
     try:
@@ -163,7 +168,6 @@ STAGES = [
     ("Mathlib cache", "lake exe cache get", 0.35),
     ("build", "lake build", 0.50),
 ]
-DEFAULT = ["cslib-v4.33.0-rc2", "cslib-v4.32.0", "cslib-v4.31.0", "physlib-v4.32.0"]
 BAR = 28
 
 
@@ -243,7 +247,7 @@ class ProvisionOptions:
 
 
 def execute(options: ProvisionOptions) -> int:
-    if options.dry_run:
+    if options.dry_run or options.progress:
         return _execute(options)
     active = scheduler.holder()
     if active is not None:
@@ -271,7 +275,7 @@ def _campaign_lock_error(campaign: dict) -> None:
 
 def _execute(options: ProvisionOptions) -> int:
     if options.progress:
-        names = options.only or DEFAULT
+        names = options.only or list(dict.fromkeys(f"{row['source']}-{step['version']}" for row, step in _work(options)))
         console = Console()
         while True:
             readings = [(name, *status(name)) for name in names]
@@ -312,18 +316,7 @@ def _execute(options: ProvisionOptions) -> int:
             if not options.watch or finished:
                 return 0
             time.sleep(3)
-    # No --row provisions every benchmark row; a workspace and module two rows share is built once.
-    rows = [row_for(options.row)] if options.row else [json.loads(line) for line in engine.benchmark_path().read_text().splitlines()]
-    work, seen = [], set()
-    for row in rows:
-        steps = [step for step in plan(row) if not options.version or step["version"] in options.version]
-        if options.primary != options.rest:
-            primary = engine.measure_version(row)[0]
-            steps = [step for step in steps if (step["version"] == primary) == options.primary]
-        for step in steps:
-            if (step["worktree"], step["module"]) not in seen:
-                seen.add((step["worktree"], step["module"]))
-                work.append((row, step))
+    work = _work(options)
     for row, step in work:
         print(
             f"{row['source']} {step['version']} {step['commit'][:12]} -> {step['worktree'].relative_to(ROOT)}"
@@ -368,3 +361,19 @@ def _execute(options: ProvisionOptions) -> int:
 
 
 cli_execute = execute
+
+
+def _work(options: ProvisionOptions) -> list[tuple[dict, dict]]:
+    # No --row provisions every benchmark row; a workspace and module two rows share is built once.
+    rows = [row_for(options.row)] if options.row else [json.loads(line) for line in engine.benchmark_path().read_text().splitlines()]
+    work, seen = [], set()
+    for row in rows:
+        steps = [step for step in plan(row) if not options.version or step["version"] in options.version]
+        if options.primary != options.rest:
+            primary = engine.measure_version(row)[0]
+            steps = [step for step in steps if (step["version"] == primary) == options.primary]
+        for step in steps:
+            if (step["worktree"], step["module"]) not in seen:
+                seen.add((step["worktree"], step["module"]))
+                work.append((row, step))
+    return work
