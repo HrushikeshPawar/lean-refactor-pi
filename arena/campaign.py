@@ -934,6 +934,7 @@ def init(name: str, run_id: str, config: dict, model: str | None = None, worker:
             "evaluator_sha256": hashlib.sha256(Path(__file__).with_name("engine.py").read_bytes()).hexdigest(),
         },
     )
+    _record_reference_measurement(directory, name, reference_id, run_versions(row))
     _file_node(directory, events(directory), reference_id, row["src"], operation={"type": "root", "from": []})
     _append(directory, {"kind": "focus", "proof_id": reference_id, "reason": "start"})
     materialize(name, run_id, row["src"])
@@ -943,6 +944,29 @@ def init(name: str, run_id: str, config: dict, model: str | None = None, worker:
         "shadow": str(shadow),
         "candidate_path": str(shadow / source_path(row)),
     }
+
+
+def _record_reference_measurement(directory: Path, name: str, proof_id: str, pins: list) -> None:
+    """File the reference's pinned measurements as n1's full evaluation, so n1 starts as the run best.
+
+    The tokens and heartbeats are the published denominators the packet already states; nothing is compiled."""
+    from arena.scoring import metrics, reference
+
+    tokens, heartbeats = reference(name)
+    compat = {version: {"passed": True, "heartbeats": heartbeats} for version, _ in pins}
+    result = {
+        "ok": True,
+        "name": name,
+        "mode": "full",
+        "tokens": tokens,
+        "reference_tokens": tokens,
+        "compat": compat,
+        "heartbeat": heartbeats,
+        "measured_on": pins[0][0],
+        "metrics": metrics(name, tokens, heartbeats, compat, "full", len(pins)),
+    }
+    _append(directory, {"kind": "evaluation", "proof_id": proof_id, "key": "reference-measurement",
+                        "mode": "full", "trigger": "kickoff", "result": result})
 
 
 def _externalize_output(directory: Path, key: str, result: dict) -> dict:
@@ -4521,6 +4545,8 @@ def submission(run_id: str) -> dict:
 
     Every candidate requires independent all-pin cold certification. Infrastructure failures
     retain uncertainty and permit only an already-certified eligible fallback."""
+    from arena.scoring import REFERENCE_SCORE
+
     directory = run_dir(run_id)
     history = _published_events(directory)
     rows = _summaries(history)
@@ -4533,6 +4559,7 @@ def submission(run_id: str) -> dict:
             and r["score"] is not None
             and r["status"] == "full"
             and r["origin"] != "reference"
+            and r["score"] > REFERENCE_SCORE  # a candidate below the reference never replaces it
             and proof_eligibility(history, r["id"]) == "eligible"
         ),
         key=lambda r: (r["score"], -r["n"]),

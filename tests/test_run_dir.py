@@ -55,6 +55,7 @@ class RunSchemaTests(unittest.TestCase):
             patch.object(campaign, "_copy_tracked"),
             patch.object(Path, "symlink_to"),
             patch.object(campaign, "_snapshot"),
+            patch.object(campaign, "_record_reference_measurement"),
             patch.object(campaign, "_file_node", side_effect=lambda directory, *_, **__: seen.append(open_run(directory))),
             patch.object(campaign, "materialize"),
             patch.object(campaign, "events", return_value=[]),
