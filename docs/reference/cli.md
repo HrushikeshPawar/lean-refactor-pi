@@ -150,6 +150,7 @@ Parameters:
    PROGRESS --progress --no-progress  [default: False]
    WATCH --watch --no-watch           [default: False]
    ONLY --only --empty-only           [default: []]
+   INDEX-WORKERS --index-workers      [default: 3]
    JSON --json --no-json              [default: False]
 ```
 

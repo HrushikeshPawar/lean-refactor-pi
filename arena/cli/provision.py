@@ -172,7 +172,6 @@ STAGES = [
     ("build", "lake build", 0.50),
 ]
 BAR = 28
-INDEX_WORKERS = 3  # each index is one Lean process of up to ~3 GB
 
 
 def status(name: str) -> tuple[float, str, bool, bool]:
@@ -392,6 +391,7 @@ class ProvisionOptions:
     progress: bool = False
     watch: bool = False
     only: list[str] = field(default_factory=list)
+    index_workers: int = 3  # parallel index builds; 1 leaves the cores to a campaign running beside it
     json_output: Annotated[bool, Parameter(name="json")] = field(default=False, metadata={"flag": "--json"})
 
 
@@ -461,7 +461,7 @@ def _execute(options: ProvisionOptions) -> int:
         )
 
     indexes = []
-    with ThreadPoolExecutor(max_workers=INDEX_WORKERS) as pool:
+    with ThreadPoolExecutor(max_workers=max(1, options.index_workers)) as pool:
         for row, step in work:
             measure = engine.measure_version(row)[0]  # search reads only this toolchain's index
             log_path = LOGS / f"{row['source']}-{step['version']}.log"
