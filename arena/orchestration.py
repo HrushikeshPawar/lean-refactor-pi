@@ -1133,7 +1133,8 @@ def _steer(directory: Path, activation_id: str, command_id: str, message: str) -
         _write_prompt(transport, steer_line(command_id, message))
 
 
-def _steer_job(directory: Path, current: dict, arguments: dict, operation_id: str, task: str, idea: str = "") -> dict:
+def _steer_job(directory: Path, current: dict, arguments: dict, operation_id: str, task: str, idea: str = "",
+               nodes: list[str] | None = None) -> dict:
     """The orchestrator's message to a running job. Caller holds the control lock."""
     activation_id = current["activation_id"]
 
@@ -1142,7 +1143,7 @@ def _steer_job(directory: Path, current: dict, arguments: dict, operation_id: st
         _steer(directory, activation_id, f"{operation_id}:steer", message)
         writer.append_ledger({"type": "job_message", "job_id": current["job_id"], "text": task,
                               "disposition": "sent", "best": _best_id(directory),
-                              **({"idea": idea} if idea else {})})
+                              **({"idea": idea} if idea else {}), **({"nodes": nodes} if nodes else {})})
         return []
 
     try:
@@ -2327,22 +2328,9 @@ def _merge_live(directory: Path, skip: str | None = None) -> bool:
                for job, row in _first_delegations(directory).items() if row.get("scope") == "merge" and job != skip)
 
 
-def _merge_auto_nodes(directory: Path, skip: str | None = None) -> list[str]:
-    """The nodes the harness starts a merge job on, run best first, or []. No merge job is queued or running. The nodes
-    are the run best and the jobs' record nodes (see merge_records). A record is new when no earlier merge job used its
-    node and, when one used an earlier node of the same job, it leads that node by the margin as well. The first merge
-    job needs a record from a job other than the best's author; a new record that leads the run best by a clear
-    margin starts a merge job at once; otherwise `merge_auto_new_nodes` new records are needed after an earlier merge
-    job, so a merge job that ended without a gain is not restarted."""
-    first = {job: row for job, row in _first_delegations(directory).items() if job != skip}
-    merges = {job for job, row in first.items() if row.get("scope") == "merge"}
-    if _merge_live(directory, skip):
-        return []
-    best = run_best(directory)
-    records = merge_records(directory)
-    if best is None or not records:
-        return []
-    used = _merged_nodes(first, merges)
+def _fresh_records(directory: Path, records: list[dict], used: set[str]) -> list[dict]:
+    """The records not yet used: its node is not in `used` and, when `used` holds an earlier node of the same job, it
+    leads that node by the margin as well."""
     by_id = {node.id: node for node in proof_nodes(directory).values()}
 
     def new(item) -> bool:
@@ -2358,7 +2346,25 @@ def _merge_auto_nodes(directory: Path, skip: str | None = None) -> list[str]:
                 return False
         return True
 
-    fresh = [item for item in records if new(item)]
+    return [item for item in records if new(item)]
+
+
+def _merge_auto_nodes(directory: Path, skip: str | None = None) -> list[str]:
+    """The nodes the harness starts a merge job on, run best first, or []. No merge job is queued or running. The nodes
+    are the run best and the jobs' record nodes (see merge_records). A record is new when no earlier merge job used its
+    node and, when one used an earlier node of the same job, it leads that node by the margin as well. The first merge
+    job needs a record from a job other than the best's author; a new record that leads the run best by a clear
+    margin starts a merge job at once; otherwise `merge_auto_new_nodes` new records are needed after an earlier merge
+    job, so a merge job that ended without a gain is not restarted."""
+    first = {job: row for job, row in _first_delegations(directory).items() if job != skip}
+    merges = {job for job, row in first.items() if row.get("scope") == "merge"}
+    if _merge_live(directory, skip):
+        return []
+    best = run_best(directory)
+    records = merge_records(directory)
+    if best is None or not records:
+        return []
+    fresh = _fresh_records(directory, records, _merged_nodes(first, merges))
     if not fresh:
         return []
     clear = any(item["margin"] for item in fresh)
@@ -2366,6 +2372,41 @@ def _merge_auto_nodes(directory: Path, skip: str | None = None) -> list[str]:
     if not (clear or (len(fresh) >= text.numbers()["merge_auto_new_nodes"] if merges else others)):
         return []
     return [best.id, *(item["node"].id for item in records)]
+
+
+def _merge_role(item: dict) -> str:
+    return text.render(f"replies/team.merge_role_{item['objective'] if item['objective'] in _OBJECTIVES else 'score'}")
+
+
+def steer_merge(directory: Path) -> dict | None:
+    """While a harness merge job runs, message it the record nodes it has not been given: those not in its node list or
+    an earlier message, by the same newness and margin rules as _merge_auto_nodes (a record that is not clear
+    is held until a clear one or `merge_auto_new_nodes` records are new). The sent ids are kept on the job message row.
+    The receipt, or None when nothing is sent."""
+    if _run_status(directory) != "running":
+        return None
+    with run_control.control_lock(directory):
+        first = _first_delegations(directory)
+        live = next((job for job, row in first.items() if row.get("scope") == "merge" and row.get("creator") == "harness"
+                     and (_job_snapshot(directory, job) or {}).get("state") == "active"), None)
+        best = run_best(directory)
+        if live is None or best is None:
+            return None
+        sent = {n for row in _history(directory) if row.get("type") == "job_message" and row.get("job_id") == live
+                for n in row.get("nodes") or []}
+        used = _merged_nodes(first, {job for job, row in first.items() if row.get("scope") == "merge"}) | sent
+        fresh = _fresh_records(directory, merge_records(directory), used)
+        if not any(item["margin"] for item in fresh) and len(fresh) < text.numbers()["merge_auto_new_nodes"]:
+            return None
+        lines = [text.render("replies/team.merge_new_node", node=item["node"].id, role=_merge_role(item),
+                             tokens=item["node"].tokens, heartbeats=item["node"].heartbeats) for item in fresh]
+        task = text.render("replies/team.merge_new_nodes", lines="\n".join(lines), best=best.id)
+        row = first[live]
+        arguments = {"job_id": live, "task": task, "run_id": row["run_id"], "actor_id": row["actor_id"],
+                     "session_id": row["session_id"], "scope": "merge", "anchor": row["anchor"]}
+        return _steer_job(directory, _job_snapshot(directory, live), arguments,
+                          f"harness-merge-steer-{live}-{len(sent) + len(used)}", task,
+                          nodes=[item["node"].id for item in fresh])
 
 
 def _merge_auto_task(directory: Path, ids: list[str]) -> str:

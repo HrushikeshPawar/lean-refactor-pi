@@ -311,3 +311,35 @@ class MergeSlotAndRefreshTests(unittest.TestCase):
                 patch.object(orchestration, "_append_state") as append:
             self.assertTrue(orchestration._refresh_merge(Path("run"), queued))
             self.assertEqual(append.call_args.args[2], "cancelled")
+
+
+class SteerMergeTests(unittest.TestCase):
+    def test_live_merge_job_is_steered_once_with_a_new_clear_record(self):
+        run = Path("run")
+        sent = []
+        row = {"job_id": "jm", "scope": "merge", "creator": "harness", "run_id": "run", "actor_id": "sol",
+               "session_id": "run", "anchor": {"nodes": ["n7", "n5"]}}
+        new = node("n112", 60.0, job="jt", tokens=296)
+        item = {"node": new, "job": "jt", "objective": "tokens", "gap": 47, "margin": True}
+        history = []
+
+        def steer(directory, current, arguments, op, task, idea="", nodes=None):
+            sent.append((task, nodes))
+            history.append({"type": "job_message", "job_id": "jm", "nodes": nodes})
+            return {"ok": True}
+
+        with patch.object(orchestration, "_run_status", return_value="running"), \
+                patch.object(orchestration.run_control, "control_lock", return_value=nullcontext()), \
+                patch.object(orchestration, "_first_delegations", return_value={"jm": row}), \
+                patch.object(orchestration, "_job_snapshot", return_value={"state": "active"}), \
+                patch.object(orchestration, "run_best", return_value=node("n117", 70.0)), \
+                patch.object(orchestration, "_history", side_effect=lambda d: history), \
+                patch.object(orchestration, "merge_records", return_value=[item]), \
+                patch.object(orchestration, "proof_nodes", return_value={}), \
+                patch.object(orchestration, "_steer_job", side_effect=steer):
+            orchestration.steer_merge(run)
+            orchestration.steer_merge(run)
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0][1], ["n112"])
+        self.assertIn("n112 (lowest tokens): 296 tokens", sent[0][0])
+        self.assertIn("n117", sent[0][0])

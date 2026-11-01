@@ -103,6 +103,10 @@ class Coordinator:
             except Exception:
                 pass
             try:
+                orchestration.steer_merge(self.directory)
+            except Exception:
+                pass
+            try:
                 orchestration.start_gap(self.directory, self._open_child)
             except Exception:
                 pass
