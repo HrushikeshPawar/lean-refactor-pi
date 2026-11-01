@@ -689,17 +689,19 @@ def _standing(idea: dict, mine: list[dict], run: dict | None, parked: bool, numb
     measure = idea["measure"]
     scored = [(_value(row, measure), row) for row in mine if _value(row, measure) is not None]
     best = max(scored, key=lambda pair: pair[0], default=(None, None))[1]
-    stale, improved = _streak(idea["calls"], measure)
-    near = measure == "score" and run is not None and best is not None \
-        and run["score"] - best["score"] <= numbers["idea_promising_points"]
+    stale = _streak(idea["calls"], measure)[0]
+    near = run is not None and best is not None and (
+        run["score"] - best["score"] <= numbers["idea_promising_points"] if measure == "score"
+        else (_value(best, measure) or 0) > (_value(run, measure) if _value(run, measure) is not None else float("-inf")))
     idea.update(
         rows=mine, best_row=best, attempts=len(idea["calls"]), stale=stale,
         best=None if best is None else best["tokens"] if measure == "tokens" else best["hb"] if measure == "heartbeats"
         else round(best["score"], 2))
     idea["status"] = ("in_best" if any(row["kept"] for row in mine) else "parked" if parked
-                      else "refuted" if stale >= numbers["idea_refuted_structure_attempts" if idea["kind"] == "structure"
-                                                         else "idea_refuted_attempts"]
-                      else "promising" if improved or near else "trying" if idea["calls"] else "proposed")
+                      else "refuted" if idea["kind"] != "tighten"
+                      and stale >= numbers["idea_refuted_structure_attempts" if idea["kind"] == "structure"
+                                           else "idea_refuted_attempts"]
+                      else "promising" if near else "trying" if idea["calls"] else "proposed")
 
 
 def idea_for_operation(board: dict, operation_id: str | None) -> str | None:
@@ -827,9 +829,13 @@ def _owner(idea: dict) -> str:
     return _render("role_sol") if idea["owner"] == "sol" else idea["owner"]
 
 
-def _score(idea: dict) -> object:
-    row = idea["best_row"]
-    return "-" if row is None else round(row["score"], 2)
+def _island_best(idea: dict) -> str:
+    """The island's best on its own objective, always with the unit."""
+    row, measure = idea["best_row"], idea["measure"]
+    if row is None:
+        return "-"
+    value = row["tokens"] if measure == "tokens" else row["hb"] if measure == "heartbeats" else round(row["score"], 2)
+    return _render(f"portfolio_best_{measure}", value=value)
 
 
 def _standing_text(row: dict | None, measure: str) -> str:
@@ -863,8 +869,8 @@ def _sol_items(board: dict, rows: list[dict], state: dict, best_of, costs) -> li
             items.append(_item(1, number, f"s:{idea['id']}", True,
                                _render("idea_silent", id=idea["id"], owner=_owner(idea), minutes=int((now - idea["ts"]) // 60))))
         if idea["kind"] == "structure":
-            items.append(_item(2, number, f"p:{idea['id']}", [_score(idea), idea["status"]],
-                               _render("portfolio", idea=_ref(idea), score=_score(idea),
+            items.append(_item(2, number, f"p:{idea['id']}", [_island_best(idea), idea["status"]],
+                               _render("portfolio", idea=_ref(idea), best=_island_best(idea),
                                        status=_render(f"idea_status_{idea['status']}"))))
         if idea["status"] == "refuted":
             items.append(_item(3, number, f"r:{idea['id']}", True, _render("refuted", idea=_ref(idea), count=idea["stale"])))

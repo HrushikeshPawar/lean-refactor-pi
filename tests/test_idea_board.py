@@ -130,7 +130,7 @@ class StatusTests(unittest.TestCase):
         rows = [
             attempt(1, "job2", ts=2.0, score=10.0, **far),                       # parked: its job was cancelled
             attempt(2, idea="trying", ts=3.0, score=20.0, **far),                # one try, far from the best
-            attempt(3, idea="climbing", ts=4.0, score=20.0, **far),              # beats its own previous best
+            attempt(3, idea="climbing", ts=4.0, score=20.0, **far),              # gains, but far from the run best stays trying
             attempt(4, idea="climbing", ts=5.0, score=30.0, **far),
             attempt(5, idea="best", ts=6.0, score=90.0, **{**far, "kept": True}),
             *[attempt(10 + n, idea="stuck", ts=10.0 + n, score=20.0, **far) for n in range(limit + 1)],
@@ -138,7 +138,7 @@ class StatusTests(unittest.TestCase):
         status = self.standing(rows, published)
         names = {item["label"]: item["status"] for item in board_of(published, rows)["ideas"]}
         self.assertEqual(names, {"never tried": "proposed", "cancelled": "parked", "trying": "trying",
-                                 "climbing": "promising", "best": "in_best", "stuck": "refuted"})
+                                 "climbing": "trying", "best": "in_best", "stuck": "refuted"})
         self.assertEqual(len(status), 6)
 
     def test_an_idea_near_the_run_best_is_promising_and_a_gain_resets_the_refutation(self):
@@ -148,7 +148,7 @@ class StatusTests(unittest.TestCase):
         self.assertEqual(self.standing(rows), {"I1": "promising", "I2": "promising"})
         limit = text.numbers()["idea_refuted_attempts"]
         gaining = [attempt(n, idea="g", ts=float(n), score=10.0 + n, **closed) for n in range(1, limit + 2)]
-        self.assertEqual(self.standing([*gaining, attempt(30, idea="top", ts=30.0, score=90.0, **closed)])["I1"], "promising")
+        self.assertEqual(self.standing([*gaining, attempt(30, idea="top", ts=30.0, score=90.0, **closed)])["I1"], "trying")
 
     def test_an_island_idea_is_measured_on_its_own_axis(self):
         published = [delegation("ja", "tokens", "fewer tokens", 1.0)]
@@ -194,7 +194,7 @@ class ViewTests(unittest.TestCase):
         (sol_role, sol), (trim_role, trim) = drain("sol"), drain("actor-jt")
         (tokens_role, tokens), (family_role, family) = drain("actor-jk"), drain("actor-jf")
         self.assertEqual((sol_role, trim_role, tokens_role, family_role), ("sol", "trim", "tokens", "family"))
-        self.assertIn("I4 trunk shape: best 60.0, in the best", sol)
+        self.assertIn("I4 trunk shape: best 60.0 score, in the best", sol)
         self.assertEqual(trim, [])  # its own best is not news to it, and the older bests are in its packet
         self.assertEqual(tokens, ["Your line: n2 250 tok; run best on that measure: n2 250 tok",
                                   "Structures already compiled: trunk shape (n1), n3"])
@@ -244,7 +244,7 @@ class ViewTests(unittest.TestCase):
         self.assertEqual(ideas.lines_from(board, rows, {}, "sol", {"ideas": state})[1], [])
         rows.append(attempt(2, idea="shape", ts=2.0, score=48.6, closed=True, verified=True))
         again = ideas.lines_from(board_of([], rows), rows, {}, "sol", {"ideas": state})[1]
-        self.assertEqual(again, ["I1 shape: best 48.6, promising"])
+        self.assertEqual(again, ["I1 shape: best 48.6 score, promising"])
 
     def test_sol_hears_an_idea_with_no_attempt_after_the_wait_once(self):
         published, jobs = _team()
