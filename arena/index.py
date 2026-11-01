@@ -374,8 +374,10 @@ def _build(row: dict, name: str, version: str, commit: str, path: Path, shards: 
             )
         return head + inserted + "\n" + tail
 
+    owner = object()
+
     def run_shard(shard: int) -> None:
-        with _SHARD_SLOTS, engine.force_cold():
+        with _SHARD_SLOTS, engine.force_cold(), engine.own_children(owner):
             ran = engine.run_lean(
                 row,
                 built["path"],
@@ -395,13 +397,21 @@ def _build(row: dict, name: str, version: str, commit: str, path: Path, shards: 
 
     try:
         _log_build(path, "lean_started", timeout_seconds=INDEX_TIMEOUT, shards=shards)
-        with ThreadPoolExecutor(max_workers=shards) as pool:
+        pool = ThreadPoolExecutor(max_workers=shards)
+        try:
             futures = []
             for shard in range(shards):
                 futures.append(pool.submit(run_shard, shard))
                 time.sleep(2.0 if shards > 1 else 0)  # the machine's loader admission reads memory before each process grows
             for future in futures:
                 future.result()
+        except BaseException:
+            # Interrupt or a failed shard: no sibling `lean` may outlive the build, and the pool must not wait on them.
+            engine.kill_owned_children(owner)
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+        else:
+            pool.shutdown()
         if shards > 1:
             with jsonl_path.open("wb") as merged:
                 for shard in range(shards):

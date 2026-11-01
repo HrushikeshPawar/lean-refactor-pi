@@ -566,6 +566,49 @@ def force_cold():
         _FORCE_COLD.reset(token)
 
 
+_OWN_CHILDREN: ContextVar[object | None] = ContextVar("arena_own_children", default=None)
+_OWNED: dict[subprocess.Popen, object] = {}
+_OWNED_LOCK = threading.Lock()
+_CLOSED: set[object] = set()
+_EVERYTHING = object()  # `kill_owned_children()` with no owner closes this: every owner's processes die
+
+
+@contextmanager
+def own_children(owner: object):
+    """Cold `lean` processes started inside this block belong to `owner`: `kill_owned_children(owner)` stops them,
+    and a parent exit takes them down too (they live in their own session, so a terminal Ctrl-C never reaches them)."""
+    token = _OWN_CHILDREN.set(owner)
+    try:
+        yield
+    finally:
+        _OWN_CHILDREN.reset(token)
+
+
+def kill_owned_children(owner: object = _EVERYTHING) -> None:
+    """Kill the owner's cold `lean` process groups (every owner's by default) and refuse to start more for it."""
+    with _OWNED_LOCK:
+        _CLOSED.add(owner)
+        procs = [proc for proc, who in _OWNED.items() if owner is _EVERYTHING or who is owner]
+    for proc in procs:
+        with suppress(ProcessLookupError, PermissionError):
+            os.killpg(proc.pid, signal.SIGKILL)
+
+
+def reopen_owned_children() -> None:
+    """Allow owned children again after a global `kill_owned_children()` (a new provision run, or a test)."""
+    with _OWNED_LOCK:
+        _CLOSED.discard(_EVERYTHING)
+
+
+def _die_with_parent() -> None:
+    try:
+        import ctypes
+
+        ctypes.CDLL(None, use_errno=True).prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG
+    except (OSError, AttributeError):
+        pass
+
+
 def last_lean_run() -> dict:
     """Which path the most recent `run_lean` on this thread took, and how long it took."""
     return dict(getattr(_LAST, "info", None) or {"path": "cold"})
@@ -628,15 +671,23 @@ def _run_cold(row: dict, project: Path, text: str, timeout: int) -> tuple[int, s
         candidate.write_text(text, encoding="utf-8")
         # Own process group: on timeout the `lean` must die too, or it keeps running orphaned.
         command, env = [binary, str(candidate)], {**os.environ, **lean_env}
-        proc = subprocess.Popen(
-            command,
-            cwd=project,
-            text=True,
-            env=env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            start_new_session=True,
-        )
+        owner = _OWN_CHILDREN.get()
+        owned = owner is not None
+        with _OWNED_LOCK:
+            if owned and (owner in _CLOSED or _EVERYTHING in _CLOSED):
+                raise RuntimeError("interrupted before Lean started")  # not-model-facing
+            proc = subprocess.Popen(
+                command,
+                cwd=project,
+                text=True,
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                start_new_session=True,
+                preexec_fn=_die_with_parent if owned else None,
+            )
+            if owned:
+                _OWNED[proc] = owner
         try:
             stdout, stderr = proc.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
@@ -644,6 +695,13 @@ def _run_cold(row: dict, project: Path, text: str, timeout: int) -> tuple[int, s
                 os.killpg(proc.pid, signal.SIGKILL)
             proc.communicate()
             return None
+        except BaseException:
+            with suppress(ProcessLookupError):
+                os.killpg(proc.pid, signal.SIGKILL)
+            raise
+        finally:
+            with _OWNED_LOCK:
+                _OWNED.pop(proc, None)
     return proc.returncode, (stdout + stderr).replace(str(candidate), source_path(row)).strip()
 
 

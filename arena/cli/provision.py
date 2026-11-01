@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+import signal
 import statistics
 import subprocess
 import sys
@@ -563,7 +564,15 @@ def _execute(options: ProvisionOptions) -> int:
         )
 
     indexes = []
-    with ThreadPoolExecutor(max_workers=max(1, options.index_workers)) as pool:
+
+    def stop(number, frame):
+        raise KeyboardInterrupt
+
+    for number in (signal.SIGTERM, signal.SIGHUP):  # Ctrl-C already raises; make a kill stop the same way
+        signal.signal(number, stop)
+    engine.reopen_owned_children()
+    pool = ThreadPoolExecutor(max_workers=max(1, options.index_workers))
+    try:
         for row, step in work:
             measure = engine.measure_version(row)[0]  # search reads only this toolchain's index
             log_path = LOGS / f"{row['source']}-{step['version']}.log"
@@ -585,6 +594,11 @@ def _execute(options: ProvisionOptions) -> int:
             except (OSError, RuntimeError, ValueError) as error:
                 failed += 1
                 print(f"index FAILED {name}: {str(error)[:300]}", file=sys.stderr, flush=True)
+    except BaseException:
+        engine.kill_owned_children()
+        pool.shutdown(wait=False, cancel_futures=True)
+        raise
+    pool.shutdown()
     return 1 if failed else 0
 
 
