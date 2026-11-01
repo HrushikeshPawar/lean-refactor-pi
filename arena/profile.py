@@ -20,6 +20,7 @@ from arena.engine import (
     _proof_length,
     candidate_file,
     compile_version,
+    lean_timeout,
     measure_version,
     problem,
     run_lean,
@@ -543,8 +544,8 @@ def split_shares(name: str, proof: str, normal: dict, lane: str = "model") -> li
     row = problem(name)
     version, commit = measure_version(row)
     depth = MAX_DEPTH if normal.get("granularity") == "tactic" else 0
-    # The traced run is slower than a check and time is no constraint for diagnose: it has its own limit.
-    limit = int(agent_text.numbers()["diagnose_lean_timeout_seconds"])
+    # The traced run holds a Lean slot: bound it by the compile limit (or less) and report inconclusive past it.
+    limit = min(int(agent_text.numbers()["diagnose_lean_timeout_seconds"]), lean_timeout())
     records, _, _, _ = _instrumented(row, proof, version, commit, depth, lane, trace=True, timeout=limit)
     parts = {(r["file_line"], r["column"], r["depth"]): r.get("split") or {} for r in records}
     steps = sorted((e for e in normal.get("entries") or [] if e.get("kind") == "tactic"), key=lambda e: -e["self_hb"])

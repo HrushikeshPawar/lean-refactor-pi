@@ -160,9 +160,9 @@ class DegradationTests(unittest.TestCase):
         self.assertIn("degraded", result["note"])
         self.assertEqual(result["measured_total"], 9)
 
-    def test_the_traced_diagnose_run_has_its_own_generous_timeout(self):
-        limit = int(agent_text.numbers()["diagnose_lean_timeout_seconds"])
-        self.assertGreater(limit, engine.DEFAULT_LEAN_TIMEOUT)
+    def test_the_traced_diagnose_run_is_bounded_by_the_compile_limit(self):
+        limit = min(int(agent_text.numbers()["diagnose_lean_timeout_seconds"]), engine.lean_timeout())
+        self.assertLessEqual(limit, engine.DEFAULT_LEAN_TIMEOUT)
         with (
             patch.object(profiler, "problem", return_value=self.row),
             patch.object(profiler, "measure_version", return_value=("v1", "c")),
