@@ -34,6 +34,13 @@ class NamedParentTests(CascadeCase):
         reply = self.compile(drafts=[ONE + "\n  done"], **{"from": [first, "n1"]})
         self.assertIn(f"made from {first}, n1", "\n".join(reply["items"][0]["lines"]))
 
+    def test_a_bare_node_id_and_one_new_per_draft_are_accepted(self):
+        edge = self.edge(self.compile(drafts=[ONE], **{"from": "n1"}))
+        self.assertEqual((edge["type"], edge["from"]), ("edited_from", [self.proof("n1")]))
+        result = self.compile(drafts=[TWO, "by\n  skip", "by\n  decide"], **{"from": ["new", "new", "new"]})
+        self.assertTrue(result["ok"])
+        self.assertEqual(self.edge(result)["type"], "root")
+
     def test_new_files_a_root(self):
         edge = self.edge(self.compile(drafts=[ONE], **{"from": ["new"]}))
         self.assertEqual((edge["type"], edge["from"]), ("root", []))
@@ -48,14 +55,14 @@ class NamedParentTests(CascadeCase):
 
     def test_unknown_or_malformed_from_is_rejected(self):
         unknown = self.compile(drafts=[ONE], **{"from": ["n99"]})
-        self.assertEqual((unknown["ok"], unknown["error"]["code"], unknown["error"]["input"]), (False, "unknown_parent", "n99"))
-        for bad in ("n1", [], ["new", "n1"], [1]):
+        self.assertEqual((unknown["ok"], unknown["error"]["code"], "n99" in unknown["error"]["input"]), (False, "unknown_parent", True))
+        for bad in ([], ["new", "n1"], [1]):
             result = self.compile(drafts=[ONE], **{"from": bad})
             self.assertEqual((result["ok"], result["error"]["code"]), (False, "bad_from"))
         mixed = self.compile(drafts=[ONE], **{"from": ["new", "n1"]})
         self.assertTrue(any("n1" in value for value in mixed["error"]["valid"]))  # node ids stay among the valid values
         kinds = [(row.get("kind"), row.get("code")) for row in self.ledger() if row.get("kind") == "rejected"]
-        self.assertEqual(len(kinds), 6)
+        self.assertEqual(len(kinds), 5)
 
     def test_a_base_still_fixes_the_parent_without_from(self):
         edge = self.edge(self.compile(drafts=[ONE], base="n1"))

@@ -835,19 +835,30 @@ def _named_parents(run_id: str, request: dict, tool: str = "compile", required: 
         if required:
             return _invalid("from_needed", "missing", ['from: ["n7"] or ["new"]'], forms)
         return []
+    if isinstance(given, str) and given.strip():
+        given = [given]  # one id as a bare string is the one-element list
     if not isinstance(given, list) or not given or not all(isinstance(item, str) and item.strip() for item in given):
-        return _invalid("bad_from", given, ['["n7"]', '["n7","n12"]', '["new"]'], forms)
+        shown = json.dumps(given, ensure_ascii=False)
+        return _invalid("bad_from", _render("from_empty", given=shown), ['["n7"]', '["n7","n12"]', '["new"]'], forms)
+    given = [item.strip() for item in given]
     if "new" in given:
-        if len(given) > 1:
-            return _invalid("bad_from", given, ['["n7","n12"]', '["new"] alone'], forms)
-        return ["new"]
+        if set(given) != {"new"}:
+            return _invalid(
+                "bad_from", _render("from_new_mixed", given=json.dumps(given)),
+                ['["new"]', '["n7","n12"]'], forms,
+            )
+        return ["new"]  # several drafts, each a fresh structure: one "new" per draft is still "new"
     history = _nodes(run_id)[0]
     resolved = []
     for reference in given:
         try:
             resolved.append(campaign.resolve_node_ref(history, reference.strip()))
         except ValueError:
-            return _invalid("unknown_parent", reference, ["a saved node id"], forms)
+            return _invalid(
+                "unknown_parent",
+                _render("from_unknown_parent", reference=reference, choices=", ".join(_node_choices(run_id))),
+                ['["new"]'], forms,
+            )
     return resolved
 
 
@@ -1647,7 +1658,9 @@ def _file_read(theorem: str, run_id: str, handle: str) -> dict:
     try:
         result = campaign.source_range(theorem, path, first, end)
     except ValueError as error:
-        return _invalid("unknown_handle", str(error).rstrip("."), valid, TOOL_FORMS["read"])
+        return _invalid(
+            "unknown_handle", _render("read_unknown_handle", detail=str(error).rstrip(".")), valid, TOOL_FORMS["read"]
+        )
     campaign._append(
         campaign.run_dir(run_id),
         {"kind": "read", "handle": path, "first": result.get("first"), "last": result.get("last")},
@@ -1682,7 +1695,10 @@ def _decl_read(theorem: str, run_id: str, handle: str) -> dict:
     resolved = search.resolve_handle(theorem, canonical)
     unknown_valid = ["decl:<name> from search", "node:n1"]
     if resolved is None:
-        return _invalid("unknown_handle", canonical, unknown_valid, TOOL_FORMS["read"])
+        return _invalid(
+            "unknown_handle", _render("read_unknown_handle", detail=_render("read_unknown_decl", name=canonical)),
+            unknown_valid, TOOL_FORMS["read"],
+        )
     # Ranges are file line numbers; without one the read covers the declaration only.
     base = int(resolved.get("line") or 1)
     size = int(text.numbers().get("read_source_lines", 400))
@@ -1694,7 +1710,9 @@ def _decl_read(theorem: str, run_id: str, handle: str) -> dict:
         result = campaign.source_range(theorem, canonical, start, end)
     except ValueError as error:
         # Indexed but without pinned source (e.g. a generated or syntax declaration).
-        return _invalid("unknown_handle", str(error).rstrip("."), unknown_valid, TOOL_FORMS["read"])
+        return _invalid(
+            "unknown_handle", _render("read_unknown_handle", detail=str(error).rstrip(".")), unknown_valid, TOOL_FORMS["read"]
+        )
     campaign._append(
         campaign.run_dir(run_id),
         {"kind": "read", "handle": canonical, "first": result.get("first"), "last": result.get("last")},
@@ -1799,12 +1817,39 @@ _NODE_HANDLE = re.compile(r"node:(n[1-9][0-9]*)")
 _HOLE_HANDLE = re.compile(r"hole:(n[1-9][0-9]*\.h[1-9][0-9]*)")
 
 
+_EVIDENCE_ID = re.compile(r"(?:d|op|t|e)[0-9]+(?:\.[0-9]+)?")
+
+
+def _swap_ref_and_handle(request: dict) -> dict:
+    """`ref` and `handle` mean different things (evidence id, location), but each is unambiguous by its value:
+    a location in `ref` is a handle, an evidence id in `handle` is a ref. Only the field name is corrected."""
+    ref, handle = request.get("ref"), request.get("handle")
+    if isinstance(ref, str) and ref.strip():
+        ref = ref.strip()
+        if ref.startswith(("handle:", "decl:")) or ".lean" in ref:
+            rest = {key: value for key, value in request.items() if key != "ref"}
+            return {**rest, "handle": ref.removeprefix("handle:")} if not rest.get("handle") else request
+        if re.fullmatch(r"n[1-9][0-9]*(?:\.h[1-9][0-9]*)?", ref) and not any(
+            request.get(key) for key in ("handle", "node", "hole", "experiment")
+        ):
+            rest = {key: value for key, value in request.items() if key != "ref"}
+            return {**rest, "hole" if "." in ref else "node": ref}
+        return {**request, "ref": ref}
+    if isinstance(handle, str) and _EVIDENCE_ID.fullmatch(handle.strip()) and not ref:
+        rest = {key: value for key, value in request.items() if key != "handle"}
+        return {**rest, "ref": handle.strip()}
+    return request
+
+
 def _handle_as_target(request: dict) -> dict:
     handle = request.get("handle")
     if not isinstance(handle, str):
         return request
-    node = _NODE_HANDLE.fullmatch(handle)
-    hole = _HOLE_HANDLE.fullmatch(handle)
+    handle = handle.strip().removeprefix("handle:")
+    node = _NODE_HANDLE.fullmatch(handle) or re.fullmatch(r"(?:node:)?(n[1-9][0-9]*)", handle)
+    hole = _HOLE_HANDLE.fullmatch(handle) or re.fullmatch(r"(?:hole:)?(n[1-9][0-9]*\.h[1-9][0-9]*)", handle)
+    if not node and not hole and handle != request["handle"]:
+        return {**request, "handle": handle}
     if not node and not hole:
         return request
     key, value = ("node", node.group(1)) if node else ("hole", hole.group(1))
@@ -1886,20 +1931,22 @@ def read_tool(theorem: str, run_id: str, request: dict) -> dict:
     unknown = sorted(set(request) - set(valid))
     if unknown:
         return _invalid("unknown_argument", unknown[0], valid, TOOL_FORMS["read"])
+    request = _swap_ref_and_handle(request)
     if request.get("ref"):
         others = [key for key in ("handle", "node", "hole", "experiment") if request.get(key)]
         if others:
-            return _invalid("bad_target", "ref", ["ref alone"], TOOL_FORMS["read"])
-        reference = str(request["ref"])
-        if reference.startswith(("handle:", "decl:")) or ".lean" in reference:
-            # A location is a handle; one `handle:` prefix is the caller's own label.
-            location = reference.removeprefix("handle:")
-            return _invalid("bad_ref", _render("read_ref_location", handle=location), [], TOOL_FORMS["read"])
-        return _read_evidence(run_id, reference)
+            return _invalid(
+                "bad_target", _render("read_ref_clash", keys=", ".join(others)),
+                ["ref alone", "handle alone"], TOOL_FORMS["read"],
+            )
+        return _read_evidence(run_id, str(request["ref"]))
     if request.get("experiment"):
         others = [key for key in ("handle", "node", "hole") if request.get(key)]
         if others:
-            return _invalid("bad_target", "experiment", ["experiment alone"], TOOL_FORMS["read"])
+            return _invalid(
+                "bad_target", _render("read_target_clash", keys="experiment, " + ", ".join(others)),
+                ["experiment alone"], TOOL_FORMS["read"],
+            )
         return _read_experiment(run_id, request["experiment"])
     request = _handle_as_target(request)
     view = request.get("view", "source")
@@ -1914,11 +1961,19 @@ def read_tool(theorem: str, run_id: str, request: dict) -> dict:
         else:
             return _invalid("bad_view", view, ["tree", "tree:<page>"], TOOL_FORMS["read"])
     if request.get("handle") and view != "source":
-        return _invalid("bad_view", view, ["source"], TOOL_FORMS["read"])
+        return _invalid(
+            "bad_view", _render("read_view_handle", view=view), ["source"], TOOL_FORMS["read"]
+        )
     if request.get("step") and view != "outline":
-        return _invalid("bad_argument", "step", ["step with view outline"], TOOL_FORMS["read"])
+        return _invalid(
+            "bad_argument", _render("read_view_extra", argument="step", view="outline"),
+            ["step with view outline"], TOOL_FORMS["read"],
+        )
     if request.get("against") and view != "diff":
-        return _invalid("bad_argument", "against", ["against with view diff"], TOOL_FORMS["read"])
+        return _invalid(
+            "bad_argument", _render("read_view_extra", argument="against", view="diff"),
+            ["against with view diff"], TOOL_FORMS["read"],
+        )
     targets = [key for key in ("handle", "node", "hole") if request.get(key)]
     if view == "map" and not targets:
         # The map covers the whole graph, so it needs no target.
@@ -1926,7 +1981,8 @@ def read_tool(theorem: str, run_id: str, request: dict) -> dict:
     if not targets and isinstance(view, str):
         return _invalid("bad_target", _render("read_view_needs_node", view=view), [], TOOL_FORMS["read"])
     if len(targets) != 1:
-        return _invalid("bad_target", ",".join(targets) or "none", ["one of handle, node, hole"], TOOL_FORMS["read"])
+        shown = _render("read_target_clash", keys=", ".join(targets)) if targets else _render("read_target_none")
+        return _invalid("bad_target", shown, ["one of handle, node, hole"], TOOL_FORMS["read"])
     if targets[0] == "handle":
         return _decl_read(theorem, run_id, request["handle"])
     target = targets[0]
@@ -1937,7 +1993,7 @@ def read_tool(theorem: str, run_id: str, request: dict) -> dict:
             node = _node(run_id, node_ref)
             item = next(row for row in node.holes if f"h{row['index']}" == hole)
             if view != "source":
-                return _invalid("bad_view", view, ["source"], TOOL_FORMS["read"])
+                return _invalid("bad_view", _render("read_view_hole", view=view), ["source"], TOOL_FORMS["read"])
             lines = [_render("read_hole", hole=hole_ref, line=item["line"], goal=item.get("goal") or "n/a")]
             return reply.attach_context(
                 run_id,
@@ -2066,7 +2122,7 @@ def _read_evidence(run_id: str, reference: str) -> dict:
 
     found = original_evidence(run_id, reference)
     if found is None:
-        return _invalid("unknown_ref", _render("read_ref_unknown"), [], TOOL_FORMS["read"])
+        return _invalid("unknown_ref", _render("read_ref_unknown", reference=reference), [], TOOL_FORMS["read"])
     if found.get("experiment_id") and "code" in found:
         return _read_experiment(run_id, found["experiment_id"])
     if found.get("kind") == "proof":
@@ -2087,7 +2143,7 @@ def _read_evidence(run_id: str, reference: str) -> dict:
 def _read_experiment(run_id: str, reference: str) -> dict:
     found = experiments.retrieve(run_id, reference)
     if found is None:
-        return _invalid("unknown_experiment", reference, [], TOOL_FORMS["read"])
+        return _invalid("unknown_experiment", _render("read_unknown_experiment", reference=reference), [], TOOL_FORMS["read"])
     if found["code_status"] == "missing":
         lines = [_render("read_experiment_missing", experiment=reference)]
     elif found["code_status"] == "ambiguous":
@@ -2340,6 +2396,32 @@ def _frozen_anchor(run_id: str, anchor: dict) -> dict | str:
     return resolved
 
 
+def _anchor_problem(run_id: str, request: dict, reason: str) -> str:
+    """The sentence for a rejected anchor: what was wrong with `at`, the valid range for that node, a corrected call."""
+    at = request.get("at")
+    at = at if isinstance(at, dict) else {}
+    try:
+        node = _node(run_id, at.get("node"))
+    except (KeyError, StopIteration, ValueError, TypeError, AttributeError):
+        node = None
+    if node is None and reason in ("steps", "lines", "hole", "node"):
+        reason = "node"
+    shown = lambda value: json.dumps(value, ensure_ascii=False)  # noqa: E731
+    if reason == "node":
+        values = {"given": shown(at.get("node")), "choices": ", ".join(_node_choices(run_id))}
+    elif reason in ("steps", "lines"):
+        values = {"given": shown(at.get(reason)), "node": node.id, "last_line": len(node.proof_text.splitlines()),
+                  **({"count": len(node.steps)} if reason == "steps" else {})}
+    elif reason == "hole":
+        holes = ", ".join(f"h{hole['index']}" for hole in node.holes) or "none"
+        values = {"given": shown(at.get("hole")), "node": node.id, "choices": holes}
+    elif reason in ("anchor", "scope", "ambiguous_anchor", "anchor_changed"):
+        values = {}
+    else:
+        return _render("scratch_anchor_other", given=shown(request.get("at")))
+    return _render(f"scratch_anchor_{reason}", **values)
+
+
 def _steps_hint(run_id: str, request: dict) -> list[str]:
     """For a step range the node does not have: its step count and, for numbers that are lines, the steps holding them."""
     at = request.get("at")
@@ -2347,7 +2429,7 @@ def _steps_hint(run_id: str, request: dict) -> list[str]:
         return []
     try:
         node = _node(run_id, at.get("node"))
-    except (KeyError, StopIteration, ValueError, TypeError):
+    except (KeyError, StopIteration, ValueError, TypeError, AttributeError):
         return []
     lines = [_render("scratch_steps_count", node=node.id, count=len(node.steps))]
     for number in dict.fromkeys(item for item in at["steps"] if isinstance(item, int) and item > len(node.steps)):
@@ -2475,8 +2557,10 @@ def _scratch_promote(
         # The anchor fixes the parent; a named `from` may only repeat it.
         anchor = _scratch_anchor(run_id, request)
         if isinstance(anchor, str):
-            return _invalid("bad_anchor", anchor, [_render("scratch_anchor_form"), *_steps_hint(run_id, request)],
-                            TOOL_FORMS["scratch"])
+            return _invalid(
+                "bad_anchor", _anchor_problem(run_id, request, anchor),
+                [_render("scratch_anchor_form"), *_steps_hint(run_id, request)], TOOL_FORMS["scratch"],
+            )
         parents = _named_parents(run_id, request, "scratch", required=False)
         if isinstance(parents, dict):
             return parents

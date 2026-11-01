@@ -552,7 +552,7 @@ class ToolReplyTextTests(CascadeToolCase):
         ):
             result = tools.read_tool("T", "logic", {"handle": "decl:X.y"})
         self.assertEqual(result["error"]["code"], "unknown_handle")
-        self.assertEqual(result["error"]["input"], "X.y is not a declaration of the pinned project")
+        self.assertTrue(result["error"]["input"].startswith("X.y is not a declaration of the pinned project. A handle is"))
         self.assertTrue(result["error"]["valid"])
 
     def test_outline_is_a_step_table_and_a_requested_step_shows_its_goals(self):
