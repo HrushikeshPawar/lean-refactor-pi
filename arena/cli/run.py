@@ -736,6 +736,7 @@ def run(options: RunOptions) -> int:
             selected_model["request_output_tokens"],
         )
     )
+    refresh_login(model_config.provider(args.model, CONFIG), env)
     event_log = directory / "events.jsonl"
     event_offset = event_log.stat().st_size if event_log.exists() else 0
     state: dict = {"process": None, "signal": None, "timer": None, "tripped": False}
@@ -895,6 +896,30 @@ def _ledger_stop(directory: Path) -> str | None:
 def _stopped_on_purpose(directory: Path) -> bool:
     """True when the cost ledger's last control row says the run ended by its spend limit."""
     return _ledger_stop(directory) == "limit_reached"
+
+
+# Subscription logins (Codex) hand out access tokens that last about an hour. Inside a run, Pi's own
+# refresh of an expired token is aborted before the request goes out, so the run starts with a fresh one.
+LOGIN_MIN_EXPIRY = "55m"
+
+
+def refresh_login(provider: str, env: dict) -> None:
+    """Refresh an OAuth login that has less than LOGIN_MIN_EXPIRY left. API-key providers are a no-op."""
+    try:
+        done = subprocess.run(
+            ["pi", "auth", "print-bearer-token", "--provider", provider, "--min-expiry", LOGIN_MIN_EXPIRY],
+            env=env,
+            stdout=subprocess.DEVNULL,  # the token itself is never read or logged
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=60,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        print(f"login refresh for {provider} did not run: {error}", file=sys.stderr, flush=True)
+        return
+    if done.returncode != 0:
+        detail = " ".join(line for line in done.stderr.splitlines() if not line.startswith("Warning"))[:200]
+        print(f"login refresh for {provider} failed (exit {done.returncode}): {detail}", file=sys.stderr, flush=True)
 
 
 def kill_group(process: subprocess.Popen, number: int) -> None:
