@@ -2,6 +2,8 @@
 
 import json
 
+from unittest.mock import patch
+
 from arena import campaign, tools
 from tests.test_tools_compile import CascadeCase
 
@@ -67,6 +69,13 @@ class NamedParentTests(CascadeCase):
     def test_a_base_still_fixes_the_parent_without_from(self):
         edge = self.edge(self.compile(drafts=[ONE], base="n1"))
         self.assertEqual((edge["type"], edge["from"]), ("edited_from", [self.proof("n1")]))
+
+    def test_the_closest_saved_node_is_never_one_that_did_not_compile(self):
+        close = self.compile(drafts=[ONE], **{"from": ["new"]})["items"][0]["node"]
+        far = self.compile(drafts=[TWO], **{"from": ["new"]})["items"][0]["node"]
+        with patch.object(tools, "_never_compiled", side_effect=lambda history, node: node.id == close):
+            reply = self.compile(drafts=[ONE + "\n  done"], **{"from": [far]})
+        self.assertNotIn(f"Closest saved node: {close};", "\n".join(reply["items"][0]["lines"]))
 
     def test_the_reply_names_the_closest_saved_node_when_it_is_not_the_named_parent(self):
         close = self.compile(drafts=[ONE], **{"from": ["new"]})["items"][0]["node"]

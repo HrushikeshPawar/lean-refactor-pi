@@ -874,13 +874,32 @@ def _draft_filing(run_id: str, parents: list[str]) -> dict:
     return {"type": "edited_from" if len(unique) == 1 else "merged_from", "from": unique}
 
 
-def _closest_lines(items: list[dict], projection) -> None:
-    """When a filed draft is closer to a saved node other than the ones it was filed from, say which."""
+def _never_compiled(history: list[dict], node) -> bool:
+    """A broken node whose compile timed out or never produced a Lean verdict; it is no base worth naming."""
+    if node.status in ("closed", "sketch"):
+        return False
+    verdicts = [event.get("result") or {} for event in history
+                if event.get("kind") in ("probe", "evaluation") and event.get("proof_id") == node.proof_id]
+    for result in verdicts:
+        primary = next(iter((result.get("compat") or {}).values()), {})
+        if not (result.get("timeout") or primary.get("timeout") or _timed_out(primary)):
+            return False
+    return True
+
+
+def _closest_lines(items: list[dict], projection, history: list[dict]) -> None:
+    """When a filed draft is closer to a saved node other than the ones it was filed from, say which. Nodes that
+    never compiled (timed out) are not candidates: the next closest compiled one is named instead."""
     by_proof = {node.proof_id: node for node in projection.nodes}
     for item in items:
         node = next((candidate for candidate in projection.nodes if candidate.id == item.get("node")), None)
         edge = (node.edge or {}) if node else {}
         closest = by_proof.get(edge.get("measured_parent"))
+        if closest is not None and _never_compiled(history, closest):
+            pool = [(other.proof_id, other.proof_text) for other in projection.nodes
+                    if other is not node and other.proof_text and not _never_compiled(history, other)]
+            found = graph.measured_parent(pool, node.proof_text)[0] if pool else None
+            closest = by_proof.get(found)
         if closest is None or closest is node or closest.proof_id in (edge.get("from") or []):
             continue
         filed = [by_proof[source].id for source in edge.get("from") or [] if source in by_proof]
@@ -1131,7 +1150,7 @@ def _compile_tool(theorem: str, run_id: str, request: dict) -> dict:
     lineage = _lineage(projection, handles or ([focus] if focus else []))
     result = reply.reply(facts=facts, items=items, handles=handles)
     if op is None:
-        _closest_lines(items, projection)
+        _closest_lines(items, projection, history)
     return reply.attach_context(run_id, result, include_map=True, holes=_open_holes(projection, lineage))
 
 
