@@ -50,7 +50,7 @@ SERVICE_DIR_ENV = "ARENA_LEAN_SERVICE_DIR"
 RUN_ID_ENV = "ARENA_LEAN_RUN_ID"
 SESSION_FILES = ("lean-session.sock", "lean-session.json", "lean-session")
 PRIMARY_MIN_WORKERS = 2
-PRIMARY_MAX_WORKERS = 3
+PRIMARY_MAX_WORKERS = int(os.environ.get("ARENA_RUN_LEAN_WORKERS", "3"))  # model workers per run; the daemon reads it at start
 OTHER_WORKERS = 1
 TRY_MAX_SNIPPETS = 8
 BACKGROUND_TOKENS = (
@@ -798,7 +798,7 @@ def running(pid: int) -> bool:
 
 
 REQUEST_CLASSES = ("sol_foreground", "full_check", "ds_experiment", "opportunistic")
-DS_LEAN_LIMIT = 2  # DeepSeek Lean compilations at once per run: one model slot of PRIMARY_MAX_WORKERS stays free for Sol and full checks
+DS_LEAN_LIMIT = max(1, PRIMARY_MAX_WORKERS - 1)  # DeepSeek compilations at once per run: one model slot stays free for Sol and full checks
 
 
 class _Waiter:
