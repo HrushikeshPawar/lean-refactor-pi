@@ -2,14 +2,31 @@
 
 from __future__ import annotations
 
+import json
+from functools import lru_cache
+from pathlib import Path
+
 from arena import vendor
 
 # The score of the reference proof itself: no reduction on either axis and full compatibility.
 REFERENCE_SCORE = round(100 / 3, 2)
 
 
+# The final rows' denominators are not in the Space repo (a private bucket); the final
+# leaderboard publishes them as "of N" per row, copied here.
+OFFICIAL_FINAL = Path(__file__).resolve().parent.parent / "benchmark" / "derived" / "official-reference-final.json"
+
+
+@lru_cache(maxsize=1)
+def _official_final() -> dict:
+    return json.loads(OFFICIAL_FINAL.read_text()) if OFFICIAL_FINAL.exists() else {}
+
+
 def reference(name: str) -> tuple[int, int]:
     """Published denominators (proof tokens, heartbeats) for one benchmark row."""
+    published = _official_final().get(name)
+    if published and published[0] and published[1]:
+        return int(published[0]), int(published[1])
     module = vendor.benchmark()
     tokens, heartbeats = module.original_length(name), module.original_heartbeats(name)
     if not tokens or not heartbeats:
