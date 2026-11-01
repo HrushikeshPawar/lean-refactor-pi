@@ -222,25 +222,10 @@ def _proof_boundary(source: str, start_line: int) -> tuple[int, int] | None:
 
 
 _MODULE_SALT = "module-wrapper-v2"
-_IMPORT_LINE = re.compile(r"^(?:(?:public|meta|all) +)*import\b.*$", re.MULTILINE)
-_LEAN_IMPORT = re.compile(r"^(?:(?:public|meta|all) +)*import +(?:Lean|Mathlib)\b", re.MULTILINE)
-
-
-def _module_file_needs_lean(head: str) -> bool:
-    """True for module-system files that import neither Lean nor Mathlib."""
-    return re.search(r"^module\s*$", head, re.MULTILINE) is not None and not _LEAN_IMPORT.search(head)
-
-
-def _with_meta_lean(head: str) -> str:
-    """Append `meta import Lean` to the last import line (no line shift)."""
-    last = list(_IMPORT_LINE.finditer(head))[-1]
-    return head[: last.end()] + " public meta import Lean" + head[last.end() :]
-
-
 def _module_salt(row: dict, version: str, commit: str) -> str:
     """Cache salt for rows whose wrapper is rewritten, so other rows keep their cache keys."""
     built = candidate_file(row, row["src"], version, commit)
-    return _MODULE_SALT if _module_file_needs_lean(built["text"][: built["head"]]) else ""
+    return _MODULE_SALT if built["meta_lean"] else ""
 
 
 def _module_wrapper(inserted: str) -> str:
@@ -283,10 +268,9 @@ def lean_context(name: str) -> dict:
     inserted = source.replace("@@ROOTS@@", roots).replace("@@TARGET@@", _lean_name(name))
     built = candidate_file(row, row["src"], version, commit)
     head = built["text"][: built["head"]]
-    if _module_file_needs_lean(head):
+    if built["meta_lean"]:
         # Module-system files without Mathlib/Lean cannot see Lean names: import Lean for meta code only
         # (no line shift) and keep the helper private so it stays out of public signatures.
-        head = _with_meta_lean(head)
         inserted = _module_wrapper(inserted)
     text = head + inserted + built["text"][built["head"] :]
     try:

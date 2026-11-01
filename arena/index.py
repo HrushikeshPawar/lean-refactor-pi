@@ -225,21 +225,6 @@ def load_index(jsonl_path: Path, db_path: Path) -> int:
         connection.close()
 
 
-_IMPORT_LINE = re.compile(r"^(?:(?:public|meta|all) +)*import\b.*$", re.MULTILINE)
-_LEAN_IMPORT = re.compile(r"^(?:(?:public|meta|all) +)*import +(?:Lean|Mathlib)\b", re.MULTILINE)
-
-
-def _module_file_needs_lean(head: str) -> bool:
-    """True for module-system files that import neither Lean nor Mathlib."""
-    return re.search(r"^module\s*$", head, re.MULTILINE) is not None and not _LEAN_IMPORT.search(head)
-
-
-def _with_meta_lean(head: str) -> str:
-    """Append `meta import Lean` to the last import line (no line shift)."""
-    last = list(_IMPORT_LINE.finditer(head))[-1]
-    return head[: last.end()] + " meta import Lean" + head[last.end() :]
-
-
 def build_index(name: str, version: str | None = None) -> dict:
     """Build the selected row/toolchain index once; all later queries use only SQLite."""
     row, version, commit, raw_path = _context(name, version)
@@ -274,9 +259,8 @@ def build_index(name: str, version: str | None = None) -> dict:
     insertion_line = built["text"][: built["head"]].count("\n") + 1
     line_shift = inserted.count("\n") + 1
     head = built["text"][: built["head"]]
-    if _module_file_needs_lean(head):
+    if built["meta_lean"]:
         # Module files cannot see Lean names publicly: run the index as a meta def via #eval instead of `elab`.
-        head = _with_meta_lean(head)
         # `private` keeps the helpers out of public signatures when the file is inside a `public section`.
         inserted = (
             inserted.replace('elab "arena_index" : command => do', "meta def arenaIndexRun : CommandElabM Unit := do")

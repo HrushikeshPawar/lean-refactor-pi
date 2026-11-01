@@ -21,11 +21,9 @@ from arena.engine import (
     candidate_file,
     compile_version,
     measure_version,
-    module_file_needs_lean,
     problem,
     run_lean,
     versions,
-    with_meta_lean,
 )
 from arena.scoring import exchange_rates
 
@@ -462,8 +460,6 @@ def _instrumented(
     built = candidate_file(row, proof, version, commit)
     inserted = preamble(depth, trace)
     head = built["text"][: built["head"]]
-    if module_file_needs_lean(head):
-        head = with_meta_lean(head)
     text = head + inserted + built["text"][built["head"] :]
     ran = run_lean(
         row, built["path"], text, timeout=timeout, prefix_end=len(head), lane=lane, request_class="opportunistic"

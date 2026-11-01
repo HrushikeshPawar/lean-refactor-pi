@@ -10,10 +10,8 @@ from arena.engine import (
     _HEADER,
     candidate_file,
     measure_version,
-    module_file_needs_lean,
     problem,
     run_lean,
-    with_meta_lean,
 )
 from arena.steps import split_steps
 
@@ -69,9 +67,8 @@ def step_goals(name: str, proof: str, lane: str = "background", warnings: list |
     inserted = source.replace("@@TARGET@@", _lean_name(name))
     built = candidate_file(row, proof, version, commit)
     head = built["text"][: built["head"]]
-    if module_file_needs_lean(head):
+    if built["meta_lean"]:
         # Module files make declarations private by default: find the target under its private name too.
-        head = with_meta_lean(head)
         inserted = inserted.replace(
             "  match (← getEnv).find? targetName with",
             "  let env ← getEnv\n"

@@ -19,7 +19,7 @@ import time
 import tomllib
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 from arena import text, vendor
@@ -202,9 +202,23 @@ _LEAN_IMPORT = re.compile(r"^(?:(?:public|meta|all) +)*import +(?:Lean|Mathlib)\
 MODULE_SALT = "module-wrapper-v1"
 
 
-def module_file_needs_lean(head: str) -> bool:
-    """True for module-system files that import neither Lean nor Mathlib (Strata rows)."""
-    return re.search(r"^module\s*$", head, re.MULTILINE) is not None and not _LEAN_IMPORT.search(head)
+@cache
+def workspace_has_mathlib(path: str) -> bool:
+    """True when the workspace's lake manifest lists a Mathlib package, so Lean is reachable through its imports."""
+    try:
+        packages = json.loads((Path(path) / "lake-manifest.json").read_text()).get("packages", [])
+    except (OSError, ValueError):
+        return False
+    return any(str(package.get("name", "")).lower() == "mathlib" for package in packages)
+
+
+def module_file_needs_lean(head: str, path: Path | str) -> bool:
+    """True for module-system files in a workspace without Mathlib that import neither Lean nor Mathlib (Strata rows)."""
+    return (
+        re.search(r"^module\s*$", head, re.MULTILINE) is not None
+        and not _LEAN_IMPORT.search(head)
+        and not workspace_has_mathlib(str(path))
+    )
 
 
 def with_meta_lean(head: str) -> str:
@@ -216,7 +230,7 @@ def with_meta_lean(head: str) -> str:
 def module_wrapper_salt(row: dict, version: str, commit: str) -> str:
     """Cache salt for rows whose Lean wrappers are rewritten, so every other row keeps its cache key."""
     built = candidate_file(row, row["src"], version, commit)
-    return MODULE_SALT if module_file_needs_lean(built["text"][: built["head"]]) else ""
+    return MODULE_SALT if built.get("meta_lean") else ""
 
 
 def private_meta(inserted: str) -> str:
@@ -289,6 +303,7 @@ def candidate_file(row: dict, proof: str, version: str, commit: str, truncate: b
             "head": len(header),
             "start_line": header.count("\n") + 1,
             "end_line": header.count("\n") + 1 + body.count("\n"),
+            "meta_lean": False,
         }
     if not row.get("start_line") or not row.get("end_line"):
         raise ValueError(agent_text.render("messages/errors.theorem_location_missing"))
@@ -304,13 +319,22 @@ def candidate_file(row: dict, proof: str, version: str, commit: str, truncate: b
     if truncate:
         text = text[: offset + len(body)] + "\n"
     start = source.count("\n", 0, offset) + 1
+    head = declaration_head(text, offset)
+    meta_lean = module_file_needs_lean(text[:head], path)
+    if meta_lean:
+        # One head for every Lean request on this file (probes, measured checks, goals, warm-up): the session pins
+        # the prefix hash per file. The import adds no line, so every position keeps its line.
+        patched = with_meta_lean(text[:head])
+        shift = len(patched) - head
+        text, offset, head = patched + text[head:], offset + shift, head + shift
     return {
         "path": path,
         "text": text,
         "offset": offset,
-        "head": declaration_head(text, offset),
+        "head": head,
         "start_line": start,
         "end_line": start + body.count("\n"),
+        "meta_lean": meta_lean,
     }
 
 
@@ -815,15 +839,11 @@ def compile_version(
             body = proof.rstrip("\n")
             text = text[: built["offset"]] + instrument_sorries(body) + text[built["offset"] + len(body) :]
         if measure:
-            head = text[: built["head"]]
-            if module_file_needs_lean(head):  # Strata: the wrapper's `elab` needs Lean; no line moves
-                head = with_meta_lean(head)
-            text = head + HEARTBEAT_WRAPPER + text[built["head"] :]
+            text = text[: built["head"]] + HEARTBEAT_WRAPPER + text[built["head"] :]
         return text
 
     wrapper_start = built["text"][: built["head"]].count("\n") + 1 if measure else None
-    head_text = built["text"][: built["head"]]
-    prefix_end = len(with_meta_lean(head_text)) if measure and module_file_needs_lean(head_text) else built["head"]
+    prefix_end = built["head"]
     timeout = lean_timeout()
     try:
         output = run_lean(

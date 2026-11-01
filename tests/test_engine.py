@@ -296,3 +296,22 @@ class RealLeanTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OneHeaderPerFileTests(unittest.TestCase):
+    """The Lean session pins one header per file; every request on a row (probe, measured check, goals)
+    must build the same header, or the session denies requests as stale."""
+
+    def test_every_row_builds_one_header_and_only_mathlib_free_rows_get_lean(self):
+        rows = [json.loads(line) for line in engine.benchmark_path().read_text().splitlines()]
+        for row in rows:
+            version, commit = measure_version(row)
+            if not engine.workspace(row, version, commit).exists():
+                continue
+            with self.subTest(row=row["name"]):
+                one = engine.candidate_file(row, row["src"], version, commit)
+                other = engine.candidate_file(row, row["src"] + "\n-- another proof", version, commit)
+                self.assertEqual(one["text"][: one["head"]], other["text"][: other["head"]])
+                self.assertEqual(one["text"][one["offset"] :].rstrip("\n"), row["src"].rstrip("\n"))
+                if one["meta_lean"]:
+                    self.assertEqual(one["text"][: one["head"]].count("import Lean"), 1)

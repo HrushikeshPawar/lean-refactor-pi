@@ -1068,12 +1068,18 @@ class ProfileSectionTests(unittest.TestCase):
         self.assertLessEqual(len(packet), context.MAX_PACKET_CHARS)
 
 
-def test_module_file_without_lean_gets_meta_import_and_private_wrapper():
+def test_module_file_without_lean_gets_meta_import_and_private_wrapper(tmp_path):
+    from arena import engine
+
     head = "module\n\npublic import Foo\nimport all Bar\n\nnamespace X\n"
-    assert context._module_file_needs_lean(head)
-    assert not context._module_file_needs_lean(head + "import Mathlib\n")
-    assert not context._module_file_needs_lean("import Foo\n")
-    patched = context._with_meta_lean(head)
+    assert engine.module_file_needs_lean(head, tmp_path)
+    assert not engine.module_file_needs_lean(head + "import Mathlib\n", tmp_path)
+    assert not engine.module_file_needs_lean("import Foo\n", tmp_path)
+    mathlib = tmp_path / "with-mathlib"
+    mathlib.mkdir()
+    (mathlib / "lake-manifest.json").write_text('{"packages": [{"name": "mathlib"}]}')
+    assert not engine.module_file_needs_lean(head, mathlib)
+    patched = engine.with_meta_lean(head)
     assert "import all Bar public meta import Lean\n" in patched
     assert patched.count("\n") == head.count("\n")
     wrapper = context._module_wrapper(context.LEAN_FILE.read_text())
