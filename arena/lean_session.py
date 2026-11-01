@@ -309,6 +309,7 @@ class _Doc:
         self.request_class = "opportunistic"
         self.queue_reason: str | None = None
         self.header: str | None = None  # the text of the imports and prefix this document was opened with
+        self.run: str | None = None  # the run whose request last held this document (kept after release)
         self.display: str | None = None
         self.stale = False  # its file prefix changed while it was busy: closed when released
         self.opening = False  # a warm is loading its header; other runs' warms wait for it
@@ -797,14 +798,15 @@ def running(pid: int) -> bool:
 
 
 REQUEST_CLASSES = ("sol_foreground", "full_check", "ds_experiment", "opportunistic")
-DS_LEAN_LIMIT = 1  # one DeepSeek Lean compilation at a time, global across every worker of every project
+DS_LEAN_LIMIT = 1  # one DeepSeek Lean compilation at a time per run, across every worker of every project
 
 
 class _Waiter:
     """One queued Lean admission. Priority is the request class, then arrival order."""
 
-    def __init__(self, seq: int, request_class: str, lane: str, header: str | None):
+    def __init__(self, seq: int, request_class: str, lane: str, header: str | None, run: str | None = None):
         self.seq = seq
+        self.run = run
         self.request_class = request_class
         self.lane = lane
         self.header = header
@@ -818,12 +820,12 @@ def normalize_request_class(value: object) -> str:
     return "opportunistic"
 
 
-def select_waiter(waiters: list[_Waiter], *, ds_compiling: int, lane: str) -> _Waiter | None:
-    """Highest priority class, then FIFO. A second DeepSeek compilation waits while one is executing."""
+def select_waiter(waiters: list[_Waiter], *, ds_compiling: dict[str | None, int], lane: str) -> _Waiter | None:
+    """Highest priority class, then FIFO. A run's second DeepSeek compilation waits while one of its own executes."""
     eligible = [
         waiter
         for waiter in waiters
-        if waiter.lane == lane and not (waiter.request_class == "ds_experiment" and ds_compiling >= DS_LEAN_LIMIT)
+        if waiter.lane == lane and not (waiter.request_class == "ds_experiment" and ds_compiling.get(waiter.run, 0) >= DS_LEAN_LIMIT)
     ]
     if not eligible:
         return None
@@ -1080,7 +1082,13 @@ class Session:
     def _workers(self) -> int:
         return sum(len([s for s in e.slots if s.text is not None]) for e in self.entries.values())
 
-    def _may_open(self, entry: _Entry, lane: str = "model", reserve: bool = False) -> str | None:
+    def _run_busy(self, entry: _Entry, run: str | None) -> int:
+        """Busy model workers of `run` on this toolchain. Caller holds `self.lock` or `entry.condition`."""
+        return sum(slot.busy and slot.run == run for slot in entry.lane_slots("model"))
+
+    def _may_open(
+        self, entry: _Entry, lane: str = "model", reserve: bool = False, run: str | None = None
+    ) -> str | None:
         """None when another worker fits; otherwise why not."""
         background = lane == "background"
         if background:
@@ -1088,10 +1096,15 @@ class Session:
                 return "slots"
         else:
             name = str(entry.project)
-            primary = any(name == lease["primary"] for lease in self.leases.values())
+            leases = sum(name == lease["primary"] for lease in self.leases.values())
             held = any(name in hold["projects"] for hold in self.holds.values())
-            limit = PRIMARY_MAX_WORKERS if primary or held or self._is_adhoc(entry) else PRIMARY_MIN_WORKERS
+            if leases:
+                limit = PRIMARY_MAX_WORKERS * leases  # each leasing run gets its own share
+            else:
+                limit = PRIMARY_MAX_WORKERS if held or self._is_adhoc(entry) else PRIMARY_MIN_WORKERS
             if len(entry.lane_slots("model")) >= limit:
+                return "slots"
+            if run is not None and self._run_busy(entry, run) >= PRIMARY_MAX_WORKERS:
                 return "slots"
         free, _ = self.mem_fn()
         if free is not None and free - entry.worker_gb < RESERVE_GB:
@@ -1105,11 +1118,13 @@ class Session:
             return f"machine workers ({self.budget.limit} open across runs)"
         return None
 
-    def _new_slot(self, entry: _Entry, lane: str, request_class: str = "opportunistic") -> tuple[_Doc | None, str | None]:
+    def _new_slot(
+        self, entry: _Entry, lane: str, request_class: str = "opportunistic", run: str | None = None
+    ) -> tuple[_Doc | None, str | None]:
         """A new busy slot in `lane`, or (None, why not). Caller holds `entry.condition` and `self.lock`."""
-        if request_class == "ds_experiment" and self._ds_compiling_locked() >= DS_LEAN_LIMIT:
+        if request_class == "ds_experiment" and self._ds_compiling_locked().get(run, 0) >= DS_LEAN_LIMIT:
             return None, "one DeepSeek Lean compilation"
-        blocked = self._may_open(entry, lane, reserve=True)
+        blocked = self._may_open(entry, lane, reserve=True, run=run)
         if blocked is not None:
             return None, blocked
         self.counter += 1
@@ -1117,34 +1132,37 @@ class Session:
         slot.busy = True
         slot.lane = lane
         slot.request_class = request_class
+        slot.run = run
         slot.token, self._reserved = self._reserved, None
         entry.slots.append(slot)
         return slot, None
 
-    def _ds_compiling_locked(self) -> int:
-        return sum(
-            slot.busy and slot.request_class == "ds_experiment"
-            for other in self.entries.values()
-            for slot in other.slots
-        )
+    def _ds_compiling_locked(self) -> dict[str | None, int]:
+        counts: dict[str | None, int] = {}
+        for other in self.entries.values():
+            for slot in other.slots:
+                if slot.busy and slot.request_class == "ds_experiment":
+                    counts[slot.run] = counts.get(slot.run, 0) + 1
+        return counts
 
-    def _ds_compiling_except(self, slot: _Doc) -> int:
+    def _ds_compiling_except(self, slot: _Doc, run: str | None) -> int:
         return sum(
-            other.busy and other.request_class == "ds_experiment" and other is not slot
+            other.busy and other.request_class == "ds_experiment" and other.run == run and other is not slot
             for entry in self.entries.values()
             for other in entry.slots
         )
 
-    def _ds_compiling(self) -> int:
-        """Executing DeepSeek Lean compilations. Priority never interrupts one of them."""
+    def _ds_compiling(self) -> dict[str | None, int]:
+        """Executing DeepSeek Lean compilations per run. Priority never interrupts one of them."""
         with self.lock:
             return self._ds_compiling_locked()
 
     def _claim_slot(self, entry: _Entry, slot: _Doc, waiter: _Waiter, started: float) -> _Doc | None:
         with self.lock:
-            if waiter.request_class == "ds_experiment" and self._ds_compiling_except(slot) >= DS_LEAN_LIMIT:
+            if waiter.request_class == "ds_experiment" and self._ds_compiling_except(slot, waiter.run) >= DS_LEAN_LIMIT:
                 return None
             slot.busy = True
+            slot.run = waiter.run
             slot.request_class = waiter.request_class
             slot.queue_reason = waiter.queue_reason
         self._waited(entry, waiter.lane, started)
@@ -1157,6 +1175,7 @@ class Session:
         lane: str = "model",
         header: str | None = None,
         request_class: str = "opportunistic",
+        run: str | None = None,
     ) -> _Doc:
         """A worker of `lane` for `request_class`. The highest queued class runs next, FIFO inside that class.
         An executing check is left to finish; this only chooses the next admission."""
@@ -1165,7 +1184,7 @@ class Session:
         request_class = normalize_request_class(request_class)
         with entry.condition:
             entry.next_waiter += 1
-            waiter = _Waiter(entry.next_waiter, request_class, lane, header)
+            waiter = _Waiter(entry.next_waiter, request_class, lane, header, run)
             entry.waiters.append(waiter)
             entry.condition.notify_all()
             try:
@@ -1174,22 +1193,26 @@ class Session:
                         raise SessionError("Lean server crashed")
                     ds_compiling = self._ds_compiling()
                     chosen = select_waiter(entry.waiters, ds_compiling=ds_compiling, lane=lane)
-                    if request_class == "ds_experiment" and ds_compiling >= DS_LEAN_LIMIT:
+                    if request_class == "ds_experiment" and ds_compiling.get(run, 0) >= DS_LEAN_LIMIT:
                         waiter.queue_reason = "queued: one DeepSeek Lean compilation is in flight"
                     elif chosen is not None and chosen is not waiter:
                         waiter.queue_reason = f"queued behind {chosen.request_class}"
                     mine = entry.lane_slots(lane)
                     if chosen is waiter:
                         idle = [slot for slot in mine if not slot.busy]
-                        if idle:
-                            matching = [slot for slot in idle if header is not None and slot.header == header]
-                            slot = max(matching or idle, key=lambda item: item.used)
+                        capped = lane == "model" and run is not None and self._run_busy(entry, run) >= PRIMARY_MAX_WORKERS
+                        if idle and not capped:
+                            # Same header first, then a slot this run used last (its header stays loaded), then recency.
+                            slot = max(
+                                idle,
+                                key=lambda item: (header is not None and item.header == header, item.run == run, item.used),
+                            )
                             claimed = self._claim_slot(entry, slot, waiter, started)
                             if claimed is not None:
                                 return claimed
                             continue
                         with self.lock:
-                            slot, blocked = self._new_slot(entry, lane, request_class)
+                            slot, blocked = self._new_slot(entry, lane, request_class, run)
                             if slot is not None:
                                 opened = (len(entry.lane_slots(lane)), self._workers())
                         if slot is not None:
@@ -1208,7 +1231,9 @@ class Session:
                                 entry.slots.remove(slot)
                             self._free(slot)
                             continue
-                        if blocked == "one DeepSeek Lean compilation":
+                        if capped:
+                            waiter.queue_reason = waiter.queue_reason or "queued: run is at its model worker limit"
+                        elif blocked == "one DeepSeek Lean compilation":
                             waiter.queue_reason = "queued: one DeepSeek Lean compilation is in flight"
                         elif blocked != "slots" and not mine:
                             if self._evict_background(entry) or self._evict_unleased(entry):
@@ -1334,7 +1359,8 @@ class Session:
             queue = MODEL_QUEUE_TIMEOUT if lane == "model" else timeout + OPEN_TIMEOUT
             request_class = normalize_request_class(request.get("request_class"))
             slot = self._acquire(
-                entry, queue, lane, request["text"][:header_end] if header_end else None, request_class
+                entry, queue, lane, request["text"][:header_end] if header_end else None, request_class,
+                request.get("run_id"),
             )
             queue_seconds = round(time.monotonic() - queued_at, 3)
         except SessionError as error:
@@ -1426,7 +1452,8 @@ class Session:
             header_end = request.get("header_end")
             header = request["text"][:header_end] if isinstance(header_end, int) else None
             slot = self._acquire(
-                entry, MODEL_QUEUE_TIMEOUT, lane, header, normalize_request_class(request.get("request_class"))
+                entry, MODEL_QUEUE_TIMEOUT, lane, header, normalize_request_class(request.get("request_class")),
+                request.get("run_id"),
             )
         except SessionError as error:
             return _admission_reply(error)
@@ -1544,7 +1571,7 @@ class Session:
         with entry.condition:
             while len(entry.lane_slots(lane)) < wanted:
                 with self.lock:
-                    slot, blocked = self._new_slot(entry, lane)
+                    slot, blocked = self._new_slot(entry, lane, run=request.get("run_id"))
                 if slot is None:
                     if blocked is not None and blocked != "slots":
                         self._refused(entry, blocked)
