@@ -418,7 +418,7 @@ class SubmitTests(unittest.TestCase):
         row = load_manifest(self.manifest)["A.one"]
         proof = STATEMENTS["A.one"] + " := by\n  rfl\n-- " + "a" * (256 * 1024) + "\n"
         cold = {**self.cold("A.one", proof), "recorded_proxy": 80.0}
-        self.assertIn("official filter: too large (> 256 KB)", gate(row, proof, cold))
+        self.assertIn("official filter: too large (> 256 KiB of UTF-8 source)", gate(row, proof, cold))
 
     def test_a_run_the_graph_reader_cannot_build_is_rejected_not_raised(self):
         self.add_run("good", proxy=80.0)
