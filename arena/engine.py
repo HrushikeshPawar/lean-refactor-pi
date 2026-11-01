@@ -535,7 +535,7 @@ def actor_request_class() -> str:
     return "ds_experiment" if Identity.from_env().actor != "sol" else "sol_foreground"
 
 
-COLD_ADMISSION_SECONDS = {"full_check": 300.0, "sol_foreground": 60.0}  # other classes are refused at once
+COLD_ADMISSION_SECONDS = {"full_check": 300.0, "sol_foreground": 60.0, "index": 300.0}  # other classes are refused at once
 
 
 def _cold_admission(request_class: str) -> None:

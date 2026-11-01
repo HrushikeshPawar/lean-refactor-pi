@@ -401,6 +401,7 @@ class ProvisionOptions:
     watch: bool = False
     only: list[str] = field(default_factory=list)
     index_workers: int = 3  # parallel index builds; 1 leaves the cores to a campaign running beside it
+    index_shards: int = 0  # Lean processes per index; 0 = physical cores, cut to what free memory holds
     json_output: Annotated[bool, Parameter(name="json")] = field(default=False, metadata={"flag": "--json"})
 
 
@@ -462,7 +463,7 @@ def _execute(options: ProvisionOptions) -> int:
     from arena.index import build_index
 
     def index_row(name: str, version: str, worktree: str) -> None:
-        result = build_index(name, version)
+        result = build_index(name, version, options.index_shards or None)
         print(
             f"index   {worktree} {name}: {result['declarations']} declarations, "
             f"{result['bytes']} bytes in {result['seconds']:.3f}s",
@@ -501,6 +502,8 @@ cli_execute = execute
 def _work(options: ProvisionOptions) -> list[tuple[dict, dict]]:
     # No --row provisions every benchmark row; a workspace and module two rows share is built once.
     rows = [row_for(options.row)] if options.row else [json.loads(line) for line in engine.benchmark_path().read_text().splitlines()]
+    if options.only:  # row names or sources (e.g. putnambench)
+        rows = [row for row in rows if row["name"] in options.only or row["source"] in options.only]
     work, seen = [], set()
     for row in rows:
         steps = [step for step in plan(row) if not options.version or step["version"] in options.version]

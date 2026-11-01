@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import math
+import os
 import re
+import shutil
 import sqlite3
 import subprocess
+import threading
 import time
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -48,11 +53,43 @@ def _context(name: str, version: str | None = None) -> tuple[dict, str, str, str
         version, commit = match
     built = engine.candidate_file(row, row["src"], version, commit)
     index_source = LEAN_FILE.read_text()
-    digest = hashlib.sha256((index_source + built["text"][: built["head"]] + SCHEMA_VERSION).encode()).hexdigest()[:12]
-    safe_name = re.sub(r"[^A-Za-z0-9_.-]", "_", name)
+    head = built["text"][: built["head"]]
     safe_version = re.sub(r"[^A-Za-z0-9_.-]", "_", version)
-    path = engine.RUNS_ROOT / "cache" / "index" / f"{safe_name}-{safe_version}-{commit[:12]}-{digest}.sqlite"
-    return row, version, commit, str(path)
+    folder = engine.RUNS_ROOT / "cache" / "index"
+    shared = shared_head(head)
+    if shared is not None:
+        # Same workspace, version and imports give one environment: rows share one index.
+        digest = hashlib.sha256((index_source + shared + SCHEMA_VERSION).encode()).hexdigest()[:12]
+        safe_source = re.sub(r"[^A-Za-z0-9_.-]", "_", str(row.get("source") or "rows"))
+        path = folder / f"shared-{safe_source}-{safe_version}-{commit[:12]}-{digest}.sqlite"
+        # An index built per row before sharing existed stays valid until a shared one replaces it.
+        legacy = _row_path(name, safe_version, commit, index_source, head, folder)
+        if not path.is_file() and legacy.is_file():
+            path = legacy
+        return row, version, commit, str(path)
+    return row, version, commit, str(_row_path(name, safe_version, commit, index_source, head, folder))
+
+
+def _row_path(name: str, safe_version: str, commit: str, index_source: str, head: str, folder: Path) -> Path:
+    digest = hashlib.sha256((index_source + head + SCHEMA_VERSION).encode()).hexdigest()[:12]
+    safe_name = re.sub(r"[^A-Za-z0-9_.-]", "_", name)
+    return folder / f"{safe_name}-{safe_version}-{commit[:12]}-{digest}.sqlite"
+
+
+_PREAMBLE_LINE = re.compile(r"^(import\s+\S+|set_option\s.*|open\s.*|--.*|)$")
+
+
+def shared_head(head: str) -> str | None:
+    """The row-independent header (imports and options, no `open`) when `head` holds nothing else, else None.
+
+    `open` lines only change how types print (`Set.range` becomes `range`); a head with declarations,
+    namespaces or variables changes the environment itself and keeps its own per-row index.
+    """
+    lines = [line.strip() for line in head.splitlines()]
+    if not all(_PREAMBLE_LINE.match(line) and not line.endswith(" in") for line in lines):
+        return None
+    kept = [line for line in lines if line and not line.startswith(("open ", "--"))]
+    return "\n".join(kept) + "\n" if any(line.startswith("import ") for line in kept) else None
 
 
 def _path(name: str, version: str | None = None) -> Path:
@@ -225,68 +262,151 @@ def load_index(jsonl_path: Path, db_path: Path) -> int:
         connection.close()
 
 
-def build_index(name: str, version: str | None = None) -> dict:
-    """Build the selected row/toolchain index once; all later queries use only SQLite."""
+SHARD_GB = 2.5  # planning size of one index process (Mathlib imports measure ~2.5 GB private; smaller projects <1 GB)
+# Hyperthreads add little to the pretty-printer loop: 6 shards on 4 physical cores ran 1.8x faster than 1.
+_PHYSICAL_CORES = max(1, (os.cpu_count() or 2) // 2)
+SHARD_RESERVE_GB = 5.0
+ROWS_LINE = "let rows := env.constants.map₁.toList ++ env.constants.map₂.toList"
+# Every shard process of every index built in this process shares these slots.
+_SHARD_SLOTS = threading.BoundedSemaphore(max(1, (os.cpu_count() or 2) - 1))
+
+
+def shard_count(requested: int | None = None) -> int:
+    """Index processes per build: `requested`, else `ARENA_INDEX_SHARDS`, else the physical core count; never more
+    than free memory (above a 5 GB reserve) holds."""
+    if requested is None and os.environ.get("ARENA_INDEX_SHARDS"):
+        requested = int(os.environ["ARENA_INDEX_SHARDS"])
+    wanted = max(1, requested if requested else _PHYSICAL_CORES)
+    try:
+        from arena.lean_session import _available_gb
+
+        free = _available_gb()
+    except ImportError:
+        free = None
+    if free is None:
+        return wanted
+    return max(1, min(wanted, int((free - SHARD_RESERVE_GB) // SHARD_GB)))
+
+
+def _shard_source(source: str, shard: int, shards: int) -> str:
+    """Restrict the metaprogram to the constants of modules whose index mod `shards` is `shard` (this file's own
+    constants go to shard 0). Splitting by module, not by name hash, keeps each shard from reading the
+    declaration ranges of every module, which is most of the single-process time."""
+    if shards == 1:
+        return source
+    if ROWS_LINE not in source:
+        raise RuntimeError("index.lean no longer holds the constant list line the shards split")
+    # No `match` here: it would add a compiler-made constant to the index that the unsharded build lacks.
+    keep = f"(fun item => ((env.getModuleIdxFor? item.1).map (fun idx => idx.toNat % {shards})).getD 0 == {shard})"
+    return source.replace(ROWS_LINE, f"let rows := (env.constants.map₁.toList ++ env.constants.map₂.toList).filter {keep}")
+
+
+def _shard_path(jsonl_path: Path, shard: int, shards: int) -> Path:
+    return jsonl_path if shards == 1 else jsonl_path.with_suffix(f".shard{shard}of{shards}.jsonl")
+
+
+def _clear_leftovers(path: Path) -> None:
+    """A killed build leaves partial `.jsonl`, shard and `.sqlite.tmp` files; a rebuild starts without them."""
+    jsonl_path = path.with_suffix(".jsonl")
+    for stale in (jsonl_path, path.with_suffix(".sqlite.tmp"), *path.parent.glob(f"{jsonl_path.stem}.shard*.jsonl")):
+        stale.unlink(missing_ok=True)
+
+
+def _cached(path: Path) -> dict:
+    connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        declarations = connection.execute("SELECT count(*) FROM declarations").fetchone()[0]
+    finally:
+        connection.close()
+    result = {"path": str(path), "declarations": declarations, "bytes": path.stat().st_size, "seconds": 0.0, "cached": True}
+    _log_build(path, "cache_hit", declarations=declarations, bytes=result["bytes"])
+    return result
+
+
+def build_index(name: str, version: str | None = None, shards: int | None = None) -> dict:
+    """Build the selected row/toolchain index once; all later queries use only SQLite.
+
+    Rows whose header is only imports and options share one index (see `shared_head`). The Lean pass runs
+    as `shards` parallel processes over disjoint constants; their JSONL is merged before the SQLite load.
+    """
     row, version, commit, raw_path = _context(name, version)
     path = Path(raw_path)
     if path.is_file():
-        connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-        try:
-            declarations = connection.execute("SELECT count(*) FROM declarations").fetchone()[0]
-        finally:
-            connection.close()
-        result = {
-            "path": str(path),
-            "declarations": declarations,
-            "bytes": path.stat().st_size,
-            "seconds": 0.0,
-            "cached": True,
-        }
-        _log_build(path, "cache_hit", declarations=declarations, bytes=result["bytes"])
-        return result
-
-    started = time.monotonic()
-    _log_build(path, "build_started", row=name, version=version, commit=commit)
+        return _cached(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    # One builder per index across threads and processes: rows sharing an index wait for it, then hit the cache.
+    with path.with_suffix(".lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if path.is_file():
+            return _cached(path)
+        return _build(row, name, version, commit, path, shard_count(shards))
+
+
+def _build(row: dict, name: str, version: str, commit: str, path: Path, shards: int) -> dict:
+    started = time.monotonic()
+    _log_build(path, "build_started", row=name, version=version, commit=commit, shards=shards)
+    _clear_leftovers(path)
     jsonl_path = path.with_suffix(".jsonl")
     database_path = path.with_suffix(".sqlite.tmp")
     index_source = LEAN_FILE.read_text()
-    inserted = index_source.replace("@@INDEX_PATH@@", json.dumps(str(jsonl_path)))
     # A row file may `open Set Multiset`, where a bare `range` pattern is ambiguous; rename the local.
     # Done here, not in index.lean, so cached indexes (keyed by index.lean's text) stay valid.
-    inserted = re.sub(r"(?<![.\w])range(?!\w)", "arenaRange", inserted)
+    renamed = re.sub(r"(?<![.\w])range(?!\w)", "arenaRange", index_source)
     built = engine.candidate_file(row, row["src"], version, commit)
-    insertion_line = built["text"][: built["head"]].count("\n") + 1
-    line_shift = inserted.count("\n") + 1
-    head = built["text"][: built["head"]]
-    if built["meta_lean"]:
-        # Module files cannot see Lean names publicly: run the index as a meta def via #eval instead of `elab`.
-        # `private` keeps the helpers out of public signatures when the file is inside a `public section`.
-        inserted = (
-            inserted.replace('elab "arena_index" : command => do', "meta def arenaIndexRun : CommandElabM Unit := do")
-            .replace("\narena_index\n", "\n#eval arenaIndexRun\n")
-            .replace("\nmeta ", "\nprivate meta ")
-        )
-    source = head + inserted + "\n" + built["text"][built["head"] :]
-    try:
-        _log_build(path, "lean_started", timeout_seconds=INDEX_TIMEOUT)
-        with engine.force_cold():
+    full_head = built["text"][: built["head"]]
+    head = shared_head(full_head)
+    # A shared index is built from the bare header and carries no per-row text after it.
+    tail = "" if head is not None else built["text"][built["head"] :]
+    head = full_head if head is None else head
+    insertion_line = head.count("\n") + 1
+    line_shift = renamed.count("\n") + 1
+    meta_lean = built["meta_lean"]
+
+    def shard_text(shard: int) -> str:
+        inserted = _shard_source(renamed.replace("@@INDEX_PATH@@", json.dumps(str(_shard_path(jsonl_path, shard, shards)))), shard, shards)
+        if meta_lean:
+            # Module files cannot see Lean names publicly: run the index as a meta def via #eval instead of `elab`.
+            # `private` keeps the helpers out of public signatures when the file is inside a `public section`.
+            inserted = (
+                inserted.replace('elab "arena_index" : command => do', "meta def arenaIndexRun : CommandElabM Unit := do")
+                .replace("\narena_index\n", "\n#eval arenaIndexRun\n")
+                .replace("\nmeta ", "\nprivate meta ")
+            )
+        return head + inserted + "\n" + tail
+
+    def run_shard(shard: int) -> None:
+        with _SHARD_SLOTS, engine.force_cold():
             ran = engine.run_lean(
                 row,
                 built["path"],
-                source,
+                shard_text(shard),
                 timeout=INDEX_TIMEOUT,
                 prefix_end=len(head),
-                request_class="opportunistic",
+                request_class="index",
             )
         if ran is None:
             raise RuntimeError(f"Lean declaration index timed out after {INDEX_TIMEOUT}s")
         returncode, output = ran
-        _log_build(path, "lean_finished", returncode=returncode, output_tail=output[-2000:])
+        _log_build(path, "lean_finished", shard=shard, returncode=returncode, output_tail=output[-2000:])
         if returncode:
             raise RuntimeError(output[-4000:] or f"Lean exited with status {returncode}")
-        if not jsonl_path.is_file():
+        if not _shard_path(jsonl_path, shard, shards).is_file():
             raise RuntimeError("Lean completed without writing the declaration index")
+
+    try:
+        _log_build(path, "lean_started", timeout_seconds=INDEX_TIMEOUT, shards=shards)
+        with ThreadPoolExecutor(max_workers=shards) as pool:
+            futures = []
+            for shard in range(shards):
+                futures.append(pool.submit(run_shard, shard))
+                time.sleep(2.0 if shards > 1 else 0)  # the machine's loader admission reads memory before each process grows
+            for future in futures:
+                future.result()
+        if shards > 1:
+            with jsonl_path.open("wb") as merged:
+                for shard in range(shards):
+                    with _shard_path(jsonl_path, shard, shards).open("rb") as part:
+                        shutil.copyfileobj(part, merged)
         _log_build(path, "sqlite_load_started", jsonl_bytes=jsonl_path.stat().st_size)
         _restore_current_file_lines(jsonl_path, insertion_line, line_shift)
         declarations = load_index(jsonl_path, database_path)
@@ -297,7 +417,7 @@ def build_index(name: str, version: str | None = None) -> dict:
         database_path.unlink(missing_ok=True)
         raise
     finally:
-        jsonl_path.unlink(missing_ok=True)
+        _clear_leftovers(path)
     result = {
         "path": str(path),
         "declarations": declarations,

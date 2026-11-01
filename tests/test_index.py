@@ -113,6 +113,43 @@ class IndexLoaderTests(unittest.TestCase):
             self.assertEqual((restored[1]["line"], restored[1]["end_line"]), (110, 111))
 
 
+class SharedIndexTests(unittest.TestCase):
+    def test_import_only_headers_share_one_head_regardless_of_opens(self):
+        a = "import Mathlib\nimport Aesop\n\nset_option maxHeartbeats 0\n\nopen Set Function\n\n"
+        b = "import Mathlib\nimport Aesop\n\nset_option maxHeartbeats 0\n\n\nopen Filter Topology\n"
+        self.assertIsNotNone(index.shared_head(a))
+        self.assertEqual(index.shared_head(a), index.shared_head(b))
+
+    def test_headers_with_declarations_or_scoped_opens_keep_their_own_index(self):
+        self.assertIsNone(index.shared_head("import Mathlib\n\nlemma helper : True := trivial\n"))
+        self.assertIsNone(index.shared_head("import Mathlib\nopen Set in\n"))
+        self.assertIsNone(index.shared_head("namespace Foo\n"))
+
+    def test_shards_partition_the_constant_list_and_one_shard_is_unchanged(self):
+        source = f"x\n  {index.ROWS_LINE}\ny"
+        self.assertEqual(index._shard_source(source, 0, 1), source)
+        self.assertIn("% 4)).getD 0 == 2", index._shard_source(source, 2, 4))
+        with self.assertRaises(RuntimeError):
+            index._shard_source("no rows line", 0, 2)
+        self.assertIn(index.ROWS_LINE, index.LEAN_FILE.read_text())
+
+    def test_rebuild_clears_partial_files_a_killed_build_left(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "x.sqlite"
+            stale = [path.with_suffix(".jsonl"), path.with_suffix(".sqlite.tmp"), Path(temporary) / "x.shard1of6.jsonl"]
+            for item in stale:
+                item.write_text("partial")
+            index._clear_leftovers(path)
+            self.assertFalse(any(item.exists() for item in stale))
+
+    def test_shard_count_is_bounded_by_free_memory(self):
+        free = index.SHARD_RESERVE_GB + 2 * index.SHARD_GB + 0.1
+        with patch("arena.lean_session._available_gb", return_value=free):
+            self.assertEqual(index.shard_count(6), 2)
+        with patch("arena.lean_session._available_gb", return_value=100.0):
+            self.assertEqual(index.shard_count(3), 3)
+
+
 @slow
 class LeanIndexTests(unittest.TestCase):
     def test_core_index_searches_imports_and_caches_the_second_build(self):

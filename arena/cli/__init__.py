@@ -212,6 +212,7 @@ app.command(index_app)
 def index_build(
     row: str,
     version: str | None = None,
+    shards: int = 0,
     json_output: Annotated[bool, Parameter(name="json")] = False,
 ) -> int:
     from arena import index
@@ -226,7 +227,7 @@ def index_build(
             console=Console(stderr=True),
         ) as progress:
             task = progress.add_task(f"Indexing {row} declarations", total=None)
-            result = index.build_index(row, version)
+            result = index.build_index(row, version, shards or None)
             progress.update(task, description="Declaration index ready")
             progress.stop_task(task)
     except (OSError, RuntimeError, ValueError) as error:
