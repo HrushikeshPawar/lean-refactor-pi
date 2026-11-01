@@ -98,8 +98,8 @@ Upload sequence, from the submission checklist:
    leaderboard entry.
  3 Compare the official worker's theorem-by-theorem result with the local proxy. A subset upload is
    allowed, but unsubmitted benchmark rows score zero in the overall average.
- 4 Upload the code archive when Submit > Code opens on November 1, 2026, and submit the technical
-   report to OpenReview by November 8, 2026.
+ 4 Upload code.zip under Submit > Code, which is already open, and submit the technical report to
+   OpenReview by November 8, 2026.
 
 Each row comes from one named run; two runs for one row are refused. --archive needs --commit REF, a
 code commit (not a GitButler workspace commit; HEAD must be clean). Cross-run hybrids and the diff
