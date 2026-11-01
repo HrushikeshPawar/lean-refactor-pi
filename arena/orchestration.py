@@ -282,7 +282,9 @@ def jobs(directory: Path, job_ids: list[str] | None = None) -> dict:
 
 
 def _slot_count(directory: Path) -> int:
-    return sum(1 for row in _delegations(directory) if _activation_view(directory, row)["occupies_slot"])
+    """Worker slots in use: the merge job's own extra slot is not counted."""
+    return sum(1 for row in _delegations(directory)
+               if row.get("scope") != "merge" and _activation_view(directory, row)["occupies_slot"])
 
 
 def _slot_open(directory: Path, scope: str | None) -> bool:
@@ -473,9 +475,26 @@ def _fill_slots(directory: Path) -> None:
             opener = _openers.get(queued["activation_id"])
             if opener is None:
                 return
+            if _refresh_merge(directory, queued):
+                continue
             command_id = uuid.uuid4().hex
             _append_state(directory, queued, "launching", command_id=command_id, occupies_slot=True)
         _open_activation(directory, queued, opener, command_id)
+
+
+def _refresh_merge(directory: Path, queued: dict) -> bool:
+    """A harness merge job that waited in the queue starts on the nodes of now, not those of its creation: the task and
+    anchor are rebuilt, and the job is cancelled when fewer than two nodes remain. True when it was cancelled."""
+    if queued.get("scope") != "merge" or not str(queued.get("operation_id", "")).startswith("harness-merge-") \
+            or queued.get("resumed"):
+        return False
+    ids = _merge_auto_nodes(directory, skip=queued["job_id"])
+    if len(ids) < 2:
+        _append_state(directory, queued, "cancelled", occupies_slot=False, reason="stale_nodes")
+        return True
+    queued["task"] = _merge_auto_task(directory, ids)
+    queued["anchor"] = {"nodes": ids}
+    return False
 
 
 def _record_state(directory: Path, delegation: dict, state: str, *, expected_transport=None,
@@ -2303,21 +2322,21 @@ def merge_records(directory: Path) -> list[dict]:
     return sorted(found, key=lambda item: saved.get(item["node"].proof_id, 0.0))
 
 
-def _merge_live(directory: Path) -> bool:
+def _merge_live(directory: Path, skip: str | None = None) -> bool:
     return any((_job_snapshot(directory, job) or {}).get("state") in _live_states
-               for job, row in _first_delegations(directory).items() if row.get("scope") == "merge")
+               for job, row in _first_delegations(directory).items() if row.get("scope") == "merge" and job != skip)
 
 
-def _merge_auto_nodes(directory: Path) -> list[str]:
+def _merge_auto_nodes(directory: Path, skip: str | None = None) -> list[str]:
     """The nodes the harness starts a merge job on, run best first, or []. No merge job is queued or running. The nodes
     are the run best and the jobs' record nodes (see merge_records). A record is new when no earlier merge job used its
     node and, when one used an earlier node of the same job, it leads that node by the margin as well. The first merge
     job needs a record from a job other than the best's author; a new record that leads the run best by a clear
     margin starts a merge job at once; otherwise `merge_auto_new_nodes` new records are needed after an earlier merge
     job, so a merge job that ended without a gain is not restarted."""
-    first = _first_delegations(directory)
+    first = {job: row for job, row in _first_delegations(directory).items() if job != skip}
     merges = {job for job, row in first.items() if row.get("scope") == "merge"}
-    if _merge_live(directory):
+    if _merge_live(directory, skip):
         return []
     best = run_best(directory)
     records = merge_records(directory)

@@ -145,8 +145,9 @@ def _jobs(result: dict, directory: Path, job) -> str:
     if not found:
         return _render("jobs_none")
     nodes = orchestration.proof_nodes(directory)
-    used = sum(1 for item in found if item.get("occupies_slot"))
-    lines = [_render("jobs_head", used=used, slots=orchestration._MODEL_SLOTS)]
+    used = sum(1 for item in found if item.get("occupies_slot") and item.get("scope") != "merge")
+    merge = "running" if any(item.get("occupies_slot") and item.get("scope") == "merge" for item in found) else "free"
+    lines = [_render("jobs_head", used=used, slots=orchestration._MODEL_SLOTS, merge=merge)]
     cards = {row["job_id"]: row for row in orchestration.current_cards(directory).values() if row.get("job_id")}
     for item in found:
         saved = [nodes[f["proof_id"]] for f in item.get("findings") or [] if f.get("proof_id") in nodes]

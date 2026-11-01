@@ -282,3 +282,32 @@ class PacketTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MergeSlotAndRefreshTests(unittest.TestCase):
+    def test_jobs_head_counts_workers_only_and_shows_the_merge_slot(self):
+        from arena import team_reply
+        jobs = [{"job_id": f"j{i}", "occupies_slot": True, "scope": "island", "state": "active"} for i in range(4)]
+        jobs.append({"job_id": "m1", "occupies_slot": True, "scope": "merge", "state": "active"})
+        with patch.object(team_reply.orchestration, "proof_nodes", return_value={}), \
+                patch.object(team_reply.orchestration, "current_cards", return_value={}), \
+                patch.object(team_reply.orchestration, "island_line", return_value="i"), \
+                patch.object(team_reply.orchestration, "open_ask", return_value=None):
+            out = team_reply._jobs({"jobs": jobs}, Path("run"), lambda j: j)
+        head = out.splitlines()[0]
+        self.assertIn(f"4 of {orchestration._MODEL_SLOTS} worker slots", head)
+        self.assertIn("merge slot: running", head)
+
+    def test_a_queued_harness_merge_is_rebuilt_on_the_current_nodes_or_cancelled(self):
+        queued = {"scope": "merge", "operation_id": "harness-merge-1", "job_id": "m1", "task": "old", "anchor": {"nodes": ["n7", "n5"]}}
+        with patch.object(orchestration, "_merge_auto_nodes", return_value=["n11", "n5"]) as nodes, \
+                patch.object(orchestration, "_merge_auto_task", return_value="new n11"), \
+                patch.object(orchestration, "_append_state") as append:
+            self.assertFalse(orchestration._refresh_merge(Path("run"), queued))
+            nodes.assert_called_once_with(Path("run"), skip="m1")
+            self.assertEqual((queued["task"], queued["anchor"]), ("new n11", {"nodes": ["n11", "n5"]}))
+            append.assert_not_called()
+        with patch.object(orchestration, "_merge_auto_nodes", return_value=["n11"]), \
+                patch.object(orchestration, "_append_state") as append:
+            self.assertTrue(orchestration._refresh_merge(Path("run"), queued))
+            self.assertEqual(append.call_args.args[2], "cancelled")
