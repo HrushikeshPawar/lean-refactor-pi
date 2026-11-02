@@ -73,6 +73,14 @@ def _proof_length(proof: str, statement: str | None = None) -> int:
     return length
 
 
+_PRIVATE_DECL = re.compile(r"\A\s*(@\[[^\]]*\]\s*)*private\s")
+
+
+def is_private_row(row: dict) -> bool:
+    """The row's theorem is declared `private`, so Lean keeps it under a mangled `_private.…` name."""
+    return bool(_PRIVATE_DECL.match(row["src"]))
+
+
 def problem(name: str) -> dict:
     for line in benchmark_path().read_text(encoding="utf-8").splitlines():
         row = json.loads(line)

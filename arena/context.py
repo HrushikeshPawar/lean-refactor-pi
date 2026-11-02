@@ -17,6 +17,7 @@ import re
 from pathlib import Path
 
 from arena.engine import (
+    is_private_row,
     RUNS_ROOT,
     LeanInconclusive,
     candidate_file,
@@ -230,10 +231,11 @@ def _proof_boundary(source: str, start_line: int) -> tuple[int, int] | None:
 
 
 _MODULE_SALT = "module-wrapper-v2"
+_PRIVATE_SALT = "private-target-v1"
 def _module_salt(row: dict, version: str, commit: str) -> str:
     """Cache salt for rows whose wrapper is rewritten, so other rows keep their cache keys."""
     built = candidate_file(row, row["src"], version, commit)
-    return _MODULE_SALT if built["meta_lean"] else ""
+    return _MODULE_SALT if built["meta_lean"] else _PRIVATE_SALT if is_private_row(row) else ""
 
 
 INVOCATION = "arena_context"
@@ -262,8 +264,13 @@ def _module_wrapper(inserted: str) -> str:
         "  let cmd : TSyntax `command := ⟨stx[1]⟩"
     )
     inserted = inserted.replace("open Lean Elab Command Meta in\n" + elab, declared)
-    # Module files make declarations private by default: find the target under its private name, keep
-    # private lemmas in the earlier list, and report every name as the user wrote it.
+    # Module files make declarations private by default.
+    return _private_target(inserted)
+
+
+def _private_target(inserted: str) -> str:
+    """Find the target under its private name, keep private lemmas in the earlier list, and report every
+    name as the user wrote it."""
     inserted = inserted.replace(
         "  let env ← getEnv\n",
         "  let env ← getEnv\n"
@@ -297,6 +304,8 @@ def lean_context(name: str) -> dict:
         # Module-system files without Mathlib/Lean cannot see Lean names: import Lean for meta code only
         # (no line shift) and keep the helper private so it stays out of public signatures.
         inserted = _module_wrapper(inserted)
+    elif is_private_row(row):
+        inserted = _private_target(inserted)
     # The wrapper's definitions go right after the imports, before any notation the file declares (a file's
     # `local prefix "s"` makes `s` a token); only the command word stays in front of the theorem, on its first line.
     definitions = inserted[: inserted.rindex(INVOCATION)]

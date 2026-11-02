@@ -9,6 +9,7 @@ from pathlib import Path
 from arena.engine import (
     _HEADER,
     candidate_file,
+    is_private_row,
     measure_version,
     problem,
     run_lean,
@@ -67,7 +68,7 @@ def step_goals(name: str, proof: str, lane: str = "background", warnings: list |
     inserted = source.replace("@@TARGET@@", _lean_name(name))
     built = candidate_file(row, proof, version, commit)
     head = built["text"][: built["head"]]
-    if built["meta_lean"]:
+    if built["meta_lean"] or is_private_row(row):
         # Module files make declarations private by default: find the target under its private name too.
         inserted = inserted.replace(
             "  match (← getEnv).find? targetName with",
