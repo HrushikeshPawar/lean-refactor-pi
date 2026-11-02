@@ -231,7 +231,7 @@ def _proof_boundary(source: str, start_line: int) -> tuple[int, int] | None:
 
 
 _MODULE_SALT = "module-wrapper-v2"
-_PRIVATE_SALT = "private-target-v1"
+_PRIVATE_SALT = "private-target-v2"
 def _module_salt(row: dict, version: str, commit: str) -> str:
     """Cache salt for rows whose wrapper is rewritten, so other rows keep their cache keys."""
     built = candidate_file(row, row["src"], version, commit)
@@ -281,6 +281,7 @@ def _private_target(inserted: str) -> str:
         "n.isInternal || isPrivateName n || ((toString n)",
         "(Lean.privateToUserName? n |>.getD n).isInternal || ((toString n)",
     )
+    inserted = inserted.replace('s!"{n} : {', 's!"{Lean.privateToUserName? n |>.getD n} : {')
     return re.sub(r"\b([nu])\.toString", r"(Lean.privateToUserName? \1 |>.getD \1).toString", inserted)
 
 
