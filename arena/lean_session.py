@@ -66,6 +66,7 @@ OPENING_NAME = (
 )
 WORKER_GB = 3.0  # planning figure until a real worker has been measured
 RESERVE_GB = 5.0  # memory that must stay available after opening another worker
+PRESSURE_LIMIT = 20.0  # memory-pressure "some avg10" (%) above which the machine counts as full; oomd kills the slice at 50% for 20 s
 ADHOC_IDLE_S = 600  # a project no lease or hold ever named closes after this long without a request
 RELEASE_GRACE_S = 120.0  # a project stays warm this long after its last lease or hold ends, for the row's next run
 SERVICE_LINGER_S = 600  # the service exits after this long with no projects, leases or holds
@@ -209,7 +210,7 @@ class WorkerBudget:
                     if time.monotonic() >= deadline:
                         raise SessionError(f"another Lean worker was still loading after {timeout:.0f} s") from None
                     time.sleep(0.2)
-            while (free := _available_gb()) is not None and free - need_gb < RESERVE_GB:
+            while (free := _available_gb()) is not None and (free - need_gb < RESERVE_GB or _under_pressure()):
                 if time.monotonic() >= deadline:
                     raise SessionError(f"no memory to load a Lean worker ({free:.1f} GB available)")
                 time.sleep(1.0)
@@ -668,6 +669,22 @@ def _available_gb() -> float | None:
     return None
 
 
+def _memory_pressure() -> float | None:
+    """The kernel's "some avg10" memory stall percentage; mmapped .olean pages count as available yet thrash."""
+    try:
+        for line in Path("/proc/pressure/memory").read_text().splitlines():
+            if line.startswith("some "):
+                return float(dict(f.split("=") for f in line.split()[1:])["avg10"])
+    except (OSError, ValueError, KeyError):
+        pass
+    return None
+
+
+def _under_pressure() -> bool:
+    pressure = _memory_pressure()
+    return pressure is not None and pressure > PRESSURE_LIMIT
+
+
 def process_tree(root: int | None) -> list[int]:
     """`root` and every process below it. The server starts each worker in a process group of its own,
     so a group is not enough to find them."""
@@ -1113,7 +1130,7 @@ class Session:
             if run is not None and self._run_busy(entry, run) >= PRIMARY_MAX_WORKERS:
                 return "slots"
         free, _ = self.mem_fn()
-        if free is not None and free - entry.worker_gb < RESERVE_GB:
+        if free is not None and (free - entry.worker_gb < RESERVE_GB or _under_pressure()):
             return f"memory ({free:.1f} GB available)"
         if reserve:
             token = self.budget.acquire(background)

@@ -972,6 +972,17 @@ class OpeningGateTests(Base):
             with budget.opening(0.5, 0.5) as waited:
                 self.assertLess(waited, 0.5)
 
+    def test_a_header_load_waits_while_memory_pressure_is_high(self):
+        budget = lean_session.WorkerBudget(self.dir / "tokens", 8)
+        readings = [lean_session.PRESSURE_LIMIT + 1.0, lean_session.PRESSURE_LIMIT + 1.0, 1.0]
+        pressure = iter(readings)
+        with (
+            patch.object(lean_session, "_available_gb", return_value=100.0),
+            patch.object(lean_session, "_memory_pressure", side_effect=lambda: next(pressure)),
+            budget.opening(1.0, 5.0),
+        ):
+            self.assertEqual(list(pressure), [])  # admitted only on the third reading, once pressure dropped
+
     def test_a_held_gate_blocks_another_holder_until_released(self):
         budget = lean_session.WorkerBudget(self.dir / "tokens", 8)
         with (
