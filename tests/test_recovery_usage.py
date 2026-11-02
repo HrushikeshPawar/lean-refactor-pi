@@ -61,3 +61,24 @@ def test_retained_actual_usage_reconciliation():
         ], [], set())
         assert any(issue['recovery_issue'] == 'settled_coverage_conflict' for issue in incompatible['issues'])
         assert run_control.read_state(directory)['total'] == '0.29'
+
+
+def test_peak_priced_session_usage_matches_ledger():
+    with TemporaryDirectory() as tmp:
+        directory = stamp_run(tmp)
+        identity = {'run_id': 'run', 'actor_id': 'worker', 'session_id': 'session', 'job_id': 'job'}
+        for request in ('peak', 'lost'):
+            run_control.begin_dispatch(directory, {**identity, 'request_id': request, 'attempt_id': request}, lambda: None)
+        (directory / 'cost-ledger.jsonl').write_text(json.dumps({
+            'kind': 'settle', 'id': 'peak', 'usd': 0.2, 'usage_known': True, 'peak_multiplier': 2,
+            'covered_request_ids': ['peak'], 'usage': {'cost': {'total': 0.2}}}) + '\n')
+        saved = directory / 'sessions' / 'session'
+        saved.mkdir(parents=True)
+        (saved / 'retained.jsonl').write_text(json.dumps({'type': 'message', 'request_id': 'peak', 'message': {
+            'role': 'assistant', 'usage': {'totalTokens': 5, 'cost': {'total': 0.1}}}}) + '\n')
+        journals, sessions = recovery_usage.retained_evidence(directory)
+        result = recovery_usage.reconcile_usage(directory, journals, sessions, set())
+        assert result['issues'] == []
+        state = run_control.read_state(directory)
+        assert state['unknown_requests'] == ['lost']
+        assert state['total'] == '0.2'  # the peak-priced amount from the ledger; the lost request stays unknown

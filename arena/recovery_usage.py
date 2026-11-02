@@ -64,6 +64,9 @@ def retained_evidence(directory: Path) -> tuple[list[dict], list[dict]]:
             entry_coverage[row['session_entry_id']] = row.get('covered_request_ids') or ([request_id] if request_id else [])
         sessions.append({**_reported(row), 'request_id': request_id, 'phase': 'response'})
     sessions.extend(row for row in trace if row.get('recovery_issue'))
+    peak = {request: row['peak_multiplier'] for row in journals if row.get('kind') == 'settle'
+            and isinstance(row.get('peak_multiplier'), (int, float)) and row['peak_multiplier'] != 1
+            for request in row.get('covered_request_ids') or []}
     paths = set((directory / 'session').glob('*.jsonl')) | set((directory / 'sessions').glob('**/*.jsonl'))
     for row in run_control._control_rows(directory):
         path = row.get('session_path')
@@ -102,6 +105,11 @@ def retained_evidence(directory: Path) -> tuple[list[dict], list[dict]]:
             usage = message['usage']
             if message.get('stopReason') in ('error', 'aborted') and not usage.get('totalTokens'):
                 usage = None
+            multiplier = next((peak[item] for item in covered if item in peak), 1)
+            if usage and multiplier != 1 and isinstance(usage.get('cost'), dict):
+                # Pi's session file holds the provider's price; the ledger charges the peak-scaled price.
+                usage = {**usage, 'cost': {key: value * multiplier if isinstance(value, (int, float)) else value
+                                           for key, value in usage['cost'].items()}}
             sessions.append({**row, 'usage': usage, 'phase': 'response', 'covered_request_ids': covered})
     return journals, sessions
 
