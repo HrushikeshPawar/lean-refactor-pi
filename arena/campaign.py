@@ -3329,6 +3329,10 @@ def diagnose_split(name: str, run_id: str, node: Node) -> list[dict]:
             if normal is None:
                 raise ValueError(agent_text.render("messages/errors.profile_missing"))
             kind = "traced_run"
+            if (node.heartbeats or 0) > int(agent_text.numbers()["diagnose_trace_max_heartbeats"]):
+                # A traced run costs 8-17x the plain run; above this it cannot finish inside the Lean limit.
+                kind = "too_heavy"
+                raise ValueError(agent_text.render("messages/errors.diagnose_too_heavy"))
             from arena import profile as profiler
 
             split = profiler.split_shares(name, node.proof_text, normal, lane="model")

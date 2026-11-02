@@ -68,6 +68,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `messages/errors.command_failed` | 4 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.command_no_result` | 6 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.declaration_missing` | 9 | Agent messages and notices | when the matching event occurs |
+| `messages/errors.diagnose_too_heavy` | 13 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.draft_limit` | 6 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.draft_missing` | 7 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.draft_operation_text` | 4 | Agent messages and notices | when the matching event occurs |

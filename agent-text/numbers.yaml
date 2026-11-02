@@ -26,6 +26,7 @@ token_shape_min_count: 3
 token_shape_min_tokens: 8
 token_shape_params_max: 4
 diagnose_lean_timeout_seconds: 120
+diagnose_trace_max_heartbeats: 6000
 outline_max_chars: 6000
 read_source_lines: 400
 source_lines_per_call: 400
