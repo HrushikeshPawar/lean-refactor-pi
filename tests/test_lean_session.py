@@ -140,6 +140,25 @@ class FallbackTests(unittest.TestCase):
             self.assertEqual(engine.run_lean(self.row, Path("/p"), "text"), (0, "cold"))
         self.assertEqual(last_lean_run()["path"], "cold")
 
+    def test_a_cold_full_check_waits_for_the_loading_gate_as_long_as_a_header_may_load(self):
+        asked = []
+
+        @contextlib.contextmanager
+        def closed(_budget, _need_gb, timeout):
+            asked.append(timeout)
+            raise lean_session.SessionError("another Lean worker was still loading")
+            yield
+
+        with (
+            patch.object(lean_session.WorkerBudget, "opening", closed),
+            patch.object(engine, "_run_cold", side_effect=AssertionError("ran cold")),
+            force_cold(),
+            self.assertRaises(engine.LeanInconclusive),
+        ):
+            engine.run_lean(self.row, Path("/p"), "text", request_class="full_check")
+        self.assertGreaterEqual(asked[0], lean_session.OPEN_TIMEOUT)  # the wait is not the Lean run's limit
+        self.assertEqual(last_lean_run()["path"], "denied")  # and the record names this refusal, not an earlier check
+
     def test_model_view_reports_the_path_only_when_it_is_not_plain_cold(self):
         compat = {
             "v1": {"passed": True, "lean": {"path": "session"}},

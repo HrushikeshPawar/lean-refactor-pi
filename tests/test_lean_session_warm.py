@@ -9,6 +9,7 @@ import threading
 import time
 import types
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
@@ -1064,6 +1065,47 @@ class ColdPathTests(unittest.TestCase):
             engine._run_cold(row, Path("/p"), "t", 5)
         self.assertEqual(calls[0][0][0], "/tc/bin/lean")
         self.assertEqual(calls[0][1]["LEAN_PATH"], "/x")
+
+
+class SalvageWaitTests(Base):
+    """A request that can be told to come back later never holds its caller for minutes (the 900 s waits)."""
+
+    def request_of(self, request_class):
+        return self.request(timeout=10, lane="background", request_class=request_class)
+
+    def test_a_salvage_request_waits_a_bounded_time_for_the_loading_gate_and_is_refused_when_it_is_closed(self):
+        session = self.session(limit=8)
+        asked = []
+
+        @contextmanager
+        def closed_gate(_budget, _need_gb, timeout):
+            asked.append(timeout)
+            raise lean_session.SessionError("no memory to load a Lean worker (4.0 GB available)")
+            yield
+
+        with patch.object(lean_session.WorkerBudget, "opening", closed_gate):
+            salvage = session.check(self.request_of("salvage"))
+            full = session.check(self.request_of("full_check"))
+        self.assertEqual((salvage["outcome"], salvage["cause"]), ("inconclusive", "resource"))
+        self.assertIn(salvage["admission"], ("queued", "denied"))
+        self.assertLess(asked[0], 120)
+        self.assertEqual(asked[1], lean_session.OPEN_TIMEOUT)  # every other class keeps its long wait
+        self.assertEqual(full["outcome"], "inconclusive")
+
+    def test_a_salvage_request_waits_a_bounded_time_for_the_background_worker(self):
+        session = self.session(limit=8)
+        asked = []
+
+        def busy(entry, timeout, lane="model", header=None, request_class="opportunistic", run=None):
+            asked.append(timeout)
+            raise lean_session.SessionError("the background Lean worker was busy for too long")
+
+        with patch.object(session, "_acquire", busy):
+            salvage = session.check(self.request_of("salvage"))
+            session.check(self.request_of("full_check"))
+        self.assertEqual((salvage["outcome"], salvage["admission"]), ("inconclusive", "queued"))
+        self.assertLess(asked[0], 120)
+        self.assertGreater(asked[1], 600)
 
 
 if __name__ == "__main__":

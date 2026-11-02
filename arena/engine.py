@@ -567,7 +567,8 @@ def actor_request_class() -> str:
     return "ds_experiment" if Identity.from_env().actor != "sol" else "sol_foreground"
 
 
-COLD_ADMISSION_SECONDS = {"full_check": 300.0, "sol_foreground": 60.0, "index": 300.0}  # other classes are refused at once
+# How long a cold process may wait for the machine-wide loading gate; the Lean run itself has its own limit after it.
+COLD_ADMISSION_SECONDS = {"full_check": 900.0, "sol_foreground": 60.0, "index": 300.0}  # other classes are refused at once
 
 
 def _cold_admission(request_class: str) -> None:
@@ -656,12 +657,28 @@ def _fingerprint(project: str) -> dict:
 DEFAULT_LEAN_TIMEOUT = 180
 
 
-def lean_timeout() -> int:
-    """Seconds a model-lane Lean check may take: ARENA_LEAN_TIMEOUT (set per row after measuring it) or 180."""
+_TIME_CAP: ContextVar[int | None] = ContextVar("arena_lean_time_cap", default=None)
+
+
+@contextmanager
+def lean_time_cap(seconds: int):
+    """Inside this block no Lean check may run longer than `seconds`, whatever the row's own limit is."""
+    token = _TIME_CAP.set(seconds)
     try:
-        return max(1, int(os.environ.get("ARENA_LEAN_TIMEOUT", str(DEFAULT_LEAN_TIMEOUT))))
+        yield
+    finally:
+        _TIME_CAP.reset(token)
+
+
+def lean_timeout() -> int:
+    """Seconds a model-lane Lean check may take: ARENA_LEAN_TIMEOUT (set per row after measuring it) or 180,
+    and never more than an enclosing `lean_time_cap`."""
+    try:
+        value = max(1, int(os.environ.get("ARENA_LEAN_TIMEOUT", str(DEFAULT_LEAN_TIMEOUT))))
     except ValueError:
-        return DEFAULT_LEAN_TIMEOUT
+        value = DEFAULT_LEAN_TIMEOUT
+    cap = _TIME_CAP.get()
+    return value if cap is None else min(value, cap)
 
 
 def reorder_lean_path(lean_path: str, project: Path) -> str:
@@ -829,7 +846,11 @@ def run_lean(
             raise LeanInconclusive(str(reply.get("cause") or "worker"), str(reply.get("admission") or "denied"), reason)
         _LAST.info = {"path": "denied", "reason": reason, "seconds": round(time.monotonic() - started, 2)}
         raise LeanInconclusive("worker", "denied", reason)
-    _cold_admission(request_class)
+    try:
+        _cold_admission(request_class)
+    except LeanInconclusive as error:
+        _LAST.info = {"path": "denied", "reason": error.reason, "seconds": round(time.monotonic() - started, 2)}
+        raise
     done = _run_cold(row, project, text, timeout)
     _LAST.info = {**info, "seconds": round(time.monotonic() - started, 2)}
     return done

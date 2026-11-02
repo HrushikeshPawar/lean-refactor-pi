@@ -10,12 +10,13 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, suppress
-from contextvars import ContextVar
+from contextvars import ContextVar, copy_context
 from functools import wraps
 from pathlib import Path
 
@@ -27,6 +28,7 @@ from arena.engine import (
     candidate_file,
     evaluate,
     force_cold,
+    lean_time_cap,
     measure_version,
     problem,
     run_versions,
@@ -3421,13 +3423,16 @@ def _assembly_jobs(history: list[dict], directory: Path, graph: Graph | None = N
     ]
 
 
+SALVAGE_COMPILE_SECONDS = 60  # one salvage compile may execute this long, whatever the row's own check limit is
+
+
 def _salvage_compile(name: str, text_value: str) -> dict:
     """Compile one salvage attempt in the background lane and normalize its diagnostics."""
     directory = _SALVAGE_DIRECTORY.get()
     if directory is None:
         raise ValueError
-    with lean_lock(directory, "background"):
-        result = _evaluate(name, text_value, "probe", lane="background", request_class="opportunistic")
+    with lean_lock(directory, "background"), lean_time_cap(SALVAGE_COMPILE_SECONDS):
+        result = _evaluate(name, text_value, "probe", lane="background", request_class="salvage")
     compat = result.get("compat") or {}
     first = next(iter(compat.values()), {})
     diagnostics = first.get("diagnostics") or []
@@ -3438,7 +3443,7 @@ def _salvage_compile(name: str, text_value: str) -> dict:
     return {"clean": clean, "error_lines": lines, "unlocated": not clean and not lines, "result": result}
 
 
-SALVAGE_SOFT_CAP_SECONDS = 60
+SALVAGE_SOFT_CAP_SECONDS = 60  # no new compile starts after this; the last one adds at most SALVAGE_WAIT + SALVAGE_COMPILE_SECONDS
 
 
 @_submission_scope
@@ -3741,6 +3746,28 @@ def _run_step_goals(name: str, run_id: str, proof_id: str) -> None:
         )
 
 
+def _beside_full_checks(run_job, serve_full) -> dict | None:
+    """Run a salvage, assembly, step-goals or profile job on a helper thread while this one keeps serving queued full
+    checks, so a long job never delays one."""
+    box: dict = {}
+
+    def work() -> None:
+        try:
+            box["outcome"] = run_job()
+        except BaseException as error:  # handed back to the caller's thread
+            box["error"] = error
+
+    thread = threading.Thread(target=copy_context().run, args=(work,), name="autocheck-job", daemon=True)
+    thread.start()
+    while thread.is_alive():
+        if not serve_full():
+            thread.join(2.0)  # one poll reads the whole ledger (~0.06 s on a 4.5 MB run); a full check waits at most 2 s
+    thread.join()
+    if "error" in box:
+        raise box["error"]
+    return box.get("outcome")
+
+
 def _model_over(directory: Path, history: list[dict]) -> bool:
     """The run has stopped, or its model phase has ended (a resumed segment opens a new one)."""
     from arena.run_control import stopped
@@ -3794,6 +3821,16 @@ def _autocheck_impl(
                 "lock_wait_seconds": round(phase_started - started, 2),
             },
         )
+
+        def serve_full() -> bool:
+            """Run the next queued full check; False when none waits."""
+            history = events(directory)
+            pending = _submitted_full_jobs(directory, history, _summaries(history), closing=closing)
+            if not pending:
+                return False
+            checked.append(_run_full_check(name, run_id, pending[0]))
+            return True
+
         while max_seconds is None or time.monotonic() - started < max_seconds:
             if lean_health.tripped(directory):
                 break  # Lean is unhealthy: background checks pause with the model's work
@@ -3899,7 +3936,7 @@ def _autocheck_impl(
                     status = "end"
                     job_outcome = None
                     try:
-                        job_outcome = run_job()
+                        job_outcome = run_job() if kind == "full" else _beside_full_checks(run_job, serve_full)
                     except Exception as error:
                         status = "error"
                         _runtime_event(

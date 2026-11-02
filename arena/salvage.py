@@ -221,6 +221,12 @@ def _compiled(name: str, text: str, compile: Callable[[str], dict]) -> dict:
     }
 
 
+def _not_run(result: dict) -> bool:
+    """Lean was not run for this compile (admission refused or queued out): infrastructure, not a proof outcome."""
+    first = next(iter((result.get("compat") or {}).values()), {})
+    return first.get("outcome") == "inconclusive" and bool(first.get("admission"))
+
+
 def _finished_lines(result: dict) -> list[int]:
     """Error lines when every error is "No goals" (the proof was already done there); otherwise none."""
     first = next(iter((result.get("compat") or {}).values()), {})
@@ -275,24 +281,27 @@ def salvage(
     last_result = resume.get("last_result") if resume else None
     s1_used = bool(resume.get("s1_used")) if resume else False
     completed = int(resume.get("compiles", 0)) if resume else 0
+    def deferred(reason: str) -> dict:
+        return {
+            "status": "deferred",
+            "reason": reason,
+            "compiles": completed,
+            "rounds": rounds,
+            "text": None,
+            "result": last_result,
+            "kept": None,
+            "continuation": {
+                "current": current,
+                "rounds": rounds,
+                "s1_used": s1_used,
+                "compiles": completed,
+            },
+        }
+
     for index in range(completed, MAX_COMPILES):
         reason = should_yield() if should_yield else None
         if reason:
-            return {
-                "status": "deferred",
-                "reason": reason,
-                "compiles": completed,
-                "rounds": rounds,
-                "text": None,
-                "result": last_result,
-                "kept": None,
-                "continuation": {
-                    "current": current,
-                    "rounds": rounds,
-                    "s1_used": s1_used,
-                    "compiles": completed,
-                },
-            }
+            return deferred(reason)
         try:
             compiled = _compiled(name, current, compile)
         except (ValueError, FileNotFoundError):
@@ -304,6 +313,8 @@ def salvage(
                 "result": last_result,
                 "kept": None,
             }
+        if _not_run(compiled["result"] or {}):
+            return deferred("lean_busy")  # Lean refused to start it: not a verdict, the compile is not counted
         last_result = compiled["result"]
         completed += 1
         if compiled["clean"]:

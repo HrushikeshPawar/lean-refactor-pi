@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import fcntl
 import hashlib
+import os
 import threading
 import unittest
 from unittest.mock import patch
 
-from arena import campaign, graph, salvage
+from arena import campaign, engine, graph, salvage
 from arena.steps import parse
 from tests.graph_support import FakeRunCase
 
@@ -213,6 +214,79 @@ class SalvageCampaignTests(FakeRunCase):
             self.assertLess(deferred_seq, full_seq)
             self.assertEqual(len(salvage_calls), 2)
             self.assertTrue(outcome["ok"])
+
+    def test_a_compile_lean_refused_to_start_defers_salvage_and_the_full_check_runs(self):
+        refused = {
+            "clean": False, "error_lines": [], "unlocated": True,
+            "result": {"ok": True, "compat": {"v1": {
+                "passed": False, "outcome": "inconclusive", "cause": "resource", "admission": "denied",
+            }}},
+        }
+        with (
+            patch.object(campaign.lean_health, "tripped", return_value=False),
+            patch.object(campaign, "problem", return_value={"name": "T", "statement": "theorem t : True"}),
+        ):
+            campaign.probe("T", "logic", "bad\nexact True.intro", operation={"type": "root", "from": []})
+            calls = []
+
+            def compile_salvage(_name, proof):
+                calls.append(proof)
+                campaign.probe("T", "logic", "exact True.intro", operation={"type": "root", "from": []})
+                return refused
+
+            with patch.object(campaign, "_salvage_compile", side_effect=compile_salvage):
+                campaign.autocheck("T", "logic")
+            history = campaign.events(self.directory)
+            deferred = next(item for item in history if item.get("kind") == "salvage")
+            self.assertEqual((deferred["status"], deferred["reason"], deferred["compiles"]), ("deferred", "lean_busy", 0))
+            self.assertEqual(len(calls), 1)  # not retried in this pass
+            self.assertTrue(any(
+                item.get("kind") == "evaluation" and item.get("mode") == "full" and item.get("trigger") == "auto"
+                for item in history
+            ))
+            self.assertEqual(len(campaign._salvage_jobs(history, self.directory)), 1)  # still owed, not terminal
+
+    def test_a_full_check_runs_while_a_salvage_compile_is_still_running(self):
+        ran = threading.Event()
+        original = campaign._run_full_check
+
+        def full_check(*args, **kwargs):
+            try:
+                return original(*args, **kwargs)
+            finally:
+                ran.set()
+
+        seen = []
+
+        def compile_salvage(_name, _proof):
+            campaign.probe("T", "logic", "exact True.intro", operation={"type": "root", "from": []})
+            seen.append(ran.wait(10))  # the compile does not return until the full check has run
+            return diagnostics(2)
+
+        with (
+            patch.object(campaign.lean_health, "tripped", return_value=False),
+            patch.object(campaign, "problem", return_value={"name": "T", "statement": "theorem t : True"}),
+            patch.object(campaign, "_run_full_check", full_check),
+            patch.object(campaign, "_salvage_compile", side_effect=compile_salvage),
+        ):
+            campaign.probe("T", "logic", "bad\nexact True.intro", operation={"type": "root", "from": []})
+            campaign.autocheck("T", "logic")
+        self.assertEqual(seen[:1], [True])
+
+    def test_a_salvage_compile_never_runs_longer_than_the_salvage_limit_even_when_the_row_allows_more(self):
+        seen = []
+
+        def evaluate(*_args, **_kwargs):
+            seen.append(engine.lean_timeout())
+            return {"compat": {}}
+
+        token = campaign._SALVAGE_DIRECTORY.set(self.directory)
+        try:
+            with patch.dict(os.environ, {"ARENA_LEAN_TIMEOUT": "274"}), patch.object(campaign, "_evaluate", evaluate):
+                campaign._salvage_compile("T", "exact True.intro")
+        finally:
+            campaign._SALVAGE_DIRECTORY.reset(token)
+        self.assertEqual(seen, [campaign.SALVAGE_COMPILE_SECONDS])
 
     def test_salvage_soft_cap_finishes_active_compile_then_resumes_without_repeating_it(self):
         with (

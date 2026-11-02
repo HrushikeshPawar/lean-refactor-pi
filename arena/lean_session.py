@@ -51,13 +51,14 @@ RUN_ID_ENV = "ARENA_LEAN_RUN_ID"
 SESSION_FILES = ("lean-session.sock", "lean-session.json", "lean-session")
 PRIMARY_MIN_WORKERS = 2
 PRIMARY_MAX_WORKERS = int(os.environ.get("ARENA_RUN_LEAN_WORKERS", "3"))  # model workers per run; the daemon reads it at start
-OTHER_WORKERS = 1
+OTHER_WORKERS = 1  # background workers per run (work with no run shares one)
 TRY_MAX_SNIPPETS = 8
 BACKGROUND_TOKENS = (
-    64  # token files kept past the machine limit for the background workers (one per toolchain a live session checks)
+    64  # token files kept past the machine limit for the background workers (one per live run and toolchain)
 )
 MODEL_QUEUE_TIMEOUT = 900.0  # a model request may wait this long for a free worker; not charged to its check timeout
 QUEUE_LOG_S = 30  # waits for a worker longer than this are logged
+SALVAGE_WAIT = 60.0  # a "salvage" request waits this long for a worker and the loading gate, then is refused as busy
 OPEN_TIMEOUT = 900  # a fresh worker's header (imports) may take this long; not charged to a request's timeout
 MACHINE_MAX_WORKERS = 8  # model workers across every daemon on the machine (background workers are extra)
 TOKEN_DIR_NAME = "arena-lean-workers"
@@ -208,10 +209,12 @@ class WorkerBudget:
                     break
                 except OSError:
                     if time.monotonic() >= deadline:
+                        _log(f"loading gate refused: another Lean worker was still loading after {timeout:.0f} s")
                         raise SessionError(f"another Lean worker was still loading after {timeout:.0f} s") from None
                     time.sleep(0.2)
             while (free := _available_gb()) is not None and (free - need_gb < RESERVE_GB or _under_pressure()):
                 if time.monotonic() >= deadline:
+                    _log(f"loading gate refused after {timeout:.0f} s: {free:.1f} GB available, memory pressure {_memory_pressure()}")
                     raise SessionError(f"no memory to load a Lean worker ({free:.1f} GB available)")
                 time.sleep(1.0)
             yield timeout - (deadline - time.monotonic())
@@ -522,10 +525,12 @@ class LeanServer:
         doc.result = None
         return version
 
-    def open_header(self, doc: _Doc, header: str, timeout: float = OPEN_TIMEOUT) -> float:
+    def open_header(
+        self, doc: _Doc, header: str, timeout: float = OPEN_TIMEOUT, gate_timeout: float | None = None
+    ) -> float:
         """Load only the header (imports and the pinned prefix) into `doc` and wait for it; returns the seconds
         that took. On any failure the document is closed and SessionError raised: the worker is not usable."""
-        with self.open_gate(timeout) if self.open_gate else nullcontext(0.0) as waited:
+        with self.open_gate(timeout if gate_timeout is None else gate_timeout) if self.open_gate else nullcontext(0.0) as waited:
             started = time.monotonic()  # the load itself; the machine-wide opening lock wait is `doc.header_wait`
             doc.header_wait = round(waited, 3)
             left = max(1.0, timeout - waited)
@@ -552,6 +557,7 @@ class LeanServer:
         header_end: int | None = None,
         open_timeout: float = OPEN_TIMEOUT,
         run_id: str | None = None,
+        gate_timeout: float | None = None,
     ) -> dict:
         """Make `doc` hold `text`; return its diagnostics once Lean has elaborated all of it.
 
@@ -572,7 +578,7 @@ class LeanServer:
         before = doc.text
         header_seconds = None
         if doc.text is None and header is not None:
-            header_seconds = self.open_header(doc, header, open_timeout)
+            header_seconds = self.open_header(doc, header, open_timeout, gate_timeout)
             before = None  # to the caller this is a fresh worker
             _log(f"header open run={run_id or 'ad-hoc'} {Path(doc.uri).name}: {header_seconds:.1f} s")
         started = time.monotonic()
@@ -821,7 +827,7 @@ def running(pid: int) -> bool:
         return False
 
 
-REQUEST_CLASSES = ("sol_foreground", "full_check", "ds_experiment", "opportunistic")
+REQUEST_CLASSES = ("sol_foreground", "full_check", "ds_experiment", "opportunistic", "salvage")
 DS_LEAN_LIMIT = max(1, PRIMARY_MAX_WORKERS - 1)  # DeepSeek compilations at once per run: one model slot stays free for Sol and full checks
 
 
@@ -845,10 +851,16 @@ def normalize_request_class(value: object) -> str:
 
 
 def select_waiter(
-    waiters: list[_Waiter], *, ds_compiling: dict[str | None, int], lane: str, capped_runs: frozenset = frozenset()
+    waiters: list[_Waiter],
+    *,
+    ds_compiling: dict[str | None, int],
+    lane: str,
+    capped_runs: frozenset = frozenset(),
+    held: dict[str | None, int] | None = None,
 ) -> _Waiter | None:
-    """Highest priority class, then FIFO. A run's second DeepSeek compilation waits while one of its own executes;
-    a run at its lane cap does not hold up another run's request."""
+    """A run holding fewer than its share (`PRIMARY_MIN_WORKERS`) of model workers first, then the highest priority
+    class, then FIFO: a starting run is never starved by classes another run keeps winning. A run's second DeepSeek
+    compilation waits while one of its own executes; a run at its lane cap does not hold up another run's request."""
     eligible = [
         waiter
         for waiter in waiters
@@ -856,7 +868,15 @@ def select_waiter(
     ]
     if not eligible:
         return None
-    return min(eligible, key=lambda waiter: (REQUEST_CLASSES.index(waiter.request_class), waiter.seq))
+    fair, counts = lane == "model" and held is not None, held or {}
+    return min(
+        eligible,
+        key=lambda waiter: (
+            fair and counts.get(waiter.run, 0) >= PRIMARY_MIN_WORKERS,
+            REQUEST_CLASSES.index(waiter.request_class),
+            waiter.seq,
+        ),
+    )
 
 
 class _Entry:
@@ -974,7 +994,24 @@ class Session:
         with self.lock:
             lease = self.leases.pop(run_id, None)
             closing = self._unclaim([lease["primary"]]) if lease else []
+        self._close_background(run_id)
         return {"ok": True, "closing": closing}
+
+    def _close_background(self, run_id: str) -> None:
+        """A run's background worker lives as long as its lease: close it (a busy one when its check ends)."""
+        with self.lock:
+            entries = list(self.entries.values())
+        for entry in entries:
+            with entry.condition:
+                for slot in [s for s in entry.slots if s.lane == "background" and s.run == run_id]:
+                    if slot.busy:
+                        slot.stale = True
+                        continue
+                    with suppress(SessionError, OSError):
+                        entry.server.close_doc(slot)
+                    entry.slots.remove(slot)
+                    self._free(slot)
+                entry.condition.notify_all()
 
     def unhold(self, owner: str) -> dict:
         with self.lock:
@@ -1023,12 +1060,15 @@ class Session:
     def reap_dead(self) -> None:
         """Drop leases and holds whose process is gone; their projects start the grace countdown."""
         with self.lock:
+            dead_runs = [key for key, lease in self.leases.items() if not self._pid_alive(lease["pid"])]
             dead = [lease for lease in self.leases.values() if not self._pid_alive(lease["pid"])]
             dead += [hold for hold in self.holds.values() if not self._pid_alive(hold["pid"])]
             self.leases = {key: value for key, value in self.leases.items() if self._pid_alive(value["pid"])}
             self.holds = {key: value for key, value in self.holds.items() if self._pid_alive(value["pid"])}
             for item in dead:
                 self._unclaim([item["primary"]] if "primary" in item else item["projects"])
+        for run_id in dead_runs:
+            self._close_background(run_id)
 
     # slots
     def _entry(self, project: Path, key: dict) -> _Entry:
@@ -1121,10 +1161,8 @@ class Session:
         name = str(entry.project)
         leases = sum(name == lease["primary"] for lease in self.leases.values())
         if background:
-            # Each leasing run gets its own background worker; holds and ad-hoc keep one.
-            if len(entry.lane_slots("background")) >= OTHER_WORKERS * max(1, leases):
-                return "slots"
-            if run is not None and self._run_busy(entry, run, "background") >= OTHER_WORKERS:
+            # Each run has one background worker of its own, never another run's; work with no run (holds, ad hoc) shares one.
+            if len([slot for slot in entry.lane_slots("background") if slot.run == run]) >= OTHER_WORKERS:
                 return "slots"
         else:
             held = any(name in hold["projects"] for hold in self.holds.values())
@@ -1166,6 +1204,16 @@ class Session:
         slot.token, self._reserved = self._reserved, None
         entry.slots.append(slot)
         return slot, None
+
+    def _held(self) -> dict[str | None, int]:
+        """Open model workers per run (busy, or idle and still last used by that run), over every toolchain."""
+        with self.lock:
+            counts: dict[str | None, int] = {}
+            for other in self.entries.values():
+                for slot in other.slots:
+                    if slot.lane == "model" and (slot.busy or slot.text is not None):
+                        counts[slot.run] = counts.get(slot.run, 0) + 1
+            return counts
 
     def _ds_compiling_locked(self) -> dict[str | None, int]:
         counts: dict[str | None, int] = {}
@@ -1227,12 +1275,14 @@ class Session:
                         w.run for w in entry.waiters
                         if w.lane == lane and w.run is not None and self._run_busy(entry, w.run, lane) >= cap
                     )
-                    chosen = select_waiter(entry.waiters, ds_compiling=ds_compiling, lane=lane, capped_runs=capped_runs)
+                    chosen = select_waiter(
+                        entry.waiters, ds_compiling=ds_compiling, lane=lane, capped_runs=capped_runs, held=self._held()
+                    )
                     if request_class == "ds_experiment" and ds_compiling.get(run, 0) >= DS_LEAN_LIMIT:
                         waiter.queue_reason = "queued: one DeepSeek Lean compilation is in flight"
                     elif chosen is not None and chosen is not waiter:
                         waiter.queue_reason = f"queued behind {chosen.request_class}"
-                    mine = entry.lane_slots(lane)
+                    mine = [slot for slot in entry.lane_slots(lane) if lane == "model" or slot.run == run]
                     if chosen is waiter:
                         idle = [slot for slot in mine if not slot.busy]
                         capped = run in capped_runs
@@ -1273,8 +1323,9 @@ class Session:
                             self._free(slot)
                             continue
                         if idle and not capped:
-                            # At a cap with only other rows' headers free: evict the least recently used one.
-                            slot = max(idle, key=lambda item: (item.run == run, -item.used))
+                            # At a cap with only other rows' headers free: evict one, a finished run's before a live
+                            # run's, the least recently used first.
+                            slot = max(idle, key=lambda item: (item.run not in self.leases, item.run == run, -item.used))
                             claimed = self._claim_slot(entry, slot, waiter, started)
                             if claimed is not None:
                                 return claimed
@@ -1283,9 +1334,11 @@ class Session:
                             waiter.queue_reason = waiter.queue_reason or "queued: run is at its model worker limit"
                         elif blocked == "one DeepSeek Lean compilation":
                             waiter.queue_reason = "queued: one DeepSeek Lean compilation is in flight"
+                        elif blocked != "slots" and (
+                            (not mine and self._evict_background(entry)) or self._evict_unleased(entry)
+                        ):
+                            continue
                         elif blocked != "slots" and not mine:
-                            if self._evict_background(entry) or self._evict_unleased(entry):
-                                continue
                             assert blocked is not None
                             self._refused(entry, blocked)
                             raise SessionError(f"no room for a Lean worker: {blocked}")
@@ -1404,8 +1457,11 @@ class Session:
             entry = self._entry(project, key)
             self._guard_prefix(entry, request)
             # The wait for a worker has its own limit; the check's timeout starts once the worker is held.
-            queue = MODEL_QUEUE_TIMEOUT if lane == "model" else timeout + OPEN_TIMEOUT
             request_class = normalize_request_class(request.get("request_class"))
+            queue = MODEL_QUEUE_TIMEOUT if lane == "model" else timeout + OPEN_TIMEOUT
+            gate = None
+            if request_class == "salvage":  # may be asked to come back later: never holds the caller for minutes
+                queue = gate = SALVAGE_WAIT
             slot = self._acquire(
                 entry, queue, lane, request["text"][:header_end] if header_end else None, request_class,
                 request.get("run_id"),
@@ -1424,7 +1480,9 @@ class Session:
         try:
             fresh = slot.text is None
             slot.display = request["display"]
-            outcome = entry.server.check(slot, request["text"], timeout, header_end, run_id=request.get("run_id"))
+            outcome = entry.server.check(
+                slot, request["text"], timeout, header_end, run_id=request.get("run_id"), gate_timeout=gate
+            )
             extra = then(entry, slot) if then is not None and not outcome.get("timeout") else {}
         except SessionError as error:
             return _admission_reply(error)
@@ -1618,8 +1676,11 @@ class Session:
                 slot.opening = False
                 self._release(entry, slot)
 
+        def own() -> list[_Doc]:  # a background worker is the run's own; model workers are counted per toolchain
+            return [s for s in entry.lane_slots(lane) if lane == "model" or s.run == request.get("run_id")]
+
         with entry.condition:
-            while len(entry.lane_slots(lane)) < wanted:
+            while len(own()) < wanted:
                 with self.lock:
                     slot, blocked = self._new_slot(entry, lane, run=request.get("run_id"))
                 if slot is None:
@@ -1627,7 +1688,7 @@ class Session:
                         self._refused(entry, blocked)
                         failed.append(f"no room for a Lean worker: {blocked}")
                     break
-                number = len(entry.lane_slots(lane))
+                number = len(own())
                 _log(f"warm {project.name} slot {number} opening" + (" (background lane)" if lane != "model" else ""))
                 slot.header = header
                 slot.display = request.get("display")

@@ -102,3 +102,61 @@ class BackgroundLaneTests(Base):
         self.assertEqual(session._run_busy(entry, "a", "background"), lean_session.OTHER_WORKERS)
         for thread in threads:
             thread.join()
+
+    def test_a_run_never_takes_another_runs_idle_background_worker(self):
+        session = self.session()
+        for run in ("a", "b"):
+            self.lease(session, run)
+        for run in ("a", "b"):
+            for thread in self.start(session, 1, run, lane="background"):
+                thread.join()
+        entry = self.entry(session)
+        self.assertEqual(sorted(slot.run for slot in entry.lane_slots("background")), ["a", "b"])
+
+    def test_a_runs_background_worker_closes_when_its_lease_is_released_and_the_other_keeps_its_own(self):
+        session = self.session()
+        for run in ("a", "b"):
+            self.lease(session, run)
+            for thread in self.start(session, 1, run, lane="background") + self.start(session, 1, run):
+                thread.join()
+        entry = self.entry(session)
+        models = len(entry.lane_slots("model"))
+        self.assertEqual(sorted(slot.run for slot in entry.lane_slots("background")), ["a", "b"])
+        session.release("a")
+        self.assertEqual([slot.run for slot in entry.lane_slots("background")], ["b"])
+        self.assertEqual(len(entry.lane_slots("model")), models)  # model workers stay warm for the row's next run
+        self.assertTrue(session.budget.available(background=True))
+
+
+class FairAdmissionTests(Base):
+    def waiter(self, seq, request_class, run):
+        return lean_session._Waiter(seq, request_class, "model", None, run)
+
+    def test_a_run_below_its_share_is_served_before_a_higher_class_of_a_run_at_its_share(self):
+        waiters = [self.waiter(1, "sol_foreground", "busy"), self.waiter(2, "opportunistic", "starting")]
+        held = {"busy": lean_session.PRIMARY_MIN_WORKERS, "starting": 0}
+        chosen = lean_session.select_waiter(waiters, ds_compiling={}, lane="model", held=held)
+        self.assertEqual(chosen.run, "starting")
+        held["busy"] = 0  # both below their share: the class decides again
+        chosen = lean_session.select_waiter(waiters, ds_compiling={}, lane="model", held=held)
+        self.assertEqual(chosen.run, "busy")
+
+    def test_a_starting_runs_lowest_class_request_gets_the_next_freed_worker(self):
+        session = self.session(limit=2)
+        done = []
+
+        def check(run, request_class, body):
+            session.check(self.request(body, run_id=run, request_class=request_class, timeout=10))
+            done.append(run)
+
+        first = [threading.Thread(target=check, args=("a", "sol_foreground", f"-- PROOF {t}\n-- {t}\n")) for t in (0.3, 1.5)]
+        for thread in first:
+            thread.start()
+        self.wait_for("didChange", 2)
+        third = threading.Thread(target=check, args=("a", "sol_foreground", "-- PROOF 0.05\n-- third\n"))
+        third.start()
+        starting = threading.Thread(target=check, args=("b", "opportunistic", "-- PROOF 0.05\n-- gate\n"))
+        starting.start()
+        for thread in (*first, third, starting):
+            thread.join()
+        self.assertEqual(done[1], "b")  # after a's quick first check, the starting run goes before a's third request
