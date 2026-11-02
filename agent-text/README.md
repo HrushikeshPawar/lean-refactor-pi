@@ -95,6 +95,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `messages/errors.module_missing` | 11 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.node_reference_invalid` | 8 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.operation_type_invalid` | 9 | Agent messages and notices | when the matching event occurs |
+| `messages/errors.over_computation_limit` | 15 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.parent_ignored` | 4 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.pinned_project_path` | 9 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.pinned_statement_missing` | 9 | Agent messages and notices | when the matching event occurs |

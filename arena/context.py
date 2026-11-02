@@ -369,7 +369,7 @@ def reference_profile(name: str, cache_only: bool = False) -> dict:
     if cache_only:
         return {}
     try:
-        result = profile(name, row["src"])
+        result = profile(name, row["src"], reference=True)
         result["statement_floor_hb"] = heartbeat_floor(name)["heartbeats"]
     except ValueError as error:
         return {"error": str(error)}

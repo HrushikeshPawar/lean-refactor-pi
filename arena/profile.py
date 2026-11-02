@@ -17,7 +17,9 @@ from pathlib import Path
 from arena import text as agent_text
 from arena.engine import (
     RUNS_ROOT,
+    _HEARTBEAT_LIMIT,
     _proof_length,
+    candidate_heartbeat_cap,
     candidate_file,
     compile_version,
     lean_timeout,
@@ -40,7 +42,7 @@ TRACE_THRESHOLD = 50  # not-model-facing: Lean trace.profiler.threshold; 50 keep
 MIN_SHARE = 0.5
 
 
-def preamble(max_depth: int, trace: bool = False) -> str:
+def preamble(max_depth: int, trace: bool = False, cap: int = 0) -> str:
     """The profiler wrapper. Lean's own trace options go in only when asked: they slow the run down a lot and
     change its heartbeat counts, so the default run carries none."""
     options = (
@@ -48,7 +50,12 @@ def preamble(max_depth: int, trace: bool = False) -> str:
         if trace
         else ""
     )
-    return (LEAN_DIR / "profile.lean").read_text().replace("@@MAX_DEPTH@@", str(max_depth)).replace("@@TRACE_OPTIONS@@", options)
+    source = (LEAN_DIR / "profile.lean").read_text()
+    return source.replace("@@MAX_DEPTH@@", str(max_depth)).replace("@@TRACE_OPTIONS@@", options).replace("@@HEARTBEATS@@", str(cap))
+
+
+class OverComputationLimit(ValueError):
+    """The candidate hit its heartbeat cap while being instrumented: no profile exists for it."""
 
 
 # not-model-facing: parsers for Lean's own profiler trace (`trace.profiler`), printed in the same run.
@@ -456,10 +463,10 @@ def summarize(
 
 def _instrumented(
     row: dict, proof: str, version: str, commit: str, depth: int, lane: str = "model", trace: bool = False,
-    timeout: int | None = None,
+    timeout: int | None = None, reference: bool = False,
 ) -> tuple[list[dict], int | None, dict, str]:
     built = candidate_file(row, proof, version, commit)
-    inserted = preamble(depth, trace)
+    inserted = preamble(depth, trace, 0 if reference else candidate_heartbeat_cap(row))
     head = built["text"][: built["head"]]
     text = head + inserted + built["text"][built["head"] :]
     ran = run_lean(
@@ -468,6 +475,8 @@ def _instrumented(
     if ran is None:
         raise ValueError(agent_text.render("messages/errors.profile_timeout"))
     returncode, output = ran
+    if _HEARTBEAT_LIMIT.search(output):
+        raise OverComputationLimit(agent_text.render("messages/errors.over_computation_limit"))
     shift = inserted.count("\n")
     records, total = parse_profile(output, shift, built["start_line"])
     if returncode != 0 or not records:
@@ -482,8 +491,11 @@ def _instrumented(
     return records, total, built, output
 
 
-def profile(name: str, proof: str, measured: int | None = None, lane: str = "model") -> dict:
-    """Profile a sorry-free, compiling proof on the primary toolchain."""
+def profile(
+    name: str, proof: str, measured: int | None = None, lane: str = "model", reference: bool = False
+) -> dict:
+    """Profile a sorry-free, compiling proof on the primary toolchain. A candidate runs under the row's heartbeat
+    cap; the reference (`reference=True`) runs unlimited."""
     row = problem(name)
     version, commit = measure_version(row)
     if re.search(r"\bsorry\b", proof):
@@ -492,23 +504,25 @@ def profile(name: str, proof: str, measured: int | None = None, lane: str = "mod
     result = None
     for depth in (MAX_DEPTH, 0):
         try:
-            result = _instrumented(row, proof, version, commit, depth, lane)
+            result = _instrumented(row, proof, version, commit, depth, lane, reference=reference)
             granularity = "tactic" if depth else "top_level"
             break
+        except OverComputationLimit:
+            raise
         except ValueError as error:
             failures.append(str(error))
     if result is None:
-        reference = compile_version(
-            row, proof, version, commit, measure=True, lane=lane, request_class="opportunistic"
+        checked = compile_version(
+            row, proof, version, commit, measure=True, lane=lane, request_class="opportunistic", uncapped=reference
         )
-        if not reference["passed"]:
-            headlines = reference.get("error_headlines") or [reference.get("error", "compile failed")]
+        if not checked["passed"]:
+            headlines = checked.get("error_headlines") or [checked.get("error", "compile failed")]
             raise ValueError(agent_text.render("messages/errors.profile_proof_compile", headline=headlines[0]))
         raise ValueError(agent_text.render("messages/errors.profile_instrumentation_failed", detail=failures[-1]))
     records, instrumented, built, _ = result
     if measured is None:
         measure = compile_version(
-            row, proof, version, commit, measure=True, lane=lane, request_class="opportunistic"
+            row, proof, version, commit, measure=True, lane=lane, request_class="opportunistic", uncapped=reference
         )
         measured = measure.get("heartbeats")
     whole_tokens = _proof_length(proof, row.get("statement"))

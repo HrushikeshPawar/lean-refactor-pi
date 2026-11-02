@@ -2,7 +2,7 @@ open Lean Elab Command Meta in
 elab "arena_steps " cmd:command : command => do
   let targetName := @@TARGET@@
   let before := (← get).infoState.trees.size
-  elabCommand (← `(command| set_option Elab.async false in set_option maxHeartbeats 0 in $(⟨cmd.raw⟩):command))
+  elabCommand (← `(command| set_option Elab.async false in set_option maxHeartbeats @@HEARTBEATS@@ in $(⟨cmd.raw⟩):command))
   match (← getEnv).find? targetName with
   | none => throwError m!"Target declaration {targetName} did not elaborate"
   | some _ => pure ()

@@ -947,6 +947,16 @@ class SharedDocumentTests(Base):
         self.assertIsNone(reply["header_seconds"])
         self.assertGreater(matching.used, other.used)
 
+    def test_another_header_opens_a_new_worker_while_under_the_cap(self):
+        session = self.session()
+        first_header, second_header = "import A\n", "import B\n"
+        session.warm({**self.request(header=first_header, display="A.lean"), "slots": 1})
+        reply = session.check(self.request(header=second_header, display="B.lean"))
+        self.assertTrue(reply["ok"] and reply["new_worker"], reply)
+        entry = session.entries[str(self.dir / "proj")]
+        self.assertEqual(sorted(slot.header for slot in entry.slots), [first_header, second_header])
+        self.assertIn("header_wait_seconds", reply)
+
 
 class OpeningGateTests(Base):
     def test_header_loads_take_turns_across_sessions(self):

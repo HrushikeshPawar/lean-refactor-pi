@@ -140,8 +140,8 @@ class AggregationTests(unittest.TestCase):
 class DegradationTests(unittest.TestCase):
     row: ClassVar[dict] = {"name": "T", "statement": "theorem t : True", "file_path": "T.lean"}
 
-    def fake_instrumented(self, row, proof, version, commit, depth, lane):
-        del lane
+    def fake_instrumented(self, row, proof, version, commit, depth, lane, reference=False):
+        del lane, reference
         if depth:
             raise ValueError("instrumented compile failed: boom")
         records, total = profiler.parse_profile("ARENA_PROFILE 5 2 0 5 7\nARENA_PROFILE_TOTAL 7", 0, 1)

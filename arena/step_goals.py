@@ -14,6 +14,8 @@ from arena.engine import (
     problem,
     run_lean,
 )
+from arena import text as agent_text
+from arena.engine import _HEARTBEAT_LIMIT, candidate_heartbeat_cap
 from arena.steps import split_steps
 
 LEAN_FILE = Path(__file__).with_name("lean") / "steps.lean"
@@ -59,13 +61,16 @@ def proof_warnings(output: str, start_line: int) -> list[dict]:
     return found
 
 
-def step_goals(name: str, proof: str, lane: str = "background", warnings: list | None = None) -> list[dict]:
+def step_goals(
+    name: str, proof: str, lane: str = "background", warnings: list | None = None, reference: bool = False
+) -> list[dict]:
     """Run the per-step goal wrapper in the requested Lean lane. Lean's warnings for the proof are appended to
-    `warnings` when a list is given."""
+    `warnings` when a list is given. A candidate runs under the row's heartbeat cap; the reference runs unlimited."""
     row = problem(name)
     version, commit = measure_version(row)
     source = LEAN_FILE.read_text()
-    inserted = source.replace("@@TARGET@@", _lean_name(name))
+    cap = 0 if reference else candidate_heartbeat_cap(row)
+    inserted = source.replace("@@TARGET@@", _lean_name(name)).replace("@@HEARTBEATS@@", str(cap))
     built = candidate_file(row, proof, version, commit)
     head = built["text"][: built["head"]]
     if built["meta_lean"] or is_private_row(row):
@@ -90,6 +95,8 @@ def step_goals(name: str, proof: str, lane: str = "background", warnings: list |
     if result is None:
         raise ValueError("step-goal Lean job timed out")
     returncode, output = result
+    if _HEARTBEAT_LIMIT.search(output):
+        raise ValueError(agent_text.render("messages/errors.over_computation_limit"))
     if returncode != 0:
         detail = next((line.strip() for line in output.splitlines() if "error" in line.lower()), "Lean failed")
         raise ValueError(f"step-goal Lean job failed: {detail[:200]}")

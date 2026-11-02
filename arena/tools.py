@@ -2251,6 +2251,12 @@ _DECLARATION_START = re.compile(
 # The measure definition without its bare trailing call, which would measure the snippet's first command a second time.
 # Lean prints info messages without a position, so the values are read in the order the declarations ran.
 _MEASURE_DEFINITION = engine.HEARTBEAT_WRAPPER.removesuffix("arena_measure_heartbeats\n")
+
+
+def _measure_definition(row: dict) -> str:
+    """The measure definition with the row's candidate heartbeat cap, so a looping snippet stops as a candidate would;
+    it has as many lines as `_MEASURE_DEFINITION`."""
+    return engine.heartbeat_wrapper(engine.candidate_heartbeat_cap(row)).removesuffix("arena_measure_heartbeats\n")
 _ARENA_LINE = re.compile(r"(?:.*:\sinfo:\s)?ARENA_HEARTBEATS\s(\d+)")
 # not-model-facing: Lean code injected in front of every scratch snippet: no unused-variable lint, and a mark that
 # names the snippet line of each info command's output.
@@ -3022,7 +3028,7 @@ def _scratch_check(theorem, run_id, code, helpers, accepted, earlier, started, e
     code_lines = checked_code.splitlines()
     declarations = [number for number, line in enumerate(code_lines, 1) if _DECLARATION_START.match(line)]
     # The prefix goes in front of the snippet as compile's measure does; its lines are mapped back below.
-    inserted = _SNIPPET_PREFIX + (_MEASURE_DEFINITION if measured_starts else "")
+    inserted = _SNIPPET_PREFIX + (_measure_definition(row) if measured_starts else "")
     wrapper_start = built["text"][: built["head"]].count("\n") + 1
     # The doc comment and attributes in front of the replaced declaration would attach to the snippet's first
     # command (`#check` then fails to parse); blank them, keeping the line count.

@@ -812,6 +812,8 @@ def run_lean(
                 _LAST.info["progress_line"] = reply["progress_line"]
             if reply.get("header_seconds") is not None:
                 _LAST.info["header_seconds"] = reply["header_seconds"]
+            if reply.get("header_wait_seconds") is not None:
+                _LAST.info["header_wait_seconds"] = reply["header_wait_seconds"]
             if reply.get("queue_seconds") is not None:
                 _LAST.info["queue_seconds"] = reply["queue_seconds"]
             if reply.get("seconds") is not None:

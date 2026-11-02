@@ -309,6 +309,7 @@ class _Doc:
         self.lane = "model"
         self.request_class = "opportunistic"
         self.queue_reason: str | None = None
+        self.header_wait = 0.0  # seconds its last header load waited for the machine-wide opening lock
         self.header: str | None = None  # the text of the imports and prefix this document was opened with
         self.run: str | None = None  # the run whose request last held this document (kept after release)
         self.display: str | None = None
@@ -524,8 +525,9 @@ class LeanServer:
     def open_header(self, doc: _Doc, header: str, timeout: float = OPEN_TIMEOUT) -> float:
         """Load only the header (imports and the pinned prefix) into `doc` and wait for it; returns the seconds
         that took. On any failure the document is closed and SessionError raised: the worker is not usable."""
-        started = time.monotonic()
         with self.open_gate(timeout) if self.open_gate else nullcontext(0.0) as waited:
+            started = time.monotonic()  # the load itself; the machine-wide opening lock wait is `doc.header_wait`
+            doc.header_wait = round(waited, 3)
             left = max(1.0, timeout - waited)
             version = self._send_text(doc, header)
             doc.header = header
@@ -563,7 +565,10 @@ class LeanServer:
         if header is not None and doc.text is not None and doc.header is not None and doc.header != header:
             self.close_doc(doc)  # the file above the target changed: nothing loaded can be reused
         if text == doc.text and doc.result is not None:
-            return {**{k: v for k, v in doc.result.items() if k != "header_seconds"}, "unchanged": True}
+            return {
+                **{k: v for k, v in doc.result.items() if k not in ("header_seconds", "header_wait_seconds")},
+                "unchanged": True,
+            }
         before = doc.text
         header_seconds = None
         if doc.text is None and header is not None:
@@ -583,6 +588,7 @@ class LeanServer:
             }
             if header_seconds is not None:
                 timed_out["header_seconds"] = header_seconds
+                timed_out["header_wait_seconds"] = doc.header_wait
             if header is not None and doc.header == header:
                 try:  # a newer version cancels the elaboration of the old one; the imports stay loaded
                     self._send_text(doc, header)
@@ -612,6 +618,7 @@ class LeanServer:
         }
         if header_seconds is not None:
             result["header_seconds"] = header_seconds
+            result["header_wait_seconds"] = doc.header_wait
         if header is not None:
             doc.header = header
         doc.result = result
@@ -1229,10 +1236,16 @@ class Session:
                     if chosen is waiter:
                         idle = [slot for slot in mine if not slot.busy]
                         capped = run in capped_runs
-                        if idle and not capped:
-                            # Same header first, then a slot this run used last (its header stays loaded), then recency.
+                        # A free worker already holding this header is always taken. A worker holding nothing costs no
+                        # warm header either. Otherwise open a new worker while the caps allow; only at a cap is the
+                        # least recently used header of another row evicted (below).
+                        keep = [
+                            slot for slot in idle
+                            if header is None or slot.header == header or slot.text is None
+                        ]
+                        if keep and not capped:
                             slot = max(
-                                idle,
+                                keep,
                                 key=lambda item: (header is not None and item.header == header, item.run == run, item.used),
                             )
                             claimed = self._claim_slot(entry, slot, waiter, started)
@@ -1258,6 +1271,13 @@ class Session:
                             if slot in entry.slots:
                                 entry.slots.remove(slot)
                             self._free(slot)
+                            continue
+                        if idle and not capped:
+                            # At a cap with only other rows' headers free: evict the least recently used one.
+                            slot = max(idle, key=lambda item: (item.run == run, -item.used))
+                            claimed = self._claim_slot(entry, slot, waiter, started)
+                            if claimed is not None:
+                                return claimed
                             continue
                         if capped:
                             waiter.queue_reason = waiter.queue_reason or "queued: run is at its model worker limit"
@@ -1421,6 +1441,7 @@ class Session:
                 "timeout": True,
                 "warm_kept": bool(outcome.get("warm_kept")),
                 "header_seconds": outcome.get("header_seconds"),
+                "header_wait_seconds": outcome.get("header_wait_seconds"),
                 "queue_seconds": queue_seconds,
                 "partial": outcome.get("partial", []),
                 "progress_line": outcome.get("progress_line"),
@@ -1436,6 +1457,7 @@ class Session:
             "seconds": outcome["seconds"],
             "new_worker": fresh,
             "header_seconds": outcome.get("header_seconds"),
+            "header_wait_seconds": outcome.get("header_wait_seconds"),
             "queue_seconds": queue_seconds,
             "lane": lane,
             "request_class": slot.request_class,
