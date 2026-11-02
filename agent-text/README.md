@@ -147,10 +147,10 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/code-mode.sol` | 19 | Initial theorem packet | once per run |
 | `packet/code-mode.sol_and_workers` | 18 | Initial theorem packet | once per run |
 | `packet/code-mode.worker` | 13 | Initial theorem packet | once per run |
-| `packet/island` | 110 | Initial theorem packet | once per run |
+| `packet/island` | 176 | Initial theorem packet | once per run |
 | `packet/island_heartbeats` | 114 | Initial theorem packet | once per run |
 | `packet/island_tokens` | 234 | Initial theorem packet | once per run |
-| `packet/merge` | 84 | Initial theorem packet | once per run |
+| `packet/merge` | 88 | Initial theorem packet | once per run |
 | `packet/price-table` | 12 | Prices action replies | when the table is requested |
 | `packet/price-table.clipped` | 2 | Prices action replies | when the table is requested |
 | `packet/price-table.coordinates` | 19 | Prices action replies | when the table is requested |
@@ -249,7 +249,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/sections.titles.worker` | 1 | Initial theorem packet | once per run |
 | `packet/sections.titles.worker_goals` | 6 | Initial theorem packet | once per run |
 | `packet/task` | 10 | Initial theorem packet | once per run |
-| `packet/team` | 1118 | Initial theorem packet | once per run |
+| `packet/team` | 1280 | Initial theorem packet | once per run |
 | `packet/team-cost` | 10 | Initial theorem packet | once per run |
 | `packet/trim` | 118 | Initial theorem packet | once per run |
 | `packet/worker` | 304 | Initial theorem packet | once per run |
@@ -716,7 +716,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/compile.description` | 45 | Model tool definitions | every request |
 | `tools/compile.params.base` | 16 | Model tool definitions | every request |
 | `tools/compile.params.check` | 11 | Model tool definitions | every request |
-| `tools/compile.params.drafts` | 16 | Model tool definitions | every request |
+| `tools/compile.params.drafts` | 21 | Model tool definitions | every request |
 | `tools/compile.params.fill` | 7 | Model tool definitions | every request |
 | `tools/compile.params.fill_hole` | 6 | Model tool definitions | every request |
 | `tools/compile.params.fill_text` | 5 | Model tool definitions | every request |

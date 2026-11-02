@@ -1,6 +1,6 @@
 description: "Compile up to {compile_max_drafts} proof drafts, or apply one graph edit: splice, fill or merge. Returns for each node its id, outcome, errors, open holes with goals, and price. State the move and when of every call: the harness logs them for the other actors."
 params:
-  drafts: "Up to {compile_max_drafts} plain strings, each the whole theorem, `by` plus tactics, or tactic lines alone."
+  drafts: "Up to {compile_max_drafts} plain strings, each testing a different change, each the whole theorem, `by` plus tactics, or tactic lines alone."
   splice: "Replace a range of steps in one node."
   splice_base: "Node whose steps are replaced; default: the focus."
   splice_steps: "Inclusive step range, for example s2-s3."

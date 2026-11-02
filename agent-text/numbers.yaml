@@ -64,7 +64,8 @@ budget:
   # 1075: 2026-10-31 diagnose token section strings, the `;` line in the skill.
   # 1101: 2026-10-31 compile `from` says one list for the call; read `ref` says what an evidence id is.
   # 1140: 2026-10-31 scratch at takes lines [first,last] as well as steps (schema, at_lines, anchor form).
-  static_words: 1148
+  # 1155: 2026-11-02 compile drafts each test a different change.
+  static_words: 1155
   # 870: the team paragraph adds Sol's default stance (keep hill climbing) and a per-role guide (r12b analysis).
   # 920: keep every slot busy, refill ended islands, no best is final, combine axis extremes (r14 stall analysis).
   # 1040: the plan paragraph (ordered steps, one reshape and one merge step, re-plan after each best) and merge jobs.
@@ -84,7 +85,8 @@ budget:
   # 1466: 2026-10-28 the orchestrator packet names `from` for every scratch with code as well.
   # 1508: 2026-10-28 Sol: branch tokens follow distinct branch bodies (compression); merge and trim name `from`.
   # 1538: 2026-10-28 Sol: same-move branches become siblings first and share one body that names hypotheses by type.
-  packet_words: 1538
+  # 1700: 2026-11-02 Sol: briefs start from the definitions behind the goal; fewer helpers after the first pass; distinct drafts per compile.
+  packet_words: 1700
   # 215: the worker packet explains the card (what to write, what arrives in replies).
   # 240: read a definition's source before using it instead of reconstructing it (GLM trace analysis 2026-10-23).
   # 260: short card fields, only what is new or still true.
@@ -99,8 +101,8 @@ budget:
   # Continuation nudges are sent only after a turn with no tool call, a few times a run.
   nudge_words: 60
   # The island packet section and its family lines exist only for island workers; they are not in the shared worker packet.
-  # 135: the island packet explains the stay-open loop and the card.
-  island_words: 135
+  # 200: the island packet explains the stay-open loop and the card. It also tells the worker to start from the definitions behind the goal.
+  island_words: 200
 # Steps below the step table are named when tried at most this often and still worth at least this many points.
 # An island worker settles after this many consecutive full turns without improving its island best.
 island_stale_turns: 4
