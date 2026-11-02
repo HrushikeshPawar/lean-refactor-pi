@@ -79,11 +79,14 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `messages/errors.forbidden_construct` | 3 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.goal_blocked` | 19 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.goal_position` | 14 | Agent messages and notices | when the matching event occurs |
+| `messages/errors.heartbeat_cap` | 18 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.invalid_declaration` | 3 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.invalid_run_id` | 3 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.lean_admission` | 15 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.lean_context_timeout` | 6 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.lean_timeout` | 6 | Agent messages and notices | when the matching event occurs |
+| `messages/errors.lean_timeout_partial` | 7 | Agent messages and notices | when the matching event occurs |
+| `messages/errors.lean_timeout_progress` | 8 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.library_file_missing` | 9 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.library_path` | 9 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.measure_version_missing` | 8 | Agent messages and notices | when the matching event occurs |

@@ -315,3 +315,21 @@ class OneHeaderPerFileTests(unittest.TestCase):
                 self.assertEqual(one["text"][one["offset"] :].rstrip("\n"), row["src"].rstrip("\n"))
                 if one["meta_lean"]:
                     self.assertEqual(one["text"][: one["head"]].count("import Lean"), 1)
+
+
+class HeartbeatCapTests(unittest.TestCase):
+    def test_cap_is_multiple_of_reference_with_floor(self):
+        from unittest import mock
+
+        with mock.patch("arena.scoring.reference", return_value=(100, 136440)):
+            self.assertEqual(engine.candidate_heartbeat_cap({"name": "x"}), 818640)
+        with mock.patch("arena.scoring.reference", return_value=(100, 5000)):
+            self.assertEqual(engine.candidate_heartbeat_cap({"name": "x"}), 400000)
+        with mock.patch("arena.scoring.reference", side_effect=ValueError):
+            self.assertEqual(engine.candidate_heartbeat_cap({"name": "x"}), 0)
+
+    def test_wrapper_cap_only_changes_the_limit(self):
+        self.assertIn("maxHeartbeats 0 in", engine.HEARTBEAT_WRAPPER)
+        capped = engine.heartbeat_wrapper(818640)
+        self.assertIn("maxHeartbeats 818640 in", capped)
+        self.assertEqual(capped.count("\n"), engine.HEARTBEAT_WRAPPER.count("\n"))

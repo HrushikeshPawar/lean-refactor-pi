@@ -38,14 +38,14 @@ def benchmark_path() -> Path:
         raise RuntimeError("pyproject.toml is missing the required setting [tool.arena] benchmark")  # not-model-facing
     return ROOT / value
 # not-model-facing: Lean code injected for heartbeat measurement.
-HEARTBEAT_WRAPPER = """open Lean Elab Command in
+_HEARTBEAT_WRAPPER_TEMPLATE = """open Lean Elab Command in
 elab "arena_measure_heartbeats " cmd:command : command => do
   let t0 ← IO.getNumHeartbeats
   try
     elabCommand
       (← `(command|
         set_option Elab.async false in
-        set_option maxHeartbeats 0 in
+        set_option maxHeartbeats @CAP@ in
         $cmd))
   finally
     let t1 ← IO.getNumHeartbeats
@@ -53,6 +53,30 @@ elab "arena_measure_heartbeats " cmd:command : command => do
 
 arena_measure_heartbeats
 """
+
+
+def heartbeat_wrapper(cap: int = 0) -> str:
+    """The measuring wrapper; `cap` is Lean's maxHeartbeats for the measured command (0 = unlimited)."""
+    return _HEARTBEAT_WRAPPER_TEMPLATE.replace("@CAP@", str(int(cap)))
+
+
+HEARTBEAT_WRAPPER = heartbeat_wrapper()  # unlimited: the reference and scratch snippets
+
+
+def candidate_heartbeat_cap(row: dict) -> int:
+    """maxHeartbeats for a candidate check: `heartbeat_cap_multiplier` x the row's published reference
+    heartbeats, at least `heartbeat_cap_floor`. 0 (unlimited) when the reference is unknown."""
+    from arena.scoring import reference
+
+    try:
+        reference_heartbeats = reference(row["name"])[1]
+    except (ValueError, KeyError):
+        return 0
+    numbers = agent_text.numbers()
+    return max(int(numbers["heartbeat_cap_multiplier"] * reference_heartbeats), int(numbers["heartbeat_cap_floor"]))
+
+
+_HEARTBEAT_LIMIT = re.compile(r"maximum number of heartbeats \((\d+)\) has been reached")  # not-model-facing: Lean message matcher
 WRAPPER_LINES = HEARTBEAT_WRAPPER.count("\n")
 
 
@@ -894,7 +918,10 @@ def compile_version(
     report_start_line: int | None = None,
     lane: str = "model",
     request_class: str | None = None,
+    uncapped: bool = False,
 ) -> dict:
+    """Compile one version. A measured candidate check runs under `candidate_heartbeat_cap`; `uncapped`
+    (the reference) keeps maxHeartbeats 0."""
     prepared_at = time.monotonic()
     built = candidate_file(row, proof, version, commit)
     preparation_seconds = round(time.monotonic() - prepared_at, 3)
@@ -905,7 +932,8 @@ def compile_version(
             body = proof.rstrip("\n")
             text = text[: built["offset"]] + instrument_sorries(body) + text[built["offset"] + len(body) :]
         if measure:
-            text = text[: built["head"]] + HEARTBEAT_WRAPPER + text[built["head"] :]
+            wrapper = HEARTBEAT_WRAPPER if uncapped else heartbeat_wrapper(candidate_heartbeat_cap(row))
+            text = text[: built["head"]] + wrapper + text[built["head"] :]
         return text
 
     wrapper_start = built["text"][: built["head"]].count("\n") + 1 if measure else None
@@ -933,13 +961,26 @@ def compile_version(
     lean_run = last_lean_run()
     lean_run["candidate_prepare_seconds"] = preparation_seconds
     if output is None:
+        error = agent_text.render("messages/errors.lean_timeout", timeout=timeout)
+        partial = str(lean_run.get("partial_output") or "").strip()
+        progress = lean_run.get("progress_line")
+        if partial:
+            tail = "\n".join(partial.splitlines()[-int(agent_text.numbers()["timeout_partial_lines"]) :])
+            error += " " + agent_text.render("messages/errors.lean_timeout_partial", partial=tail)
+        if progress is not None:
+            at = map_measured_line(progress, wrapper_start)[0] if wrapper_start else progress
+            error += " " + agent_text.render(
+                "messages/errors.lean_timeout_progress", line=max(1, at - built["start_line"] + 1)
+            )
         return {
             "passed": False,
             "outcome": "inconclusive",
             "timeout": True,
             "cause": "timeout",
             "retryable": True,
-            "error": agent_text.render("messages/errors.lean_timeout", timeout=timeout),
+            "error": error,
+            "partial_output": partial or None,
+            "progress_line": progress,
             "lean": lean_run,
         }
     returncode, output = output
@@ -959,6 +1000,11 @@ def compile_version(
     if passed:
         result.update(outcome="passed", cause=None, retryable=False)
     else:
+        result["error_headlines"] = [
+            headline + " " + agent_text.render("messages/errors.heartbeat_cap")
+            if _HEARTBEAT_LIMIT.search(headline) else headline
+            for headline in result["error_headlines"]
+        ]
         diagnostics = [item for item in parse_diagnostics(output) if item["severity"] == "error"]
         resource_error = re.compile(
             r"(?im)^\s*(?:\(kernel\)\s*|(?:fatal\s+)?error:\s*|Lean:\s*)*"  # log: regex # not-model-facing

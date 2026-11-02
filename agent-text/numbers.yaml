@@ -205,3 +205,6 @@ code_mode_seconds: 900
 code_mode_output_chars: 8000
 # After a stop (wall time or abort), inner calls already running get this many seconds to settle; their replies and delivered lines are then included.
 code_mode_stop_grace_seconds: 20
+heartbeat_cap_multiplier: 6
+heartbeat_cap_floor: 400000
+timeout_partial_lines: 3
