@@ -47,7 +47,7 @@
   const COLS = [
     {k: 'run', label: 'Run', w: 17, v: r => r.run_id, h: r => `<div class="l1"><span class="dot ${r.status}"></span>${esc(title(r))}${r.langfuse_url ? ` <a href="${esc(r.langfuse_url)}" target="_blank" rel="noopener" title="Langfuse session">&#8599;</a>` : ''}</div><div class="l2">${esc(shortTheorem(r.theorem))} · ${esc(r.campaign || '—')}</div>`},
     {k: 'status', label: 'Status', w: 11, v: r => statusText(r), h: r => {
-      const kind = r.status === 'live' ? 'good' : spentOut(r) ? 'mid' : r.status === 'stalled' ? 'bad' : r.stop_reason === 'finished' ? 'good' : r.stop_reason ? 'mid' : '';
+      const kind = r.status === 'live' ? 'good' : r.status === 'stopping' ? 'mid' : spentOut(r) ? 'mid' : r.status === 'stalled' ? 'bad' : r.stop_reason === 'finished' ? 'good' : r.stop_reason ? 'mid' : '';
       return `<span class="badge ${kind}" title="${esc(statusText(r))}">${esc(stat(r))}</span>`; }},
     {k: 'phase', label: 'Phase / checks', w: 12, v: r => r.phase || '', h: r => {
       const job = r.active_job ? `${r.active_job.job} ${dur(r.active_job_elapsed_s)}` : 'idle';

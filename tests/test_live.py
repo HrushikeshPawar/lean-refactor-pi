@@ -118,6 +118,18 @@ class RunDirectoryTests(unittest.TestCase):
         self.assertAlmostEqual(figures.spent_usd, 0.4)
         self.assertAlmostEqual(figures.limit_usd, 0.5)
 
+    def test_a_running_run_with_a_run_stop_row_shows_stopping(self):
+        view = live.CampaignView("pfx", [{"run_id": "run"}], self.directory.parent, 0.5)
+        view.run_started({"run_id": "run"})
+        run = view.runs[0]
+        run.figures = live.RunDirPoller(self.directory).poll()
+        self.assertEqual(view._status(run).plain, "running")
+        with mock.patch("arena.run_control.stopped", return_value=True):
+            run.figures = live.RunDirPoller(self.directory).poll()
+            (self.directory / "control.jsonl").write_text("{}\n")
+            run.figures = live.RunDirPoller(self.directory).poll()
+        self.assertEqual(view._status(run).plain, "stopping")
+
     def test_result_json_spend_is_used_when_the_run_has_no_control_ledger(self):
         (self.directory / "result.json").write_text(json.dumps({"spent_usd": 0.01, "limit_usd": 0.5}) + "\n")
         figures = live.RunDirPoller(self.directory).poll()

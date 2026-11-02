@@ -93,6 +93,7 @@ class RunFigures:
     spent_usd: float = 0.0
     nodes: list[NodeRow] = field(default_factory=list)
     submitted: NodeRow | None = None  # result.json's chosen submission, once the run has written one
+    stopping: bool = False  # control.jsonl already holds a run_stop row
 
     @property
     def reference(self) -> NodeRow | None:
@@ -133,6 +134,15 @@ def _control_spend(path: Path) -> dict | None:
     from arena.run_control import observed_spend
 
     return observed_spend(path.parent)
+
+
+def _stopped(path: Path) -> bool:
+    from arena.run_control import stopped
+
+    try:
+        return stopped(path.parent)
+    except OSError:
+        return False
 
 
 def _submitted(result: dict) -> NodeRow | None:
@@ -198,6 +208,7 @@ class RunDirPoller:
         self.ledger = _Stamped(self.directory / "ledger.jsonl", _nodes)
         self.result = _Stamped(self.directory / "result.json", _result_file)
         self.control = _Stamped(self.directory / "control.jsonl", _control_spend)
+        self.stop = _Stamped(self.directory / "control.jsonl", _stopped)
 
     def poll(self) -> RunFigures:
         config = self.config.get()
@@ -229,6 +240,7 @@ class RunDirPoller:
             spent,
             list(nodes) if isinstance(nodes, list) else [],
             _submitted(result),
+            self.stop.get() is True,
         )
 
 
@@ -653,6 +665,7 @@ STATUS_STYLES = {
     "preflight": "magenta",
     "running": "bold yellow",
     "stopped": "bold yellow",
+    "stopping": "bold yellow",
     "done": "green",
     "failed": "bold red",
     "skipped": "yellow",
@@ -873,10 +886,10 @@ class CampaignView:
 
     @staticmethod
     def _status(run: CampaignRun) -> Text:
-        label = run.status
+        label = "stopping" if run.status == "running" and run.figures.stopping else run.status
         if run.status == "failed" and run.exit_code is not None:
             label = f"failed (exit {run.exit_code})"
-        return Text(label, style=STATUS_STYLES.get(run.status, ""))
+        return Text(label, style=STATUS_STYLES.get(label, ""))
 
     def _steps(self) -> RenderableType:
         grid = Table.grid(padding=(0, 1), expand=True)

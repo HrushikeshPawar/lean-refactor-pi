@@ -33,6 +33,7 @@ from arena_legacy_runs.summary import (
 from arena import orchestration
 from arena.routes import progress as route_progress
 from arena.routes import route_table
+from arena import run_control
 from arena.run_control import committed_operation_ids
 from arena.spend import ledger_spend, session_spend
 from arena_dashboard import plans
@@ -291,7 +292,7 @@ def hub_row(run_id: str, directory: Path, campaign: str | None = None, now: floa
         }
     reference = _reference(config.get("theorem"))
     stalled = not finished and last is not None and now - last > STALL_SECONDS
-    status = "finished" if finished else "stalled" if stalled else "live"
+    status = "finished" if finished else "stalled" if stalled else "stopping" if run_control.stopped(directory) else "live"
     ended = last if finished or stalled else now
     proxy = best.get("proxy")
     return {
