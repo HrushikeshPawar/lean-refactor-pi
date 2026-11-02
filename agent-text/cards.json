@@ -22,7 +22,7 @@
    ],
    "at": {},
    "when": "The proof opens with an outer have key : <the goal> := by ... closed by exact key, or has haves that only restate a hypothesis or the goal, comments, try/skip lines, or a fallback tail such as <;> aesop after the goal is already closed.",
-   "how": "Delete the wrapper and put its body at top level; delete each restating have and use the hypothesis directly; delete every line whose removal still compiles (unusedTactic and unused-variable linters point at them). This is the largest saving there is, usually well over half of a first draft. If heartbeats go up, the deleted line was a cheap one: put back a short simp only.",
+   "how": "Delete the wrapper and put its body at top level; delete each restating have and use the hypothesis directly; delete every line whose removal still compiles (unusedTactic and unused-variable linters point at them). This is the largest saving there is, usually well over half of a first draft. If heartbeats go up, the deleted line was a cheap one: put back a short simp only. Also clear hypotheses a context-searching closer does not need before it runs (clear h1 h2; grind), then re-measure heartbeats.",
    "before": "example (a b : ℕ) (h : a < b) : a ≤ b + 1 := by\n  have key : a ≤ b + 1 := by\n    have h1 : a < b := h\n    have h2 : a ≤ b := by omega\n    try simp\n    omega\n  exact key",
    "after": "example (a b : ℕ) (h : a < b) : a ≤ b + 1 := by omega",
    "effect": {
@@ -63,8 +63,8 @@
    ],
    "move": "\\(by\\s|\\.trans\\b",
    "at": {},
-   "when": "have h : T := by tac (or := term) followed by exactly one use, as an argument or in rw [h]; or a run of such haves, each feeding the next.",
-   "how": "Pass (by tac) or the term in the argument position; the expected type is then known, so T is not written. For have h : a = b followed by rw [h], rewrite with the lemma itself. Fold a whole chain into one term, simpa using h, or one exact lemma (by ..). Keep the have if it is used twice or more, since the term is then copied each time.",
+   "when": "have h : T := by tac (or := term) followed by exactly one use, as an argument or in rw [h]; or a run of such haves, each feeding the next. Also a let alias used once, and an identity or refl witness that can be passed straight into the lemma that consumes it.",
+   "how": "Pass (by tac) or the term in the argument position; the expected type is then known, so T is not written. For have h : a = b followed by rw [h], rewrite with the lemma itself. Fold a whole chain into one term, simpa using h, or one exact lemma (by ..). Keep the have if it is used twice or more, since the term is then copied each time. Caveat: keep a let alias shared by a split and the goal; removing it later cost heartbeats.",
    "before": "example (a b : ℕ) (f : a < b → a ≤ b) (h0 : a + 1 ≤ b) : a ≤ b := by\n  have h : a < b := by omega\n  exact f h\n\nexample (xs ys : List ℕ) (hcomm : ∀ m n : ℕ, m + n = n + m) : (xs ++ ys).length = ys.length + xs.length := by\n  have h : (xs ++ ys).length = xs.length + ys.length := List.length_append\n  rw [h]\n  exact hcomm _ _",
    "after": "example (a b : ℕ) (f : a < b → a ≤ b) (h0 : a + 1 ≤ b) : a ≤ b :=\n  f (by omega)\n\nexample (xs ys : List ℕ) (hcomm : ∀ m n : ℕ, m + n = n + m) : (xs ++ ys).length = ys.length + xs.length :=\n  List.length_append.trans (hcomm _ _)",
    "effect": {
@@ -105,8 +105,8 @@
     "\\bFinset\\.card_\\w+"
    ],
    "at": {},
-   "when": "Several steps, or a small induction, recompute a fact about lists, sets, finite sums, cardinalities or ordering that has a named lemma.",
-   "how": "Search the sub-goal with exact? / apply? / rw?, or grep the lemma namespace of the main constant in the goal; then use the lemma directly, with .trans or a witness pulled out by choose. Prefer short, stable names. A lemma that returns the witness together with its properties often replaces a whole construction.",
+   "when": "Several steps, or a small induction, recompute a fact about lists, sets, finite sums, cardinalities or ordering that has a named lemma. Also when a step hand-builds a positivity, uniform-bound, swap-of-integrals, cardinality or order-iff argument.",
+   "how": "Search the sub-goal with exact? / apply? / rw?, or grep the lemma namespace of the main constant in the goal; then use the lemma directly, with .trans or a witness pulled out by choose. Prefer short, stable names. A lemma that returns the witness together with its properties often replaces a whole construction. Search for the library lemma of that shape before building the argument; an iff lemma plus omega often replaces a manual cardinality or order proof, and a swap lemma can cut heartbeats by an order of magnitude.",
    "before": "example (xs : List ℕ) : (xs.map (· + 1)).length = xs.length := by\n  induction xs with\n  | nil => rfl\n  | cons x t ih => simp [ih]",
    "after": "example (xs : List ℕ) : (xs.map (· + 1)).length = xs.length :=\n  List.length_map ..",
    "effect": {
@@ -153,8 +153,8 @@
     "\\bsimp\\w*\\s*(?:only\\s*)?\\[[^\\]]*\\*"
    ],
    "at": {},
-   "when": "A first draft closes with simp_all, aesop, simp [*] or a bare grind and the profile shows that step as the largest cost; or heartbeats went up after you deleted lines and one of these took over.",
-   "how": "These search the whole context, so the cost grows with it. Use the same tactic on the hypotheses you name: simp only [..] at * or simp only [..] at h; a term when the goal is a plain conjunction; grind only [..] or grind [-> lemma] with the facts it needs. Compare heartbeats before and after: the token count may go up a little, and still win.",
+   "when": "A first draft closes with simp_all, aesop, simp [*] or a bare grind and the profile shows that step as the largest cost; or heartbeats went up after you deleted lines and one of these took over. Also when one step holds over 90% of the heartbeats, or when linarith, nlinarith or another broad closer runs over a case split or a chain.",
+   "how": "These search the whole context, so the cost grows with it. Use the same tactic on the hypotheses you name: simp only [..] at * or simp only [..] at h; a term when the goal is a plain conjunction; grind only [..] or grind [-> lemma] with the facts it needs. Compare heartbeats before and after: the token count may go up a little, and still win. Profile first and rewrite the step holding most of the cost by hand. Replace linarith/nlinarith with linarith only [hints], a direct inequality term, or a calc with named bridges; replace a broad simp/grind/aesop/dsimp closer with an explicit term, congruence, named rewrite or witness. Before trading heartbeats for tokens, compute the break-even from the score formula and check both axes. Caveats: raising maxRecDepth multiplied heartbeats about 3.7x; splitting a finite decision into per-case have lemmas multiplies tokens; a long simp only list can cost more heartbeats than rw.",
    "before": "example (xs ys : List ℕ) (a b : ℕ) (h1 : xs.length = a) (h2 : ys.length = b) (h3 : a = b + 2) (h4 : xs ≠ []) (h5 : ys ≠ []) : (xs ++ ys).length = b + 2 + b := by\n  simp_all\n\nexample (p q : Prop) (hp : p) (hq : q) : p ∧ q := by\n  aesop",
    "after": "example (xs ys : List ℕ) (a b : ℕ) (h1 : xs.length = a) (h2 : ys.length = b) (h3 : a = b + 2) (h4 : xs ≠ []) (h5 : ys ≠ []) : (xs ++ ys).length = b + 2 + b := by\n  simp only [List.length_append, h1, h2, h3]\n\nexample (p q : Prop) (hp : p) (hq : q) : p ∧ q :=\n  ⟨hp, hq⟩",
    "effect": {
@@ -193,8 +193,8 @@
    ],
    "move": "\\bhave\\s*:=|\\bfun _ =>",
    "at": {},
-   "when": "A have h : T := lemma args where T is just the lemma's own statement; (x : T) casts and binder types that follow from the expected type; a hypothesis name used once.",
-   "how": "Write have := lemma args, have : T, or ‹T› and assumption for a fact used once; use _ for binders and arguments the unifier finds; leave out type ascriptions. Keep a numeral ascribed only when the elaboration becomes ambiguous (ℕ vs ℤ vs ℝ).",
+   "when": "A have h : T := lemma args where T is just the lemma's own statement; (x : T) casts and binder types that follow from the expected type; a hypothesis name used once. Also names in destructuring patterns of single-constructor cases.",
+   "how": "Write have := lemma args, have : T, or ‹T› and assumption for a fact used once; use _ for binders and arguments the unifier finds; leave out type ascriptions. Keep a numeral ascribed only when the elaboration becomes ambiguous (ℕ vs ℤ vs ℝ). In patterns use _, -, positional patterns or rename_i instead of names. Caveat: naming an inner hypothesis inside a cases pattern can fail to elaborate.",
    "before": "example (f : ℕ → ℕ) (hf : ∀ n, f n = n) : f 2 + f 3 = 5 := by\n  have h2 : f 2 = 2 := hf 2\n  have h3 : f 3 = 3 := hf 3\n  omega\n\nexample : ∀ n : ℕ, n + 0 = n := fun (n : ℕ) => rfl",
    "after": "example (f : ℕ → ℕ) (hf : ∀ n, f n = n) : f 2 + f 3 = 5 := by\n  have := hf 2\n  have := hf 3\n  omega\n\nexample : ∀ n : ℕ, n + 0 = n := fun _ => rfl",
    "effect": {
@@ -240,7 +240,7 @@
    "move": "<;>",
    "at": {},
    "when": "An induction, cases or refine leaves several goals that the same one to three tactics (or lemma applications) close, written out goal by goal.",
-   "how": "Attach the tail with <;>, or all_goals for the leftovers: induction x <;> simp [f]; refine ⟨?_, ?_⟩ <;> assumption. A long chain a <;> b <;> c runs c on every goal b leaves and pays every failed first alternative per goal: split it into steps with all_goals, one tactic each. When the siblings need different but cheap closers, try the cheap one on all goals first (any_goals assumption), then the expensive one on what is left, so no goal pays for failed alternatives.",
+   "how": "Attach the tail with <;>, or all_goals for the leftovers: induction x <;> simp [f]; refine ⟨?_, ?_⟩ <;> assumption. A long chain a <;> b <;> c runs c on every goal b leaves and pays every failed first alternative per goal: split it into steps with all_goals, one tactic each. When the siblings need different but cheap closers, try the cheap one on all goals first (any_goals assumption), then the expensive one on what is left, so no goal pays for failed alternatives. Fuse adjacent simp only or conv blocks into one call, and use all_goals first | a | b over goal shapes. Caveat: an unbounded repeat broke an older toolchain; prefer bounded iteration (iterate N try).",
    "before": "example (p q : Prop) (hp : p) (hq : q) : (p ∧ q) ∧ (q ∧ p) := by\n  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩\n  · exact hp\n  · exact hq\n  · exact hq\n  · exact hp\n\ninductive ToyTree20 where\n  | leaf : ToyTree20\n  | node : ToyTree20 → ToyTree20 → ToyTree20\n\ndef ToyTree20.size : ToyTree20 → ℕ\n  | .leaf => 1\n  | .node l r => l.size + r.size + 1\n\nexample (t : ToyTree20) : 0 < t.size := by\n  induction t with\n  | leaf => simp [ToyTree20.size]\n  | node l r ihl ihr => simp [ToyTree20.size]",
    "after": "example (p q : Prop) (hp : p) (hq : q) : (p ∧ q) ∧ (q ∧ p) := by\n  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩ <;> assumption\n\nexample (t : ToyTree20) : 0 < t.size := by\n  induction t <;> simp [ToyTree20.size]",
    "effect": {
@@ -398,8 +398,8 @@
    ],
    "move": "(?m)^\\s*case [^\\n|]+\\|",
    "at": {},
-   "when": "Branches do the same thing with hypotheses in a different order or under a different parent, often because one split happens inside one branch and again after it; or the two directions of an iff or a symmetric relation are proved by the same text with the roles swapped.",
-   "how": "Split every goal at the same level first (a <;> b or all_goals; after an induction that keeps the other hypothesis general, split that hypothesis in every goal), so the mirrored branches become siblings; then list them in one case A | B => line and write the body against hypotheses by type (‹T›, assumption, simp [*]) instead of by name. For two directions, state one direction and get the other from the symmetry lemma with .symm or ▸. Where a body needs names, bind them in the case line (case A.B x y hx hy =>).",
+   "when": "Branches do the same thing with hypotheses in a different order or under a different parent, often because one split happens inside one branch and again after it; or the two directions of an iff or a symmetric relation are proved by the same text with the roles swapped. Also any step that repeats at several sites (a transport, a cast, a freshness or bound argument, a per-branch rewrite), not only mirrored branches; or two cases that differ only in a parity or orientation choice.",
+   "how": "Split every goal at the same level first (a <;> b or all_goals; after an induction that keeps the other hypothesis general, split that hypothesis in every goal), so the mirrored branches become siblings; then list them in one case A | B => line and write the body against hypotheses by type (‹T›, assumption, simp [*]) instead of by name. For two directions, state one direction and get the other from the symmetry lemma with .symm or ▸. Where a body needs names, bind them in the case line (case A.B x y hx hy =>). State a repeated step once as a local helper over the varying parts and use it at every site; keep it only if it is used at two or more sites, since its tokens count. For symmetric cases, order the indices with wlog so the mirror never appears, or move the parity/orientation choice into the witness construction and keep one shared body.",
    "before": "example (p q : Prop) (h : p ∨ q) (g : q ∨ p) : q ∨ p := by\n  cases h with\n  | inl hp =>\n    cases g with\n    | inl hq => exact Or.inl hq\n    | inr hp' => exact Or.inr hp\n  | inr hq =>\n    cases g with\n    | inl hq' => exact Or.inl hq\n    | inr hp => exact Or.inr hp\n\ndef flips : Nat → Bool → Nat\n  | 0, _ => 0\n  | n + 1, b => flips n (!b) + 1\n\nexample (n : Nat) (b : Bool) : flips n b = n := by\n  induction n generalizing b with\n  | zero =>\n    cases b with\n    | true => rfl\n    | false => rfl\n  | succ k ih =>\n    cases b with\n    | true => simp [flips, ih]\n    | false => simp [flips, ih]",
    "after": "example (p q : Prop) (h : p ∨ q) (g : q ∨ p) : q ∨ p := by\n  cases h <;> cases g\n  case inl.inl | inr.inl => exact Or.inl ‹q›\n  all_goals exact Or.inr ‹p›\n\nexample (n : Nat) (b : Bool) : flips n b = n := by\n  induction n generalizing b <;> cases b\n  case zero.true | zero.false => rfl\n  all_goals simp [flips, *]",
    "effect": {
@@ -438,7 +438,7 @@
    "move": "\\bsubst\\b",
    "at": {},
    "when": "An equation x = e is used only to rewrite everywhere; a destructured existential carries an equation; the proof repeats a long expression that an equation names.",
-   "how": "subst h (the variable side may be on either side), rintro rfl, obtain ⟨x, rfl⟩ := .., or subst_vars for all of them; then every later mention disappears and the rw lines go with it.",
+   "how": "subst h (the variable side may be on either side), rintro rfl, obtain ⟨x, rfl⟩ := .., or subst_vars for all of them; then every later mention disappears and the rw lines go with it. obtain ⟨x, rfl, h⟩ is the one-step spelling of destructure-and-substitute; use it before a separate subst. Caveat: substituting dependent or polymorphic data can cost heartbeats; a shared bound may be cheaper.",
    "before": "example (a b : ℕ) (h : a = b + 1) (p : ℕ → Prop) (hp : p (b + 1)) : p a := by\n  rw [h]\n  exact hp",
    "after": "example (a b : ℕ) (h : a = b + 1) (p : ℕ → Prop) (hp : p (b + 1)) : p a := by\n  subst h; exact hp",
    "effect": {
@@ -495,7 +495,7 @@
     "v4.27.0": "pass",
     "v4.25.0": "pass"
    },
-   "version_notes": "Gains are a few tokens each. choose names the witness and facts in the order of the existential; check the names against the facts you use later.",
+   "version_notes": "Gains are a few tokens each. choose names the witness and facts in the order of the existential; check the names against the facts you use later. No reviewed row shows this winning over obtain with rfl; prefer S62 first.",
    "move_class": "",
    "source": "public:general-practice"
   },
@@ -515,8 +515,8 @@
    ],
    "move": "\\bfun_induction\\b|\\bgeneralizing\\b",
    "at": {},
-   "when": "Every case of an induction starts with unfold f and split / cases on the same pattern as f's definition; or the induction hypothesis comes out too weak or too specific because an index is not a variable.",
-   "how": "Use fun_induction f x (or induction x using f.induct_unfolding), whose cases follow f's own equations, with the closer attached by <;>. For an indexed hypothesis h : R i, first generalize e : i = j at h, then induction h <;> subst_vars. Add generalizing y when another variable must stay general.",
+   "when": "Every case of an induction starts with unfold f and split / cases on the same pattern as f's definition; or the induction hypothesis comes out too weak or too specific because an index is not a variable. Also a goal relating a term to a derivation of its typing or a relation.",
+   "how": "Use fun_induction f x (or induction x using f.induct_unfolding), whose cases follow f's own equations, with the closer attached by <;>. For an indexed hypothesis h : R i, first generalize e : i = j at h, then induction h <;> subst_vars. Add generalizing y when another variable must stay general. Induct on the typing or derivation, not on the term, so term-shape splits and impossible cases disappear; a padded wrapper with reverse-index induction also works. Caveat: whole-proof induction rewrites that drop a case alternative failed to compile; keep every case.",
    "before": "def half : ℕ → ℕ\n  | 0 => 0\n  | 1 => 0\n  | n + 2 => half n + 1\n\nexample (n : ℕ) : half n * 2 ≤ n := by\n  induction n using Nat.strong_induction_on with\n  | _ n ih =>\n    match n with\n    | 0 => simp [half]\n    | 1 => simp [half]\n    | k + 2 =>\n      have := ih k (by omega)\n      simp only [half]\n      omega",
    "after": "example (n : ℕ) : half n * 2 ≤ n := by\n  fun_induction half n <;> omega",
    "effect": {
@@ -679,7 +679,7 @@
     "closing": "A helper used only by the last steps is the easiest to fold into the final term."
    },
    "when": "A proof is already short, and one helper fact is used by a few later steps, each for one small rewrite or one argument; the helper's own proof is a large share of the cost.",
-   "how": "Delete the helper and the steps that mention it. Close each dependent goal on its own: a direct term, a one-line closer that finds the fact itself, or the library fact the helper wrapped. Keep the deletion only if the whole proof compiles and the total is lower.",
+   "how": "Delete the helper and the steps that mention it. Close each dependent goal on its own: a direct term, a one-line closer that finds the fact itself, or the library fact the helper wrapped. Keep the deletion only if the whole proof compiles and the total is lower. Also drop the helper's own side facts (continuity, freshness and the like), and re-close each dependent by a direct term.",
    "before": "example (xs : List ℕ) (h : xs ≠ []) (hpos : ∀ n : ℕ, 0 < n → n ≠ 0) : 0 < xs.length ∧ xs.length ≠ 0 := by\n  have hl : 0 < xs.length := List.length_pos_iff.mpr h\n  constructor\n  · exact hl\n  · exact hpos _ hl",
    "after": "example (xs : List ℕ) (h : xs ≠ []) : 0 < xs.length ∧ xs.length ≠ 0 :=\n  ⟨List.length_pos_iff.mpr h, by simp [h]⟩",
    "effect": {
@@ -713,8 +713,8 @@
     "\\binduction\\b"
    ],
    "at": {},
-   "when": "An induction or cases whose branches are all closed by the same decision procedure, or only apply a structural lemma that is already stated for the whole object.",
-   "how": "Delete the induction and call the closer on the whole goal, or rewrite with the whole-object lemma; cases h ▸ .. or cases (lemma hi) does the work of a case-by-case argument when the lemma returns the shape of h.",
+   "when": "An induction or cases whose branches are all closed by the same decision procedure, or only apply a structural lemma that is already stated for the whole object. Also a goal that is a finite decidable statement about a concrete definition, with no induction involved.",
+   "how": "Delete the induction and call the closer on the whole goal, or rewrite with the whole-object lemma; cases h ▸ .. or cases (lemma hi) does the work of a case-by-case argument when the lemma returns the shape of h. Unfold the definitions, normalize both sides to one representation, and close the whole goal with one kernel-checked decide, with no intro/refine/revert/funext plumbing. Compare heartbeats: tokens drop, heartbeats may rise.",
    "before": "example (n : ℕ) : n < n + 1 := by\n  induction n with\n  | zero => decide\n  | succ k ih => omega",
    "after": "example (n : ℕ) : n < n + 1 := by omega",
    "effect": {
@@ -734,6 +734,70 @@
    },
    "version_notes": "Heartbeats can rise on this move when the closer must do real search; verify. The whole-object lemma has to exist: search for it first.",
    "move_class": "drop_induction",
+   "source": "both"
+  },
+  {
+   "id": "S81-compute-once-reuse",
+   "title": "Compute once, reuse",
+   "proof_signals": [],
+   "tags": [
+    "have"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bsimp_all\\b",
+    "(?m)^\\s*set\\s+\\w+\\s*:?=?"
+   ],
+   "at": {},
+   "when": "A long term or type repeats across steps or set literals, or several branches each re-derive the same fact (for example each branch runs simp_all on the same equation).",
+   "how": "Name the term once with a local let (prefer let over set) and reuse the name; derive the shared fact once up front, as a named equation, and rewrite with it in every branch instead of splitting or simp_all per branch. Introduce a type abbreviation only after the object it feeds exists. Caveat: removing a shared let alias used by both a split and the goal cost heartbeats.",
+   "before": "example (f : ℕ → ℕ) (n : ℕ) : f (n * n + 2 * n + 1) + f (n * n + 2 * n + 1) = 2 * f (n * n + 2 * n + 1) := by\n  omega",
+   "after": "example (f : ℕ → ℕ) (n : ℕ) : f (n * n + 2 * n + 1) + f (n * n + 2 * n + 1) = 2 * f (n * n + 2 * n + 1) := by\n  let m := n * n + 2 * n + 1\n  show f m + f m = 2 * f m\n  omega",
+   "effect": {
+    "tokens": "mixed",
+    "heartbeats": {
+     "opening": "down",
+     "middle": "down",
+     "closing": "down"
+    },
+    "confidence": "low",
+    "note": "Not measured on the card's example; large heartbeat drops were seen when the repeated term was heavy."
+   },
+   "verified": {},
+   "version_notes": "",
+   "move_class": "",
+   "source": "both"
+  },
+  {
+   "id": "S82-one-global-count",
+   "title": "One global counting argument",
+   "proof_signals": [],
+   "tags": [],
+   "goal_tags": [],
+   "replaces": [
+    "\\bcard_union\\w*",
+    "\\bsum_union\\b",
+    "\\bsum_sigma\\b",
+    "\\bcard_biUnion\\b"
+   ],
+   "at": {},
+   "when": "The proof splits into cases and regroups counts or sums, or double-counts, to settle a cardinality or bound.",
+   "how": "Try one bijection, one injection into a bounded set, or one global bound over the whole object instead; the case split and the regrouping then disappear. Compare heartbeats: this route change gave large drops.",
+   "before": "example (n : ℕ) : (Finset.range n ×ˢ Finset.range n).card = n * n := by\n  rw [Finset.card_product, Finset.card_range]",
+   "after": "example (n : ℕ) : (Finset.range n ×ˢ Finset.range n).card = n * n := by\n  simp",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "down",
+     "middle": "down",
+     "closing": "down"
+    },
+    "confidence": "low",
+    "note": "The example only shows the shape; the card's evidence is route-level."
+   },
+   "verified": {},
+   "version_notes": "",
+   "move_class": "",
    "source": "both"
   }
  ]
