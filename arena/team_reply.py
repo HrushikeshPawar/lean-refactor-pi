@@ -110,6 +110,13 @@ def notices(directory: Path, bucket: dict, action: str | None) -> tuple[list[str
             lines.append(_render("token_short", node=item["node"], saved=item["saved"], best=item["best"],
                                  tokens=item["tokens"], heartbeats=item["heartbeats"],
                                  steps=steps))
+    failed = campaign.toolchain_failure(directory)
+    if failed:
+        if _take(sent, "toolchain_fail", (failed["proof_id"], failed["milestone"]), calls):
+            kinds.append("toolchain_fail")
+            for version, status in failed["versions"].items():
+                if status == "fail":
+                    lines.append(_render("toolchain_fail", version=version, error=failed["errors"].get(version, "")))
     return kinds, lines
 
 

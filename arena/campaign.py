@@ -17,6 +17,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar, copy_context
+from decimal import Decimal
 from functools import wraps
 from pathlib import Path
 
@@ -26,6 +27,7 @@ from arena.engine import (
     RUNS_ROOT,
     actor_request_class,
     candidate_file,
+    compile_version,
     evaluate,
     force_cold,
     lean_time_cap,
@@ -3776,6 +3778,87 @@ def _model_over(directory: Path, history: list[dict]) -> bool:
     return stopped(directory) or (last is not None and last.get("status") == "end")
 
 
+TOOLCHAIN_CHECK_SPEND = Decimal("0.5")  # the run's best is checked on every required toolchain at each multiple of this spend
+TOOLCHAIN_CHECK_SECONDS = 120  # one such compile may execute this long
+TOOLCHAIN_CHECK_ATTEMPTS = 2  # a milestone gives up on a proof whose compiles stay inconclusive after this many tries
+
+
+def _spend_milestone(directory: Path) -> int:
+    """How many whole TOOLCHAIN_CHECK_SPEND steps the run's actual spend has crossed."""
+    from arena.run_control import observed_spend
+
+    view = observed_spend(directory)
+    try:
+        return int(Decimal(str((view or {}).get("total"))) // TOOLCHAIN_CHECK_SPEND)
+    except (ArithmeticError, ValueError):
+        return 0
+
+
+def _toolchain_compile(directory: Path, row: dict, proof: str, version: str, commit: str) -> dict:
+    """One background-lane compile on a required toolchain: bounded wait for a worker, bounded run."""
+    with lean_lock(directory, "background"), lean_time_cap(TOOLCHAIN_CHECK_SECONDS):
+        try:
+            return compile_version(row, proof, version, commit, lane="background", request_class="salvage")
+        except FileNotFoundError:
+            return {"passed": False, "outcome": "unchecked"}
+
+
+def _toolchain_check(name: str, run_id: str) -> bool:
+    """At each new spend milestone, compile the best verified candidate on the toolchains its run did not.
+
+    Records a `toolchain_check` event (proof_id, milestone, status, versions: version -> pass/fail/inconclusive/
+    unchecked, errors: version -> first error line). Returns True when it recorded one."""
+    directory = run_dir(run_id)
+    milestone = _spend_milestone(directory)
+    history = events(directory)
+    done = [e for e in history if e.get("kind") == "toolchain_check"]
+    if milestone < 1 or milestone <= max((e["milestone"] for e in done if e.get("final")), default=0):
+        return False
+    best = _best([r for r in _summaries(history) if r["verified"]])
+    if best is None:
+        return False
+    row = problem(name)
+    measured = measure_version(row)
+    others = [(v, c) for v, c in versions(row) if (v, c) != measured]
+    prior = [e for e in done if e["proof_id"] == best["id"]]
+    event = {"kind": "toolchain_check", "proof_id": best["id"], "milestone": milestone, "final": True}
+    settled = next((e for e in reversed(prior) if e.get("final") and e.get("status") != "inconclusive"), None)
+    if not others or settled is not None:
+        _append(directory, {**event, "status": settled["status"] if settled else "pass",
+                            "versions": settled["versions"] if settled else {},
+                            "errors": settled["errors"] if settled else {}})
+        return True
+    proof = (directory / "proofs" / f"{best['id']}.lean").read_text()
+    statuses: dict[str, str] = {}
+    errors: dict[str, str] = {}
+    for version, commit in others:
+        result = _toolchain_compile(directory, row, proof, version, commit)
+        outcome = result.get("outcome")
+        statuses[version] = (
+            "pass" if result.get("passed") else "fail" if outcome == "proof_error" else
+            "unchecked" if outcome == "unchecked" else "inconclusive"
+        )
+        heads = result.get("error_headlines") or ([result["error"]] if result.get("error") else [])
+        if statuses[version] == "fail" and heads:
+            errors[version] = str(heads[0])[:300]
+    status = "fail" if "fail" in statuses.values() else "inconclusive" if "inconclusive" in statuses.values() else "pass"
+    tries = sum(1 for e in prior if e.get("status") == "inconclusive" and e["milestone"] == milestone) + 1
+    event["final"] = status != "inconclusive" or tries >= TOOLCHAIN_CHECK_ATTEMPTS
+    _append(directory, {**event, "status": status, "versions": statuses, "errors": errors})
+    return True
+
+
+def toolchain_failure(directory: Path) -> dict | None:
+    """The latest decided toolchain_check event when it found a failing toolchain, else None."""
+    history = events(directory)
+    latest = next((e for e in reversed(history) if e.get("kind") == "toolchain_check"
+                   and e.get("status") != "inconclusive"), None)
+    if not latest or latest.get("status") != "fail":
+        return None
+    best = _best([r for r in _summaries(history) if r["verified"]])
+    return latest if best is not None and best["id"] == latest["proof_id"] else None  # a newer best is not this failure
+
+
 def _autocheck_impl(
     name: str,
     run_id: str,
@@ -3798,6 +3881,7 @@ def _autocheck_impl(
     drain_deadline = started + max_seconds if max_seconds is not None else None
     checked: list[str] = []
     capped_salvage: set[str] = set()
+    milestone_tried: dict[str, int] = {}
     phase = "closing_drain" if closing else "autocheck"
     with (directory / "autocheck.lock").open("a") as handle:
         while True:
@@ -3840,6 +3924,12 @@ def _autocheck_impl(
             projection = Graph.from_history(
                 history, _proof_reader(directory), committed_operations=committed_operation_ids(directory)
             )
+            milestone = _spend_milestone(directory)
+            if kinds is None and not closing and milestone >= 1 and milestone_tried.get("n") != milestone:
+                # beside the full checks, like salvage: a cold older toolchain must not stall the verified best
+                _beside_full_checks(lambda: _toolchain_check(name, run_id), serve_full)
+                milestone_tried["n"] = milestone  # once per milestone in this loop; an inconclusive one retries next milestone
+                continue  # full checks it served changed the ledger: re-read before picking jobs
             # Closing drain: the model has stopped, so only full checks (and assemblies, whose
             # results become new candidates) matter; salvage, step goals and profiles (which only
             # feed price tables) only serve the model.

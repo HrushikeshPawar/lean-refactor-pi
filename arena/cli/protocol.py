@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from types import SimpleNamespace
 
-from arena import coordinator, ideas, orchestration, patterns, team_reply, text
+from arena import coordinator, ideas, orchestration, patterns, run_control, team_reply, text
 from arena import reply as tool_reply
 from arena import tools as v7_tools
 from arena.campaign import (
@@ -83,7 +83,9 @@ def _run(args: SimpleNamespace) -> dict:
             "diagnose": v7_tools.diagnose_tool,
         }[args.action]
         # The outer call counts this tool call for a worker's compile nudge; the handler's own attach does not.
-        return tool_reply.attach_context(args.run_id, handler(args.theorem, args.run_id, request), action=args.action)
+        with run_control.tool_in_flight(run_dir(args.run_id)):
+            result = handler(args.theorem, args.run_id, request)
+        return tool_reply.attach_context(args.run_id, result, action=args.action)
     if args.action == "frontier":
         return frontier(args.run_id)
     if args.action == "autocheck":

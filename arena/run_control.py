@@ -16,6 +16,7 @@ import os
 import select
 import struct
 import threading
+import time
 import uuid
 from collections.abc import Callable
 from contextlib import contextmanager, suppress
@@ -1018,6 +1019,40 @@ def stop_run(directory: Path, reason: str) -> None:
 
 def stopped(directory: Path) -> bool:
     return any(row.get("kind") == "run_stop" for row in _control_rows(directory))
+
+
+@contextmanager
+def tool_in_flight(directory: Path):
+    """Mark one running tool process (compile, scratch, search ...) so a stop can wait for it instead of cutting it."""
+    marks = directory / "tools-in-flight"
+    marks.mkdir(exist_ok=True)
+    mark = marks / str(os.getpid())
+    mark.write_text("")
+    try:
+        yield
+    finally:
+        mark.unlink(missing_ok=True)
+
+
+def wait_tools_in_flight(directory: Path, timeout: float, poll: float = 0.25) -> bool:
+    """After a stop, let tool processes already started finish. True when none is left within `timeout` seconds."""
+    marks = directory / "tools-in-flight"
+    deadline = time.monotonic() + timeout
+    while True:
+        live = 0
+        for mark in marks.glob("*") if marks.is_dir() else ():
+            try:
+                os.kill(int(mark.name), 0)
+                live += 1
+            except (ValueError, ProcessLookupError):
+                mark.unlink(missing_ok=True)
+            except PermissionError:
+                live += 1
+        if not live:
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(poll)
 
 
 def _ensure_accounting_failures(directory: Path, rows: list[dict]) -> list[dict]:

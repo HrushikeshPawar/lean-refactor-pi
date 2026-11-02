@@ -849,6 +849,10 @@ def run(options: RunOptions) -> int:
         if stop_reason is not None:
             run_control.stop_run(directory, stop_reason)
         if run_control.stopped(directory):
+            if stop_reason is None:
+                # The spend stop only forbids new model requests: tools already running (compiles) finish and are
+                # recorded before the helpers are ended and the closing drain reads the ledger.
+                run_control.wait_tools_in_flight(directory, lean_health.LIMIT_CAP + STOP_GRACE_S)
             orchestration.end_open_jobs(directory)
     _runtime_event(
         directory,

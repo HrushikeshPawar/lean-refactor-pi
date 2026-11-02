@@ -479,6 +479,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/team.steer_task` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/team.token_short` | 36 | Tool replies | when the matching tool result occurs |
 | `replies/team.token_short_step` | 5 | Tool replies | when the matching tool result occurs |
+| `replies/team.toolchain_fail` | 24 | Tool replies | when the matching tool result occurs |
 | `replies/team.trim_continue` | 12 | Tool replies | when the matching tool result occurs |
 | `replies/team.trim_line` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/tools.best_all_pin` | 3 | Tool replies | when the matching tool result occurs |

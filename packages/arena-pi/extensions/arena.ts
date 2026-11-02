@@ -141,6 +141,8 @@ export default async function arenaExtension(pi: ExtensionAPI) {
   // Model-facing trimming of tool results; its record of what the model has seen resets on compaction.
   const trimmer = new ResultTrimmer();
 
+  // `signal` is only for waits (await_results): a tool process that already started is never cut by an abort, so a
+  // stop at the spend threshold lets it finish and be recorded.
   async function campaign(action: string, args: string[] = [], signal?: AbortSignal): Promise<Record<string, any>> {
     if (!active || !runId) throw new Error("Arena run is not selected"); // not-model-facing: internal extension state invariant.
     const commandFailed = await renderText("messages/errors.command_failed");
@@ -891,7 +893,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
         try {
           const file = resolve(directory, "request.json");
           await writeFile(file, JSON.stringify(toolParams), "utf8");
-          const result = await campaign(name, ["--request-file", file], signal);
+          const result = await campaign(name, ["--request-file", file]);
           return { isError: result.ok === false, content: [{ type: "text", text: typeof result.text === "string" ? result.text : JSON.stringify(result) }], details: result };
         } finally {
           await rm(directory, { recursive: true, force: true });
@@ -910,7 +912,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
         try {
           const file = resolve(directory, "request.json");
           await writeFile(file, JSON.stringify(params), "utf8");
-          const result = await campaign("patterns", ["--request-file", file], signal);
+          const result = await campaign("patterns", ["--request-file", file]);
           return { isError: result.ok === false, content: [{ type: "text", text: typeof result.text === "string" ? result.text : JSON.stringify(result) }], details: result };
         } finally {
           await rm(directory, { recursive: true, force: true });
