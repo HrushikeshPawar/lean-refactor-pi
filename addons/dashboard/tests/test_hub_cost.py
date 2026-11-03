@@ -13,22 +13,20 @@ def test_hub_row_state_skips_skeleton(tmp_path):
     state.assert_called_once_with("some-run", skeleton=False)
 
 
-def test_card_json_is_memoized_and_finished_runs_last_longer(tmp_path):
+def test_card_json_is_memoized_and_rebuilt_as_finished_when_result_appears(tmp_path):
     serve._MEMO.clear()
-    (tmp_path / "result.json").write_text("{}")
     calls = []
-    with (
-        mock.patch.object(serve, "run_dir", return_value=tmp_path),
-        mock.patch.object(serve, "run_card", side_effect=lambda run_id, langfuse: calls.append(run_id) or {"run_id": run_id}),
-    ):
-        first = serve.card_json("memo-run", None)
-        assert serve.card_json("memo-run", None) == first
-        assert calls == ["memo-run"]
-        (tmp_path / "result.json").unlink()
-        serve._MEMO.clear()
-        serve.card_json("memo-run", None)
-        key = ("card", "memo-run")
-        assert serve._MEMO[key][1] == first
+
+    def card(run_id, langfuse):
+        calls.append(run_id)
+        return {"run_id": run_id, "finished": (tmp_path / "result.json").is_file()}
+
+    with mock.patch.object(serve, "run_card", side_effect=card):
+        live = serve.card_json("memo-run", None)
+        assert serve.card_json("memo-run", None) == live and calls == ["memo-run"]
+        (tmp_path / "result.json").write_text("{}")
+        serve._MEMO[("card", "memo-run")] = (serve.time.monotonic() - serve.MEMO_SECONDS - 1, live)
+        assert b'"finished": true' in serve.card_json("memo-run", None)
     serve._MEMO.clear()
 
 
@@ -69,3 +67,36 @@ def test_finished_row_survives_a_restart_via_disk_cache(tmp_path):
         (root / "cache" / "dashboard" / "disk-run.json").write_text("{corrupt")
         viewer_data._FROZEN.clear()
         assert viewer_data.hub_row("disk-run", run, "c", now=1000.0)["finished"]
+
+
+def test_finished_payload_is_served_from_disk_until_stamps_change(tmp_path):
+    root = tmp_path / "root"
+    run = root / "pi-budget" / "disk-payload"
+    run.mkdir(parents=True)
+    (run / "result.json").write_text('{"stop_reason": "done"}')
+    (run / "ledger.jsonl").write_text("")
+    builds = []
+
+    def build():
+        builds.append(1)
+        return {"n": len(builds)}
+
+    with mock.patch("arena.engine.RUNS_ROOT", root), mock.patch.object(serve, "run_dir", return_value=run):
+        serve._MEMO.clear()
+        first = serve.memo_json("graph", "disk-payload", build)
+        assert (root / "cache" / "dashboard" / "disk-payload.graph.json").is_file()
+        serve._MEMO.clear()  # a new process
+        assert serve.memo_json("graph", "disk-payload", build) == first and len(builds) == 1
+        (run / "ledger.jsonl").write_text('{"kind": "init"}\n')
+        serve._MEMO.clear()
+        assert serve.memo_json("graph", "disk-payload", build) == b'{"n": 2}'
+        path = root / "cache" / "dashboard" / "disk-payload.graph.json"
+        path.write_bytes(b"corrupt")
+        serve._MEMO.clear()
+        assert serve.memo_json("graph", "disk-payload", build) == b'{"n": 3}' and b"corrupt" not in path.read_bytes()
+        (run / "result.json").unlink()  # live again: never persisted
+        path.unlink()
+        serve._MEMO.clear()
+        serve.memo_json("graph", "disk-payload", build)
+        assert not path.exists()
+    serve._MEMO.clear()

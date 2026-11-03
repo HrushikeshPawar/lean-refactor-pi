@@ -37,7 +37,10 @@ from arena_dashboard.viewer_data import (
     hub_row,
     node_calls,
     read_jsonl,
+    _stamp,
+    _stamps,
     run_dashboard,
+    run_end,
 )
 
 ASSETS = Path(__file__).resolve().parent / "graph_viewer"
@@ -105,13 +108,13 @@ def slim_probes(payload: dict, history: list[dict]) -> list[dict]:
 LINEAGE_EDGES = frozenset({"edited_from", "filled_from", "merged_from", "salvaged_from"})
 
 
-def recorded_lineage(payload: dict, directory: Path, history: list[dict]) -> None:
+def recorded_lineage(payload: dict, directory: Path, history: list[dict], graph: dict | None = None) -> None:
     """Parents as the graph recorded them. The ledger names the best node as parent of a draft compiled without one;
     here such a draft is a root, a draft filed under the focus keeps that link as `filed_under`, and every probe names
     the actor whose attempt made it."""
     from arena.orchestration import proof_nodes
 
-    graph = proof_nodes(directory)
+    graph = proof_nodes(directory) if graph is None else graph
     actors: dict[str, str] = {}
     for row in history:
         if row.get("kind") == "attempt" and row.get("proof_id") and row.get("actor_id"):
@@ -147,12 +150,12 @@ _MEMO_LOCKS: dict[tuple[str, str], threading.Lock] = {}
 _MEMO_GUARD = threading.Lock()
 
 
-def enrich_lineage(payload: dict, directory: Path, history: list[dict]) -> None:
+def enrich_lineage(payload: dict, directory: Path, history: list[dict], graph: dict | None = None) -> None:
     """Per node and probe: the graph's holes and label, the named and the measured parent (as proof ids), and for a
     probe its proof text, its salvage record and the failed probe it was salvaged from. Read from the ledger only."""
     from arena.orchestration import proof_nodes
 
-    graph = proof_nodes(directory)
+    graph = proof_nodes(directory) if graph is None else graph
     salvage = {e["proof_id"]: e for e in history if e.get("kind") == "salvage" and e.get("proof_id")}
     salvaged_from = {e["sketch_id"]: e["proof_id"] for e in salvage.values() if e.get("sketch_id")}
     for item in [*payload.get("nodes", []), *payload.get("probes", [])]:
@@ -192,7 +195,63 @@ def job_roles(delegations: list[dict]) -> dict[str, dict]:
     return roles
 
 
+PAYLOAD_FILES = (
+    "ledger.jsonl", "cost-ledger.jsonl", "events.jsonl", "trace-journal.jsonl", "control.jsonl", "result.json",
+    "summary.json", "run-config.json", "submission.json", "ideas.jsonl", "packet.txt",
+)
+PAYLOAD_DIRS = ("proofs", "session")
+DISK_PAYLOAD_FORMAT = 1
+
+
+def payload_stamps(directory: Path) -> list:
+    """What a finished run's graph.json / dashboard.json are built from: the run's files and the two directories it
+    reads per-file, plus the scores files that name the target to beat. JSON-comparable. cost.json is left out: the
+    summary rewrites it from the ledger on every build, so its stamp changes after each one."""
+    stamps = [*_stamps(directory, PAYLOAD_FILES), *_stamps(directory, PAYLOAD_DIRS)]
+    scores = sorted(directory.parent.glob("*/submission-final/scores.json"))
+    stamps.append([[f.parent.parent.name, _stamp(f)] for f in scores])
+    return json.loads(json.dumps(stamps))
+
+
+def _disk_payload_path(run_id: str, kind: str, directory: Path) -> Path | None:
+    """runs/cache/dashboard/<run_id>.<kind>.json for runs under the arena runs root; never inside a run dir."""
+    from arena.engine import RUNS_ROOT
+
+    if directory.parent != RUNS_ROOT / "pi-budget":
+        return None
+    return RUNS_ROOT / "cache" / "dashboard" / f"{run_id}.{kind}.json"
+
+
+def _load_disk_payload(path: Path | None, stamps: list) -> bytes | None:
+    """The saved body when its header (first line) carries the same format and stamps; anything else is a miss."""
+    if path is None:
+        return None
+    try:
+        header, _, body = path.read_bytes().partition(b"\n")
+        saved = json.loads(header)
+        if saved["format"] != DISK_PAYLOAD_FORMAT or saved["stamps"] != stamps or saved["size"] != len(body):
+            return None
+        return body
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _save_disk_payload(path: Path | None, stamps: list, body: bytes) -> None:
+    if path is None:
+        return
+    tmp = path.with_name(f"{path.name}.{threading.get_ident()}.tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        header = json.dumps({"format": DISK_PAYLOAD_FORMAT, "stamps": stamps, "size": len(body)}).encode()
+        tmp.write_bytes(header + b"\n" + body)
+        tmp.replace(path)
+    except (OSError, TypeError, ValueError):
+        tmp.unlink(missing_ok=True)
+
+
 def memo_json(kind: str, run_id: str, build, seconds: float = MEMO_SECONDS) -> bytes:
+    """The payload bytes, rebuilt at most once per `seconds`. A finished run's payload is also kept on disk, keyed on
+    its files' stamps, so a restarted server or an expired memo serves it without building."""
     key = (kind, run_id)
     with _MEMO_GUARD:
         lock = _MEMO_LOCKS.setdefault(key, threading.Lock())
@@ -200,20 +259,26 @@ def memo_json(kind: str, run_id: str, build, seconds: float = MEMO_SECONDS) -> b
         hit = _MEMO.get(key)
         if hit and time.monotonic() - hit[0] < seconds:
             return hit[1]
+        disk = None
+        if kind in ("graph", "dashboard"):
+            directory = run_dir(run_id)
+            if run_end(directory)["finished"]:
+                stamps = payload_stamps(directory)
+                disk = _disk_payload_path(run_id, kind, directory)
+                body = _load_disk_payload(disk, stamps)
+                if body is not None:
+                    _MEMO[key] = (time.monotonic(), body)
+                    return body
         body = json.dumps(build(), ensure_ascii=False).encode()
+        if disk is not None:
+            _save_disk_payload(disk, stamps, body)
         _MEMO[key] = (time.monotonic(), body)
         return body
 
 
-FINISHED_MEMO_SECONDS = 300.0
-
-
 def card_json(run_id: str, langfuse: Langfuse | None) -> bytes:
-    """A hub row, rebuilt at most once per MEMO_SECONDS while the run is live and once per
-    FINISHED_MEMO_SECONDS after it ended (its files no longer change)."""
-    directory = run_dir(run_id)
-    ended = (directory / "result.json").is_file() or (directory / "summary.json").is_file()
-    return memo_json("card", run_id, lambda: run_card(run_id, langfuse), FINISHED_MEMO_SECONDS if ended else MEMO_SECONDS)
+    """A hub row, rebuilt at most once per MEMO_SECONDS; hub_row itself freezes finished runs."""
+    return memo_json("card", run_id, lambda: run_card(run_id, langfuse))
 
 
 def _request_amount(event: dict) -> Decimal:
@@ -263,8 +328,11 @@ def graph_payload(run_id: str) -> dict:
     directory = run_dir(run_id)
     ledger = read_jsonl(directory / "ledger.jsonl")
     payload["probes"] = slim_probes(payload, ledger)
-    recorded_lineage(payload, directory, ledger)
-    enrich_lineage(payload, directory, ledger)
+    from arena.orchestration import proof_nodes
+
+    nodes = proof_nodes(directory)  # one projection of the ledger for both passes
+    recorded_lineage(payload, directory, ledger, nodes)
+    enrich_lineage(payload, directory, ledger, nodes)
     payload["cards"] = card_payload(directory)
     charged = 0.0
     pi_embedded = 0.0
