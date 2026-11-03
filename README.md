@@ -4,6 +4,21 @@ This harness lets LLM agents shorten Lean 4 proofs for the Lean Refactor Arena c
 
 Every run starts from the benchmark's reference proof. Nothing is seeded from earlier runs or submissions.
 
+## Quick start
+
+On a fresh Linux box with `git`, `uv`, Node.js, `elan` and Pi 1.4.0 installed (see [Requirements](#requirements)):
+
+```sh
+./scripts/setup.sh          # Python env, organizer files, search indexes, Lean workspaces, checks
+$EDITOR .env                # set OPENROUTER_API_KEY
+ROWS=$(uv run python -c "import json,tomllib; b=tomllib.load(open('pyproject.toml','rb'))['tool']['arena']['benchmark']; print(','.join(json.loads(l)['name'] for l in open(b) if l.strip()))")
+uv run arena campaign --prefix final --profile openrouter --agent-dir .pi-agent \
+  --rows "$ROWS" --replicates 1 --cards --code-mode sol
+uv run arena submit --name final --runs RUN_ID_1 RUN_ID_2 ...   # one run id per row, 60 in all
+```
+
+`runs/submission/final/proofs.jsonl` is the regenerated JSONL. The numbered steps below do the same thing one command at a time.
+
 ## Track, models and budget
 
 | Role | Model | OpenRouter id | Endpoint |
@@ -21,21 +36,22 @@ Every run starts from the benchmark's reference proof. Nothing is seeded from ea
 | --- | --- | --- |
 | Python packages | exact versions | `uv.lock` |
 | Pi coding agent | 1.4.0 | `pyproject.toml` `[tool.arena.pins]`, checked by `arena doctor` |
-| Organizer files (grader, token counter, benchmark, heartbeats) | arena-space `8c9c3905`, lean-refactor `a2372caa`, each file by sha256 | `pyproject.toml`, fetched by `arena fetch-official` |
-| Benchmark file | sha256 `6209680c…` | `benchmark/SHA256SUMS`, path in `pyproject.toml` `[tool.arena] benchmark` |
+| Organizer files (grader, token counter, benchmark, heartbeats) | arena-space `da5f6508`, lean-refactor `a2372caa`, each file by sha256 | `pyproject.toml`, fetched by `arena fetch-official` |
+| Benchmark file (60 final rows) | sha256 `d53690b0…` | `benchmark/SHA256SUMS`, path in `pyproject.toml` `[tool.arena] benchmark` |
 | Lean projects and toolchains | one git commit per project and Lean version | `benchmark/derived/workspaces.tsv`; each workspace's `lean-toolchain` at that commit picks the toolchain |
 | Model ids, endpoints and prices | per model | `models.yaml` |
 
 ## Requirements
 
-- Linux, about 30 GB of RAM for three runs at once, and at least 150 GB of free disk. The 20 Lean workspaces of the 15 warm-up rows take about 66 GB.
-- `git`, [`uv`](https://docs.astral.sh/uv/), Node.js, and [`elan`](https://github.com/leanprover/elan). Provisioning installs each Lean toolchain a row needs.
-- Pi 1.4.0 on `PATH` as `pi`. Check with `pi --version`, which prints `1.4.0`.
+- Linux, about 30 GB of RAM for three runs at once, and at least 150 GB of free disk. The 17 Lean workspaces (project and version pairs) of the 60 rows take about 75 GB here.
+- `git`, `curl`, [`uv`](https://docs.astral.sh/uv/), Node.js 22.19 or newer, and [`elan`](https://github.com/leanprover/elan). Provisioning installs each Lean toolchain a row needs. The zip contains no Lean environments: `scripts/setup.sh` clones and builds them.
+- Pi coding agent 1.4.0 on `PATH` as `pi`, package `@earendil-works/pi-coding-agent`. Install it with `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.4.0` (or the installer at `https://pi.dev/install.sh`, then `pi update` to 1.4.0 if it installed another version). Check with `pi --version`, which prints `1.4.0`. The Pi extension in `packages/arena-pi` needs no `npm ci`: Pi loads it directly with its own bundled modules.
 - An OpenRouter API key with the account's paid-training privacy setting allowed (the DeepSeek endpoint requires it).
+- Optional: the `hf` CLI (`pip install huggingface_hub`), which `setup.sh` uses for the index download. Without it, `curl` does the same.
 
 ## Reproduce the submission
 
-Run every command from the repository root. Paths, free-disk numbers and timings in the outputs below differ by machine.
+Run every command from the repository root. `./scripts/setup.sh` runs steps 1, 2, 4 (partly), 5, 6 and the key file of step 3 for you; the steps below show what each does. Paths, free-disk numbers and timings in the outputs differ by machine.
 
 ### 1. Install the Python environment
 
@@ -57,12 +73,13 @@ uv run arena fetch-official
 ```
 
 ```
-arena-space @ 8c9c3905443976dc62333d2be83f0ef54dd8903e
-  ok       app.py 3aa830480dbe0c611bdde0518826409b0cc899a3bdb434ae50392aff8706d78c
-  ok       benchmark.py 3374ad5dc51e72c54b0d7629a3506d3750e2780df594eb635359a087d39c2bdc
+arena-space @ da5f65085398d1d0ca7838fd56da3a9ec778af42
+  ok       app.py 5beb19d4575c90eef15e2c2a61a8ae0bc88cd16ca7b94659ae95848c2d85b9ec
+  ok       benchmark.py d7ce5863f9439ce7b4d3c0740b7609c8600770455278904a3a6cb6f3ea137344
   ok       leaderboard.py 04475298b1058d74f945d07706f33c889926c40442eb388a828f5a30394f8e84
   ok       benchmark_data_warmup.jsonl 6209680cf00cde0765b77b24834cd72c64dd585b2f7e3f2a58209980ab59a804
   ok       benchmark_heartbeats.jsonl f342873a128281f858b9514ca4f3079dac8703515ff8a5510d5edffeecc0b6cb
+  ok       release.py ca9c00134c331a7af21dfc2d89ae3464ecdfbb144b0cec181b09952db18fd8a2
 lean-refactor @ a2372caad69ab61a42a0e997106b87e00d9d7d65
   ok       lean_refactor/cc_agent/tools/check_proof.py 6cc3f27a64fda5847b8a8101ae071ee11f6388ba9762bc9732ef849015f2d60c
   ok       lean_refactor/cc_agent/tools/heartbeat.py 2a0bd3e501f4626e18072aa66d75c1c0c8bdc5f36bfff73eca725452ff09a263
@@ -84,71 +101,33 @@ Set `OPENROUTER_API_KEY=` in `.env`. `arena run` loads it. The Langfuse keys are
 uv run arena doctor
 ```
 
-```
-                                  Arena doctor
-┏━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ Check                  ┃ Status ┃ Detail                                     ┃
-┡━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
-│ Pins                   │ ok     │ Pi 1.4.0 (pinned 1.4.0)                    │
-│ Vendor files           │ ok     │ arena-space: 5 files match 8c9c390;        │
-│                        │        │ lean-refactor: 2 files match a2372ca       │
-│ Benchmark hash         │ ok     │ 6209680cf00cde0765b77b24834cd72c64dd585b2… │
-│                        │        │ (expected                                  │
-│                        │        │ 6209680cf00cde0765b77b24834cd72c64dd585b2… │
-│ Official token counter │ ok     │ 15 rows match                              │
-│ Model price table      │ ok     │ Pi catalog prices match                    │
-│ Measure versions       │ ok     │ no overrides                               │
-└────────────────────────┴────────┴────────────────────────────────────────────┘
-```
-
-Every row must show `ok`.
+Every row of the table it prints must show `ok` (pins, vendor files, benchmark hash, token counter, price table, measure versions).
 
 ### 5. Select the benchmark
 
-The repository points at the 15-row warm-up file. For the full benchmark, put the organizers' JSONL under `benchmark/original/`, set its path in `pyproject.toml` under `[tool.arena] benchmark`, and add any new Lean project or version to `benchmark/derived/workspaces.tsv` ([how-to](docs/how-to/add-a-hidden-benchmark.md)). Then check the file:
+The repository already points at the 60-row final benchmark, `benchmark/original/full.jsonl` (sha256 `d53690b0…`, listed in `benchmark/SHA256SUMS`), and `benchmark/derived/workspaces.tsv` lists every Lean project, version and commit the rows need. Runs read the reference heartbeat denominators from `benchmark/derived/official-reference-final.json`. Check the file:
 
 ```sh
 uv run arena bench check
 ```
 
-```
-benchmark: <repo>/benchmark/original/warmup.jsonl
-ok   CallElimCorrect.substOldPostSubset
-ok   CallElimCorrect.extractedOldExprInVars
-ok   Core.InitsUpdatesComm
-ok   fundamental_theorem_of_variational_calculus'
-ok   Electromagnetism.ElectromagneticPotential.time_deriv_time_deriv_electricField_of_isExtrema
-ok   FieldSpecification.WickAlgebra.ι_timeOrderF_superCommuteF_eq_time
-ok   Cslib.LambdaCalculus.LocallyNameless.Fsub.Typing.progress
-ok   Cslib.SKI.parallelReduction_diamond
-ok   Cslib.CCS.bisimilarity_congr_choice
-ok   Binius.BinaryBasefold.fiberwise_dist_lt_imp_dist_lt_unique_decoding_radius
-ok   Binius.BinaryBasefold.fold_advances_evaluation_poly
-ok   interleaved_affine_gaps_imply_tensor_gaps
-ok   putnam_1964_a4
-ok   putnam_1964_b2
-ok   putnam_1995_a3
-GO: 15 rows, 15 versions needed, 0 missing, 0.0 GB needed vs 114.6 GB free
-```
+Each row prints `ok <row name>`, and the last line should be `GO: 60 rows, 17 versions needed, ...`. Before provisioning, the last line lists the missing versions and the disk they need. `GO` must be printed after step 6. (This README assumes the `bench check` heartbeat-denominator fix from the final harness commit.)
 
-Before provisioning, the last line lists the missing versions and the disk they need.
+### 6. Fetch the search indexes and build the Lean workspaces
 
-### 6. Build the Lean workspaces
+Each row's search index (a SQLite file, 52 for the 60 rows) is built from its workspace. We publish the finished files at <https://huggingface.co/datasets/Hrushi/lean-refactor-arena-indexes>, with their checksums in `benchmark/derived/index-sha256.txt`. `scripts/setup.sh` downloads them into `runs/cache/index/`, verifies each checksum and deletes any file that does not match, so provisioning rebuilds it. Skip the download with `./scripts/setup.sh --skip-indexes`, and provisioning builds every index itself.
 
 ```sh
 uv run arena provision --primary
 uv run arena provision --rest
 ```
 
-`--primary` clones and builds the Lean version each row is scored on, so runs can start. `--rest` builds the other versions, which `arena submit` needs for its cold checks. Time depends on the number of distinct project and Lean version pairs, not on the number of rows: rows that share a project at the same commit share one workspace. Each pair is a clone, a Mathlib cache download and a `lake build` of the modules the rows need. Measured here, one pair took 5 to 50 minutes (cslib about 5 to 15, arklib and physlib up to 50), and the 12 pairs of the warm-up rows took about 4 hours one after another. `--dry-run` prints the plan first:
+`--primary` clones and builds the Lean version each row is scored on, so runs can start. `--rest` builds the other versions, which `arena submit` needs for its cold checks. Time depends on the number of distinct project and Lean version pairs, not on the number of rows: rows that share a project at the same commit share one workspace. Each pair is a clone, a Mathlib cache download and a `lake build` of the modules the rows need. Measured here, one pair took 5 to 50 minutes (cslib about 5 to 15, arklib and physlib up to 50). `--dry-run` prints the plan first.
 
-```
-strata v4.26.0 451e5f047baf -> workspaces/strata-v4.26.0  build Strata.Transform.CallElimCorrect
-strata v4.29.1 384e22374e08 -> workspaces/strata-v4.29.1  build Strata.Languages.Core.StatementSemanticsProps
-physlib v4.32.0 c48433678e8f -> workspaces/physlib-v4.32.0  build Physlib.Mathematics.VariationalCalculus.Basic
-...
-putnambench v4.26.0 2df2f0150c27 -> workspaces/putnambench-v4.26.0  build (Mathlib cache only)
-```
+Check that every index exists. A run whose index is missing gets empty search results without an error, so do not skip this:
+
+- Rerun both provision commands until no line starts with `index FAILED`. Provisioning is idempotent and only redoes what is missing.
+- Then `ls runs/cache/index/*.sqlite | wc -l` should print `52` (more if you also built indexes for other versions), and `sha256sum -c benchmark/derived/index-sha256.txt` run inside `runs/cache/index/` should print `OK` for every line. A rebuilt index may differ byte for byte from ours and that is fine: only existence matters.
 
 ### 7. Run every row
 
@@ -165,21 +144,21 @@ uv run arena campaign --prefix final --profile openrouter --agent-dir .pi-agent 
 
 ```
 profile openrouter: orchestrator gpt-6.1-sol-or, worker deepseek-v4.1-flash-or
-15 runs (15 rows x 1 replicates, profile openrouter, 1 lane(s) at a time); limit $2.5 each; planned spend $37.50
+60 runs (60 rows x 1 replicates, profile openrouter, 1 lane(s) at a time); limit $2.5 each; planned spend $150.00
 lanes:
   default -> .pi-agent
 lane default:
-  arena run --profile openrouter --theorem CallElimCorrect.substOldPostSubset --run-id final-CallElimCorrect.substOldPostSubset-gpt-6.1-sol-or-r1 --limit-usd 2.5 --thinking high --cards --code-mode sol --agent-dir .pi-agent
+  arena run --profile openrouter --theorem <row name> --run-id final-<row name>-gpt-6.1-sol-or-r1 --limit-usd 2.5 --thinking high --cards --code-mode sol --agent-dir .pi-agent
   ...
 ```
 
-A run takes about one hour. `--jobs 3` runs three rows at a time on one machine. When a run ends, the campaign prints a line such as:
+Measured here, each $1.00 of a run's spend took 10 to 50 minutes of wall time, depending on the row's Lean header cost. `--jobs 3` runs three rows at a time on one machine. When a run ends, the campaign prints a line such as:
 
 ```
-12:06:37 done   final-Cslib.SKI.parallelReduction_diamond-gpt-6.1-sol-or-r1 (row Cslib.SKI.parallelReduction_diamond, lane default, exit 0): stop reason spend_threshold, spend $2.5053
+12:06:37 done   final-<row name>-gpt-6.1-sol-or-r1 (row <row name>, lane default, exit 0): stop reason spend_threshold, spend $2.5053
 ```
 
-and a summary table of rows, verified runs and spend at the end. A run's own log ends like this (from the offline run in [Your first run](docs/tutorial/first-run.md), with a $0.10 limit):
+and a summary table of rows, verified runs and spend at the end. A run's own log ends like this (shown for a $0.10 limit, from the offline run in [Your first run](docs/tutorial/first-run.md)):
 
 ```
 Core.InitsUpdatesComm: stop spend_threshold
@@ -192,17 +171,15 @@ The limit is checked after each call, so a run can pass it by the cost of its la
 
 ### 8. Build the submission files
 
-Pass one run per row. The run ids are the ones the campaign printed.
+Pass one run per row (60 run ids). The run ids are the ones the campaign printed; `uv run arena submit --help` lists the other options.
 
 ```sh
 uv run arena submit --name final --runs RUN_ID_1 RUN_ID_2 ...
 ```
 
 ```
-Cslib.SKI.parallelReduction_diamond: cold-checking n480
-Electromagnetism.ElectromagneticPotential.time_deriv_time_deriv_electricField_of_isExtrema: cold-checking n462
-Cslib.SKI.parallelReduction_diamond: v4.33.0-rc2 pass v4.32.0 pass v4.31.0 pass v4.30.0 pass
-Electromagnetism.ElectromagneticPotential.time_deriv_time_deriv_electricField_of_isExtrema: v4.32.0 pass
+<row name>: cold-checking <candidate>
+<row name>: v4.33.0-rc2 pass v4.32.0 pass ...
 <repo>/runs/submission/final
 ```
 
@@ -223,14 +200,12 @@ This writes `budget.md` and `budget.tex` next to `proofs.jsonl`:
 ```
 | Problem | Spend (USD) |
 | --- | ---: |
-| Cslib.SKI.parallelReduction_diamond | 2.5053 |
-| Electromagnetism.ElectromagneticPotential.time_deriv_time_deriv_electricField_of_isExtrema | 2.5025 |
-| **Total** | 5.0078 |
-| **Mean per problem** | 2.5039 |
-| **Maximum per problem** | 2.5053 |
+| <row name> | 2.5053 |
+| ... | ... |
+| **Total** | ... |
+| **Mean per problem** | ... |
+| **Maximum per problem** | ... |
 ```
-
-The outputs in steps 7 to 9 come from two runs on the warm-up rows.
 
 ## Check the harness without spending
 
