@@ -67,6 +67,7 @@ class CommandTreeTests(unittest.TestCase):
                     "--profile",
                     "subscription",
                     "--dry-run",
+                    "--show-commands",
                 ]
             )
         self.assertEqual(status, 0)

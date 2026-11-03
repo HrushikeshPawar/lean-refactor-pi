@@ -38,6 +38,7 @@ def dry_run(stdout, plain=False):
                 code_mode="off",
                 all_toolchains=False,
                 dry_run=True,
+                show_commands=True,
                 plain=plain,
             )
         )

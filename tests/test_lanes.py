@@ -73,7 +73,7 @@ class DryRunTests(TempCase):
     def test_lane_table_and_each_lanes_runs(self):
         path = self.lanes_file(f"- name: one\n  agent_dir: {self.a}\n- name: two\n  agent_dir: {self.b}\n")
         code, out, _ = self.campaign("--lanes", str(path), "--rows", ROWS, "--profile", "openrouter",
-                                     "--replicates", "1", "--dry-run")
+                                     "--replicates", "1", "--dry-run", "--show-commands")
         self.assertEqual(code, 0)
         self.assertIn(f"  one -> {self.a}", out)
         self.assertIn(f"  two -> {self.b}", out)
@@ -106,7 +106,7 @@ class ResumeTests(TempCase):
             code, _, err = self.campaign("--agent-dir", str(self.a), "--resume", "old", "--dry-run")
             self.assertEqual(code, 2)
             self.assertIn("run_schema", err)
-            code, out, _ = self.campaign("--agent-dir", str(self.a), "--resume", "new", "--dry-run")
+            code, out, _ = self.campaign("--agent-dir", str(self.a), "--resume", "new", "--dry-run", "--show-commands")
         self.assertEqual(code, 0)
         line = next(line for line in out.splitlines() if "--run-id new" in line)
         self.assertIn("arena run --resume-run", line)

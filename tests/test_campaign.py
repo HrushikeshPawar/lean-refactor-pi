@@ -102,6 +102,7 @@ class PlanTests(unittest.TestCase):
                     code_mode="off",
                     all_toolchains=False,
                     dry_run=True,
+                    show_commands=True,
                 )
             )
         self.assertEqual(code, 0)
@@ -121,11 +122,29 @@ class PlanTests(unittest.TestCase):
                 mock.patch.object(rc.engine, "problem", side_effect=lambda name: {"name": name, "source": name, "version_info": []}),
                 contextlib.redirect_stdout(out),
             ):
-                code = rc.cli_execute(rc.CampaignOptions(benchmark=bench, dry_run=True, agent_dir=Path(tmp)))
+                code = rc.cli_execute(rc.CampaignOptions(benchmark=bench, dry_run=True, show_commands=True, agent_dir=Path(tmp)))
         self.assertEqual(code, 0)
         text = out.getvalue()
         self.assertIn("2 runs (2 rows x 1 replicates, profile openrouter, 1 lane(s) at a time)", text)
         self.assertIn("--limit-usd 2.5 --thinking high --cards --code-mode sol --all-toolchains", text)
+
+    def test_default_dry_run_is_a_short_plan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bench = Path(tmp) / "b.jsonl"
+            bench.write_text("".join(f'{{"name": "A.r{i}", "version_info": []}}\n' for i in range(5)))
+            out = io.StringIO()
+            with (
+                mock.patch.object(rc.engine, "problem", side_effect=lambda name: {"name": name, "source": name, "version_info": []}),
+                contextlib.redirect_stdout(out),
+            ):
+                code = rc.cli_execute(rc.CampaignOptions(benchmark=bench, dry_run=True, agent_dir=Path(tmp)))
+        self.assertEqual(code, 0)
+        text = out.getvalue()
+        self.assertIn("Plan: 5 rows from", text)
+        self.assertIn("Budget: $2.50 per run, at most $12.50 in total", text)
+        self.assertIn("(+2 more)", text)
+        self.assertIn("--show-commands", text)
+        self.assertNotIn("arena run --profile", text)
 
     def test_replicates_are_sequential_and_ids_distinct(self):
         specs = rc.plan("p", ["A", "B"], "openrouter", 2)
@@ -496,7 +515,7 @@ class PlainOutputTests(unittest.TestCase):
             code = rc.cli_execute(
                 rc.CampaignOptions(
                     agent_dir=Path("/tmp"),
-                    prefix="p", rows="A.b,C.d", profile="openrouter", limit_usd=0.1, replicates=3, cards=False, code_mode="off", all_toolchains=False, dry_run=True
+                    prefix="p", rows="A.b,C.d", profile="openrouter", limit_usd=0.1, replicates=3, cards=False, code_mode="off", all_toolchains=False, dry_run=True, show_commands=True
                 )
             )
         self.assertEqual(code, 0)
@@ -617,7 +636,7 @@ class CampaignRunOptionsTests(unittest.TestCase):
         def plan(*extra):
             out = io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-                code = app(["campaign", "--agent-dir", "/tmp", "--dry-run", "--plain", "--prefix", "t06", "--rows", "Core.InitsUpdatesComm",
+                code = app(["campaign", "--agent-dir", "/tmp", "--dry-run", "--show-commands", "--plain", "--prefix", "t06", "--rows", "Core.InitsUpdatesComm",
                             "--profile", "subscription", "--replicates", "1", "--limit-usd", "2.5", *extra],
                            exit_on_error=False, print_error=False)
             return code, out.getvalue()

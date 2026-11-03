@@ -894,12 +894,29 @@ class CampaignOptions(RunSettings):  # thinking, cards, code_mode: forwarded to 
     cleanup_wait: float = CLEANUP_WAIT_S
     prewarm_minutes: float = 0  # >0 opens the next row's Lean early; off: only live runs hold memory
     dry_run: bool = False
+    show_commands: bool = False  # with --dry-run: print every per-run `arena run` command instead of the short plan
     json: bool = False
     plain: bool = False
 
 
+_SCOPED_ENV = (engine.BENCHMARK_ENV, "ARENA_RUN_LEAN_WORKERS", "ARENA_MACHINE_MAX_WORKERS", engine.ALL_TOOLCHAINS_ENV)
+
+
 def cli_execute(options: CampaignOptions) -> int:
-    """Execute a typed campaign request."""
+    """Execute a typed campaign request. The environment it sets for its child runs is restored when it returns,
+    so one campaign (or test) never leaks a benchmark path or worker count into the next."""
+    saved = {key: os.environ.get(key) for key in _SCOPED_ENV}
+    try:
+        return _cli_execute(options)
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
+def _cli_execute(options: CampaignOptions) -> int:
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if callable(reconfigure):
         reconfigure(line_buffering=True)
@@ -983,7 +1000,10 @@ def cli_execute(options: CampaignOptions) -> int:
     models = [orchestrator]  # the models a campaign compares: the profile's orchestrator
     lines = plain_plan(args, rows, lanes, specs, run_flags, orchestrator, worker)
     overview = campaign_plan(args, rows, lanes, specs, run_flags)
-    if args.dry_run and live.enabled(args.plain):
+    if args.dry_run and not args.show_commands:
+        for line in short_plan(args, rows, lanes, specs, orchestrator, worker):
+            print(line)
+    elif args.dry_run and live.enabled(args.plain):
         # The panel is the plan, including the lane table and every command.
         print(lines[0])
         Console().print(live.plan_panel(args.prefix, overview, commands=None))
@@ -1019,6 +1039,39 @@ def summary_lines(prefix: str, report: dict) -> list[str]:
             f"verified {group['verified_runs']} spend ${group['spent_usd']['total']:.4f}"
             for group in report["groups"]
         ),
+    ]
+
+
+def _short(path) -> str:
+    path = str(path)
+    return os.path.relpath(path, ROOT) if path.startswith(f"{ROOT}/") else path
+
+
+def short_plan(args, rows, lanes, specs, orchestrator, worker) -> list[str]:
+    """The default dry-run text: what the campaign will do in a handful of lines."""
+    config = model_config.load()["models"]
+    named = lambda model: re.sub(r" \d{4}(?= )", "", config[model].get("name") or model)  # noqa: E731
+    workers = os.environ.get("ARENA_RUN_LEAN_WORKERS") or str(lean_session.auto_workers())
+    pace = f"{len(lanes)} lanes at a time" if len(lanes) > 1 else "one at a time"
+    source = os.environ.get(engine.BENCHMARK_ENV) or str(engine.benchmark_path())
+    source = _short(source)
+    shown = ", ".join(rows[:3]) + (f", ... (+{len(rows) - 3} more)" if len(rows) > 3 else "")
+    count = (
+        f"{len(specs)} resumed runs"
+        if args.resume
+        else f"{len(rows)} rows from {source}, {args.replicates} run{'s' * (args.replicates != 1)} each"
+    )
+    return [
+        f"Plan: {count}, {pace}",
+        f"Models: orchestrator {named(orchestrator)}, {model_config.WORKER_SLOTS} workers {named(worker)}",
+        f"Budget: ${args.limit_usd:.2f} per run, at most ${worst_case_usd(specs, args.limit_usd):.2f} in total",
+        f"Settings: strategy cards {'on' if args.cards else 'off'}, code mode {args.code_mode}, "
+        f"{'all' if args.all_toolchains else 'primary'} toolchains, Lean workers "
+        f"{'auto' if not os.environ.get('ARENA_RUN_LEAN_WORKERS') else workers} ({workers} on this machine)",
+        f"Pi agent dir: {', '.join(_short(lane['agent_dir']) for lane in lanes)}   "
+        f"Results: {_short(RUNS)}/{args.prefix}-<row>-...",
+        f"Rows: {shown}",
+        "Add `--show-commands` to print the per-run `arena run ...` lines.",
     ]
 
 

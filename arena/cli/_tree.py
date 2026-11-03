@@ -83,8 +83,9 @@ def submit_budget_table(*, name: str) -> int:
 @submit_app.default
 def submit(
     *,
-    name: str,
-    runs: Annotated[list[str], Parameter(name="runs", consume_multiple=True, negative=())],
+    name: str = "final",
+    prefix: str = "final",
+    runs: Annotated[list[str], Parameter(name="runs", consume_multiple=True, negative=())] = (),  # type: ignore[assignment]
     max_cold: int = 5,
     ceiling_usd: float = 3.0,
     discover: bool = False,
@@ -109,7 +110,9 @@ def submit(
     4. Upload code.zip under Submit → Code, which is already open, and submit the
        technical report to OpenReview by November 8, 2026.
 
-    Each row comes from one named run; two runs for one row are refused. `--archive` needs
+    By default every run under runs/pi-budget whose id starts with `<prefix>-` (campaign default `final`)
+    is considered and each row takes its best verified proof. `--runs RUN_ID ...` names runs explicitly;
+    then each row comes from one named run and two runs for one row are refused. `--archive` needs
     `--commit REF`, a code commit (not a GitButler workspace commit; HEAD must be clean).
     Cross-run hybrids and the diff against an earlier submission
     are in `arena-hybrids submit`.
@@ -117,6 +120,7 @@ def submit(
     from rich.console import Console
 
     from arena.submit import SubmitError, build_submission
+    from arena.submit.select import discover_runs
 
     console = Console(stderr=True)
 
@@ -129,9 +133,14 @@ def submit(
             )
 
     try:
+        named = list(runs)
+        if not named:
+            named = discover_runs(prefix)
+            print(f"submit: {len(named)} runs with prefix {prefix}-", file=sys.stderr)
         result = build_submission(
             name,
-            runs,
+            named,
+            single_run=bool(runs),
             max_cold=max_cold,
             ceiling_usd=ceiling_usd,
             discover=discover,

@@ -2,6 +2,7 @@
 
 import io
 import json
+import tempfile
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -451,6 +452,21 @@ class SubmitTests(unittest.TestCase):
         with patch("sys.stderr", io.StringIO()):
             code = app(["submit", "--name", "bad name", "--runs", "x"])
         self.assertEqual(code, 2)
+
+
+class DiscoverTests(unittest.TestCase):
+    def test_discover_runs_takes_prefixed_runs_with_a_config_only(self):
+        from arena.submit.select import SubmitError, discover_runs
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, config in (("final-A-r1", True), ("final-A-r2", True), ("final-campaign", False), ("other-A-r1", True)):
+                (root / name).mkdir()
+                if config:
+                    (root / name / "run-config.json").write_text("{}")
+            self.assertEqual(discover_runs("final", root), ["final-A-r1", "final-A-r2"])
+            with self.assertRaises(SubmitError):
+                discover_runs("none", root)
 
 
 if __name__ == "__main__":

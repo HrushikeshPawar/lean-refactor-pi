@@ -80,6 +80,20 @@ def resolve_runs(names_or_prefixes: list[str], runs_root: Path = RUNS) -> list[s
     return found
 
 
+def discover_runs(prefix: str, runs_root: Path = RUNS) -> list[str]:
+    """Every run directory `<prefix>-*` that has a run-config.json (campaign folders and strays are skipped)."""
+    if not runs_root.is_dir():
+        raise SubmitError(f"run directory {runs_root} does not exist")
+    found = sorted(
+        path.name
+        for path in runs_root.iterdir()
+        if path.name.startswith(f"{prefix}-") and (path / "run-config.json").is_file()
+    )
+    if not found:
+        raise SubmitError(f"no runs under {runs_root} start with {prefix}-")
+    return found
+
+
 def _steps(node: Node) -> list[dict]:
     return [
         {

@@ -58,36 +58,37 @@ Parameters:
 Usage: arena campaign [OPTIONS]
 
 Parameters:
-   --thinking STR           [default: high]
-   --cards --no-cards       [default: True]
-   --code-mode STR          [default: sol]
-   --all-toolchains         [default: True]
+   --thinking STR                      [default: high]
+   --cards --no-cards                  [default: True]
+   --code-mode STR                     [default: sol]
+   --all-toolchains                    [default: True]
      --no-all-toolchains
-   --pi-extension PATH...   [default: []]
+   --pi-extension PATH...              [default: []]
      --empty-pi-extension
-   --prefix STR             [default: final]
-   --profile CHOICE         [choices: subscription, openrouter, deepseek]
+   --prefix STR                        [default: final]
+   --profile CHOICE                    [choices: subscription, openrouter, deepseek]
    --benchmark PATH
    --agent-dir PATH
    --lean-workers INT
    --lanes PATH
-   --resume STR...          [default: []]
+   --resume STR...                     [default: []]
    --rows STR
    --replicates INT
    --limit-usd FLOAT
    --jobs INT
-   --min-free-gb FLOAT      [default: 8.0]
-   --cleanup-wait FLOAT     [default: 300.0]
-   --prewarm-minutes FLOAT  [default: 0]
-   --dry-run --no-dry-run   [default: False]
-   --json --no-json         [default: False]
-   --plain --no-plain       [default: False]
+   --min-free-gb FLOAT                 [default: 8.0]
+   --cleanup-wait FLOAT                [default: 300.0]
+   --prewarm-minutes FLOAT             [default: 0]
+   --dry-run --no-dry-run              [default: False]
+   --show-commands --no-show-commands  [default: False]
+   --json --no-json                    [default: False]
+   --plain --no-plain                  [default: False]
 ```
 
 ## `arena submit`
 
 ```text
-Usage: arena submit COMMAND --name STR --runs STR... [OPTIONS]
+Usage: arena submit COMMAND [OPTIONS]
 
 Prepare a competition submission under runs/submission/<name>/.
 
@@ -106,22 +107,25 @@ Upload sequence, from the submission checklist:
  4 Upload code.zip under Submit > Code, which is already open, and submit the technical report to
    OpenReview by November 8, 2026.
 
-Each row comes from one named run; two runs for one row are refused. --archive needs --commit REF, a
-code commit (not a GitButler workspace commit; HEAD must be clean). Cross-run hybrids and the diff
-against an earlier submission are in arena-hybrids submit.
+By default every run under runs/pi-budget whose id starts with <prefix>- (campaign default final) is
+considered and each row takes its best verified proof. --runs RUN_ID ... names runs explicitly; then
+each row comes from one named run and two runs for one row are refused. --archive needs --commit
+REF, a code commit (not a GitButler workspace commit; HEAD must be clean). Cross-run hybrids and the
+diff against an earlier submission are in arena-hybrids submit.
 
 Commands:
    budget-table  Write budget.md and budget.tex from runs/submission/NAME/provenance.json.
 Parameters:
-   *  --name STR                  [required]
-   *  --runs STR...               [required]
-      --max-cold INT              [default: 5]
-      --ceiling-usd FLOAT         [default: 3.0]
-      --discover --no-discover    [default: False]
-      --archive --no-archive      [default: False]
-      --commit STR
-      --overwrite --no-overwrite  [default: False]
-      --json --no-json            [default: False]
+   --name STR                  [default: final]
+   --prefix STR                [default: final]
+   --runs STR...               [default: ()]
+   --max-cold INT              [default: 5]
+   --ceiling-usd FLOAT         [default: 3.0]
+   --discover --no-discover    [default: False]
+   --archive --no-archive      [default: False]
+   --commit STR
+   --overwrite --no-overwrite  [default: False]
+   --json --no-json            [default: False]
 ```
 
 ### `arena submit budget-table`
@@ -157,6 +161,8 @@ Parameters:
    ONLY --only --empty-only           [default: []]
    INDEX-WORKERS --index-workers      [default: 3]
    INDEX-SHARDS --index-shards        [default: 0]
+   CHECK --check --no-check           [default: False]
+   WORKSPACES-DIR --workspaces-dir
    JSON --json --no-json              [default: False]
 ```
 
