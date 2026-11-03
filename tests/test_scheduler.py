@@ -123,9 +123,9 @@ class ProvisionTests(unittest.TestCase):
             ):
                 self.assertEqual(provision.execute(provision.ProvisionOptions(row="known")), 0)
                 self.assertEqual(provision_fn.call_count, 2)
-                index_fn.assert_called_once_with("known", "v2")
+                index_fn.assert_called_once_with("known", "v2", None)
             self.assertEqual(output.getvalue().count("index   "), 1)
-            self.assertIn("index   ws2:", output.getvalue())
+            self.assertIn("index   ws2 known:", output.getvalue())
 
 
 class PrewarmTests(unittest.TestCase):

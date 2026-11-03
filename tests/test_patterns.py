@@ -87,8 +87,9 @@ class GoalAwareTests(unittest.TestCase):
     def test_a_card_whose_move_the_step_already_makes_is_dropped(self):
         ids = {card["id"] for card in patterns.rank("grind", 99)}
         self.assertNotIn("S09-grind-closer", ids)  # recommends grind, which the step already is
-        self.assertIn("S79-heartbeat-blowups", ids)  # replaces a bare grind, which the step has
-        self.assertNotIn("S79-heartbeat-blowups", {card["id"] for card in patterns.rank("omega", 99)})  # no grind to replace
+        # bare grind and simp_all occur in 10+ reference proofs, so S79 matches on aesop, which does not
+        self.assertIn("S79-heartbeat-blowups", {card["id"] for card in patterns.rank("aesop", 99)})
+        self.assertNotIn("S79-heartbeat-blowups", {card["id"] for card in patterns.rank("omega", 99)})  # nothing to replace
 
     def test_cards_are_not_repeated_for_one_actor_and_run_dir(self):
         with tempfile.TemporaryDirectory() as name, patch.dict("os.environ", {"ARENA_ACTOR_ID": "w1"}):

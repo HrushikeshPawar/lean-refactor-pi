@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from arena import campaign
+from arena import campaign, engine
 
 FIXTURE = Path(__file__).parent / "fixtures" / "proof_tool_replay.json"
 
@@ -135,6 +135,9 @@ class PinnedPathAliasTests(unittest.TestCase):
     def test_legacy_path_aliases_replay_with_exact_pinned_line_ranges(self):
         calls = [call for call in self.fixture["calls"] if call["replay"] == "resolve_pinned_path_alias"]
         self.assertEqual(len(calls), 6)
+        in_benchmark = {row["name"] for row in map(json.loads, engine.benchmark_path().read_text().splitlines()) if row}
+        calls = [call for call in calls if call["theorem"] in in_benchmark]  # the final benchmark dropped some rows
+        self.assertEqual(len(calls), 5)
         for call in calls:
             with self.subTest(run=call["run"], request=call["request"]):
                 request = call["request"]

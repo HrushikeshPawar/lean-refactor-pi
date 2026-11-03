@@ -282,7 +282,7 @@ def module_file_needs_lean(head: str, path: Path | str) -> bool:
 def with_meta_lean(head: str) -> str:
     """Append `public meta import Lean` to the last import line (no line shift)."""
     last = list(_IMPORT_LINE.finditer(head))[-1]
-    return head[: last.end()] + " public meta import Lean" + head[last.end() :]
+    return head[: last.end()] + " public meta import Lean" + head[last.end() :]  # not-model-facing
 
 
 def module_wrapper_salt(row: dict, version: str, commit: str) -> str:

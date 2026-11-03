@@ -596,7 +596,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
       const benchmark = process.env.ARENA_BENCHMARK;
       if (!benchmark) {
         // not-model-facing: slash-command error shown to the operator.
-        ctx.ui.notify("ARENA_BENCHMARK is not set; start the run through `arena run`.", "error");
+        ctx.ui.notify("ARENA_BENCHMARK is not set; start the run through `arena run`.", "error"); // log: operator error // not-model-facing
         return;
       }
       const rows = (await readFile(benchmark, "utf8"))

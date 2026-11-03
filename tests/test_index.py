@@ -1,6 +1,5 @@
 import json
 import os
-import signal
 import time
 import sqlite3
 import tempfile
@@ -155,33 +154,35 @@ class SharedIndexTests(unittest.TestCase):
             built = {"text": "import X\n", "head": 9, "meta_lean": False, "path": root}
             row = {"name": "Fixture", "source": "t", "src": "s", "file_path": "Fixture.lean"}
 
-            def interrupt(number, frame):
-                raise KeyboardInterrupt
+            def interrupt_once_started(seconds, real=time.sleep):
+                real(0.05)
+                if pids.exists() and len(pids.read_text().split()) >= 3:
+                    raise KeyboardInterrupt
 
-            old = signal.signal(signal.SIGALRM, interrupt)
-            try:
-                with (
-                    patch.object(engine, "candidate_file", return_value=built),
-                    patch.object(engine, "_lean_command", return_value=(str(fake), {})),
-                    patch.object(engine, "_cold_admission"),
-                    patch.object(engine, "RUNS_ROOT", root),
-                    patch.object(index, "_log_build"),
-                    patch.object(index.time, "sleep", lambda seconds, real=time.sleep: real(0.2)),
-                ):
-                    signal.setitimer(signal.ITIMER_REAL, 1.5)
-                    with self.assertRaises(KeyboardInterrupt):
-                        index._build(row, "Fixture", "v", "c", root / "x.sqlite", 3)
-            finally:
-                signal.setitimer(signal.ITIMER_REAL, 0)
-                signal.signal(signal.SIGALRM, old)
+            with (
+                patch.object(engine, "candidate_file", return_value=built),
+                patch.object(engine, "_lean_command", return_value=(str(fake), {})),
+                patch.object(engine, "_cold_admission"),
+                patch.object(engine, "RUNS_ROOT", root),
+                patch.object(index, "_log_build"),
+                patch.object(index.time, "sleep", interrupt_once_started),
+            ):
+                with self.assertRaises(KeyboardInterrupt):
+                    index._build(row, "Fixture", "v", "c", root / "x.sqlite", 3)
             started = [int(line) for line in pids.read_text().split()]
             self.assertEqual(len(started), 3)
+
+            def alive(pid):
+                try:
+                    return Path(f"/proc/{pid}/stat").read_text().split(")")[-1].split()[0] != "Z"
+                except OSError:
+                    return False
+
             deadline = time.monotonic() + 5
-            while time.monotonic() < deadline and any(Path(f"/proc/{pid}").exists() and "Z" not in Path(f"/proc/{pid}/stat").read_text().split(")")[-1][:3] for pid in started):
+            while time.monotonic() < deadline and any(alive(pid) for pid in started):
                 time.sleep(0.05)
             for pid in started:
-                alive = Path(f"/proc/{pid}/stat").exists() and Path(f"/proc/{pid}/stat").read_text().split(")")[-1].split()[0] != "Z"
-                self.assertFalse(alive, f"lean shard {pid} survived")
+                self.assertFalse(alive(pid), f"lean shard {pid} survived")
 
     def test_shard_count_is_bounded_by_free_memory(self):
         free = index.SHARD_RESERVE_GB + 2 * index.SHARD_GB + 0.1

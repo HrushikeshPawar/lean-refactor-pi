@@ -256,14 +256,14 @@ def _imports_end(head: str) -> int:
 def _module_wrapper(inserted: str) -> str:
     """The wrapper rewritten for a module file: private meta defs and a hand-declared command syntax."""
     inserted = inserted.replace("\nmeta ", "\nprivate meta ")
-    elab = 'elab "arena_context " cmd:command : command => do'
+    elab = 'elab "arena_context " cmd:command : command => do'  # log: Lean source # not-model-facing
     assert elab in inserted
     declared = (
-        'syntax (name := arena_ctxSyntax) "arena_context " command : command\n'
+        'syntax (name := arena_ctxSyntax) "arena_context " command : command\n'  # log: Lean source # not-model-facing
         "open Lean Elab Command Meta in\n@[command_elab arena_ctxSyntax] public meta def arena_ctxRun : CommandElab := fun stx => do\n"
         "  let cmd : TSyntax `command := ⟨stx[1]⟩"
     )
-    inserted = inserted.replace("open Lean Elab Command Meta in\n" + elab, declared)
+    inserted = inserted.replace("open Lean Elab Command Meta in\n" + elab, declared)  # log: Lean source # not-model-facing
     # Module files make declarations private by default.
     return _private_target(inserted)
 
@@ -272,17 +272,17 @@ def _private_target(inserted: str) -> str:
     """Find the target under its private name, keep private lemmas in the earlier list, and report every
     name as the user wrote it."""
     inserted = inserted.replace(
-        "  let env ← getEnv\n",
-        "  let env ← getEnv\n"
+        "  let env ← getEnv\n",  # not-model-facing
+        "  let env ← getEnv\n"  # log: Lean source # not-model-facing
         "  let targetName := if env.contains targetName then targetName else Lean.mkPrivateName env targetName\n",
         1,
     )
     inserted = inserted.replace(
-        "n.isInternal || isPrivateName n || ((toString n)",
-        "(Lean.privateToUserName? n |>.getD n).isInternal || ((toString n)",
+        "n.isInternal || isPrivateName n || ((toString n)",  # log: Lean source # not-model-facing
+        "(Lean.privateToUserName? n |>.getD n).isInternal || ((toString n)",  # log: Lean source # not-model-facing
     )
-    inserted = inserted.replace('s!"{n} : {', 's!"{Lean.privateToUserName? n |>.getD n} : {')
-    return re.sub(r"\b([nu])\.toString", r"(Lean.privateToUserName? \1 |>.getD \1).toString", inserted)
+    inserted = inserted.replace('s!"{n} : {', 's!"{Lean.privateToUserName? n |>.getD n} : {')  # log: Lean source # not-model-facing
+    return re.sub(r"\b([nu])\.toString", r"(Lean.privateToUserName? \1 |>.getD \1).toString", inserted)  # log: Lean source # not-model-facing
 
 
 def lean_context(name: str) -> dict:
@@ -298,7 +298,7 @@ def lean_context(name: str) -> dict:
     )
     inserted = source.replace("@@ROOTS@@", roots).replace("@@TARGET@@", _lean_name(name))
     # Lean v4.35 has no Lean.ofReduceBool / Lean.trustCompiler: name them without the existence check.
-    inserted = inserted.replace("``Lean.ofReduceBool, ``Lean.trustCompiler", "`Lean.ofReduceBool, `Lean.trustCompiler")
+    inserted = inserted.replace("``Lean.ofReduceBool, ``Lean.trustCompiler", "`Lean.ofReduceBool, `Lean.trustCompiler")  # log: Lean source # not-model-facing
     built = candidate_file(row, row["src"], version, commit)
     head = built["text"][: built["head"]]
     if built["meta_lean"]:

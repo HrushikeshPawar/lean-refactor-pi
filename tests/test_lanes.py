@@ -15,7 +15,7 @@ from arena.run_dir import RUN_SCHEMA
 from tests.pi_support import PI_AVAILABLE, FakeRun
 from tests.slow import slow
 
-ROWS = "Core.InitsUpdatesComm,CallElimCorrect.substOldPostSubset"
+ROWS = "Core.InitsUpdatesComm,Lambda.denote_suffix_irrel"
 
 
 class TempCase(unittest.TestCase):

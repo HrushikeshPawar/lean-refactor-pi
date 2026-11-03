@@ -185,7 +185,7 @@ class ViewerTests(unittest.TestCase):
                 )
                 self.assertFalse(cards[0]["finished"])
                 # The hub shows every change against the theorem's original proof.
-                self.assertEqual(cards[0]["reference"], {"tokens": 224, "heartbeats": 4251, "proxy": 33.33})
+                self.assertEqual(cards[0]["reference"], {"tokens": 224, "heartbeats": 4021, "proxy": 33.33})
                 viewer, _ = get("/run/rep-r3-model-a/")
                 self.assertIn('src="app.js"', viewer)
                 self.assertEqual(json.loads(get("/run/rep-r3-model-a/graph.json")[0])["run_id"], "rep-r3-model-a")

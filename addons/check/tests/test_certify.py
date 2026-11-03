@@ -9,7 +9,7 @@ from tests.slow import slow
 
 
 class CertificationTests(unittest.TestCase):
-    def good(self, tokens=224, heartbeats=4251, passed=True):
+    def good(self, tokens=224, heartbeats=4021, passed=True):
         return {
             "tokens": tokens,
             "heartbeat": heartbeats,
