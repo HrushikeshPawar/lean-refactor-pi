@@ -7,11 +7,10 @@ import shutil
 import sys
 from pathlib import Path
 
-from arena import engine, vendor
+from arena import engine, scoring
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKSPACES_TSV = ROOT / "benchmark/derived/workspaces.tsv"
-HEARTBEATS = vendor.ARENA_SPACE / "benchmark_heartbeats.jsonl"
 DEFAULT_GB = 30.0  # disk assumed for a source with no provisioned workspace to measure
 GB = 1024**3
 
@@ -20,13 +19,15 @@ def read_rows(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-def read_heartbeats(path: Path) -> set[str]:
+def reference_names(rows: list[dict]) -> set[str]:
+    """Rows whose published denominators a run can read: the same lookup scoring uses (final leaderboard file, then the organizers' heartbeats)."""
     names = set()
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            entry = json.loads(line)
-            if entry.get("heartbeat") is not None:
-                names.add(entry["name"])
+    for row in rows:
+        try:
+            scoring.reference(row["name"])
+        except (KeyError, OSError, ValueError):
+            continue
+        names.add(row["name"])
     return names
 
 
@@ -93,7 +94,7 @@ def execute() -> int:
     rows = read_rows(path)
     lines, ok = check(
         rows,
-        read_heartbeats(HEARTBEATS),
+        reference_names(rows),
         known_triples(WORKSPACES_TSV),
         ROOT / "workspaces",
         shutil.disk_usage(ROOT).free,

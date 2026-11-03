@@ -1,5 +1,3 @@
-import json
-
 from arena.cli import bench_check
 
 GOOD = {"name": "a", "source": "s", "statement": "theorem a", "proof_length": 5, "version_info": [{"v1": "c1"}]}
@@ -41,7 +39,11 @@ def test_new_version_missing_from_tsv_with_disk(tmp_path):
     assert lines[-1].startswith("NO-GO")
 
 
-def test_heartbeat_reader_ignores_null(tmp_path):
-    f = tmp_path / "h.jsonl"
-    f.write_text(json.dumps({"name": "a", "heartbeat": 3}) + "\n" + json.dumps({"name": "b", "heartbeat": None}) + "\n")
-    assert bench_check.read_heartbeats(f) == {"a"}
+def test_reference_names_use_the_scoring_lookup(monkeypatch):
+    def reference(name):
+        if name != "a":
+            raise ValueError("Published reference denominators are unavailable")
+        return 10, 20
+
+    monkeypatch.setattr(bench_check.scoring, "reference", reference)
+    assert bench_check.reference_names([{"name": "a"}, {"name": "b"}]) == {"a"}

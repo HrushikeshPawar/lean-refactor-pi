@@ -110,7 +110,7 @@ The repository already points at the 60-row final benchmark, `benchmark/original
 uv run arena bench check
 ```
 
-Each row prints `ok <row name>`, and the last line should be `GO: 60 rows, 17 versions needed, ...`. Before provisioning, the last line lists the missing versions and the disk they need. `GO` must be printed after step 6. (This README assumes the `bench check` heartbeat-denominator fix from the final harness commit.)
+Each row prints `ok <row name>`, and the last line should be `GO: 60 rows, 17 versions needed, ...`. Before provisioning, the last line lists the missing versions and the disk they need. `GO` must be printed after step 6.
 
 ### 6. Fetch the search indexes and build the Lean workspaces
 
