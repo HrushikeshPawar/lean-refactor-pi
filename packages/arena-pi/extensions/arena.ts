@@ -459,7 +459,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
     watchdog.clear();
     compactionRequests = undefined;
     await settle(id, undefined, { response_id: null }, ctx, 0, covered);
-    appendTrace({ kind: "response", id, stop_reason: stopReason, error_message: errorMessage });
+    appendTrace({ kind: "response", id, request_id: id, stop_reason: stopReason, error_message: errorMessage });
     previousFailed = id;
   }
 
@@ -481,7 +481,7 @@ export default async function arenaExtension(pi: ExtensionAPI) {
     pendingRequest = undefined;
     watchdog.clear();
     const blocks = deliveredBlocks(message.content);
-    const delivered = { kind: "response", id, content: blocks,
+    const delivered = { kind: "response", id, request_id: id, content: blocks,
       text: blocks.filter(block => block.type === "text").map(block => String(block.text ?? "")).join(""),
       stop_reason: message.stopReason, response_id: message.responseId ?? null,
       response_model: message.responseModel ?? message.model, error_message: message.errorMessage ?? null };
