@@ -74,7 +74,8 @@ budget:
   # 1101: 2026-10-31 compile `from` says one list for the call; read `ref` says what an evidence id is.
   # 1140: 2026-10-31 scratch at takes lines [first,last] as well as steps (schema, at_lines, anchor form).
   # 1155: 2026-11-02 compile drafts each test a different change.
-  static_words: 1155
+  # 1181: 2026-11-03 the skill line on diagnose measure unfolds and against.
+  static_words: 1181
   # 870: the team paragraph adds Sol's default stance (keep hill climbing) and a per-role guide (r12b analysis).
   # 920: keep every slot busy, refill ended islands, no best is final, combine axis extremes (r14 stall analysis).
   # 1040: the plan paragraph (ordered steps, one reshape and one merge step, re-plan after each best) and merge jobs.
@@ -106,7 +107,8 @@ budget:
   # 350: 2026-10-28 the worker packet names `from` for every scratch with code as well.
   # 351: 2026-10-30 the worker packet lists the diagnose tool.
   # 378: 2026-10-30 the worker brief says its source and step table are above and shows the anchor's step table.
-  worker_words: 378
+  # 406: 2026-11-03 the worker packet line on diagnose measure unfolds and against.
+  worker_words: 406
   reply_words: 60
   # Continuation nudges are sent only after a turn with no tool call, a few times a run.
   nudge_words: 60

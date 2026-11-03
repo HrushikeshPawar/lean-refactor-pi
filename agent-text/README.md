@@ -160,7 +160,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/code-mode.sol_and_workers` | 18 | Initial theorem packet | once per run |
 | `packet/code-mode.worker` | 13 | Initial theorem packet | once per run |
 | `packet/island` | 176 | Initial theorem packet | once per run |
-| `packet/island_heartbeats` | 114 | Initial theorem packet | once per run |
+| `packet/island_heartbeats` | 140 | Initial theorem packet | once per run |
 | `packet/island_tokens` | 234 | Initial theorem packet | once per run |
 | `packet/merge` | 88 | Initial theorem packet | once per run |
 | `packet/price-table` | 12 | Prices action replies | when the table is requested |
@@ -264,7 +264,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/team` | 1280 | Initial theorem packet | once per run |
 | `packet/team-cost` | 10 | Initial theorem packet | once per run |
 | `packet/trim` | 118 | Initial theorem packet | once per run |
-| `packet/worker` | 304 | Initial theorem packet | once per run |
+| `packet/worker` | 332 | Initial theorem packet | once per run |
 | `replies/await_results.cursor` | 13 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.identity` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.job_ids` | 17 | Tool replies | when the matching tool result occurs |
@@ -746,7 +746,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.unfolds_section_unifier` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/tools.unfolds_step` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/tools.warnings_more` | 5 | Tool replies | when the matching tool result occurs |
-| `skill/SKILL` | 229 | Agent skill instructions | once per run |
+| `skill/SKILL` | 257 | Agent skill instructions | once per run |
 | `skill/lean-facts` | 145 | Agent skill instructions | once per run |
 | `tools/await_results.description` | 27 | Model tool definitions | every request |
 | `tools/await_results.params.cursor` | 9 | Model tool definitions | every request |
@@ -788,7 +788,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/delegate.params.objective` | 29 | Model tool definitions | every request |
 | `tools/delegate.params.scope` | 142 | Model tool definitions | every request |
 | `tools/delegate.params.task` | 52 | Model tool definitions | every request |
-| `tools/diagnose.description` | 60 | Model tool definitions | every request |
+| `tools/diagnose.description` | 94 | Model tool definitions | every request |
 | `tools/diagnose.params.against` | 18 | Model tool definitions | every request |
 | `tools/diagnose.params.measure` | 58 | Model tool definitions | every request |
 | `tools/diagnose.params.node` | 9 | Model tool definitions | every request |
