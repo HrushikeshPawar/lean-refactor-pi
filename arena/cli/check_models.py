@@ -111,7 +111,8 @@ def check_model(model: str, options: CheckModelsOptions, config: dict, key: str 
         code, output = preflight(profile, options.agent_dir, Path(scratch))
         calls = ledger_calls(Path(scratch) / "pi-budget" / f"check-{profile}")
     if code != 0 or not calls:
-        detail = (output.strip().splitlines() or ["no output"])[-1][:200]
+        lines = output.strip().splitlines() or ["no output"]
+        detail = next((line.split("; ", 4)[-1] for line in lines if "provider response" in line and "error" in line), lines[-1])[:300]
         return [model, "no", "-", "-", "-", "-", "-"], f"{model}: preflight exit {code}, {len(calls)} charged calls: {detail}"
     ours = sum(float((usage.get("cost") or {}).get("total", 0.0)) for usage in calls.values())
     cells = [model, "yes", str(len(calls)), _tokens(calls), f"${ours:.6f}"]

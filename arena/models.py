@@ -271,9 +271,12 @@ def _camel(key: str) -> str:
     return head + "".join(part.capitalize() for part in tail)
 
 
+_VERBATIM = ("open_router_routing",)  # Pi forwards this object as OpenRouter's `provider` field, whose keys are snake_case
+
+
 def _camelize(value):
     if isinstance(value, dict):
-        return {_camel(key): _camelize(item) for key, item in value.items()}
+        return {_camel(key): item if key in _VERBATIM else _camelize(item) for key, item in value.items()}
     return value
 
 

@@ -22,9 +22,9 @@ class OpenRouterEntryTests(unittest.TestCase):
         config = models.validate(models.parse(models.PATH.read_text()))
         registered = models.pi_providers(config)["openrouter-pin"]
         compat = {row["id"]: row["compat"] for row in registered["models"]}
-        self.assertEqual(compat["openai/gpt-6.1-sol"], {"openRouterRouting": {"only": ["openai"], "allowFallbacks": False}})
+        self.assertEqual(compat["openai/gpt-6.1-sol"], {"openRouterRouting": {"only": ["openai"], "allow_fallbacks": False}})
         self.assertEqual(
-            compat["deepseek/deepseek-v4.1-flash-1017"], {"openRouterRouting": {"only": ["deepseek"], "allowFallbacks": False}}
+            compat["deepseek/deepseek-v4.1-flash-1017"], {"openRouterRouting": {"only": ["deepseek"], "allow_fallbacks": False}}
         )
 
 

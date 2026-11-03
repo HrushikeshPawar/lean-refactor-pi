@@ -84,7 +84,7 @@ class ProviderTests(unittest.TestCase):
         sol = next(row for row in registered["models"] if row["id"] == "openai/gpt-6.1-sol")
         self.assertEqual(sol["cost"]["cacheRead"], GOOD["models"]["gpt-6.1-sol-or"]["price"]["cache_read"])
         self.assertEqual(models.pi_model("gpt-6.1-sol-or", GOOD), "openrouter-pin/openai/gpt-6.1-sol")
-        self.assertEqual(sol["compat"], {"openRouterRouting": {"only": ["openai"], "allowFallbacks": False}})
+        self.assertEqual(sol["compat"], {"openRouterRouting": {"only": ["openai"], "allow_fallbacks": False}})
 
     def test_thinking_level_map_reaches_the_registered_model(self):
         config = copy.deepcopy(GOOD)
@@ -162,3 +162,11 @@ class ProfileTests(unittest.TestCase):
             config["profiles"]["subscription"] = bad
             with self.subTest(profile=bad), self.assertRaises(models.ModelConfigError):
                 models.validate(config)
+
+
+def test_open_router_routing_keys_stay_snake_case():
+    """Pi forwards compat.openRouterRouting as OpenRouter's `provider` object, which rejects camelCase keys (HTTP 400)."""
+    import json
+
+    sent = json.loads(models.pi_json())["models"]["deepseek-v4.1-flash-or"]["compat"]["openRouterRouting"]
+    assert sent == {"only": ["deepseek"], "allow_fallbacks": False}
