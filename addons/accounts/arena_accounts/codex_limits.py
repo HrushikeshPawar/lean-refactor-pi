@@ -6,6 +6,7 @@ Fallback: the newest `rate_limits` snapshot in `~/.codex/sessions/**/rollout-*.j
 
 from __future__ import annotations
 
+import contextlib
 import json
 import select
 import subprocess
@@ -93,10 +94,8 @@ def read_app_server(command: str = "codex", timeout: float = READ_TIMEOUT_S) -> 
         return None
     finally:
         proc.terminate()
-        try:
+        with contextlib.suppress(subprocess.TimeoutExpired):
             proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            pass
 
 
 def _newest_snapshot(path: Path) -> CodexLimits | None:

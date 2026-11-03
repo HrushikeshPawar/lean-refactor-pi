@@ -10,12 +10,7 @@ _IDENT = r"[A-Za-z_Ͱ-Ͽἀ-῿][\w'₀-₉.]*"
 _WORD = re.compile(r"(?<![\w.'])[A-Za-z_Ͱ-Ͽἀ-῿][\w'₀-₉]*(?![\w.'])")
 _SHORT = re.compile(r"^(?:h[\w'₀-₉]*|[a-zA-Z]|[a-zA-Z][0-9₀-₉']*|[α-ωΑ-Ω][0-9₀-₉']*|ih\w*|key)$")
 _NOT_NAMES = frozenset(
-    """by fun λ at with from using only in then else if let have show suffices calc match do this generalizing
-    intro intros rintro exact refine apply rw rcases obtain cases induction constructor use left right rfl
-    simp simpa simp_all norm_num linarith nlinarith omega positivity ring field_simp specialize subst revert
-    unfold change convert congr ext funext aesop split first try repeat case next conv set generalize symm
-    exfalso contradiction by_contra by_cases push_neg all_goals any_goals decide fin_cases interval_cases
-    filter_upwards gcongr rename_i sorry and_intros exists existsi rewrite""".split()
+    ["by", "fun", "λ", "at", "with", "from", "using", "only", "in", "then", "else", "if", "let", "have", "show", "suffices", "calc", "match", "do", "this", "generalizing", "intro", "intros", "rintro", "exact", "refine", "apply", "rw", "rcases", "obtain", "cases", "induction", "constructor", "use", "left", "right", "rfl", "simp", "simpa", "simp_all", "norm_num", "linarith", "nlinarith", "omega", "positivity", "ring", "field_simp", "specialize", "subst", "revert", "unfold", "change", "convert", "congr", "ext", "funext", "aesop", "split", "first", "try", "repeat", "case", "next", "conv", "set", "generalize", "symm", "exfalso", "contradiction", "by_contra", "by_cases", "push_neg", "all_goals", "any_goals", "decide", "fin_cases", "interval_cases", "filter_upwards", "gcongr", "rename_i", "sorry", "and_intros", "exists", "existsi", "rewrite"]
 )
 PLACEHOLDER = "LOC"
 
@@ -111,9 +106,9 @@ def token_lines(node: str, proof: str) -> list[str]:
     """The diagnose reply's token section: empty when the proof gives nothing to show."""
     rows, empty_after_decl, total = costly_lines(proof)
     plain, shaped = repeated_spans(proof)
-    body: list[str] = []
-    for row in rows:
-        body.append(text.render("replies/tools.token_line", line=row["line"], tokens=row["tokens"], text=row["text"]))
+    body = [
+        text.render("replies/tools.token_line", line=row["line"], tokens=row["tokens"], text=row["text"]) for row in rows
+    ]
     if plain:
         body.append(text.render("replies/tools.token_repeat_head"))
         body.extend(_repeat_line(row) for row in plain)

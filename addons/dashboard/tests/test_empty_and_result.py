@@ -1,8 +1,9 @@
 import json
 
-from arena import campaign
 from arena_dashboard.graph_state import graph_state
 from arena_dashboard.viewer_data import run_end
+
+from arena import campaign
 
 
 def test_empty_run_payload_has_every_key(tmp_path, monkeypatch):

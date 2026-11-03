@@ -3,8 +3,8 @@ from typing import ClassVar
 from unittest.mock import patch
 
 from arena import engine
-from arena import text as agent_text
 from arena import profile as profiler
+from arena import text as agent_text
 from arena.engine import ROOT, _proof_length, problem
 from tests.slow import slow
 

@@ -98,18 +98,12 @@ class Coordinator:
         """The harness starts the merge job itself when its nodes are ready (orchestration.start_merge) and a job for a
         portfolio gap Sol left unanswered (orchestration.start_gap)."""
         while not self._closed.wait(text.numbers()["merge_auto_poll_seconds"]):
-            try:
+            with contextlib.suppress(Exception):
                 orchestration.start_merge(self.directory, self._open_child)
-            except Exception:
-                pass
-            try:
+            with contextlib.suppress(Exception):
                 orchestration.steer_merge(self.directory)
-            except Exception:
-                pass
-            try:
+            with contextlib.suppress(Exception):
                 orchestration.start_gap(self.directory, self._open_child)
-            except Exception:
-                pass
 
     def _serve(self, connection: socket.socket, cancelled: threading.Event) -> None:
         monitor = None

@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from arena import campaign, ideas
+from arena import ideas
 
 
 class LinesForErrorTests(unittest.TestCase):

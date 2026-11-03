@@ -29,10 +29,8 @@ class TokenHintTests(FakeRunCase):
     def test_reshape_notice_after_four_small_drafts_once_per_streak(self):
         nodes = [node("n1", 200, 1000, 70)] + [node(f"n{i}", 200 - (i - 1) % 4 - 1, 1000, 60, base="n1") for i in range(2, 7)]
         projection = SimpleNamespace(nodes=nodes)
-        sent = []
         with patch.object(tools, "_token_role", return_value="island"):
-            for item in nodes[1:]:
-                sent.append(tools._token_hints("logic", [{"node": item.id}], projection))
+            sent = [tools._token_hints("logic", [{"node": item.id}], projection) for item in nodes[1:]]
         self.assertEqual([len(facts) for facts in sent], [0, 0, 0, 1, 0])
         self.assertEqual(
             sent[3][0],

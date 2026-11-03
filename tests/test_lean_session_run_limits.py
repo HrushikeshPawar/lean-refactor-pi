@@ -3,7 +3,6 @@
 import os
 import threading
 import time
-from pathlib import Path
 
 from arena import lean_session
 from tests.test_lean_session_warm import HEADER, Base

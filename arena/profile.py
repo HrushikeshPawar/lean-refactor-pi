@@ -16,11 +16,11 @@ from pathlib import Path
 
 from arena import text as agent_text
 from arena.engine import (
-    RUNS_ROOT,
     _HEARTBEAT_LIMIT,
+    RUNS_ROOT,
     _proof_length,
-    candidate_heartbeat_cap,
     candidate_file,
+    candidate_heartbeat_cap,
     compile_version,
     lean_timeout,
     measure_version,

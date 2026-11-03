@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import itertools
 import re
 from collections import Counter
 
@@ -57,7 +58,7 @@ def _single_use(proof: str, lines: list[str]) -> list[tuple[int, int, str, int, 
 def _chain(single: list[tuple[int, int, str, int, str]]) -> int:
     """The longest run of single-use haves that follow one another at one indent."""
     best = run = 1 if single else 0
-    for before, after in zip(single, single[1:]):
+    for before, after in itertools.pairwise(single):
         run = run + 1 if after[0] == before[3] and after[1] == before[1] else 1
         best = max(best, run)
     return best

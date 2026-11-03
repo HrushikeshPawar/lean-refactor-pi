@@ -5,6 +5,7 @@ Everything reads files under /proc, `runs/cache/index` and `runs/provision`; not
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -33,7 +34,7 @@ def epoch(text: str | None) -> float | None:
 def duration(seconds: float | None) -> str:
     if seconds is None:
         return "?"
-    seconds = int(round(seconds))
+    seconds = round(seconds)
     if seconds < 90:
         return f"{seconds}s"
     if seconds < 5400:
@@ -235,10 +236,8 @@ def process_stats(root: Path, sample: float = 0.25) -> dict:
             continue
         counts[name] += 1
         cpu += (after - before[pid]) / ticks / span * 100
-        try:
+        with contextlib.suppress(OSError, IndexError, ValueError):
             rss += int(Path(f"/proc/{pid}/statm").read_text().split()[1]) * page
-        except (OSError, IndexError, ValueError):
-            pass
     available = None
     try:
         line = next(line for line in Path("/proc/meminfo").read_text().splitlines() if line.startswith("MemAvailable:"))

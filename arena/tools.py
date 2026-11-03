@@ -621,8 +621,7 @@ def _error_lines(name: str, run_id: str, node, projection, result: dict) -> tupl
                 lines.append(_render("error_goal", goal="\n".join(kept)))
                 if len(fresh) > cap:
                     lines.append(_render("error_goals_more", count=len(fresh) - cap))
-            for ref in repeated:
-                lines.append(_render("error_goals_same", ref=ref))
+            lines.extend(_render("error_goals_same", ref=ref) for ref in repeated)
         if same:
             lines.append(_render("error_same", count=len(same), ids=", ".join(same)))
     return lines, errors, incomplete

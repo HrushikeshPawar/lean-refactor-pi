@@ -4,6 +4,7 @@ import unittest
 from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
+from typing import ClassVar
 from unittest.mock import patch
 
 from arena import context, ideas, merge_recipe, orchestration, patterns, reply, team_reply, text
@@ -116,7 +117,7 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(orchestration.merge_defaults(Path("run")), ["n2", "n3", "n4"])
         self.assertEqual(orchestration._merge_anchor(Path("run"), {"nodes": ["n4"]}), "merge")
 
-    objectives: dict = {}
+    objectives: ClassVar[dict] = {}
 
     def auto(self, *, merges=(), states=(), best="n2", state="completed", jobs=("j1", "j2")):
         """_merge_auto_nodes with earlier merge jobs ({job: start ts, nodes}) and their state rows patched."""
@@ -169,7 +170,7 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(self.auto(merges=done, states=ended, jobs=jobs), ["n2", "n21", "n23"])
         done = [("m1", 4.5, ["n2", "n21"]), ("m2", 6.5, ["n2", "n21", "n23"])]
         self.add("n24", 58.0, "j3", tokens=424, heartbeats=4650)  # 1.3 percent past the merged n23: not new
-        self.assertEqual(self.auto(merges=done, states=ended + [{"job_id": "m2", "state": "completed", "ts": 7.0}],
+        self.assertEqual(self.auto(merges=done, states=[*ended, {"job_id": "m2", "state": "completed", "ts": 7.0}],
                                    jobs=jobs), [])
         self.nodes["n26"] = node("n26", 58.0, "j3", tokens=300, heartbeats=4000)  # a copy of the run best text is no record
         self.nodes["n26"].proof_text = self.nodes["n2"].proof_text

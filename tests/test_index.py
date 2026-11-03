@@ -1,8 +1,7 @@
 import json
-import os
-import time
 import sqlite3
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -165,10 +164,9 @@ class SharedIndexTests(unittest.TestCase):
                 patch.object(engine, "_cold_admission"),
                 patch.object(engine, "RUNS_ROOT", root),
                 patch.object(index, "_log_build"),
-                patch.object(index.time, "sleep", interrupt_once_started),
+                patch.object(index.time, "sleep", interrupt_once_started),self.assertRaises(KeyboardInterrupt)
             ):
-                with self.assertRaises(KeyboardInterrupt):
-                    index._build(row, "Fixture", "v", "c", root / "x.sqlite", 3)
+                index._build(row, "Fixture", "v", "c", root / "x.sqlite", 3)
             started = [int(line) for line in pids.read_text().split()]
             self.assertEqual(len(started), 3)
 

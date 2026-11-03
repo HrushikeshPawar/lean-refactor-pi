@@ -73,7 +73,7 @@ DISCLAIMER_START = "Shares come from a slower traced run"
 def check_diagnose_reply(case: unittest.TestCase, shown: str) -> None:
     """A closed node's diagnose reply: step lines with percent parts only, then the disclaimer as the last line."""
     lines = [line for line in shown.splitlines() if line.strip()]
-    case.assertTrue(lines[-1].startswith(DISCLAIMER_START) or any(l.startswith(DISCLAIMER_START) for l in lines[-3:]), shown)
+    case.assertTrue(lines[-1].startswith(DISCLAIMER_START) or any(item.startswith(DISCLAIMER_START) for item in lines[-3:]), shown)
     token_lines = [line for line in lines if re.match(r"^L\d+ \d+ tok: ", line)]
     case.assertTrue(token_lines, shown)
     steps = [line for line in lines if re.match(r"^L\d+ ", line) and line not in token_lines]
@@ -255,7 +255,7 @@ class GoldenSessionTests(unittest.TestCase):
         self.assertEqual([row.get("code") for row in rejected], ["not_closed", "unknown_node"], rejected)
 
     def test_diagnose_refusals_are_clean_tool_errors(self):
-        closed, repeat, sketch, missing = self.diagnoses()
+        _closed, _repeat, sketch, missing = self.diagnoses()
         self.assertIn("not_closed", json.dumps(sketch, ensure_ascii=False), sketch.get("delivered_text"))
         self.assertIn("n5", sketch.get("delivered_text") or "")
         self.assertIn("unknown_node", json.dumps(missing, ensure_ascii=False), missing.get("delivered_text"))

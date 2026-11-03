@@ -30,10 +30,9 @@ from arena_legacy_runs.summary import (
     trace_rows,
 )
 
-from arena import orchestration
+from arena import orchestration, run_control
 from arena.routes import progress as route_progress
 from arena.routes import route_table
-from arena import run_control
 from arena.run_control import committed_operation_ids
 from arena.spend import ledger_spend, session_spend
 from arena_dashboard import plans
@@ -736,7 +735,7 @@ def plan_view(directory: Path) -> dict:
     counts = [{status: sum(1 for step in row.get("steps", []) if step.get("status") == status)
                for status in plans.STATUSES} for row in rows]
     history = [{"version": row.get("version"), "best": row.get("best"), "counts": count}
-               for row, count in zip(rows, counts)]
+               for row, count in zip(rows, counts, strict=False)]
     current = rows[-1] if rows else {}
     return {"version": current.get("version"), "best": current.get("best"), "steps": current.get("steps", []),
             "warnings": current.get("warnings", []), "history": history}

@@ -14,7 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from arena import coordinator, orchestration, pi_rpc, run_control, team_reply, text
+from arena import orchestration, pi_rpc, run_control, team_reply, text
 from arena import reply as proof_reply
 from arena.steps import split_steps
 from tests.graph_support import FakeRunCase, stamp_run
@@ -2221,8 +2221,8 @@ class SteerAndNoteTests(unittest.TestCase):
             directory = Path(tmp)
             _seed_parent(directory)
             started, child = self._active_job(directory, "op-steer-start")
-            call = dict(operation_id="op-steer", run_id="run-1", actor_id="sol", session_id="sol-session",
-                        task="new best is n9", job_id=started["job_id"], open_child=lambda _launch: None)
+            call = {"operation_id": "op-steer", "run_id": "run-1", "actor_id": "sol", "session_id": "sol-session",
+                        "task": "new best is n9", "job_id": started["job_id"], "open_child": lambda _launch: None}
             reply = orchestration.delegate(directory, **call)
             again = orchestration.delegate(directory, **call)
             self.assertTrue(reply["ok"] and reply["messaged"])
@@ -2378,7 +2378,7 @@ class IslandTests(unittest.TestCase):
         with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
-            started, _child = self._island(directory)
+            _started, _child = self._island(directory)
             job = orchestration.jobs(directory)["jobs"][0]
             self.assertEqual((job["scope"], job["anchor"]["node"]), ("island", "n1"))
             nodes = {"a": _closed_node("n1", "r1", 70.0), "b": _closed_node("n9", "r1", 71.5),
@@ -2447,7 +2447,7 @@ class IslandTests(unittest.TestCase):
         with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
-            started, child = self._island(directory, objective="tokens")
+            started, _child = self._island(directory, objective="tokens")
             job_id = started["job_id"]
             top = _closed_node("n3", "r1", 90.0)
             slow = _closed_node("n57", "r4", 70.0, job_id)
@@ -2477,7 +2477,7 @@ class IslandTests(unittest.TestCase):
         with _run_dir() as tmp:
             directory = Path(tmp)
             _seed_parent(directory)
-            started, child = self._island(directory)
+            started, _child = self._island(directory)
             job_id = started["job_id"]
             nodes = {"p1": _closed_node("n57", "r4", 68.21, job_id), "p2": _closed_node("n60", "r4", 60.0),
                      "p3": _closed_node("n3", "r1", 90.0)}

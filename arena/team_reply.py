@@ -132,12 +132,11 @@ def notices(directory: Path, bucket: dict, action: str | None) -> tuple[list[str
             kinds.append("job_queued")
             lines.append(_render("job_queued", job=item["label"]))
     failed = campaign.toolchain_failure(directory)
-    if failed:
-        if _take(sent, "toolchain_fail", (failed["proof_id"], failed["milestone"]), calls):
-            kinds.insert(0, "toolchain_fail")  # first: the best cannot be submitted until it compiles everywhere
-            first = [_render("toolchain_fail", version=version, error=failed["errors"].get(version, ""))
-                     for version, status in failed["versions"].items() if status == "fail"]
-            lines[:0] = first
+    if failed and _take(sent, "toolchain_fail", (failed["proof_id"], failed["milestone"]), calls):
+        kinds.insert(0, "toolchain_fail")  # first: the best cannot be submitted until it compiles everywhere
+        first = [_render("toolchain_fail", version=version, error=failed["errors"].get(version, ""))
+                 for version, status in failed["versions"].items() if status == "fail"]
+        lines[:0] = first
     return kinds, lines
 
 

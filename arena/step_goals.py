@@ -6,16 +6,17 @@ import json
 import re
 from pathlib import Path
 
+from arena import text as agent_text
 from arena.engine import (
     _HEADER,
+    _HEARTBEAT_LIMIT,
     candidate_file,
+    candidate_heartbeat_cap,
     is_private_row,
     measure_version,
     problem,
     run_lean,
 )
-from arena import text as agent_text
-from arena.engine import _HEARTBEAT_LIMIT, candidate_heartbeat_cap
 from arena.steps import split_steps
 
 LEAN_FILE = Path(__file__).with_name("lean") / "steps.lean"

@@ -1,7 +1,6 @@
 """The model names the parent(s) of every draft with `from`; the harness files the draft there and never guesses."""
 
 import json
-
 from unittest.mock import patch
 
 from arena import campaign, tools

@@ -364,7 +364,7 @@ class AutomaticChecksTests(unittest.TestCase):
         node, label, score = compiled_node(run, compiled["details"])
         self.assertEqual(score, FIXTURE_SCORE[2])
         # The cross-version fact names the filed node by its graph id and carries its score.
-        later = [result["details"] for name in ("compile", "read") for result in tool_results(requests[-1], name)]
+        later = [result["details"] for name in ("compile", "read") for result in tool_results(run.requests[-1], name)]
         facts = [fact for details in later for fact in (*details.get("facts", []), *shown_context(details))]
         self.assertTrue(any(re.search(rf"\b{node}\b", fact) and str(score) in fact for fact in facts), facts)
         self.assertIn(node, compiled["details"]["handles"])
@@ -437,7 +437,7 @@ class AutomaticChecksTests(unittest.TestCase):
         [item] = compiled["details"]["items"]
         _, label, _ = compiled_node(run, compiled["details"])
         node = re.compile(rf"\b{item['node']}\b")
-        later = [result["details"] for name in ("compile", "read") for result in tool_results(requests[-1], name)]
+        later = [result["details"] for name in ("compile", "read") for result in tool_results(run.requests[-1], name)]
         facts = [fact for details in later for fact in (*details.get("facts", []), *shown_context(details))]
         self.assertFalse(any(node.search(fact) for fact in facts), "the check did not stay queued")
         submission = run.json("submission.json")

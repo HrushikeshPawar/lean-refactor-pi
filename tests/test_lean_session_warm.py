@@ -540,10 +540,12 @@ class AsyncWarmAndPssTests(Base):
         self.assertEqual(entry.worker_gb, 4.8)  # the largest worker is not diluted by the three-slot average
         self.assertEqual(entry.worker_gb_source, "conservative PSS planning high-water")
         self.assertEqual(entry.worker_gb_samples, 1)
-        with patch.object(lean_session, "_available_gb", return_value=9.0):
-            with self.assertRaisesRegex(lean_session.SessionError, "no memory"):
-                with entry.server.open_gate(0.1):
-                    self.fail("opening gate should reject the measured requirement")
+        with (
+            patch.object(lean_session, "_available_gb", return_value=9.0),
+            self.assertRaisesRegex(lean_session.SessionError, "no memory"),
+            entry.server.open_gate(0.1),
+        ):
+            self.fail("opening gate should reject the measured requirement")
         readings = {10: 0.7, 20: 0.6, 30: 0.5}
         session._measure(entry)
         self.assertEqual(entry.worker_gb, 4.8)  # an idle/smaller sample cannot lower the high-water mark

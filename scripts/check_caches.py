@@ -4,7 +4,6 @@ Usage: uv run python scripts/check_caches.py [--list]
 Keys are resolved with the real functions (arena.index.index_path, arena.context._cache/_module_salt) or
 re-derived exactly as the code does (cited below). Exits 1 if anything is missing.
 """
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -63,7 +62,7 @@ def main() -> int:
             status["floor"] = floor_ok(name, commit)
         except (OSError, ValueError, KeyError) as error:  # unprovisioned workspace etc.
             print(f"{name}: ERROR {error}")
-            status = {kind: False for kind in CACHES}
+            status = dict.fromkeys(CACHES, False)
         for kind in CACHES:
             if not status[kind]:
                 missing[kind].append(name)

@@ -53,7 +53,7 @@ def _map(result: dict) -> list[str]:
 
 
 def test_compile_reply_carries_the_map_only_for_a_new_best(monkeypatch):
-    state, call = _attach(monkeypatch, "n3")
+    _state, call = _attach(monkeypatch, "n3")
     first = call()
     assert _map(first) and text.render("replies/tools.map_shapes").split("\n")[0] not in "\n".join(_map(first))
     assert "Latest nodes" not in "\n".join(_map(first))
@@ -63,7 +63,7 @@ def test_compile_reply_carries_the_map_only_for_a_new_best(monkeypatch):
 
 
 def test_salvage_bookkeeping_updates_are_not_delivered(monkeypatch):
-    state, _ = _attach(monkeypatch, "n3")
+    _state, _ = _attach(monkeypatch, "n3")
     monkeypatch.setattr(
         campaign,
         "state",

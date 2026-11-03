@@ -82,7 +82,7 @@ addopts = "-n auto --dist loadgroup"
 [tool.ruff]
 line-length = 120
 target-version = "py313"
-extend-exclude = ["vendor", "workspaces", "runs", "research"]
+extend-exclude = ["vendor", "workspaces", "runs", "research", "experiments"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "PERF", "RUF"]

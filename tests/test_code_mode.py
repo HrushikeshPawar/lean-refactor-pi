@@ -24,10 +24,9 @@ class CodeModeOptionTests(unittest.TestCase):
         self.assertIn('if args.code_mode in ("sol", "all"):\n        env["ARENA_CODE_MODE"] = "1"', source)
 
     def test_recorded_packet_hash_covers_the_packet_alone_not_cards_or_code_mode_text(self):
+        import importlib
         from types import SimpleNamespace
         from unittest.mock import patch
-
-        import importlib
 
         run_cli = importlib.import_module("arena.cli.run")
 

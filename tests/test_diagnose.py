@@ -3,9 +3,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from arena import campaign
+from arena import campaign, tools
 from arena import profile as profiler
-from arena import tools
 from tests.graph_support import FakeRunCase
 
 FIXTURE = Path(__file__).with_name("fixtures") / "trace_profile.txt"

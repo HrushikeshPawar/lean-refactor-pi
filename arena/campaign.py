@@ -795,10 +795,8 @@ def _runtime_event(directory: Path, event: dict) -> None:
     _append(directory, event)
     sink = RUNTIME_SINK
     if sink is not None:
-        try:
+        with suppress(Exception):  # a display problem must not break the run
             sink(directory, event)
-        except Exception:  # a display problem must not break the run
-            pass
 
 
 def _evaluate(

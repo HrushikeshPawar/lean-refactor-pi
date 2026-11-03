@@ -34,7 +34,7 @@ class RankingTests(unittest.TestCase):
         overlaps = [len(found & set(card["tags"])) for card in ranked]
         self.assertEqual(overlaps, sorted(overlaps, reverse=True))
         confidence = {"high": 2, "medium": 1, "low": 0}
-        for first, second, a, b in zip(ranked, ranked[1:], overlaps, overlaps[1:]):
+        for first, second, a, b in zip(ranked, ranked[1:], overlaps, overlaps[1:], strict=False):
             if a == b:
                 self.assertGreaterEqual(confidence[first["effect"]["confidence"]], confidence[second["effect"]["confidence"]])
 

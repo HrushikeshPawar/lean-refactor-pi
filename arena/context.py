@@ -17,10 +17,10 @@ import re
 from pathlib import Path
 
 from arena.engine import (
-    is_private_row,
     RUNS_ROOT,
     LeanInconclusive,
     candidate_file,
+    is_private_row,
     is_standalone,
     measure_version,
     module_wrapper_salt,
@@ -244,9 +244,7 @@ _IMPORT_LINE = re.compile(r"^(module|prelude|(public\s+)?(meta\s+)?import)\b", r
 
 def _imports_end(head: str) -> int:
     """Offset just past the file's last import line (0 when it has none)."""
-    last = None
-    for last in _IMPORT_LINE.finditer(head):
-        pass
+    last = next(reversed(list(_IMPORT_LINE.finditer(head))), None)
     if last is None:
         return 0
     end = head.find("\n", last.start())
