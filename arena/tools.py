@@ -887,32 +887,15 @@ def _never_compiled(history: list[dict], node) -> bool:
     return True
 
 
-def _merge_hint_node(projection) -> tuple[object, object] | None:
-    """(best, shorter): the verified node with the fewest tokens that is at least `merge_hint_token_pct` percent
-    shorter than the best verified scored node yet has more heartbeats, so it scored lower. None when there is none."""
-    scored = [node for node in projection.nodes if node.verified and node.score is not None]
-    best = max(scored, key=lambda node: node.score, default=None)
-    if best is None or best.tokens is None or best.heartbeats is None:
-        return None
-    margin = best.tokens * text.numbers()["merge_hint_token_pct"] / 100
-    shorter = [
-        node for node in scored
-        if node is not best and node.tokens is not None and node.heartbeats is not None
-        and best.tokens - node.tokens >= margin and node.heartbeats > best.heartbeats
-    ]
-    return (best, min(shorter, key=lambda node: (node.tokens, -node.score))) if shorter else None
-
-
 def _token_role(run_id: str) -> str | None:
-    """The calling job's token-focused role: "island" (objective tokens), "trim", or None."""
+    """The calling job's token-focused role: "island" (objective tokens) or None."""
     from arena.orchestration import _job_original
 
     job_id = Identity.from_env().job
     if not job_id:
         return None
     original = _job_original(campaign.run_dir(run_id), job_id)
-    if original.get("scope") == "trim":
-        return "trim"
+    # The trim job's role is small edits, so only a token island is asked to reshape.
     return "island" if original.get("scope") == "island" and original.get("objective") == "tokens" else None
 
 
@@ -920,7 +903,9 @@ def _token_hints(run_id: str, items: list[dict], projection) -> list[str]:
     """Facts for a compile reply: a merge hint for a shorter node that lost on heartbeats (once per actor and
     node), and a reshape notice for a token job whose recent drafts each moved the token count only slightly."""
     facts: list[str] = []
-    found = _merge_hint_node(projection)
+    from arena.orchestration import shorter_loser
+
+    found = shorter_loser(projection.nodes)
     if found and reply.first_time_for_actor(run_id, f"merge_hint:{found[1].id}"):
         best, other = found
         facts.append(

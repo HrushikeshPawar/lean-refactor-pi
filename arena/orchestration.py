@@ -1915,6 +1915,22 @@ def _best_of(nodes) -> object:
     return max(scored, key=lambda node: node.score) if scored else None
 
 
+def shorter_loser(nodes) -> tuple[object, object] | None:
+    """(best, shorter): the verified node with the fewest tokens that is at least `merge_hint_token_pct` percent
+    shorter than the best verified scored node yet has more heartbeats, so it scored lower. None when there is none."""
+    nodes = list(nodes)
+    best = _best_of(nodes)
+    if best is None or best.tokens is None or best.heartbeats is None:
+        return None
+    margin = best.tokens * text.numbers()["merge_hint_token_pct"] / 100
+    shorter = [
+        node for node in nodes
+        if node.verified and node.score is not None and node is not best and node.tokens is not None
+        and node.heartbeats is not None and best.tokens - node.tokens >= margin and node.heartbeats > best.heartbeats
+    ]
+    return (best, min(shorter, key=lambda node: (node.tokens, -node.score))) if shorter else None
+
+
 def run_best(directory: Path):
     """The run's best verified scored node, or None."""
     return _best_of(proof_nodes(directory).values())

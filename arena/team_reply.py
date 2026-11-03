@@ -110,6 +110,16 @@ def notices(directory: Path, bucket: dict, action: str | None) -> tuple[list[str
             lines.append(_render("token_short", node=item["node"], saved=item["saved"], best=item["best"],
                                  tokens=item["tokens"], heartbeats=item["heartbeats"],
                                  steps=steps))
+    # Helpers get this as a compile-reply fact, but follow their briefs; sol can turn it into a job.
+    found = orchestration.shorter_loser(orchestration.proof_nodes(directory).values())
+    if found and _take(sent, f"merge_hint:{found[1].id}", True, calls):
+        best, other = found
+        kinds.append("merge_hint")
+        from arena.prices import fmt_hb, fmt_signed
+
+        lines.append(_render("merge_hint", node=other.id, best=best.id, tokens=other.tokens,
+                             dtokens=fmt_signed(other.tokens - best.tokens), hb=fmt_hb(other.heartbeats),
+                             dhb=fmt_signed(other.heartbeats - best.heartbeats)))
     for item in orchestration.job_problems(directory):
         if item["kind"] == "failed":
             if _take(sent, f"job_failed:{item['job_id']}", item["activation_id"], calls):

@@ -93,6 +93,7 @@ merge_continue: "The merge job continues: the run best is now {best}. Try anothe
 anchor_merge: "{nodes}"
 token_short: "{node} is {saved} tokens shorter than the run best {best} ({tokens} tokens, {heartbeats} HB). Its costliest steps: {steps}. Start a heartbeat island anchored at {node} to cheapen its closings, then carry the result into the trunk."
 token_short_step: "{step} ({tokens} tokens, {heartbeats} HB)"
+merge_hint: "{node} has {tokens} tokens ({dtokens} vs the run best {best}) but {hb} heartbeats ({dhb}), so it scores lower. Consider a job anchored at {best} that combines the structure of {node} with the cheaper closing steps of {best}."
 job_open_ask: "  open ask ({status}): {ask}"
 message_queued: "queued, the worker has not read it yet"
 message_delivered: "delivered, the worker has read it"
