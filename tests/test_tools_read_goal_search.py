@@ -444,6 +444,30 @@ class ReadGoalSearchTests(CascadeToolCase):
             result = tools.search_tool("T", "logic", {"queries": ["Nat.ad"]})
         self.assertIn("Nat.add, Nat.sub", result["items"][0]["lines"][-1])
 
+    def test_a_missed_name_says_so_lists_nearest_points_to_reading_and_is_shared_between_actors(self):
+        near = {"handle": "decl:Nat.add_comm", "name": "Nat.add_comm", "signature": "Nat.add_comm : a + b = b + a",
+                "module": "Mathlib.Algebra.Foo", "line": 7, "why": "fuzzy"}
+
+        def asked(query, actor="a"):
+            rows = {"queries": [{"query": query, "hits": [near]}]}
+            with patch("arena.tools.search.search", return_value=rows) as call, \
+                    patch.object(tools.reply, "current_actor", return_value=actor):
+                result = tools.search_tool("T", "logic", {"queries": [query]})
+            return call.called, "\n".join(result["items"][0]["lines"])
+
+        _, first = asked("Nat.add_commm")
+        print(first)
+        self.assertIn("Nat.add_commm does not exist in this row's library or imports. Nearest real names, with files:", first)
+        self.assertIn("Mathlib/Algebra/Foo.lean:7", first)
+        self.assertNotIn("Second miss", first)
+        _, second = asked("Nat.add_cmm")
+        print(second)
+        self.assertIn("Second miss in a row: stop guessing names.", second)
+        self.assertIn('"handle": "Mathlib/Algebra/Foo.lean"', second)
+        called, shared = asked("Nat.add_commm", actor="b")
+        self.assertFalse(called)
+        self.assertIn("Nat.add_commm does not exist", shared)
+
     def test_decl_read_appends_event_and_invalid_hole_view_lists_source(self):
         with (
             patch("arena.tools.search.resolve_handle", return_value={"line": 1}),

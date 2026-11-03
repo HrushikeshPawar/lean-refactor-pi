@@ -693,6 +693,9 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.scratch_steps_line` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/tools.scratch_timeout` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/tools.scratch_unknown_names` | 6 | Tool replies | when the matching tool result occurs |
+| `replies/tools.search_absent_names` | 14 | Tool replies | when the matching tool result occurs |
+| `replies/tools.search_absent_none` | 18 | Tool replies | when the matching tool result occurs |
+| `replies/tools.search_absent_table` | 15 | Tool replies | when the matching tool result occurs |
 | `replies/tools.search_cols` | 10 | Tool replies | when the matching tool result occurs |
 | `replies/tools.search_empty_name` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/tools.search_empty_text` | 7 | Tool replies | when the matching tool result occurs |
@@ -701,8 +704,10 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.search_head` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/tools.search_hint` | 1 | Tool replies | when the matching tool result occurs |
 | `replies/tools.search_miss` | 4 | Tool replies | when the matching tool result occurs |
-| `replies/tools.search_missing` | 8 | Tool replies | when the matching tool result occurs |
+| `replies/tools.search_missing` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/tools.search_place` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/tools.search_reread` | 18 | Tool replies | when the matching tool result occurs |
+| `replies/tools.search_reread_none` | 27 | Tool replies | when the matching tool result occurs |
 | `replies/tools.search_result` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/tools.search_row` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/tools.section_cards` | 2 | Tool replies | when the matching tool result occurs |
@@ -751,7 +756,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.unfolds_section_unifier` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/tools.unfolds_step` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/tools.warnings_more` | 5 | Tool replies | when the matching tool result occurs |
-| `skill/SKILL` | 325 | Agent skill instructions | once per run |
+| `skill/SKILL` | 358 | Agent skill instructions | once per run |
 | `skill/lean-facts` | 145 | Agent skill instructions | once per run |
 | `tools/await_results.description` | 27 | Model tool definitions | every request |
 | `tools/await_results.params.cursor` | 9 | Model tool definitions | every request |

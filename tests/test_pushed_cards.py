@@ -55,8 +55,13 @@ class PushedCard(unittest.TestCase):
 
     def test_the_new_cards_are_wired_and_carry_short_examples(self):
         cards = {card["id"]: card for card in patterns.load_cards()}
-        for card_id in ("S85-state-shared-facts-once", "S86-merge-cases-with-one-inversion"):
+        for card_id in ("S85-state-shared-facts-once", "S86-merge-cases-with-one-inversion", "S87-name-the-lemmas-automation-used"):
             card = cards[card_id]
             self.assertTrue(card["proof_signals"])
             self.assertLessEqual(len(card["before"].splitlines()), 2)
             self.assertLessEqual(len(card["after"].splitlines()), 2)
+
+
+def test_the_automation_card_is_pushed_for_a_heavy_simp_all():
+    ids = [card["id"] for card in patterns.signalled_cards(["costly_simp_all"], set())]
+    assert "S87-name-the-lemmas-automation-used" in ids

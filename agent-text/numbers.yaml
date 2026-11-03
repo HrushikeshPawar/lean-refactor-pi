@@ -81,7 +81,8 @@ budget:
   # 1181: 2026-11-03 the skill line on diagnose measure unfolds and against.
   # 1197: 2026-11-04 the skill line says the heartbeat split works on any closed proof and names kernel reduction for unfolds.
   # 1249: 2026-11-04 the skill reads compile warnings and names the real tool argument forms.
-  static_words: 1249
+  # 1282: 2026-11-04 the skill line on an island with no candidate.
+  static_words: 1282
   # 870: the team paragraph adds Sol's default stance (keep hill climbing) and a per-role guide (r12b analysis).
   # 920: keep every slot busy, refill ended islands, no best is final, combine axis extremes (r14 stall analysis).
   # 1040: the plan paragraph (ordered steps, one reshape and one merge step, re-plan after each best) and merge jobs.

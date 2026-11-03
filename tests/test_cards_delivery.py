@@ -232,7 +232,8 @@ class CardDeliveryTests(unittest.TestCase):
         self.assertIsNone(proof_reply._plateau_costly([{"kind": "candidate", "theorem": "demo"}], node))
 
     def test_a_new_best_shows_its_costliest_steps_once_and_waits_for_a_profile(self):
-        proof = "theorem demo : True ∧ True := by\n  constructor\n  trivial\n  trivial\n"
+        proof = ("theorem demo : True ∧ True := by\n  constructor\n  trivial\n"
+                 "  simp only [Nat.add_comm, Nat.mul_comm, Nat.add_assoc, Nat.mul_assoc, Nat.add_left_comm]\n")
         best = SimpleNamespace(id="n2", proof_id="p-n2", proof_text=proof, tokens=40, heartbeats=300, origin="model")
         reference = SimpleNamespace(id="n1", origin="reference", heartbeats=500)
         entries = [{"depth": 0, "proof_line": 2, "hb": 10, "self_hb": 10, "kind": "tactic"},
@@ -252,7 +253,7 @@ class CardDeliveryTests(unittest.TestCase):
                 again = proof_reply._hb_view_note("run-1", "sol", bucket)
         print("\n".join(first))
         self.assertEqual(first[0], "New best n2: 300 HB (reference 500 HB). Costliest steps: L3 trivial 200 HB (67% of total); "
-                         "L4 trivial 90 HB (30% of total); L2 constructor 10 HB (3% of total).")
+                         "L4 simp only [Nat.add_comm, Nat.mul_comm, Nat.add_assoc, Nat.mu… 90 HB (30% of total); L2 constructor 10 HB (3% of total).")
         self.assertIn("diagnose(node=n2, measure=heartbeats)", first[1])
         self.assertEqual(again, [])
 

@@ -18,4 +18,5 @@ Spend counts only your own tokens, reasoning included; Lean checks are free, so 
 A `;` between tactics costs a token while a line break is free; start the next tactic on its own line at the same column as the first tactic of that chain (after `· `, `=>`, `by`, `(`).
 After a passing compile read its warnings; remove each argument, step or variable reported unused, then compile again.
 Tool arguments are exactly the forms in each tool description: `read` takes `ref` for evidence and `step` only with `view: outline`, `at` belongs to `scratch` with `replacement`, and `splice` takes `base`, `steps` and `text`.
+An island that has produced no candidate after several turns gets a new brief with a concrete target, or is dropped, and its work moves to the axis with the most to gain.
 Recaps are not needed.

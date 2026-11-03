@@ -1522,7 +1522,7 @@ def _missing_line(row: dict, label: str) -> str | None:
     if not row.get("missing") or not row.get("siblings"):
         return None
     return _render(
-        "search_missing", query=label, prefix=row.get("sibling_prefix", ""), names=", ".join(row["siblings"])
+        "search_missing", prefix=row.get("sibling_prefix", ""), names=", ".join(row["siblings"])
     )
 
 
@@ -1562,14 +1562,46 @@ def _relevant_suggestion(query: str, suggestion: str) -> bool:
 _CORE_ROOTS = {"Init", "Std", "Lean", "Lake"}
 
 
+def _hit_file(hit: dict) -> str:
+    """The hit's module as a file path (the form read takes as a handle); Lean's own modules keep their name."""
+    module = hit.get("module", "")
+    if re.fullmatch(r"[A-Za-z_][\w']*(?:\.[A-Za-z_][\w']*)*", module) and module.split(".")[0] not in _CORE_ROOTS:
+        return module.replace(".", "/") + ".lean"
+    return module
+
+
+def _is_name_hit(hit: dict) -> bool:
+    return hit.get("why") in ("exact", "suffix")
+
+
+def _absent_lines(label: str, nearest: list[dict], listed: bool, streak: int, plain: list[str]) -> list[str]:
+    """A name query that matched no declaration: say so, name the nearest real names with their files, and from the
+    second miss in a row point at reading instead of guessing."""
+    if listed and nearest:
+        lines = [_render("search_absent_table", query=label)]
+    elif nearest:
+        names = "; ".join(f"{hit.get('name', '')} ({_hit_file(hit)})" for hit in nearest)
+        lines = [_render("search_absent_names", query=label, names=names)]
+    elif plain:
+        lines = [_render("search_absent_names", query=label, names=", ".join(plain))]
+    else:
+        lines = [_render("search_absent_none", query=label)]
+    if streak >= 2:
+        if nearest:
+            file = _hit_file(nearest[0])
+            handle = file if file.endswith(".lean") else f"decl:{nearest[0].get('name', '')}"
+            lines.append(_render("search_reread", handle=handle))
+        else:
+            lines.append(_render("search_reread_none"))
+    return lines
+
+
 def _search_row(hit: dict) -> str:
     """One table row: the name once, its signature without the restated name, the place, and why it matched."""
     name = str(hit.get("name") or str(hit.get("handle", "")).removeprefix("decl:"))
     signature = str(hit.get("signature", ""))
     signature = signature.removeprefix(f"{name} : ")
-    module = hit.get("module", "")
-    if re.fullmatch(r"[A-Za-z_][\w']*(?:\.[A-Za-z_][\w']*)*", module) and module.split(".")[0] not in _CORE_ROOTS:
-        module = module.replace(".", "/") + ".lean"  # the form read takes as a handle
+    module = _hit_file(hit)
     place = module if hit.get("line") is None else _render("search_place", module=module, line=hit["line"])
     why = hit.get("why", "")
     if hit.get("match"):
@@ -1588,6 +1620,23 @@ def _empty_forms(code: object, kind: object) -> list[str]:
     if code == "empty_query" and kind in ("name", "type", "text"):
         return [_render(f"search_empty_{kind}")]
     return ["nonempty query"]
+
+
+def _search_streaks(run_id: str, rows: dict, kind: str, after: str | None) -> dict:
+    """Query index -> this actor's consecutive name-search misses after it, for each query that matched no declaration."""
+    if kind != "name" or after is not None:
+        return {}
+    order = sorted(rows)
+    outcomes = {}
+    for index in order:
+        row = rows[index]
+        if not row.get("query"):
+            continue
+        if (row.get("error") or {}).get("code", "not_found") != "not_found":
+            continue
+        outcomes[index] = not any(_is_name_hit(hit) for hit in row.get("hits", []))
+    counts = reply.search_streaks(run_id, list(outcomes.values()))
+    return {index: count for (index, missed), count in zip(outcomes.items(), counts, strict=True) if missed}
 
 
 @_ledgered("search")
@@ -1609,8 +1658,14 @@ def search_tool(theorem: str, run_id: str, request: dict) -> dict:
         return _invalid("bad_queries", queries, [_render("search_form")], TOOL_FORMS["search"])
     kind = request.get("kind", "name")
     string_queries = [(index, query) for index, query in enumerate(queries) if isinstance(query, str)]
-    found = search.search(theorem, [query for _, query in string_queries], kind=kind, after=after)
-    by_index = dict(zip((index for index, _ in string_queries), found.get("queries", []), strict=False))
+    # A name another actor already missed in this run is answered from the run's shared record.
+    cache = reply.cached_search_misses(run_id) if kind == "name" and after is None else {}
+    asked = [(index, query) for index, query in string_queries if query not in cache]
+    found = search.search(theorem, [query for _, query in asked], kind=kind, after=after) if asked else {}
+    by_index = dict(zip((index for index, _ in asked), found.get("queries", []), strict=False))
+    by_index.update({index: cache[query] for index, query in string_queries if query in cache})
+    streaks = _search_streaks(run_id, by_index, kind, after)
+    remembered = {}
     items, handles, exact = [], [], 0
     for index, query in enumerate(queries):
         if index not in by_index:
@@ -1625,6 +1680,10 @@ def search_tool(theorem: str, run_id: str, request: dict) -> dict:
             error = None
         missing = _missing_line(row, label)
         head = _render("search_head", query=label)
+        streak = streaks.get(index)
+        absent = streak is not None
+        if absent and str(query) not in cache:
+            remembered[str(query)] = {**row, "hits": _capped_hits(row.get("hits", []))}
         if error:
             suggestions = error.get("suggestions") or row.get("suggestions") or []
             items.append(
@@ -1647,8 +1706,15 @@ def search_tool(theorem: str, run_id: str, request: dict) -> dict:
                 )
             )
             continue
-        lines = [head, *([missing] if missing else [])]
         shown_hits = _capped_hits(row.get("hits", []))
+        if absent:
+            near = shown_hits[:5]
+            listed = bool(near)
+            near = near or (row.get("nearest") or [])[:5]
+            shown_hits = near if listed else []
+            lines = [head, *_absent_lines(label, near, listed, streak, row.get("suggestions") or []), *([missing] if missing else [])]
+        else:
+            lines = [head, *([missing] if missing else [])]
         if shown_hits:
             lines.append(text.template("replies/tools.search_cols").strip())
         for hit in shown_hits:
@@ -1662,7 +1728,7 @@ def search_tool(theorem: str, run_id: str, request: dict) -> dict:
             for name in ((row.get("error") or {}).get("suggestions") or [])
             if _relevant_suggestion(label, str(name))
         ]
-        if not shown_hits and not missing:
+        if not shown_hits and not missing and not absent:
             lines.append(
                 _render(
                     "search_miss",
@@ -1685,6 +1751,7 @@ def search_tool(theorem: str, run_id: str, request: dict) -> dict:
                 "dropped": row.get("dropped"),
             }
         )
+    reply.remember_search_misses(run_id, remembered)
     first = next((item for item in items if item.get("lines")), None)
     if first is not None:
         first["lines"] = [_render("search_result", queries=len(queries), exact=exact), *first["lines"]]

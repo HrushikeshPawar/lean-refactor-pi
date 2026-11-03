@@ -969,6 +969,47 @@
    "version_notes": "",
    "move_class": "",
    "source": "public:general-practice"
+  },
+  {
+   "id": "S87-name-the-lemmas-automation-used",
+   "title": "Replace a heavy simp_all or aesop with the lemmas it used",
+   "proof_signals": [
+    "costly_simp_all",
+    "costly_aesop"
+   ],
+   "tags": [
+    "simp_all",
+    "aesop",
+    "simp",
+    "heartbeats"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bsimp_all\\b",
+    "\\baesop\\b"
+   ],
+   "at": {},
+   "when": "A bare simp_all or aesop closes a side goal and holds a large share of the heartbeats, and the goal needs only a few facts.",
+   "how": "Write the same call with a question mark (simp_all?, simp?, aesop?). Lean prints a Try this line naming the lemmas it used; paste that line in place of the call, then delete any listed lemma whose removal still compiles. The call no longer searches the whole simp set or the whole context, so the same goal closes in fewer heartbeats. Keep the explicit form only if it compiles and the heartbeat count drops.",
+   "before": "example (xs ys : List Nat) (h : xs.length = 0) : (xs ++ ys).length = ys.length := by simp_all",
+   "after": "example (xs ys : List Nat) (h : xs.length = 0) : (xs ++ ys).length = ys.length := by simp_all only [List.length_eq_zero_iff, List.nil_append]",
+   "effect": {
+    "tokens": "up",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "down"
+    },
+    "confidence": "medium",
+    "note": "The example only shows the shape; the lemma list costs tokens, the guided call saves heartbeats."
+   },
+   "verified": {
+    "v4.34.0": "pass",
+    "v4.27.0": "pass"
+   },
+   "version_notes": "simp_all? and aesop? print their suggestion on 4.27 and 4.34; the example compiled on both.",
+   "move_class": "",
+   "source": "both"
   }
  ]
 }

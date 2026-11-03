@@ -213,6 +213,11 @@ def _name_query(connection: sqlite3.Connection, theorem: dict, query: str, after
             "input": query,
             "suggestions": _suggestions(connection, lookup),
         }
+        names = result["error"]["suggestions"]
+        if names:
+            marks = ",".join("?" * len(names))
+            rows = {row["name"]: row for row in _visible_rows(connection, f"name IN ({marks})", tuple(names))}
+            result["nearest"] = [_hit(rows[name], theorem, "nearest") for name in names if name in rows]
         return result
     result["hits"] = [_hit(row, theorem, why) for row, why in ranked[:limit]]
     result["truncated"] = len(ranked) > limit

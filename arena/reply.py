@@ -270,6 +270,48 @@ def first_time_for_actor(run_id: str, key: str) -> bool:
         return True
 
 
+def search_streaks(run_id: str, outcomes: list[bool]) -> list[int]:
+    """Feed this actor's name-search outcomes in order (True = a miss). Returns the consecutive misses after each."""
+    actor = current_actor()
+    with _delivery_lock(run_id, actor):
+        state = _load(run_id)
+        bucket = _bucket(state, actor)
+        streak, counts = int(bucket.get("search_misses", 0)), []
+        for missed in outcomes:
+            streak = streak + 1 if missed else 0
+            counts.append(streak)
+        bucket["search_misses"] = streak
+        _write_actor(run_id, actor, bucket, state)
+        return counts
+
+
+SEARCH_MISSES = "search_misses.json"
+
+
+def cached_search_misses(run_id: str) -> dict:
+    """Name queries any actor of this run has missed, with the answer the index gave. The index never changes within a
+    run, so a repeat from another actor is answered from here without touching it."""
+    try:
+        value = json.loads((campaign.run_dir(run_id) / SEARCH_MISSES).read_text())
+    except (OSError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def remember_search_misses(run_id: str, rows: dict) -> None:
+    if not rows:
+        return
+    directory = campaign.run_dir(run_id)
+    path = directory / SEARCH_MISSES
+    merged = {**cached_search_misses(run_id), **rows}
+    try:
+        temporary = path.with_name(f"{SEARCH_MISSES}.{os.getpid()}")
+        temporary.write_text(json.dumps(merged))
+        os.replace(temporary, path)
+    except OSError:
+        pass  # a lost cache entry only costs a repeated index lookup
+
+
 def small_change_streak(run_id: str, deltas: list[int], window: int, small: int) -> int:
     """Feed this actor's token changes (draft versus base, in compile order). Returns the streak length the first
     time `window` consecutive changes are each under `small` tokens, else 0; a larger change starts a new streak."""
@@ -1064,6 +1106,12 @@ def _plateau_costly(history: list, best) -> str | None:
     return text.render("replies/tools.plateau_costly", node=best.id, steps=steps)
 
 
+def _one_line(source: str, limit: int) -> str:
+    """The step's source on one line, cut at `limit` characters."""
+    flat = " ".join(source.split())
+    return flat if len(flat) <= limit else flat[:limit].rstrip() + "…"
+
+
 def _hb_view_note(run_id: str, actor: str, bucket: dict) -> list[str]:
     """Where a new run best's heartbeats go: its three costliest steps from the cached profile, its total against the
     reference's, and where to ask for more. Said once per actor per best node; when the profile is not cached yet the
@@ -1076,13 +1124,22 @@ def _hb_view_note(run_id: str, actor: str, bucket: dict) -> list[str]:
         if best is None or best.origin == "reference" or not best.heartbeats or bucket.get("hb_view") == best.id:
             return []
         history = campaign.events(directory)
-        rows = [row for row in _profiled_rows(history, best) or [] if row["incl_hb"]]
+        every = _profiled_rows(history, best) or []
+        rows = [row for row in every if row["incl_hb"]]
         if not rows:
             return []
+        lines = best.proof_text.splitlines()
+        starts = sorted(row["first_line"] for row in every)
+
+        def source(row: dict) -> str:
+            """The step's own lines, up to the next step, on one line."""
+            end = next((start for start in starts if start > row["first_line"]), len(lines) + 1)
+            return _one_line(" ".join(lines[row["first_line"] - 1 : end - 1]), 60)
+
         bucket["hb_view"] = best.id
         rows.sort(key=lambda row: -row["incl_hb"])
         steps = [
-            text.render("replies/tools.hb_view_step", line=row["first_line"], head=(row["text"].split() or [""])[0],
+            text.render("replies/tools.hb_view_step", line=row["first_line"], head=source(row),
                         hb=shown(row["incl_hb"]), share=round(100 * row["incl_hb"] / best.heartbeats))
             for row in rows[:3]
         ]

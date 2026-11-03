@@ -871,3 +871,11 @@ class PacketBehaviourTests(unittest.TestCase):
         self.assertFalse({f"decl:{name}" for name in known} & handles)
         self.assertLessEqual(len(lines), context.LIMITS["library"])
         self.assertLessEqual(sum(len(line) + 1 for line in lines), context.LIMITS["library_budget"])
+
+
+def test_the_skill_asks_for_a_new_brief_for_an_island_without_candidates():
+    from arena.skill import skill_prompt
+
+    line = next(row for row in skill_prompt().splitlines() if row.startswith("An island"))
+    assert "concrete target" in line
+    assert not re.search(r"\d|%|budget|threshold|cost|time", line)
