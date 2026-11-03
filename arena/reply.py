@@ -591,6 +591,49 @@ def split_lines(node: str, rows: list[dict]) -> list[str]:
     return [*lines, text.render("replies/tools.diagnose_disclaimer")]
 
 
+def unfold_lines(node: str, steps: list[dict], other: str | None = None, before: list[dict] | None = None) -> list[str]:
+    """A diagnose unfolds reply: per costly step, Lean's largest row-specific counters by section; with `other`,
+    the largest changes from that node's counters to this one's."""
+    from arena import unfolds
+
+    limit = int(text.numbers().get("unfolds_names_max", 10))
+    lines = [text.render("replies/tools.unfolds_head", node=node)]
+    for step in steps:
+        lines.append(text.render("replies/tools.unfolds_step", line=step["proof_line"], head=step["head"], hb=step["hb"]))
+        for section, bucket in step["counts"].items():
+            top, plumbing = unfolds.shown(bucket, limit)
+            if not top and not plumbing:
+                continue
+            items = [text.render("replies/tools.unfolds_item", name=name, count=count) for name, count in top]
+            if plumbing:
+                items.append(text.render("replies/tools.unfolds_plumbing", count=plumbing))
+            lines.append(
+                text.render(
+                    "replies/tools.unfolds_section",
+                    section=text.render(f"replies/tools.unfolds_section_{section}"),
+                    items=", ".join(items),
+                )
+            )
+    if not any(step["counts"] for step in steps):
+        lines.append(text.render("replies/tools.unfolds_none"))
+    if other is not None and before is not None:
+        rows = unfolds.changes(unfolds.totals(before), unfolds.totals(steps), limit)
+        lines.append(text.render("replies/tools.unfolds_diff_head", other=other, node=node))
+        lines.extend(
+            text.render(
+                "replies/tools.unfolds_diff_item",
+                section=text.render(f"replies/tools.unfolds_section_{section}"),
+                name=name,
+                before=old,
+                after=new,
+            )
+            for section, name, old, new in rows
+        )
+        if not rows:
+            lines.append(text.render("replies/tools.unfolds_diff_none"))
+    return [*lines, text.render("replies/tools.unfolds_disclaimer")]
+
+
 def _line_cost_lines(data: dict, compact: bool = False) -> list[str]:
     """The best node's costliest tactic lines and its longest lines that run nothing of their own."""
     costs = data.get("line_costs") or {}

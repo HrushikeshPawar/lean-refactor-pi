@@ -9,7 +9,7 @@ import json
 import re
 import time
 
-from arena import campaign, engine, experiments, graph, reply, salvage, search, text, tokview
+from arena import campaign, engine, experiments, graph, reply, salvage, search, text, tokview, unfolds
 from arena.forbidden import official_filter
 from arena.prices import fmt_hb, fmt_signed, rates, snippet_tokens
 from arena.run_control import committed_operation_ids
@@ -31,7 +31,7 @@ TOOL_FORMS = {
         "against:nN (with view diff)",
     ],
     "scratch": ["code:<lean commands>", "replacement+at", "helpers:[experiment ids]"],
-    "diagnose": ["node:nN (default: your focus)", "measure:tokens|heartbeats|both"],
+    "diagnose": ["node:nN (default: your focus)", "measure:tokens|heartbeats|both|unfolds", "against:nM (with unfolds)"],
 }
 
 
@@ -1958,19 +1958,24 @@ def _hole_choices(run_id: str, hole_ref: object) -> list[str]:
 @_ledgered("diagnose")
 def diagnose_tool(theorem: str, run_id: str, request: dict) -> dict:
     """Kinds-of-work shares for the costliest steps of a closed node; measurement only, files nothing."""
-    valid = ["node", "measure"]
+    valid = ["node", "measure", "against"]
     unknown = sorted(set(request) - set(valid))
     if unknown:
         return _invalid("unknown_argument", unknown[0], valid, TOOL_FORMS["diagnose"])
     measure = request.get("measure") or "both"
-    if measure not in ("tokens", "heartbeats", "both"):
-        return _invalid("bad_argument", measure, ["tokens", "heartbeats", "both"], TOOL_FORMS["diagnose"])
+    measures = ["tokens", "heartbeats", "both", "unfolds"]
+    if measure not in measures:
+        return _invalid("bad_argument", measure, measures, TOOL_FORMS["diagnose"])
+    if request.get("against") and measure != "unfolds":
+        return _invalid("bad_argument", "against", ["measure:unfolds"], TOOL_FORMS["diagnose"])
     try:
         node = _node(run_id, request.get("node") or _focus_ref(run_id))
     except (ValueError, StopIteration):
         return _invalid("unknown_node", request.get("node"), _node_choices(run_id), TOOL_FORMS["diagnose"])
     if node.status != "closed":
         return _invalid("not_closed", _render("diagnose_not_closed", node=node.id), _closed_choices(run_id), TOOL_FORMS["diagnose"])
+    if measure == "unfolds":
+        return _diagnose_unfolds(theorem, run_id, node, request.get("against"))
     tokens = tokview.token_lines(node.id, node.proof_text) if measure != "heartbeats" else []
     if measure == "tokens":
         return reply.attach_context(
@@ -1990,6 +1995,27 @@ def diagnose_tool(theorem: str, run_id: str, request: dict) -> dict:
         run_id,
         reply.reply(items=[{"ref": node.id, "ok": True, "lines": lines, "error": None, "split": rows}]),
         include_map=False,
+    )
+
+
+def _diagnose_unfolds(theorem: str, run_id: str, node, against: str | None) -> dict:
+    other = None
+    if against:
+        try:
+            other = _node(run_id, against)
+        except (ValueError, StopIteration):
+            return _invalid("unknown_node", against, _node_choices(run_id), TOOL_FORMS["diagnose"])
+        if other.status != "closed":
+            return _invalid("not_closed", _render("diagnose_not_closed", node=other.id), _closed_choices(run_id), TOOL_FORMS["diagnose"])
+    try:
+        steps = campaign.diagnose_unfolds(theorem, run_id, node)
+        before = campaign.diagnose_unfolds(theorem, run_id, other) if other is not None else None
+    except ValueError as error:
+        key = "unfolds_retry" if isinstance(error, unfolds.UnfoldsTimeout) else "unfolds_failed"
+        return _invalid("diagnose_failed", _render(key, detail=str(error)[:120]), [], TOOL_FORMS["diagnose"])
+    lines = reply.unfold_lines(node.id, steps, other.id if other is not None else None, before)
+    return reply.attach_context(
+        run_id, reply.reply(items=[{"ref": node.id, "ok": True, "lines": lines, "error": None, "split": []}]), include_map=False
     )
 
 

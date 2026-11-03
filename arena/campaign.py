@@ -21,8 +21,9 @@ from decimal import Decimal
 from functools import wraps
 from pathlib import Path
 
-from arena import goalstate, lean_health, lean_session, routes, text
+from arena import goalstate, lean_health, lean_session, routes, text, unfolds
 from arena import text as agent_text
+from arena.case_bodies import case_bodies
 from arena.engine import (
     RUNS_ROOT,
     actor_request_class,
@@ -53,7 +54,6 @@ from arena.graph import (
     stall_target,
 )
 from arena.graph import map_view as graph_map_view
-from arena.case_bodies import case_bodies
 from arena.prices import changed_steps, fmt_hb, fmt_signed, rates, snippet_tokens, step_table
 from arena.prices import price_row as build_price_row
 from arena.profile import profile
@@ -3363,6 +3363,56 @@ def diagnose_split(name: str, run_id: str, node: Node) -> list[dict]:
             },
         )
         return split
+
+
+def diagnose_unfolds(name: str, run_id: str, node: Node) -> list[dict]:
+    """Lean's unfold counters for the costliest steps of a closed node, cached per proof hash and toolchain.
+
+    The steps come from the node's ordinary profile (run first when missing); each is then compiled once with
+    the diagnostics option in front of it. A failure is recorded once and never retried on that proof."""
+    directory = run_dir(run_id)
+    proof_id = node.proof_id
+    version = measure_version(problem(name))[0]
+    with _candidate_lock(directory, f"unfolds-{proof_id}"):
+        for event in reversed(events(directory)):
+            if event.get("kind") != "unfolds" or event.get("proof_id") != proof_id or event.get("version") != version:
+                continue
+            if "error" in event:
+                raise ValueError(event.get("detail") or "")
+            return event["steps"]
+        started = time.monotonic()
+        try:
+            profile_in_call(name, run_id, [proof_id])
+            normal = _cached_profiles(name, events(directory)).get(proof_id)
+            if normal is None:
+                raise ValueError(agent_text.render("messages/errors.profile_missing"))
+            steps = unfolds.step_counts(name, node.proof_text, unfolds.chosen(normal.get("entries") or []))
+        except ValueError as error:
+            if isinstance(error, unfolds.UnfoldsTimeout):
+                raise
+            _append(
+                directory,
+                {
+                    "kind": "unfolds",
+                    "proof_id": proof_id,
+                    "version": version,
+                    "error": True,
+                    "detail": str(error)[:300],
+                    "seconds": round(time.monotonic() - started, 2),
+                },
+            )
+            raise
+        _append(
+            directory,
+            {
+                "kind": "unfolds",
+                "proof_id": proof_id,
+                "version": version,
+                "steps": steps,
+                "seconds": round(time.monotonic() - started, 2),
+            },
+        )
+        return steps
 
 
 def _run_profile_job(name: str, run_id: str, node: Node) -> None:

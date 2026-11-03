@@ -724,6 +724,27 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.try_replaces` | 22 | Tool replies | when the matching tool result occurs |
 | `replies/tools.try_replaces_step` | 32 | Tool replies | when the matching tool result occurs |
 | `replies/tools.try_timeout` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_diff_head` | 11 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_diff_item` | 5 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_diff_none` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_disclaimer` | 48 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_failed` | 12 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_head` | 13 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_item` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_none` | 10 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_plumbing` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_retry` | 16 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_section` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_section_grind_apps` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_section_grind_matches` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_section_grind_splits` | 4 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_section_instances` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_section_kernel` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_section_reduction` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_section_simp_tried` | 6 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_section_simp_used` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_section_unifier` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/tools.unfolds_step` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/tools.warnings_more` | 5 | Tool replies | when the matching tool result occurs |
 | `skill/SKILL` | 229 | Agent skill instructions | once per run |
 | `skill/lean-facts` | 145 | Agent skill instructions | once per run |
@@ -768,7 +789,8 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/delegate.params.scope` | 142 | Model tool definitions | every request |
 | `tools/delegate.params.task` | 52 | Model tool definitions | every request |
 | `tools/diagnose.description` | 60 | Model tool definitions | every request |
-| `tools/diagnose.params.measure` | 25 | Model tool definitions | every request |
+| `tools/diagnose.params.against` | 18 | Model tool definitions | every request |
+| `tools/diagnose.params.measure` | 58 | Model tool definitions | every request |
 | `tools/diagnose.params.node` | 9 | Model tool definitions | every request |
 | `tools/goal.description` | 41 | Model tool definitions | every request |
 | `tools/goal.params.hole` | 6 | Model tool definitions | every request |

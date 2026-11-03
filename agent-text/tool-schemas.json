@@ -347,10 +347,15 @@
           "enum": [
             "tokens",
             "heartbeats",
-            "both"
+            "both",
+            "unfolds"
           ],
           "description": "measure",
           "default": "both"
+        },
+        "against": {
+          "type": "string",
+          "description": "against"
         }
       }
     },

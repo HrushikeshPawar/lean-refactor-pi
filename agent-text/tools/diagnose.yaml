@@ -1,4 +1,5 @@
 description: "For a closed proof whose cost sits mostly in one step, say what kind of work that step's heartbeats go to (instances, unify, simplifier, reduction, elab), as percent shares for its {split_steps_max} costliest steps. The reply also shows where the proof's graded tokens go: its costliest lines, repeated text and same-shape repeats. Measures only; files nothing and changes no score."
 params:
   node: "Node id of a closed proof. Default: your focus."
-  measure: "tokens: only where the graded tokens go; heartbeats: only the kinds of work of the costliest steps, which needs a traced Lean run; both (default)."
+  measure: "tokens: only where the graded tokens go; heartbeats: only the kinds of work of the costliest steps, which needs a traced Lean run; both (default); unfolds: Lean's own counters inside the {unfolds_steps_max} costliest steps (what the kernel and elaborator unfolded, instances and simplifier theorems used or tried, search tactic instantiations), most useful for steps that evaluate a computation."
+  against: "With measure unfolds: another closed node; the reply adds the largest counter changes from it to this node."

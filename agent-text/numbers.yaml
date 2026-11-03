@@ -30,6 +30,11 @@ token_shape_min_tokens: 8
 token_shape_params_max: 4
 diagnose_lean_timeout_seconds: 120
 diagnose_trace_max_heartbeats: 6000
+unfolds_steps_max: 2
+unfolds_min_share_pct: 15
+unfolds_names_max: 8
+unfolds_threshold: 20
+unfolds_lean_timeout_seconds: 600
 outline_max_chars: 6000
 read_source_lines: 400
 source_lines_per_call: 400
