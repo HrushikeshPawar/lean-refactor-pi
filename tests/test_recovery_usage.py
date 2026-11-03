@@ -82,3 +82,15 @@ def test_peak_priced_session_usage_matches_ledger():
         state = run_control.read_state(directory)
         assert state['unknown_requests'] == ['lost']
         assert state['total'] == '0.2'  # the peak-priced amount from the ledger; the lost request stays unknown
+
+
+def test_unprepared_request_without_usage_does_not_block_recovery():
+    """A call aborted before it was prepared leaves usage evidence with no usage; resume must not halt on it."""
+    with TemporaryDirectory() as tmp:
+        directory = stamp_run(tmp)
+        rows = [{'kind': 'usage_evidence', 'id': 'aborted', 'request_id': 'aborted', 'usage': None, 'usage_known': False},
+                {'kind': 'settle', 'id': 'charged', 'usd': 0.1, 'usage_known': True}]
+        (directory / 'cost-ledger.jsonl').write_text(''.join(json.dumps(row) + '\n' for row in rows))
+        journals, sessions = recovery_usage.retained_evidence(directory)
+        issues = recovery_usage.reconcile_usage(directory, journals, sessions, set())['issues']
+        assert issues == [{'recovery_issue': 'unprepared_usage', 'covered_request_ids': ['charged']}]

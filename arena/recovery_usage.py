@@ -178,6 +178,8 @@ def reconcile_usage(directory: Path, journals: list[dict], sessions: list[dict],
         coverage = run_control._apply_coverage(rows)
         owner = prepared.get(covered[0])
         if owner is None or any(item not in prepared for item in covered):
+            if run_control._usage_amount(charge.get('usage')) is None:
+                continue  # never prepared and no usage reported: a call aborted before sending, nothing to charge
             issues.append({'recovery_issue': 'unprepared_usage', 'covered_request_ids': covered})
             continue
         if any(charge.get(field) is not None and charge[field] != owner.get(field)
