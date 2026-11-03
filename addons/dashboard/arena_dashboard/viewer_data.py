@@ -59,31 +59,13 @@ def _stamp(path: Path):
 
 
 def read_jsonl(path: Path) -> list[dict]:
-    """Rows of a JSONL file; a missing file is empty and a half-written last line is skipped."""
-    key = ("jsonl", str(path))
-    stamp = _stamp(path)
-    hit = _CACHE.get(key)
-    if hit and hit[0] == stamp:
-        return hit[1]
-    rows: list[dict] = []
-    if stamp is not None:
-        try:
-            for line in path.read_text(errors="replace").splitlines():
-                try:
-                    row = json.loads(line)
-                except ValueError:
-                    continue
-                if isinstance(row, dict):
-                    rows.append(row)
-        except OSError:
-            rows = []
-    with _CACHE_LOCK:
-        jsonl_keys = [k for k in _CACHE if k[0] == "jsonl"]
-        for old in jsonl_keys[: max(0, len(jsonl_keys) - 23)]:  # keep memory bounded: oldest files go first
-            _CACHE.pop(old, None)
-        _CACHE.pop(key, None)
-        _CACHE[key] = (stamp, rows)
-    return rows
+    """Rows of a JSONL file; a missing file is empty and a half-written last line is skipped. Parsed
+    incrementally by the core (an appended line costs one parse), shared with `campaign.events`."""
+    try:
+        rows = run_control.cached_jsonl_rows(path, dicts_only=False)
+    except OSError:
+        return []
+    return [row for row in rows if isinstance(row, dict)]
 
 
 def _events(path: Path) -> list[dict]:
@@ -153,21 +135,30 @@ def _reference(theorem: str | None) -> dict | None:
     return {"tokens": tokens, "heartbeats": heartbeats, "proxy": BASELINE_PROXY}
 
 
-def _live_summary(directory: Path, ttl: float = 10.0) -> dict:
-    """summary.json once the run wrote it; otherwise a summary built from the journals (cached
-    briefly, because a live run's files change constantly)."""
+SUMMARY_FILES = ("ledger.jsonl", "cost-ledger.jsonl", "events.jsonl", "trace-journal.jsonl", "control.jsonl", "result.json")
+SUMMARY_MAX_AGE = 60.0  # the summary also reads files outside SUMMARY_FILES; never trust a stamp match longer than this
+
+
+def _stamps(directory: Path, names) -> tuple:
+    return tuple(_stamp(directory / name) for name in names)
+
+
+def _live_summary(directory: Path) -> dict:
+    """summary.json once the run wrote it; otherwise a summary built from the journals, rebuilt only when
+    one of their stamps changed (a finished run's files stop changing, so it is built once)."""
     finished = read_json(directory / "summary.json")
     if finished:
         return finished
     key = ("summary", str(directory))
+    stamps = _stamps(directory, SUMMARY_FILES)
     hit = _CACHE.get(key)
-    if hit and time.monotonic() - hit[0] < ttl:
-        return hit[1]
+    if hit and hit[0] == stamps and time.monotonic() - hit[1] < SUMMARY_MAX_AGE:
+        return hit[2]
     try:
         summary = build_summary(directory)
     except Exception:  # a half-written journal must not break the page
         summary = {}
-    _CACHE[key] = (time.monotonic(), summary)
+    _CACHE[key] = (stamps, time.monotonic(), summary)
     return summary
 
 
@@ -197,21 +188,61 @@ def _start_end(directory: Path) -> tuple[float | None, float | None]:
 # ---------------------------------------------------------------------------------------------
 
 
-def _run_state(run_id: str) -> dict:
-    """best, leading_unverified and checking, computed from the run's ledger by the core's `state`."""
+def _run_state(run_id: str, directory: Path) -> dict:
+    """best, leading_unverified and checking, computed from the run's ledger by the core's `state`;
+    recomputed only when the ledger changed."""
     from arena.campaign import state
 
+    key, stamp = ("state", str(directory)), _stamp(directory / "ledger.jsonl")
+    hit = _CACHE.get(key)
+    if hit and hit[0] == stamp:
+        return hit[1]
     try:
         # The hub row reads best / leading / checking only; the skeleton (a full price table) costs seconds per poll.
-        return state(run_id, skeleton=False)
+        value = state(run_id, skeleton=False)
     except Exception:
         return {}
+    _CACHE[key] = (stamp, value)
+    return value
+
+
+ROW_FILES = ("ledger.jsonl", "cost-ledger.jsonl", "result.json", "summary.json", "run-config.json", "submission.json")
+_FROZEN: dict = {}  # finished runs: directory -> (stamps, row, {age field: event ts})
+
+
+def _forget_journals(directory: Path) -> None:
+    """Drop the parsed ledgers of a frozen run; they are re-read only if its dashboard is opened."""
+    with run_control._JSONL_CACHE_LOCK:
+        for name in ("ledger.jsonl", "cost-ledger.jsonl"):
+            for flag in (0, 1):
+                run_control._JSONL_CACHE.pop(f"{directory / name}|{flag}", None)
+    for kind in ("summary", "state"):
+        _CACHE.pop((kind, str(directory)), None)
 
 
 def hub_row(run_id: str, directory: Path, campaign: str | None = None, now: float | None = None) -> dict:
+    """The hub row; a finished run's row is computed once and reused until its files change (only the
+    ages, which count from `now`, are refreshed)."""
     now = time.time() if now is None else now
+    stamps = _stamps(directory, ROW_FILES)
+    frozen = _FROZEN.get(str(directory))
+    if not (frozen and frozen[0] == stamps and frozen[1]["campaign"] == campaign):
+        row, moving = _build_row(run_id, directory, campaign, now)
+        if not row["finished"]:
+            _FROZEN.pop(str(directory), None)
+            return row
+        _FROZEN[str(directory)] = (stamps, dict(row), moving)
+        _forget_journals(directory)
+        return row
+    row, moving = dict(frozen[1]), frozen[2]
+    for field, ts in moving.items():
+        row[field] = round(max(0, now - ts), 1) if ts else None
+    return row
+
+
+def _build_row(run_id: str, directory: Path, campaign: str | None, now: float) -> tuple[dict, dict]:
     config, answer = (read_json(directory / name) for name in ("run-config.json", "submission.json"))
-    state = _run_state(run_id)
+    state = _run_state(run_id, directory)
     summary = _live_summary(directory)
     end = run_end(directory)
     finished = end["finished"]
@@ -295,7 +326,12 @@ def hub_row(run_id: str, directory: Path, campaign: str | None = None, now: floa
     status = "finished" if finished else "stalled" if stalled else "stopping" if run_control.stopped(directory) else "live"
     ended = last if finished or stalled else now
     proxy = best.get("proxy")
-    return {
+    moving = {
+        "fast_check_age_s": fast_ts,
+        "full_check_age_s": full_ts,
+        "active_job_elapsed_s": active_job.get("ts", now) if active_job else None,
+    }
+    row = {
         "run_id": run_id,
         "campaign": campaign,
         "model": config.get("model"),
@@ -350,6 +386,7 @@ def hub_row(run_id: str, directory: Path, campaign: str | None = None, now: floa
         "duration_s": round(ended - start, 1) if start and ended else None,
         "langfuse_url": None,
     }
+    return row, moving
 
 
 # ---------------------------------------------------------------------------------------------

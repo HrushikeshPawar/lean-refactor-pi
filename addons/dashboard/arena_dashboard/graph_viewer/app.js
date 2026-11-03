@@ -943,7 +943,7 @@ const money=v=>'$'+(v>=0.1?v.toFixed(3):v.toFixed(4));
       layout();renderGraph();renderLegend();detail();renderCharts();roleKey();renderMeta();renderCards();renderIdeas();
     } catch(error) {$('live').textContent=`Disconnected · ${error.message}`;$('live').classList.remove('ok')}
   }
-  refresh(); if(!window.GRAPH_SNAPSHOT)setInterval(refresh,2500);
+  refresh(); if(!window.GRAPH_SNAPSHOT){setInterval(()=>{if(!document.hidden)refresh()},5000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});}
 })();
 
 // v8 evidence: attempts, derivations, scratch experiments, verification, jobs, actors, spend. Every field is escaped.

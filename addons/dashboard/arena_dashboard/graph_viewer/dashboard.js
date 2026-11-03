@@ -486,6 +486,7 @@
   }
   refresh();
   loadLangfuse();
-  setInterval(refresh, 6000);
+  setInterval(() => { if (!document.hidden) refresh(); }, 10000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   setInterval(() => loadLangfuse(), 45000);
 })();

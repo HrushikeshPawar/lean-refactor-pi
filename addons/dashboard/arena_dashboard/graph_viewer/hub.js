@@ -238,5 +238,6 @@
   $('f-reset').onclick = () => { Object.assign(view, {text: '', theorem: '', model: '', campaign: '', status: ''}); save(); renderOverview(); };
   window.addEventListener('hashchange', () => open(decodeURIComponent(location.hash.slice(1)) || 'overview'));
   refresh();
-  setInterval(refresh, 5000);
+  setInterval(() => { if (!document.hidden) refresh(); }, 15000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 })();

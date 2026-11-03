@@ -158,7 +158,7 @@ class ViewerTests(unittest.TestCase):
                 patch("arena_dashboard.serve.graph_state", side_effect=lambda run_id: {"run_id": run_id}),
                 patch(
                     "arena_dashboard.viewer_data._run_state",
-                    side_effect=lambda run_id: {"best": {"candidate": "#5", "proxy": 81.76}}
+                    side_effect=lambda run_id, directory: {"best": {"candidate": "#5", "proxy": 81.76}}
                     if run_id == "rep-r3-model-b"
                     else {},
                 ),
