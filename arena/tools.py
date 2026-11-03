@@ -11,7 +11,7 @@ import time
 
 from arena import campaign, engine, experiments, graph, reply, salvage, search, text, tokview
 from arena.forbidden import official_filter
-from arena.prices import rates, snippet_tokens
+from arena.prices import fmt_hb, fmt_signed, rates, snippet_tokens
 from arena.run_control import committed_operation_ids
 from arena.run_dir import Identity
 from arena.steps import parse, split_steps, step_range
@@ -887,6 +887,72 @@ def _never_compiled(history: list[dict], node) -> bool:
     return True
 
 
+def _merge_hint_node(projection) -> tuple[object, object] | None:
+    """(best, shorter): the verified node with the fewest tokens that is at least `merge_hint_token_pct` percent
+    shorter than the best verified scored node yet has more heartbeats, so it scored lower. None when there is none."""
+    scored = [node for node in projection.nodes if node.verified and node.score is not None]
+    best = max(scored, key=lambda node: node.score, default=None)
+    if best is None or best.tokens is None or best.heartbeats is None:
+        return None
+    margin = best.tokens * text.numbers()["merge_hint_token_pct"] / 100
+    shorter = [
+        node for node in scored
+        if node is not best and node.tokens is not None and node.heartbeats is not None
+        and best.tokens - node.tokens >= margin and node.heartbeats > best.heartbeats
+    ]
+    return (best, min(shorter, key=lambda node: (node.tokens, -node.score))) if shorter else None
+
+
+def _token_role(run_id: str) -> str | None:
+    """The calling job's token-focused role: "island" (objective tokens), "trim", or None."""
+    from arena.orchestration import _job_original
+
+    job_id = Identity.from_env().job
+    if not job_id:
+        return None
+    original = _job_original(campaign.run_dir(run_id), job_id)
+    if original.get("scope") == "trim":
+        return "trim"
+    return "island" if original.get("scope") == "island" and original.get("objective") == "tokens" else None
+
+
+def _token_hints(run_id: str, items: list[dict], projection) -> list[str]:
+    """Facts for a compile reply: a merge hint for a shorter node that lost on heartbeats (once per actor and
+    node), and a reshape notice for a token job whose recent drafts each moved the token count only slightly."""
+    facts: list[str] = []
+    found = _merge_hint_node(projection)
+    if found and reply.first_time_for_actor(run_id, f"merge_hint:{found[1].id}"):
+        best, other = found
+        facts.append(
+            _render(
+                "merge_hint",
+                node=other.id,
+                best=best.id,
+                tokens=other.tokens,
+                dtokens=fmt_signed(other.tokens - best.tokens),
+                hb=fmt_hb(other.heartbeats),
+                dhb=fmt_signed(other.heartbeats - best.heartbeats),
+            )
+        )
+    role = _token_role(run_id)
+    if role is not None:
+        by_proof = {node.proof_id: node for node in projection.nodes}
+        deltas = []
+        for item in items:
+            node = next((candidate for candidate in projection.nodes if candidate.id == item.get("node")), None)
+            if node is None or item.get("repeat") or item.get("same_as") or node.tokens is None:
+                continue
+            sources = (node.edge or {}).get("from") or []
+            base = by_proof.get(sources[0]) if sources else None
+            if base is not None and base.tokens is not None:
+                deltas.append(node.tokens - base.tokens)
+        numbers = text.numbers()
+        count = reply.small_change_streak(run_id, deltas, numbers["reshape_streak"], numbers["reshape_small_tokens"])
+        if count:
+            facts.append(_render(f"reshape_{role}", count=count, small=numbers["reshape_small_tokens"]))
+    return facts
+
+
 def _closest_lines(items: list[dict], projection, history: list[dict]) -> None:
     """When a filed draft is closer to a saved node other than the ones it was filed from, say which. Nodes that
     never compiled (timed out) are not candidates: the next closest compiled one is named instead."""
@@ -1143,6 +1209,7 @@ def _compile_tool(theorem: str, run_id: str, request: dict) -> dict:
     for left, right, parent, steps in graph.merge_offers(projection, set(handles)):
         if reply.first_time(run_id, f"merge:{left},{right}"):
             facts.append(_render("merge_offer", left=left, right=right, parent=parent, steps=", ".join(steps)))
+    facts.extend(_token_hints(run_id, items, projection))
     focus = next((node.id for node in projection.nodes if node.proof_id == projection.focus), None)
     lineage = _lineage(projection, handles or ([focus] if focus else []))
     result = reply.reply(facts=facts, items=items, handles=handles)

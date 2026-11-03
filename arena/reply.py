@@ -256,6 +256,42 @@ def first_time(run_id: str, key: str) -> bool:
     return True
 
 
+def first_time_for_actor(run_id: str, key: str) -> bool:
+    """True the first time this actor sees `key` in this run; later calls return False."""
+    actor = current_actor()
+    with _delivery_lock(run_id, actor):
+        state = _load(run_id)
+        bucket = _bucket(state, actor)
+        seen = bucket.setdefault("offered", [])
+        if key in seen:
+            return False
+        seen.append(key)
+        _write_actor(run_id, actor, bucket, state)
+        return True
+
+
+def small_change_streak(run_id: str, deltas: list[int], window: int, small: int) -> int:
+    """Feed this actor's token changes (draft versus base, in compile order). Returns the streak length the first
+    time `window` consecutive changes are each under `small` tokens, else 0; a larger change starts a new streak."""
+    actor = current_actor()
+    with _delivery_lock(run_id, actor):
+        state = _load(run_id)
+        bucket = _bucket(state, actor)
+        streak = bucket.get("small_streak") or {"count": 0, "told": False}
+        told_now = 0
+        for delta in deltas:
+            if abs(delta) >= small:
+                streak = {"count": 0, "told": False}
+                continue
+            streak["count"] += 1
+            if streak["count"] >= window and not streak["told"]:
+                streak["told"] = True
+                told_now = streak["count"]
+        bucket["small_streak"] = streak
+        _write_actor(run_id, actor, bucket, state)
+        return told_now
+
+
 def goal_summary(goal: object, limit: int | None = 120) -> str | None:
     """A goal as whole lines joined by " / ", stopping before a line that would pass `limit` characters."""
     if not isinstance(goal, str) or not goal.strip():
