@@ -24,21 +24,19 @@ uv sync
 uv run arena fetch-official
 
 if [ "$SKIP_INDEXES" = 0 ]; then
-  mkdir -p "$IDX"
-  if command -v hf >/dev/null; then
-    hf download "$HF_DATASET" --repo-type dataset --local-dir "$IDX" || echo "setup: hf download failed; provision will build missing indexes." >&2
-  else
-    awk '{print $2}' benchmark/derived/index-sha256.txt | while read -r f; do
-      [ -s "$IDX/$f" ] || curl -fL --retry 3 -o "$IDX/$f" \
-        "https://huggingface.co/datasets/$HF_DATASET/resolve/main/$f" \
-        || { echo "setup: could not download $f" >&2; rm -f "$IDX/$f"; }
-    done
-  fi
-  # A file that is missing or fails its checksum is deleted so provision rebuilds it.
+  # Download into a staging folder; only a file that passes its checksum enters the cache, and an index
+  # already in the cache (downloaded before, or built by provision) is never replaced or deleted.
+  DL=runs/cache/index-download
+  mkdir -p "$IDX" "$DL"
   while read -r sum f; do
-    if [ -f "$IDX/$f" ] && ! echo "$sum  $IDX/$f" | sha256sum -c --quiet - 2>/dev/null; then
-      echo "setup: checksum mismatch, deleting $f (provision will rebuild it)" >&2
-      rm -f "$IDX/$f"
+    [ -f "$IDX/$f" ] && continue
+    [ -s "$DL/$f" ] || curl -fsSL --retry 3 -o "$DL/$f" "https://huggingface.co/datasets/$HF_DATASET/resolve/main/$f" \
+      || { echo "setup: could not download $f; provision will build it." >&2; rm -f "$DL/$f"; continue; }
+    if echo "$sum  $DL/$f" | sha256sum -c --quiet - 2>/dev/null; then
+      mv "$DL/$f" "$IDX/$f"
+    else
+      echo "setup: checksum mismatch for $f; provision will build it." >&2
+      rm -f "$DL/$f"
     fi
   done < benchmark/derived/index-sha256.txt
 fi

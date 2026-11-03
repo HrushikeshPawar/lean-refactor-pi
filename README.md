@@ -47,11 +47,10 @@ uv run arena submit --name final --runs RUN_ID_1 RUN_ID_2 ...   # one run id per
 - `git`, `curl`, [`uv`](https://docs.astral.sh/uv/), Node.js 22.19 or newer, and [`elan`](https://github.com/leanprover/elan). Provisioning installs each Lean toolchain a row needs. The zip contains no Lean environments: `scripts/setup.sh` clones and builds them.
 - Pi coding agent 1.4.0 on `PATH` as `pi`, package `@earendil-works/pi-coding-agent`. Install it with `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.4.0` (or the installer at `https://pi.dev/install.sh`, then `pi update` to 1.4.0 if it installed another version). Check with `pi --version`, which prints `1.4.0`. The Pi extension in `packages/arena-pi` needs no `npm ci`: Pi loads it directly with its own bundled modules.
 - An OpenRouter API key with the account's paid-training privacy setting allowed (the DeepSeek endpoint requires it).
-- Optional: the `hf` CLI (`pip install huggingface_hub`), which `setup.sh` uses for the index download. Without it, `curl` does the same.
 
 ## Reproduce the submission
 
-Run every command from the repository root. `./scripts/setup.sh` runs steps 1, 2, 4 (partly), 5, 6 and the key file of step 3 for you; the steps below show what each does. Paths, free-disk numbers and timings in the outputs differ by machine.
+Run every command from the repository root. `./scripts/setup.sh` runs steps 1, 2, 5 and 6, creates `.env` from step 3 and `.pi-agent` from step 7 for you; the steps below show what each does. Paths, free-disk numbers and timings in the outputs differ by machine.
 
 ### 1. Install the Python environment
 
@@ -115,7 +114,7 @@ Each row prints `ok <row name>`, and the last line should be `GO: 60 rows, 17 ve
 
 ### 6. Fetch the search indexes and build the Lean workspaces
 
-Each row's search index (a SQLite file, 52 for the 60 rows) is built from its workspace. We publish the finished files at <https://huggingface.co/datasets/Hrushi/lean-refactor-arena-indexes>, with their checksums in `benchmark/derived/index-sha256.txt`. `scripts/setup.sh` downloads them into `runs/cache/index/`, verifies each checksum and deletes any file that does not match, so provisioning rebuilds it. Skip the download with `./scripts/setup.sh --skip-indexes`, and provisioning builds every index itself.
+Each row's search index (a SQLite file, 52 for the 60 rows) is built from its workspace. We publish the finished files at <https://huggingface.co/datasets/Hrushi/lean-refactor-arena-indexes>, with their checksums in `benchmark/derived/index-sha256.txt`. `scripts/setup.sh` downloads each one that is not already in `runs/cache/index/`, and moves it there only if its checksum matches; a failed or mismatched download is left out, so provisioning builds that index itself. Skip the download with `./scripts/setup.sh --skip-indexes`, and provisioning builds every index itself.
 
 ```sh
 uv run arena provision --primary
@@ -127,7 +126,7 @@ uv run arena provision --rest
 Check that every index exists. A run whose index is missing gets empty search results without an error, so do not skip this:
 
 - Rerun both provision commands until no line starts with `index FAILED`. Provisioning is idempotent and only redoes what is missing.
-- Then `ls runs/cache/index/*.sqlite | wc -l` should print `52` (more if you also built indexes for other versions), and `sha256sum -c benchmark/derived/index-sha256.txt` run inside `runs/cache/index/` should print `OK` for every line. A rebuilt index may differ byte for byte from ours and that is fine: only existence matters.
+- Then `ls runs/cache/index/*.sqlite | wc -l` should print `52` (more if you also built indexes for other versions), Every downloaded file has already passed its checksum. An index that provisioning rebuilt may differ byte for byte from ours, and that is fine.
 
 ### 7. Run every row
 
@@ -210,10 +209,10 @@ This writes `budget.md` and `budget.tex` next to `proofs.jsonl`:
 ## Check the harness without spending
 
 ```sh
-uv run pytest -q -p no:cacheprovider
+uv run pytest -m "not slow" -q -p no:cacheprovider
 ```
 
-The fast suite runs in under a minute. It needs the workspaces from step 6, and then ends with a line like `1100 passed, 118 skipped`. [Your first run](docs/tutorial/first-run.md) runs the harness end to end against a scripted fake model, with no API calls.
+The fast suite runs in under a minute. It needs the workspaces from step 6, and then ends with a line like `1179 passed, 118 skipped`. [Your first run](docs/tutorial/first-run.md) runs the harness end to end against a scripted fake model, with no API calls.
 
 ## More
 
