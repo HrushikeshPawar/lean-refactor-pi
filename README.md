@@ -373,7 +373,7 @@ Settings: strategy cards off, code mode sol, all toolchains, Lean workers auto (
 ...
 ```
 
-Everything else stays the same: the packet, the search index, the models, the budget and the scoring. The `patterns` tool is not registered, the helpers' packets carry no cards, and the orchestrator's first message drops the paragraph about them. Our submitted proofs were made with cards on, so a run without them shows how much the harness does on its own.
+Everything else stays the same: the packet, the search index, the models, the budget and the scoring. The `patterns` tool is not registered, the helpers' packets carry no cards, and the orchestrator's first message drops the paragraph about them.
 
 ## Track, models and budget
 
