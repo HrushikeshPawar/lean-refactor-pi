@@ -45,7 +45,7 @@ class DiagnoseTests(unittest.TestCase):
         steps = [
             {
                 "file_line": r["file_line"], "column": r["column"], "depth": r["depth"],
-                "proof_line": r["proof_line"], "text": "simp [h]", "self_hb": r["self_hb"],
+                "proof_line": r["proof_line"], "text": "simp [h]", "self_hb": r["self_hb"], "hb": r["hb"],
             }
             for r in records
             if r["kind"] == "tactic" and parts.get((r["file_line"], r["column"], r["depth"]))

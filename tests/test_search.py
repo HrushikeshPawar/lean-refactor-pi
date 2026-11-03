@@ -41,6 +41,13 @@ class SearchTests(unittest.TestCase):
         connection.row_factory = sqlite3.Row
         return connection
 
+    def test_a_dotted_miss_names_its_own_namespace_first_and_drops_unrelated_ones(self):
+        connection = self._open_index(None)
+        names = search._suggestions(connection, "Nat.add_commm")
+        self.assertTrue(names)
+        self.assertTrue(all(name.startswith("Nat.") or name.rsplit(".", 1)[-1] == "add_commm" for name in names), names)
+        self.assertEqual(names[0], "Nat.add_comm")
+
     def test_name_order_keeps_exact_suffix_prefix_and_fuzzy_classes_separate(self):
         result = search.search(ROW_NAME, ["add_comm"])["queries"][0]
         hits = result["hits"]

@@ -178,7 +178,7 @@ class DegradationTests(unittest.TestCase):
 
     def _scoped_fixture(self):
         proof = "theorem t : True := by\n  apply id\n  simp\n    [foo]"
-        entry = {"kind": "tactic", "self_hb": 900, "proof_line": 3, "end_proof_line": 4, "column": 2, "end_column": 9,
+        entry = {"kind": "tactic", "self_hb": 900, "hb": 900, "proof_line": 3, "end_proof_line": 4, "column": 2, "end_column": 9,
                  "file_line": 13, "depth": 0, "text": "simp [foo]"}
         normal = {"granularity": "tactic", "entries": [entry]}
         # the step now starts one line lower and two columns in

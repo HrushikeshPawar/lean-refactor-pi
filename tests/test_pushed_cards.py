@@ -65,3 +65,12 @@ class PushedCard(unittest.TestCase):
 def test_the_automation_card_is_pushed_for_a_heavy_simp_all():
     ids = [card["id"] for card in patterns.signalled_cards(["costly_simp_all"], set())]
     assert "S87-name-the-lemmas-automation-used" in ids
+
+
+def test_a_by_simp_witness_fires_its_signal_and_pushes_the_witness_card():
+    from arena import proof_signals
+
+    assert "by_simp_witness" in proof_signals.signals("theorem t : True := by\n  exact ⟨0, by simp⟩\n")
+    assert "by_simp_witness" not in proof_signals.signals("theorem t : True := by\n  simp\n")
+    ids = [card["id"] for card in patterns.signalled_cards(["by_simp_witness"], set())]
+    assert "S88-explicit-witness-for-side-goal" in ids

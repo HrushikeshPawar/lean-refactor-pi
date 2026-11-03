@@ -1010,6 +1010,46 @@
    "version_notes": "simp_all? and aesop? print their suggestion on 4.27 and 4.34; the example compiled on both.",
    "move_class": "",
    "source": "both"
+  },
+  {
+   "id": "S88-explicit-witness-for-side-goal",
+   "title": "Give a side-goal witness as a term instead of by simp",
+   "proof_signals": [
+    "by_simp_witness"
+   ],
+   "tags": [
+    "witness",
+    "simp",
+    "membership",
+    "heartbeats"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bby\\s+simp\\b",
+    "\\bby\\s+decide\\b"
+   ],
+   "at": {},
+   "when": "A witness or side condition inside an anonymous constructor or an argument is closed with by simp or by decide, and the goal is a plain membership or a one-lemma fact.",
+   "how": "Replace the tactic block with the library lemma that states the fact, applied to underscores (for a membership in a full finite set, the mem_univ lemma). The term is elaborated once against the expected type, while simp searches its whole lemma set first. Use simp? or exact? on the side goal to find the lemma's name.",
+   "before": "example (n : ℕ) : ∃ i : Fin (n + 1), i ∈ (Finset.univ : Finset (Fin (n + 1))) := ⟨0, by simp⟩",
+   "after": "example (n : ℕ) : ∃ i : Fin (n + 1), i ∈ (Finset.univ : Finset (Fin (n + 1))) := ⟨0, Finset.mem_univ _⟩",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "down"
+    },
+    "confidence": "medium",
+    "note": "The example only shows the shape."
+   },
+   "verified": {
+    "v4.34.0": "pass",
+    "v4.27.0": "pass"
+   },
+   "version_notes": "The example compiled on 4.27 and 4.34.",
+   "move_class": "",
+   "source": "both"
   }
  ]
 }

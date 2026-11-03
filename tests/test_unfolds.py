@@ -92,6 +92,21 @@ class UnfoldsTest(unittest.TestCase):
         flat = [{"kind": "tactic", "self_hb": 10, "share_pct": 5.0, "proof_line": n, "end_proof_line": n, "column": 2} for n in (1, 2)]
         self.assertEqual(len(unfolds.chosen(flat, PROOF)), 1)
 
+    def test_hot_steps_descend_into_the_costliest_container_before_the_small_leaves(self):
+        proof = "\n".join(["  simp", "  · symm", "    intro g", "    · exact a", "      exact b", "    exact c", "  simp"])
+
+        def entry(line, end, depth, hb, self_hb, column):
+            return {"kind": "tactic", "proof_line": line, "end_proof_line": end, "depth": depth, "column": column,
+                    "hb": hb, "self_hb": self_hb}
+
+        entries = [entry(1, 1, 0, 700, 700, 2), entry(2, 6, 0, 3000, 3, 2), entry(3, 3, 1, 2, 2, 4),
+                   entry(4, 5, 1, 2000, 4, 4), entry(5, 5, 2, 1900, 1900, 6), entry(6, 6, 1, 900, 900, 4),
+                   entry(7, 7, 0, 650, 650, 2)]
+        # The bullets cannot be wrapped: the split goes to the leaf inside the costliest container, then the cheap leaves.
+        self.assertEqual([s["proof_line"] for s in unfolds.hot_steps(entries, proof, 3)], [5, 6, 1])
+        flat = [entry(1, 1, 0, 700, 700, 2), entry(7, 7, 0, 650, 650, 2)]
+        self.assertEqual([s["proof_line"] for s in unfolds.hot_steps(flat, proof, 3)], [1, 7])
+
     def test_a_timeout_is_not_saved_so_the_next_call_runs_again(self):
         import tempfile
         from pathlib import Path

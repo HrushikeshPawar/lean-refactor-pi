@@ -1072,11 +1072,10 @@ def _plateau_axes(nodes: list) -> str | None:
     )
 
 
-def _profiled_rows(history: list, best) -> list[dict] | None:
-    """The step table rows of a closed node from its cached profile only (never Lean); None when no profile is cached."""
+def _cached_profile(history: list, best) -> dict | None:
+    """A closed node's profile from the caches only (never Lean); None when none is cached."""
     from arena import campaign
     from arena.context import reference_profile
-    from arena.prices import step_table
 
     name = history[0].get("theorem")
     profile = campaign._cached_profiles(name, history).get(best.proof_id)
@@ -1085,6 +1084,14 @@ def _profiled_rows(history: list, best) -> list[dict] | None:
             profile = reference_profile(name, cache_only=True) or None
         except (ValueError, OSError):
             profile = None
+    return profile
+
+
+def _profiled_rows(history: list, best) -> list[dict] | None:
+    """The step table rows of a closed node from its cached profile only (never Lean); None when no profile is cached."""
+    from arena.prices import step_table
+
+    profile = _cached_profile(history, best)
     if profile is None or not best.proof_text:
         return None
     no_points = {"points_per_token": 0.0, "points_per_1k_hb": 0.0, "points_per_version": 0.0}
@@ -1116,7 +1123,7 @@ def _hb_view_note(run_id: str, actor: str, bucket: dict) -> list[str]:
     """Where a new run best's heartbeats go: its three costliest steps from the cached profile, its total against the
     reference's, and where to ask for more. Said once per actor per best node; when the profile is not cached yet the
     note waits for the next reply that has it. Never starts a Lean run."""
-    from arena import orchestration
+    from arena import orchestration, unfolds
 
     try:
         directory = campaign.run_dir(run_id)
@@ -1138,17 +1145,33 @@ def _hb_view_note(run_id: str, actor: str, bucket: dict) -> list[str]:
 
         bucket["hb_view"] = best.id
         rows.sort(key=lambda row: -row["incl_hb"])
+        entries = (_cached_profile(history, best) or {}).get("entries") or []
+
+        def inside(row: dict) -> str | None:
+            """The two costliest steps inside a container row (own heartbeats a small share of its total)."""
+            top = next((e for e in entries if e.get("depth") == 0 and e.get("proof_line") == row["first_line"]), None)
+            if top is None or not unfolds.is_container(entries, top):
+                return None
+            kids = sorted(unfolds.tactic_children(entries, top), key=lambda e: -e["hb"])[:2]
+            return "; ".join(
+                text.render("replies/tools.hb_view_inside_step", line=kid["proof_line"],
+                            head=_one_line(lines[kid["proof_line"] - 1][kid["column"]:], 40), hb=shown(kid["hb"]))
+                for kid in kids if kid["hb"]
+            ) or None
+
         steps = [
             text.render("replies/tools.hb_view_step", line=row["first_line"], head=source(row),
                         hb=shown(row["incl_hb"]), share=round(100 * row["incl_hb"] / best.heartbeats))
             for row in rows[:3]
         ]
+        deeper = [text.render("replies/tools.hb_view_inside", line=row["first_line"], steps=found)
+                  for row in rows[:3] if (found := inside(row))]
         reference = next((node.heartbeats for node in orchestration.proof_nodes(directory).values()
                           if node.origin == "reference" and node.heartbeats is not None), None)
         total = (text.render("replies/tools.hb_view_total_ref", node=best.id, hb=shown(best.heartbeats),
                              reference=shown(reference)) if reference is not None
                  else text.render("replies/tools.hb_view_total", node=best.id, hb=shown(best.heartbeats)))
-        return [total + " " + text.render("replies/tools.hb_view_steps", steps="; ".join(steps)),
+        return [total + " " + text.render("replies/tools.hb_view_steps", steps="; ".join(steps)), *deeper,
                 text.render("replies/tools.hb_view_pointer", node=best.id)]
     except (OSError, ValueError, KeyError, IndexError):
         return []

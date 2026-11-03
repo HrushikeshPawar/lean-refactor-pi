@@ -29,7 +29,7 @@ from arena.engine import (
     versions,
 )
 from arena.scoring import exchange_rates
-from arena.unfolds import wrap_steps, wrappable
+from arena.unfolds import hot_steps, wrap_steps
 
 LEAN_DIR = Path(__file__).with_name("lean")
 
@@ -581,8 +581,8 @@ def split_shares(name: str, proof: str, normal: dict, lane: str = "model", heart
     except ProfileTimeout:
         return scoped_split(name, proof, normal, lane)
     parts = {(r["file_line"], r["column"], r["depth"]): r.get("split") or {} for r in records}
-    steps = sorted((e for e in normal.get("entries") or [] if e.get("kind") == "tactic"), key=lambda e: -e["self_hb"])
-    return split_rows(steps[: int(numbers["split_steps_max"])], parts)
+    steps = hot_steps(normal.get("entries") or [], proof, int(numbers["split_steps_max"]))
+    return split_rows(steps, parts)
 
 
 def scoped_split(name: str, proof: str, normal: dict, lane: str = "model") -> list[dict]:
@@ -592,8 +592,7 @@ def scoped_split(name: str, proof: str, normal: dict, lane: str = "model") -> li
     version, commit = measure_version(row)
     depth = MAX_DEPTH if normal.get("granularity") == "tactic" else 0
     limit = int(numbers["diagnose_scoped_timeout_seconds"])
-    ranked = sorted((e for e in normal.get("entries") or [] if e.get("kind") == "tactic"), key=lambda e: -e["self_hb"])
-    steps = wrappable(proof, ranked, int(numbers["diagnose_scoped_steps"]))
+    steps = hot_steps(normal.get("entries") or [], proof, int(numbers["diagnose_scoped_steps"]))
     text, placed = wrap_steps(proof, steps, trace_options())
     records, _, built, _ = _instrumented(row, text, version, commit, depth, lane, timeout=limit)
     found = {(r["file_line"], r["column"]): r.get("split") or {} for r in sorted(records, key=lambda r: -r["depth"])}
@@ -616,7 +615,7 @@ def split_rows(steps: list[dict], parts: dict) -> list[dict]:
         shares = {kind: share for kind, share in sorted(shares.items(), key=lambda item: -item[1]) if share >= 1}
         words = entry["text"].lstrip("· ").split()
         if shares:
-            rows.append({"proof_line": entry["proof_line"], "head": words[0] if words else "", "hb": entry["self_hb"], "parts": shares})
+            rows.append({"proof_line": entry["proof_line"], "head": words[0] if words else "", "hb": entry["hb"], "parts": shares})
     return rows
 
 

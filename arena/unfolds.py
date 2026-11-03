@@ -108,6 +108,57 @@ def wrappable(proof: str, steps: list[dict], limit: int) -> list[dict]:
     return picked
 
 
+def tactic_children(entries: list[dict], entry: dict) -> list[dict]:
+    """The tactic steps directly inside `entry`: the shallowest tactic entries after it that are deeper than it."""
+    start = next((i for i, item in enumerate(entries) if item is entry), None)
+    if start is None:
+        return []
+    inside = []
+    for item in entries[start + 1 :]:
+        if item["depth"] <= entry["depth"]:
+            break
+        if item.get("kind") == "tactic":
+            inside.append(item)
+    top = min((item["depth"] for item in inside), default=0)
+    return [item for item in inside if item["depth"] == top]
+
+
+def is_container(entries: list[dict], entry: dict) -> bool:
+    """A step whose own heartbeats are a small share of its total: the cost sits in the steps inside it."""
+    floor = int(agent_text.numbers()["container_self_pct"])
+    return bool(tactic_children(entries, entry)) and entry["self_hb"] * 100 < floor * entry["hb"]
+
+
+def hot_steps(entries: list[dict], proof: str, limit: int) -> list[dict]:
+    """The steps whose trace covers the costliest region: the costliest top-level step by total heartbeats; when it
+    is a container with steps inside it that can be wrapped, its children (and, while the costliest child is itself a container holding most of its parent,
+    that child's children); then the remaining steps by own heartbeats up to `limit`. Only steps `wrap_steps` can place."""
+    tactics = [e for e in entries if e.get("kind") == "tactic"]
+    lines = proof.split("\n")
+
+    def placeable(step: dict) -> list[dict]:
+        """The step itself, or the placeable steps inside it when it cannot be wrapped (a bullet)."""
+        if _site(lines, step) is not None:
+            return [step]
+        return [s for kid in sorted(tactic_children(entries, step), key=lambda k: -k["hb"]) for s in placeable(kid)]
+
+    def inside(step: dict) -> bool:
+        """The step is a container with at least one step inside it that can be wrapped."""
+        return is_container(entries, step) and any(placeable(kid) for kid in tactic_children(entries, step))
+
+    region: list[dict] = []
+    top = max((e for e in tactics if e["depth"] == 0), key=lambda e: e["hb"], default=None)
+    while top is not None:
+        if not inside(top):
+            region = [top]
+            break
+        region = sorted(tactic_children(entries, top), key=lambda k: -k["hb"])
+        top = region[0] if region[0]["hb"] * 2 >= top["hb"] and inside(region[0]) else None
+    ordered = [s for step in region for s in placeable(step)]
+    ordered += sorted(tactics, key=lambda e: -e["self_hb"])
+    return wrappable(proof, ordered, limit) or wrappable(proof, sorted(tactics, key=lambda e: -e["self_hb"]), 1)
+
+
 def wrap_steps(proof: str, steps: list[dict], options: str) -> tuple[str, list[dict]]:
     """The proof with `options` (a `set_option ... in` chain) on their own line in front of each step, and the
     step's own lines pushed in by two spaces so that only the step sits inside the `in`.

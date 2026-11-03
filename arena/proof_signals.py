@@ -14,7 +14,7 @@ from arena.case_bodies import _CASE_HEAD, _PATTERN, _blocks, case_bodies
 # Most specific first: a rare, exact shape before a common one.
 SPECIFICITY = (
     "same_move_branches", "chained_combinators", "wrapper_have", "have_rewrite_only", "shared_branch_prefix", "costly_aesop",
-    "costly_grind", "costly_simp_all", "costly_decide", "costly_norm_num", "costly_closer", "repeated_rewrite",
+    "costly_grind", "costly_simp_all", "costly_decide", "costly_norm_num", "costly_closer", "by_simp_witness", "repeated_rewrite",
     "repeated_term", "long_simp_list", "have_chain", "long_calc", "parallel_bullets", "semicolon_chains", "single_use_have",
 )
 CLOSERS = frozenset({"simp", "simp_all", "grind", "aesop", "omega", "nlinarith", "linarith", "norm_num", "decide"})
@@ -27,6 +27,7 @@ REPEATED_TERM = 3  # times one parenthesised term of REPEATED_TERM_LENGTH charac
 REPEATED_TERM_LENGTH = 12
 _SIMP_LIST = re.compile(r"\bsimp\w*(?:\s+only)?\s*\[([^\]\n]*)\]")
 _TERM = re.compile(r"\([^()\n]{%d,}\)" % REPEATED_TERM_LENGTH)
+_WITNESS = re.compile(r"(?:,\s*|\(\s*)by\s+(?:simp|decide)\s*(?:[⟩),]|$)", re.M)
 _SEMICOLON = re.compile(r"(?<!<);(?!>)")
 _CALC_STEP = re.compile(r"(?m)^\s*_\s*[=≤<≥>]")
 
@@ -115,6 +116,8 @@ def signals(proof: str, costs: list[tuple[str, float]] | None = None) -> list[st
         fired.add("long_simp_list")
     if any(n >= REPEATED_TERM for n in Counter(" ".join(m.split()) for m in _TERM.findall(proof)).values()):
         fired.add("repeated_term")
+    if _WITNESS.search(proof):
+        fired.add("by_simp_witness")
     if any(len(_SEMICOLON.findall(line)) >= 2 for line in lines):
         fired.add("semicolon_chains")
     if len(_CALC_STEP.findall(proof)) >= 4:

@@ -230,7 +230,10 @@ def _is_subsequence(query: str, candidate: str) -> bool:
 
 
 def _suggestions(connection: sqlite3.Connection, query: str) -> list[str]:
+    """The five real names nearest to `query`. For a dotted query the same namespace comes first, then names sharing
+    the last component; other namespaces are dropped whenever either exists."""
     component = query.rsplit(".", 1)[-1].casefold()
+    namespace = query.rpartition(".")[0]
     rows = _trigram_candidates(connection, component)
     if not rows:
         rows = _visible_rows(
@@ -238,11 +241,22 @@ def _suggestions(connection: sqlite3.Connection, query: str) -> list[str]:
             "length(folded_last) BETWEEN ? AND ? ORDER BY name LIMIT 256",
             (max(0, len(component) - 3), len(component) + 3),
         )
+    if namespace:
+        inside = _visible_rows(
+            connection,
+            "instr(name, ?) = 1 AND length(folded_last) BETWEEN ? AND ? LIMIT 2048",
+            (namespace + ".", max(0, len(component) - 3), len(component) + 3),
+        )
+        rows = list({row["name"]: row for row in [*rows, *inside]}.values())
     matches = []
     for row in rows:
         distance = _edit_distance(component, row["folded_last"])
-        matches.append((distance, len(row["name"]), row["name"]))
-    return [name for _distance, _length, name in sorted(matches)[:5]]
+        tier = 2 if not namespace else 0 if row["name"].rpartition(".")[0] == namespace else 1 if distance == 0 else 2
+        matches.append((tier, distance, len(row["name"]), row["name"]))
+    matches.sort()
+    if matches and matches[0][0] < 2:
+        matches = [match for match in matches if match[0] < 2]
+    return [match[3] for match in matches[:5]]
 
 
 def _type_query(connection: sqlite3.Connection, theorem: dict, query: str, limit: int) -> dict:

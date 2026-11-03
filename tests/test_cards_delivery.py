@@ -257,6 +257,26 @@ class CardDeliveryTests(unittest.TestCase):
         self.assertIn("diagnose(node=n2, measure=heartbeats)", first[1])
         self.assertEqual(again, [])
 
+    def test_a_container_step_lists_its_two_costliest_inner_steps(self):
+        proof = "theorem demo : True := by\n  · symm\n    intro g\n    exact a\n    simp\n  trivial\n"
+        best = SimpleNamespace(id="n2", proof_id="p-n2", proof_text=proof, tokens=40, heartbeats=1000, origin="model")
+
+        def entry(line, depth, hb, self_hb, column):
+            return {"depth": depth, "proof_line": line, "end_proof_line": line, "hb": hb, "self_hb": self_hb,
+                    "kind": "tactic", "column": column}
+
+        entries = [entry(2, 0, 900, 3, 2), entry(3, 1, 600, 600, 4), entry(4, 1, 250, 250, 4), entry(5, 1, 40, 40, 4),
+                   entry(6, 0, 100, 100, 2)]
+        entries[0]["end_proof_line"] = 5
+        profiled = [{"kind": "profile", "proof_id": "p-n2", "theorem": "demo", "result": {"entries": entries}}]
+        with patch.object(campaign, "run_dir", return_value=Path("/nonexistent")), \
+                patch.object(orchestration, "run_best", return_value=best), \
+                patch.object(orchestration, "proof_nodes", return_value={}), \
+                patch.object(campaign, "events", return_value=profiled):
+            note = proof_reply._hb_view_note("run-1", "sol", {})
+        print("\n".join(note))
+        self.assertIn("  Inside L2: L3 intro g 600 HB; L4 exact a 250 HB.", note)
+
 
 if __name__ == "__main__":
     unittest.main()
