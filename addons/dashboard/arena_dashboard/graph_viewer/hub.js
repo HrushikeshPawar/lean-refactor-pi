@@ -155,7 +155,9 @@
     strip(list);
     const col = COLS.find(c => c.k === view.sort) || COLS.find(c => c.k === 'started');
     const sign = view.dir === 'asc' ? 1 : -1;
-    const cmp = (a, b) => { const x = col.v(a), y = col.v(b); return sign * (typeof x === 'string' ? x.localeCompare(y) : x - y); };
+    // Running runs come first under any sort: a resumed run keeps its original start, which would bury it.
+    const active = r => r.status === 'live' || r.status === 'stopping' ? 1 : 0;
+    const cmp = (a, b) => { const x = col.v(a), y = col.v(b); return active(b) - active(a) || sign * (typeof x === 'string' ? x.localeCompare(y) : x - y); };
     $('thead').innerHTML = '<tr>' + COLS.map(c => `<th data-sort="${c.k}" data-w="${c.w}"${c.k === col.k ? ` aria-sort="${view.dir === 'asc' ? 'ascending' : 'descending'}"` : ''}>${c.label}</th>`).join('') + '</tr>';
     $('thead').querySelectorAll('[data-w]').forEach(th => th.style.width = `${th.dataset.w}%`);
     $('thead').querySelectorAll('[data-sort]').forEach(th => th.onclick = () => {
