@@ -166,7 +166,7 @@ deepseek-v4.1-flash-or  yes       2      5399/88/5504         $0.000879     $0.0
 PASS
 ```
 
-For each model it runs `arena run --preflight`: the same Pi launch, extension and cost ledger as a real run, with a one-turn instruction instead of the packet and no Lean. It then looks up each response on OpenRouter (`/api/v1/generation`) and compares the billed cost with the harness's own ledger. It passes when they agree within 10% or $0.0002. It fails with the reason if the key is missing (`set OPENROUTER_API_KEY in .env`), rejected (HTTP 401) or out of credit (HTTP 402). A Sol request reserves up to 32,000 output tokens (about $0.32), so a key with a spending limit needs at least that much left.
+For each model it runs `arena run --preflight`: the same Pi launch, extension and cost ledger as a real run, with a one-turn instruction instead of the packet and no Lean. It then looks up each response on OpenRouter (`/api/v1/generation`) and compares the billed cost with the harness's own ledger. It passes when they agree within 10% or $0.0002. It fails with the reason if the key is missing (`set OPENROUTER_API_KEY in .env`), rejected (HTTP 401) or out of credit (HTTP 402).
 
 How the key reaches Pi: `arena` reads `.env` into its environment, and Pi inherits that environment. Our Pi extension registers the OpenRouter provider with `apiKey: "$OPENROUTER_API_KEY"` (built from `models.yaml`, `api_key_env`), which Pi resolves from the environment. Nothing is written to Pi's own `auth.json`, and `.pi-agent` needs no setup beyond existing.
 
