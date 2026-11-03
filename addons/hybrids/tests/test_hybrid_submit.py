@@ -252,9 +252,10 @@ class HybridSubmitTests(unittest.TestCase):
         self.assertIn("B.two", without.missing)
         self.plan[carried] = {"proxy": 70.0, "passed": {"v1": False}}
         regated = self.build("only", "empty", previous="prev", name="regated")
-        self.assertEqual(regated.code, 1)
-        self.assertEqual([item["row"] for item in regated.blocked], ["B.two"])
-        self.assertFalse((regated.directory / "proofs.jsonl").exists())
+        self.assertEqual(regated.code, 0)  # the failing row is skipped, the others still submit
+        self.assertEqual(regated.skipped, ["B.two"])
+        names = {json.loads(line)["name"] for line in (regated.directory / "proofs.jsonl").read_text().splitlines()}
+        self.assertEqual(names, {"A.one"})
 
     def test_recombination_aligns_recorded_goals_and_keeps_full_lineage(self):
         base = STATEMENTS["A.one"] + " := by\n  simp_all [Nat.add_comm]\n  rfl\n"

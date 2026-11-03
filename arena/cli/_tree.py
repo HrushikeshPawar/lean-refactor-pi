@@ -164,11 +164,14 @@ def submit(
                     "directory": str(result.directory),
                     "missing": result.missing,
                     "blocked": result.blocked,
+                    "skipped": result.skipped,
                 },
                 ensure_ascii=False,
             )
         )
     elif result.code == 0:
+        if result.skipped:
+            print(f"skipped {len(result.skipped)} rows (no candidate passed every gate): {', '.join(result.skipped)}", file=sys.stderr)
         print(result.directory)
     else:
         print(f"blocked: {result.directory / 'blocked.json'}", file=sys.stderr)

@@ -380,6 +380,25 @@ class SubmitTests(unittest.TestCase):
         self.assertIn("A.one", (result.directory / "blocked.json").read_text())
         self.assertFalse((result.directory / "proofs.jsonl").exists())
 
+    def test_failed_best_falls_back_and_a_row_with_no_pass_is_skipped_not_fatal(self):
+        self.versions["A.one"] = [("v1", "c" * 40), ("v2", "d" * 40)]
+        self._write_manifest()
+        best = STATEMENTS["A.one"] + " := by\n  rfl -- BEST\n"
+        next_best = STATEMENTS["A.one"] + " := by\n  rfl -- NEXT\n"
+        bad_b = STATEMENTS["B.two"] + " := by\n  rfl -- BAD\n"
+        self.plan[best] = {"proxy": 90.0, "passed": {"v1": True, "v2": False}}
+        self.plan[next_best] = {"proxy": 70.0}
+        self.plan[bad_b] = {"proxy": 80.0, "passed": {"v1": False}}
+        self.add_run("one", proof=best, proxy=90.0)
+        self.add_run("two", proof=next_best, proxy=70.0)
+        self.add_run("three", theorem="B.two", proof=bad_b, proxy=80.0)
+        result = self.build("one", "two", "three", name="fallback")
+        self.assertEqual(result.code, 0)
+        self.assertEqual([row["name"] for row in result.rows], ["A.one"])
+        self.assertEqual(result.rows[0]["proof"], next_best)
+        self.assertEqual(result.skipped, ["B.two"])
+        self.assertIn("B.two", json.loads((result.directory / "manifest.json").read_text())["skipped_rows"])
+
     def test_cold_check_waits_for_free_memory_and_skips_when_unknown(self):
         canned = {
             "compat": {"v1": {"passed": True}},

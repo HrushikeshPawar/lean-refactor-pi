@@ -23,7 +23,7 @@ from typing import Annotated, Literal
 
 from cyclopts import Parameter
 
-from arena import campaign, engine, lean_health, lean_session, orchestration, run_control, text
+from arena import campaign, engine, lean_health, lean_session, orchestration, resume_repair, run_control, text
 from arena import models as model_config
 from arena.campaign import _runtime_event, autocheck, init, packet, run_dir, submission
 from arena.cli import live
@@ -615,18 +615,23 @@ def run(options: RunOptions) -> int:
         lease_error = start_lean_session(directory, row, args.run_id)
     if args.resume_run:
         config = open_run(directory)
-        if config.theorem != args.theorem or args.limit_usd < config.limit_usd:
-            print("error: resume theorem differs from the original run, or the limit is lower", file=sys.stderr)
+        if config.theorem != args.theorem:
+            print("error: resume theorem differs from the original run", file=sys.stderr)
             return 2
+        if not args.dry_run:
+            repairs = resume_repair.fix_limit(directory, args.limit_usd) + resume_repair.fix_skill_hash(directory)
+            if repairs:
+                print(f"resume repairs: {resume_repair.describe(repairs)}")
+                config = open_run(directory)
+        args.limit_usd = max(args.limit_usd, config.limit_usd)
+        if config.thinking:
+            args.thinking = config.thinking
         if args.limit_usd > config.limit_usd and not args.dry_run:
             raise_limit(directory, config.limit_usd, args.limit_usd)
         if not args.dry_run:
             run_control.record_resume(directory)
         if config.profile != args.profile and not args.dry_run:
             switch_profile(directory, config.profile, args.profile, args.model, args.worker_model)
-        if config.thinking not in ("", args.thinking) or (config.skill and config.skill["sha256"] != skill_hash()):
-            print("error: resume thinking level or skill differs from the original run", file=sys.stderr)
-            return 2
         if args.cards and not config.cards:
             print("error: resume cards setting differs from the original run", file=sys.stderr)
             return 2

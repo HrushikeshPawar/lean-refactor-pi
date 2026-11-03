@@ -45,6 +45,7 @@ class SubmissionResult:
     blocked: list[dict] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
     rows: list[dict] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)  # rows no candidate of which passed every gate
 
 
 def archive_commit(repo: Path, ref: str | None) -> str:
@@ -135,7 +136,10 @@ def build_submission(
     chosen = selection.rows
     named = set(run_ids)
     problems, spend_blocks = ledger.build(chosen, runs_root, ceiling_usd, discover, named)
-    blocked_rows = list(selection.blocked) + spend_blocks
+    # A row whose candidates all failed a gate is skipped and the others are still submitted; only a ceiling
+    # problem, or no row passing at all, blocks the file.
+    skipped = sorted({item["row"] for item in selection.blocked if item.get("row")})
+    blocked_rows = spend_blocks + (list(selection.blocked) if not chosen else [])
     # Unknown provenance rejects the run from the pool. It is reported on the file that gets
     # written, and it blocks the file only when a row is already blocked.
     if blocked_rows:
@@ -151,18 +155,20 @@ def build_submission(
         # A blocked build never removes an earlier good submission: `blocked.json` goes beside
         # its files, and the next passing build replaces the whole directory.
         blocked(destination, blocked_rows)
-        return SubmissionResult(destination, 1, blocked_rows, selection.missing, [])
+        return SubmissionResult(destination, 1, blocked_rows, selection.missing, [], skipped)
     provenance = {
         "generated": datetime.now(UTC).isoformat(timespec="seconds"),
         "ceiling_usd": ceiling_usd,
         "runs": run_ids,
         "problems": problems,
         "missing": selection.missing,
-        "rejected": selection.rejected,
+        "rejected": selection.rejected + list(selection.blocked),
+        "skipped_rows": skipped,
         "rejected_runs": rejected_runs,
     }
     document = manifest_document(
-        name, run_ids, chosen, problems, selection.rejected, selection.missing, rejected_runs, hybrid_attempts
+        name, run_ids, chosen, problems, selection.rejected + list(selection.blocked), selection.missing, rejected_runs,
+        hybrid_attempts, skipped,
     )
     _replace(destination, overwrite)
     write(destination, chosen, document, provenance)
@@ -178,4 +184,4 @@ def build_submission(
         text = reproduce_text(commit, run_ids, submodule_pins(repo, commit), toolchains, name)
         (destination / "REPRODUCE.md").write_text(text, encoding="utf-8")
         build_archive(repo, commit, destination / "code.zip", text)
-    return SubmissionResult(destination, 0, [], selection.missing, chosen)
+    return SubmissionResult(destination, 0, [], selection.missing, chosen, skipped)

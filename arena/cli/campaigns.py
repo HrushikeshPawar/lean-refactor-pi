@@ -30,7 +30,7 @@ from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Annotated, Any, Literal
@@ -39,7 +39,7 @@ from cyclopts import Parameter
 from rich.console import Console
 from rich.table import Table
 
-from arena import engine, lean_session, scheduler
+from arena import engine, lean_session, resume_repair, scheduler
 from arena import models as model_config
 from arena.cli import live
 from arena.cli.run import CONFIG, PROFILES, RunSettings
@@ -310,7 +310,7 @@ def resume_specs(
                 "replicate": 0,
                 "run_id": run_id,
                 "resume": True,
-                "limit_usd": limit_usd or config.limit_usd,
+                "limit_usd": resume_repair.effective_limit(config.limit_usd, limit_usd),
                 "thinking": config.thinking,
                 # A resumed run continues its own session, so it keeps the packet it started with.
                 "packet_sha256": config.packet_sha256,
@@ -319,6 +319,37 @@ def resume_specs(
             }
         )
     return specs
+
+
+def discover_runs(prefix: str, rows: list[str]) -> tuple[list[str], list[str], list[str]]:
+    """What `--resume` without run ids does for a campaign prefix: (stopped run ids to resume, rows that have no run
+    yet, rows already done). A row is done when one of its runs ended at the spend cap or has spent its limit; a
+    row whose runs all stopped early resumes the one that spent most. Runs are `<prefix>-*` directories and the
+    run ids the prefix's campaign.json lists."""
+    from arena import run_control
+    from arena.result import read_result
+
+    names = {path.name for path in RUNS.glob(f"{prefix}-*") if path.name != f"{prefix}-campaign"}
+    with suppress(OSError, ValueError, KeyError):
+        names |= set(json.loads((RUNS / f"{prefix}-campaign" / "campaign.json").read_text())["settings"]["order"])
+    by_row: dict[str, list[tuple[float, str]]] = {}
+    done: set[str] = set()
+    for name in sorted(names):
+        directory = RUNS / name
+        try:
+            config = open_run(directory)
+        except (RunSchemaError, OSError):
+            continue
+        view = run_control.observed_spend(directory) or {}
+        spent = float(view.get("total") or 0)
+        reason = (read_result(directory) or {}).get("stop_reason") or view.get("stop_reason")
+        if reason == "spend_threshold" or (config.limit_usd is not None and spent >= config.limit_usd):
+            done.add(config.theorem)
+        else:
+            by_row.setdefault(config.theorem, []).append((spent, name))
+    resume = [max(by_row[row])[1] for row in rows if row in by_row and row not in done]
+    fresh = [row for row in rows if row not in by_row and row not in done]
+    return resume, fresh, [row for row in rows if row in done]
 
 
 def plan(prefix: str, rows: list[str], profile: str, replicates: int, group_of=None) -> list[dict]:
@@ -824,6 +855,13 @@ def execute(
         from arena.result import read_result as result_fn
     progress = progress or Progress()
     directory = RUNS / spec["run_id"]
+    if spec.get("resume"):
+        repairs, blockers = resume_repair.repair_run(directory, spec.get("limit_usd"))
+        if repairs:
+            progress.event(f"repair {spec['run_id']}: {resume_repair.describe(repairs)}")
+        if blockers:
+            progress.event(f"skipped {spec['run_id']}: resume still blocked after repairs: {'; '.join(blockers)}; continuing with the next run")
+            raise NotLaunched(spec["run_id"])
     if housekeeping:
         housekeeping.before_run(spec["run_id"])
     if stop is not None and stop.requested:
@@ -885,7 +923,7 @@ class CampaignOptions(RunSettings):  # thinking, cards, code_mode: forwarded to 
     agent_dir: Path | None = None  # one lane: the source Pi agent dir every run seeds from; default `.pi-agent` in the repo
     lean_workers: int | None = None  # Lean model workers (per run and machine-wide); default: automatic from CPUs and free memory
     lanes: Path | None = None  # a YAML list of `{name, agent_dir}`; lanes run concurrently, rows split across them
-    resume: Annotated[list[str], Parameter(consume_multiple=True, negative=())] = field(default_factory=list)
+    resume: Annotated[list[str] | None, Parameter(consume_multiple=True, negative=())] = None  # --resume alone: every stopped run of the prefix
     rows: str | None = None
     replicates: int | None = None
     limit_usd: float | None = None
@@ -928,7 +966,8 @@ def _cli_execute(options: CampaignOptions) -> int:
     if options.lean_workers:
         os.environ["ARENA_RUN_LEAN_WORKERS"] = os.environ["ARENA_MACHINE_MAX_WORKERS"] = str(options.lean_workers)
     args = SimpleNamespace(**asdict(options))
-    if not args.resume and not args.profile:
+    resuming = options.resume is not None
+    if not resuming and not args.profile:
         args.profile = "openrouter"
     if not args.agent_dir and not args.lanes:
         args.agent_dir = ROOT / ".pi-agent"
@@ -969,16 +1008,39 @@ def _cli_execute(options: CampaignOptions) -> int:
     if args.prewarm_minutes < 0:
         print("--prewarm-minutes must be at least 0", file=sys.stderr)
         return 2
-    if args.resume:
+    if resuming:
+        skipped_done: list[str] = []
+        fresh_rows: list[str] = []
+        resume_ids = list(args.resume)
+        if not resume_ids:
+            wanted = [r for r in args.rows.split(",") if r]
+            resume_ids, fresh_rows, skipped_done = discover_runs(args.prefix, wanted)
         try:
-            specs = resume_specs(args.resume, lanes, resume_limit, args.profile)
+            specs = resume_specs(resume_ids, lanes, resume_limit, args.profile)
         except (RunSchemaError, OSError) as error:
             print(f"error: {error}", file=sys.stderr)
             return 2
-        if len({spec["profile"] for spec in specs}) != 1 or len(set(args.resume)) != len(args.resume):
+        if len({spec["profile"] for spec in specs}) > 1 or len(set(resume_ids)) != len(resume_ids):
             print("--resume needs distinct runs that share one profile; pass --profile to continue them under one", file=sys.stderr)
             return 2
-        args.profile = specs[0]["profile"]
+        args.profile = args.profile or (specs[0]["profile"] if specs else "openrouter")
+        if fresh_rows:
+            try:
+                fresh = assign_lanes(plan(args.prefix, fresh_rows, args.profile, 1,
+                                          group_of=lambda name: scheduler.row_group(engine.problem(name))), lanes)
+            except ValueError as error:
+                print(error, file=sys.stderr)
+                return 2
+            specs = [{**spec, "lane": lanes[n % len(lanes)]["name"], "agent_dir": lanes[n % len(lanes)]["agent_dir"]}
+                     for n, spec in enumerate(specs + fresh)]
+        if not args.rows:
+            args.rows = ",".join(dict.fromkeys(spec["row"] for spec in specs))
+        if not args.resume:
+            print(f"resume {args.prefix}: {len(resume_ids)} stopped runs to resume, {len(fresh_rows)} rows to start, "
+                  f"{len(skipped_done)} rows already done")
+            if not specs:
+                print("nothing to do")
+                return 0
         rows = list(dict.fromkeys(spec["row"] for spec in specs))
         args.replicates = max(Counter(spec["row"] for spec in specs).values())
     else:
@@ -1014,7 +1076,7 @@ def _cli_execute(options: CampaignOptions) -> int:
         return 0
     if options.all_toolchains:
         os.environ[engine.ALL_TOOLCHAINS_ENV] = "1"  # the holds and pre-warms below cover every toolchain too
-    clashes = [] if args.resume else [spec["run_id"] for spec in specs if (RUNS / spec["run_id"]).exists()]
+    clashes = [spec["run_id"] for spec in specs if not spec.get("resume") and (RUNS / spec["run_id"]).exists()]
     if clashes:
         print(f"run IDs already exist: {', '.join(clashes)}", file=sys.stderr)
         return 2
@@ -1057,8 +1119,8 @@ def short_plan(args, rows, lanes, specs, orchestrator, worker) -> list[str]:
     source = _short(source)
     shown = ", ".join(rows[:3]) + (f", ... (+{len(rows) - 3} more)" if len(rows) > 3 else "")
     count = (
-        f"{len(specs)} resumed runs"
-        if args.resume
+        f"{len(specs)} runs ({sum(1 for s in specs if s.get('resume'))} resumed)"
+        if args.resume is not None
         else f"{len(rows)} rows from {source}, {args.replicates} run{'s' * (args.replicates != 1)} each"
     )
     return [
@@ -1078,8 +1140,8 @@ def short_plan(args, rows, lanes, specs, orchestrator, worker) -> list[str]:
 def plain_plan(args, rows, lanes, specs, run_flags, orchestrator, worker) -> list[str]:
     """The plain plan lines. A terminal dry run shows the same facts as a panel; these lines stay the `--plain` output."""
     planned = f"planned spend ${worst_case_usd(specs, args.limit_usd):.2f}"
-    if args.resume:
-        count = f"{len(specs)} resumed runs, profile {args.profile}, {len(lanes)} lane(s) at a time; {planned}"
+    if args.resume is not None:
+        count = f"{len(specs)} runs ({sum(1 for s in specs if s.get('resume'))} resumed), profile {args.profile}, {len(lanes)} lane(s) at a time; {planned}"
     else:
         count = (
             f"{len(specs)} runs ({len(rows)} rows x {args.replicates} replicates, profile {args.profile}, "

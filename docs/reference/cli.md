@@ -71,7 +71,7 @@ Parameters:
    --agent-dir PATH
    --lean-workers INT
    --lanes PATH
-   --resume STR...                     [default: []]
+   --resume STR...
    --rows STR
    --replicates INT
    --limit-usd FLOAT

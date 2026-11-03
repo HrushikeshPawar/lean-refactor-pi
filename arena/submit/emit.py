@@ -26,6 +26,7 @@ def manifest_document(
     missing: list[str],
     rejected_runs: list[dict] | None = None,
     hybrid_attempts: list[dict] | None = None,
+    skipped: list[str] | None = None,
 ) -> dict:
     attempts_by_name = {item["name"]: item["attempts"] for item in hybrid_attempts or []}
     described = []
@@ -64,6 +65,7 @@ def manifest_document(
         "rejected": rejected,
         "rejected_runs": rejected_runs or [],
         "missing": missing,
+        "skipped_rows": skipped or [],
     }
 
 
@@ -126,6 +128,10 @@ def _markdown(document: dict) -> str:
             f"- {item.get('run_id')}: {'; '.join(item.get('reasons') or [])}" for item in document["rejected_runs"]
         )
     else:
+        lines.append("- none")
+    lines.extend(["", "## Skipped rows (no candidate passed every gate)", ""])
+    lines.extend(f"- {name}" for name in document.get("skipped_rows") or [])
+    if not document.get("skipped_rows"):
         lines.append("- none")
     lines.extend(["", "## Missing", ""])
     lines.extend(f"- {name}" for name in document["missing"])
