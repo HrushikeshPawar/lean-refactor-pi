@@ -3,6 +3,7 @@ import unittest
 from arena import reply, unfolds
 
 # Shape copied from a real v4.33.1 / v4.34.1 run (Buchi `lia` + `grind`, Pauli `decide +kernel`).
+PROOF = "theorem t : True := by\n  a\n  b\n  c\n  d"
 OUTPUT = """warning: try 'simp' instead of 'simpa'
 [grind] Diagnostics
   [thm] E-Matching instances
@@ -46,14 +47,29 @@ class UnfoldsTest(unittest.TestCase):
         self.assertEqual(top, [("Int.casesOn", 86375), ("Multiset.Pi.cons", 23040)])
         self.assertEqual(plumbing, 121824)
 
-    def test_wrap_puts_the_options_in_front_of_the_tactic(self):
-        proof = "theorem t : True := by\n  apply id\n  decide +kernel"
-        wrapped = unfolds.wrap(proof, 3, 2, 20)
-        self.assertEqual(
-            wrapped.split("\n")[2],
-            "  set_option diagnostics true in set_option diagnostics.threshold 20 in decide +kernel",
+    def test_wrap_puts_the_options_on_their_own_line_and_indents_only_the_step(self):
+        proof = (
+            "theorem t : True := by\n  apply id\n  let c := f\n    (g x)\n  obtain h :\n      a = b := foo\n  simp\n"
+            "  · rfl\n    decide"
         )
-        self.assertEqual(wrapped.split("\n")[:2], proof.split("\n")[:2])
+        steps = [
+            {"proof_line": 3, "end_proof_line": 4, "column": 2, "end_column": 9},
+            {"proof_line": 5, "end_proof_line": 6, "column": 2, "end_column": 18},
+            {"proof_line": 9, "end_proof_line": 9, "column": 4, "end_column": 10},
+        ]
+        text, placed = unfolds.wrap_steps(proof, steps, "OPT in")
+        self.assertEqual(
+            text.split("\n"),
+            ["theorem t : True := by", "  apply id", "  OPT in", "    let c := f", "      (g x)", "  OPT in",
+             "    obtain h :", "        a = b := foo", "  simp", "  · rfl", "    OPT in", "      decide"],
+        )
+        self.assertEqual([(p["wrapped_line"], p["wrapped_column"]) for p in placed], [(4, 4), (7, 4), (12, 6)])
+
+    def test_wrap_skips_steps_that_do_not_open_their_line(self):
+        proof = "theorem t : True := by\n  apply id <;> simp"
+        step = {"proof_line": 2, "end_proof_line": 2, "column": 15, "end_column": 19}
+        self.assertEqual(unfolds.wrap_steps(proof, [step], "OPT in"), (proof, []))
+        self.assertEqual(unfolds.wrappable(proof, [step], 3), [])
 
     def test_reply_lists_row_specific_names_and_the_change_against_another_node(self):
         after = [{"proof_line": 3, "head": "decide +kernel", "hb": 41750, "counts": unfolds.parse(OUTPUT)}]
@@ -68,13 +84,13 @@ class UnfoldsTest(unittest.TestCase):
 
     def test_chosen_skips_cheap_steps_but_keeps_the_costliest(self):
         entries = [
-            {"kind": "tactic", "self_hb": 89830, "share_pct": 99.9, "proof_line": 4},
-            {"kind": "tactic", "self_hb": 3, "share_pct": 0.0, "proof_line": 3},
+            {"kind": "tactic", "self_hb": 89830, "share_pct": 99.9, "proof_line": 4, "end_proof_line": 4, "column": 2},
+            {"kind": "tactic", "self_hb": 3, "share_pct": 0.0, "proof_line": 3, "end_proof_line": 3, "column": 2},
             {"kind": "term", "self_hb": 50000, "share_pct": 55.0, "proof_line": 2},
         ]
-        self.assertEqual([e["proof_line"] for e in unfolds.chosen(entries)], [4])
-        flat = [{"kind": "tactic", "self_hb": 10, "share_pct": 5.0, "proof_line": n} for n in (1, 2)]
-        self.assertEqual(len(unfolds.chosen(flat)), 1)
+        self.assertEqual([e["proof_line"] for e in unfolds.chosen(entries, PROOF)], [4])
+        flat = [{"kind": "tactic", "self_hb": 10, "share_pct": 5.0, "proof_line": n, "end_proof_line": n, "column": 2} for n in (1, 2)]
+        self.assertEqual(len(unfolds.chosen(flat, PROOF)), 1)
 
     def test_a_timeout_is_not_saved_so_the_next_call_runs_again(self):
         import tempfile

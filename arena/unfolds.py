@@ -78,13 +78,62 @@ PLUMBING = frozenset(
 )
 
 
-def wrap(proof: str, line: int, column: int, threshold: int) -> str:
-    """The proof with the diagnostics options in front of the tactic that starts at 1-based `line`, `column`."""
+def _site(lines: list[str], step: dict) -> int | None:
+    """The 0-based first line of `step` when options can go on their own line in front of it, else None.
+
+    A step qualifies when it opens its line (or follows only a bullet) and ends its last line."""
+    first, last, column = step["proof_line"] - 1, step.get("end_proof_line", step["proof_line"]), step["column"]
+    if not 0 <= first < len(lines) or last > len(lines) or last <= first:
+        return None
+    if lines[first][:column].strip() not in ("", "·") or lines[first][column : column + 1] in ("", "·"):
+        return None
+    end = step.get("end_column")
+    rest = lines[last - 1][end:].strip() if end is not None else ""
+    return None if rest and not rest.startswith("--") else first
+
+
+def wrappable(proof: str, steps: list[dict], limit: int) -> list[dict]:
+    """The first `limit` of `steps` (already ranked) that `wrap_steps` can place, none inside another picked step."""
     lines = proof.split("\n")
-    target = lines[line - 1]
-    prefix = f"set_option diagnostics true in set_option diagnostics.threshold {threshold} in "
-    lines[line - 1] = target[:column] + prefix + target[column:]
-    return "\n".join(lines)
+    picked: list[dict] = []
+    for step in steps:
+        if _site(lines, step) is None:
+            continue
+        span = (step["proof_line"], step.get("end_proof_line", step["proof_line"]))
+        if any(span[0] <= o.get("end_proof_line", o["proof_line"]) and o["proof_line"] <= span[1] for o in picked):
+            continue
+        picked.append(step)
+        if len(picked) == limit:
+            break
+    return picked
+
+
+def wrap_steps(proof: str, steps: list[dict], options: str) -> tuple[str, list[dict]]:
+    """The proof with `options` (a `set_option ... in` chain) on their own line in front of each step, and the
+    step's own lines pushed in by two spaces so that only the step sits inside the `in`.
+
+    Returns the text and, per placed step, its record plus `wrapped_line` (1-based) and `wrapped_column`, where the
+    step now starts. Steps must not overlap; ones that cannot be placed are left out of the result."""
+    lines = proof.split("\n")
+    ordered = sorted((s for s in steps if _site(lines, s) is not None), key=lambda s: s["proof_line"])
+    out: list[str] = []
+    placed: list[dict] = []
+    at = 0
+    for step in ordered:
+        first, last, column = step["proof_line"] - 1, step["end_proof_line"], step["column"]
+        out.extend(lines[at:first])
+        out.append(lines[first][:column] + options)
+        out.extend(("  " + row) if row.strip() else row for row in lines[first:last])
+        placed.append({**step, "wrapped_line": len(out) - (last - first) + 1, "wrapped_column": column + 2})
+        at = last
+    out.extend(lines[at:])
+    return "\n".join(out), placed
+
+
+def wrap(proof: str, step: dict, threshold: int) -> str:
+    """The proof with the diagnostics options in front of `step` only."""
+    options = f"set_option diagnostics true in set_option diagnostics.threshold {threshold} in"
+    return wrap_steps(proof, [step], options)[0]
 
 
 def parse(output: str) -> dict[str, dict[str, int]]:
@@ -123,14 +172,14 @@ class UnfoldsTimeout(ValueError):
     """The counted run did not finish. Not a property of the proof, so callers never cache it."""
 
 
-def chosen(entries: list[dict]) -> list[dict]:
+def chosen(entries: list[dict], proof: str) -> list[dict]:
     """The costliest tactic steps worth one counted compile each: at most `unfolds_steps_max`, and only those
     carrying at least `unfolds_min_share_pct` of the proof's heartbeats."""
     numbers = agent_text.numbers()
     floor = float(numbers["unfolds_min_share_pct"])
     ranked = sorted((e for e in entries if e.get("kind") == "tactic"), key=lambda e: -e["self_hb"])
     picked = [e for e in ranked if e.get("share_pct", 100) >= floor]
-    return (picked or ranked[:1])[: int(numbers["unfolds_steps_max"])]
+    return wrappable(proof, picked, int(numbers["unfolds_steps_max"])) or wrappable(proof, ranked, 1)
 
 
 def step_counts(name: str, proof: str, steps: list[dict], lane: str = "model") -> list[dict]:
@@ -148,7 +197,7 @@ def step_counts(name: str, proof: str, steps: list[dict], lane: str = "model") -
     lines = proof.split("\n")
     results = []
     for step in steps:
-        wrapped = wrap(proof, step["proof_line"], step["column"], int(numbers["unfolds_threshold"]))
+        wrapped = wrap(proof, step, int(numbers["unfolds_threshold"]))
         built = candidate_file(row, wrapped, version, commit)
         ran = run_lean(row, built["path"], built["text"], timeout=limit, prefix_end=built["head"], lane=lane)
         if ran is None:

@@ -115,14 +115,6 @@ class DiagnoseCacheTests(FakeRunCase):
         errors = [e for e in campaign.events(self.directory) if e.get("kind") == "diagnose" and "error" in e]
         self.assertEqual([e["error"] for e in errors], ["traced_run"])
 
-    def test_heavy_proof_skips_the_traced_run(self):
-        self.node = SimpleNamespace(proof_id="p1", proof_text="by simp", heartbeats=50_000)
-        got, traced = self._split(side_effect=AssertionError("must not run"))
-        self.assertEqual(traced.call_count, 0)
-        self.assertIn("too heavy", str(got))
-        errors = [e for e in campaign.events(self.directory) if e.get("kind") == "diagnose" and "error" in e]
-        self.assertEqual([e["error"] for e in errors], ["too_heavy"])
-
     def test_cache_key_includes_the_measurement_toolchain(self):
         rows = [{"proof_line": 1, "head": "simp", "hb": 5, "parts": {"unify": 100}}]
         got, traced = self._split("v1", return_value=rows)

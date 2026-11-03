@@ -68,7 +68,6 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `messages/errors.command_failed` | 4 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.command_no_result` | 6 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.declaration_missing` | 9 | Agent messages and notices | when the matching event occurs |
-| `messages/errors.diagnose_too_heavy` | 13 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.draft_limit` | 6 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.draft_missing` | 7 | Agent messages and notices | when the matching event occurs |
 | `messages/errors.draft_operation_text` | 4 | Agent messages and notices | when the matching event occurs |
@@ -264,7 +263,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/team` | 1280 | Initial theorem packet | once per run |
 | `packet/team-cost` | 10 | Initial theorem packet | once per run |
 | `packet/trim` | 118 | Initial theorem packet | once per run |
-| `packet/worker` | 332 | Initial theorem packet | once per run |
+| `packet/worker` | 345 | Initial theorem packet | once per run |
 | `replies/await_results.cursor` | 13 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.identity` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.job_ids` | 17 | Tool replies | when the matching tool result occurs |
@@ -513,11 +512,12 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.compile_not_comparable` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/tools.compile_nudge` | 20 | Tool replies | when the matching tool result occurs |
 | `replies/tools.compile_verification` | 7 | Tool replies | when the matching tool result occurs |
-| `replies/tools.diagnose_disclaimer` | 22 | Tool replies | when the matching tool result occurs |
+| `replies/tools.diagnose_disclaimer` | 21 | Tool replies | when the matching tool result occurs |
 | `replies/tools.diagnose_failed` | 12 | Tool replies | when the matching tool result occurs |
 | `replies/tools.diagnose_head` | 10 | Tool replies | when the matching tool result occurs |
 | `replies/tools.diagnose_kind_elab` | 1 | Tool replies | when the matching tool result occurs |
 | `replies/tools.diagnose_kind_instance` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/tools.diagnose_kind_kernel` | 1 | Tool replies | when the matching tool result occurs |
 | `replies/tools.diagnose_kind_reduce` | 1 | Tool replies | when the matching tool result occurs |
 | `replies/tools.diagnose_kind_simp` | 1 | Tool replies | when the matching tool result occurs |
 | `replies/tools.diagnose_kind_unify` | 1 | Tool replies | when the matching tool result occurs |
@@ -746,7 +746,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.unfolds_section_unifier` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/tools.unfolds_step` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/tools.warnings_more` | 5 | Tool replies | when the matching tool result occurs |
-| `skill/SKILL` | 257 | Agent skill instructions | once per run |
+| `skill/SKILL` | 273 | Agent skill instructions | once per run |
 | `skill/lean-facts` | 145 | Agent skill instructions | once per run |
 | `tools/await_results.description` | 27 | Model tool definitions | every request |
 | `tools/await_results.params.cursor` | 9 | Model tool definitions | every request |
@@ -788,7 +788,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `tools/delegate.params.objective` | 29 | Model tool definitions | every request |
 | `tools/delegate.params.scope` | 142 | Model tool definitions | every request |
 | `tools/delegate.params.task` | 52 | Model tool definitions | every request |
-| `tools/diagnose.description` | 94 | Model tool definitions | every request |
+| `tools/diagnose.description` | 95 | Model tool definitions | every request |
 | `tools/diagnose.params.against` | 18 | Model tool definitions | every request |
 | `tools/diagnose.params.measure` | 58 | Model tool definitions | every request |
 | `tools/diagnose.params.node` | 9 | Model tool definitions | every request |

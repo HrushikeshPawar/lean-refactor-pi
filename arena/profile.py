@@ -29,6 +29,7 @@ from arena.engine import (
     versions,
 )
 from arena.scoring import exchange_rates
+from arena.unfolds import wrap_steps, wrappable
 
 LEAN_DIR = Path(__file__).with_name("lean")
 
@@ -40,8 +41,6 @@ _TOTAL = re.compile(r"^ARENA_PROFILE_TOTAL (\d+)$", re.M)
 ENTRY_LIMIT = 60
 TRACE_THRESHOLD = 50  # not-model-facing: Lean trace.profiler.threshold; 50 keeps the shares within 2 points of 1 at half the time
 MIN_SHARE = 0.5
-
-
 def preamble(max_depth: int, trace: bool = False, cap: int = 0) -> str:
     """The profiler wrapper. Lean's own trace options go in only when asked: they slow the run down a lot and
     change its heartbeat counts, so the default run carries none."""
@@ -52,6 +51,16 @@ def preamble(max_depth: int, trace: bool = False, cap: int = 0) -> str:
     )
     source = (LEAN_DIR / "profile.lean").read_text()
     return source.replace("@@MAX_DEPTH@@", str(max_depth)).replace("@@TRACE_OPTIONS@@", options).replace("@@HEARTBEATS@@", str(cap))
+
+
+def trace_options() -> str:
+    """The trace options of `profile_trace.lean` as one line, for wrapping a single step."""
+    text = (LEAN_DIR / "profile_trace.lean").read_text().replace("@@TRACE_THRESHOLD@@", str(TRACE_THRESHOLD))
+    return " ".join(line.strip() for line in text.splitlines() if line.strip())
+
+
+class ProfileTimeout(ValueError):
+    """Lean did not finish the instrumented run inside its limit."""
 
 
 class OverComputationLimit(ValueError):
@@ -66,6 +75,8 @@ _TRACE_STEP = re.compile(r"arena_hb_(?:tac|conv)\s+(\d+)\s+(\d+)\s+(\d+)")
 def trace_kind(category: str) -> str:
     """Group a Lean profiler category into a kind of work; the reply text names the kinds."""
     lowered = category.lower()
+    if lowered == "kernel":
+        return "kernel"
     if "synthinstance" in lowered:
         return "instance"
     if "isdefeq" in lowered or "unify" in lowered:
@@ -473,7 +484,7 @@ def _instrumented(
         row, built["path"], text, timeout=timeout, prefix_end=len(head), lane=lane, request_class="opportunistic"
     )
     if ran is None:
-        raise ValueError(agent_text.render("messages/errors.profile_timeout"))
+        raise ProfileTimeout(agent_text.render("messages/errors.profile_timeout"))
     returncode, output = ran
     if _HEARTBEAT_LIMIT.search(output):
         raise OverComputationLimit(agent_text.render("messages/errors.over_computation_limit"))
@@ -550,20 +561,49 @@ def profile(
     }
 
 
-def split_shares(name: str, proof: str, normal: dict, lane: str = "model") -> list[dict]:
+def split_shares(name: str, proof: str, normal: dict, lane: str = "model", heartbeats: int | None = None) -> list[dict]:
     """Where the costliest steps' heartbeats go, as percent shares by kind of work.
 
     `normal` is the proof's ordinary profile: it picks the steps and supplies their heartbeats. One extra run with
-    Lean's trace on gives only the shares; its own heartbeat counts are inflated by the tracing and are never kept."""
+    Lean's trace on gives only the shares; its own heartbeat counts are inflated by the tracing and are never kept.
+    The whole proof is traced when it is small enough (`heartbeats` is its measured count); a proof above the limit,
+    or one whose whole-proof trace does not finish, is traced only inside its costliest steps."""
+    numbers = agent_text.numbers()
+    if heartbeats is not None and heartbeats > int(numbers["diagnose_trace_max_heartbeats"]):
+        return scoped_split(name, proof, normal, lane)
     row = problem(name)
     version, commit = measure_version(row)
     depth = MAX_DEPTH if normal.get("granularity") == "tactic" else 0
-    # The traced run holds a Lean slot: bound it by the compile limit (or less) and report inconclusive past it.
-    limit = min(int(agent_text.numbers()["diagnose_lean_timeout_seconds"]), lean_timeout())
-    records, _, _, _ = _instrumented(row, proof, version, commit, depth, lane, trace=True, timeout=limit)
+    # The traced run holds a Lean slot: bound it by the compile limit (or less).
+    limit = min(int(numbers["diagnose_lean_timeout_seconds"]), lean_timeout())
+    try:
+        records, _, _, _ = _instrumented(row, proof, version, commit, depth, lane, trace=True, timeout=limit)
+    except ProfileTimeout:
+        return scoped_split(name, proof, normal, lane)
     parts = {(r["file_line"], r["column"], r["depth"]): r.get("split") or {} for r in records}
     steps = sorted((e for e in normal.get("entries") or [] if e.get("kind") == "tactic"), key=lambda e: -e["self_hb"])
-    return split_rows(steps[: int(agent_text.numbers()["split_steps_max"])], parts)
+    return split_rows(steps[: int(numbers["split_steps_max"])], parts)
+
+
+def scoped_split(name: str, proof: str, normal: dict, lane: str = "model") -> list[dict]:
+    """The same rows from a run that traces only inside the costliest steps that can be wrapped."""
+    numbers = agent_text.numbers()
+    row = problem(name)
+    version, commit = measure_version(row)
+    depth = MAX_DEPTH if normal.get("granularity") == "tactic" else 0
+    limit = int(numbers["diagnose_scoped_timeout_seconds"])
+    ranked = sorted((e for e in normal.get("entries") or [] if e.get("kind") == "tactic"), key=lambda e: -e["self_hb"])
+    steps = wrappable(proof, ranked, int(numbers["diagnose_scoped_steps"]))
+    text, placed = wrap_steps(proof, steps, trace_options())
+    records, _, built, _ = _instrumented(row, text, version, commit, depth, lane, timeout=limit)
+    found = {(r["file_line"], r["column"]): r.get("split") or {} for r in sorted(records, key=lambda r: -r["depth"])}
+    start = built["start_line"] - 1
+    parts = {}
+    for step in placed:
+        inside = (step["wrapped_line"] + start, step["wrapped_column"])
+        outside = (step["wrapped_line"] - 1 + start, step["column"])
+        parts[(step["file_line"], step["column"], step["depth"])] = found.get(inside) or found.get(outside) or {}
+    return split_rows(placed, parts)
 
 
 def split_rows(steps: list[dict], parts: dict) -> list[dict]:

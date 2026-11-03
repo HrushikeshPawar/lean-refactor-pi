@@ -172,6 +172,52 @@ class DegradationTests(unittest.TestCase):
         self.assertEqual(traced.call_args.kwargs["timeout"], limit)
         self.assertTrue(traced.call_args.kwargs["trace"])
 
+    def test_kernel_checking_has_its_own_kind(self):
+        self.assertEqual(profiler.trace_kind("Kernel"), "kernel")
+        self.assertEqual(profiler.trace_kind("Elab.step"), "elab")
+
+    def _scoped_fixture(self):
+        proof = "theorem t : True := by\n  apply id\n  simp\n    [foo]"
+        entry = {"kind": "tactic", "self_hb": 900, "proof_line": 3, "end_proof_line": 4, "column": 2, "end_column": 9,
+                 "file_line": 13, "depth": 0, "text": "simp [foo]"}
+        normal = {"granularity": "tactic", "entries": [entry]}
+        # the step now starts one line lower and two columns in
+        records = [{"file_line": 14, "column": 4, "depth": 1, "split": {"simp": 3.0, "elab": 1.0}}]
+        return proof, normal, records
+
+    def test_a_proof_over_the_limit_is_traced_only_inside_its_costliest_steps(self):
+        proof, normal, records = self._scoped_fixture()
+        with (
+            patch.object(profiler, "problem", return_value=self.row),
+            patch.object(profiler, "measure_version", return_value=("v1", "c")),
+            patch.object(profiler, "_instrumented", return_value=(records, None, {"start_line": 11}, "")) as run,
+        ):
+            rows = profiler.split_shares("T", proof, normal, heartbeats=10**6)
+        self.assertEqual(run.call_count, 1)
+        self.assertIn("trace.profiler true in", run.call_args.args[1])
+        self.assertIn("  set_option trace.profiler true in", run.call_args.args[1].split("\n")[2])
+        self.assertEqual(rows, [{"proof_line": 3, "head": "simp", "hb": 900, "parts": {"simp": 75, "elab": 25}}])
+
+    def test_a_whole_proof_trace_that_times_out_falls_back_to_the_scoped_run(self):
+        proof, normal, records = self._scoped_fixture()
+        calls = []
+
+        def fake(row, text, version, commit, depth, lane="model", trace=False, timeout=None, reference=False):
+            calls.append((trace, timeout))
+            if trace:
+                raise profiler.ProfileTimeout("t")
+            return records, None, {"start_line": 11}, ""
+
+        with (
+            patch.object(profiler, "problem", return_value=self.row),
+            patch.object(profiler, "measure_version", return_value=("v1", "c")),
+            patch.object(profiler, "_instrumented", side_effect=fake),
+        ):
+            rows = profiler.split_shares("T", proof, normal, heartbeats=100)
+        self.assertEqual([c[0] for c in calls], [True, False])
+        self.assertEqual(calls[1][1], agent_text.numbers()["diagnose_scoped_timeout_seconds"])
+        self.assertEqual(rows[0]["parts"], {"simp": 75, "elab": 25})
+
     def test_non_compiling_and_sorry_proofs_get_one_line_actionable_errors(self):
         with (
             patch.object(profiler, "problem", return_value=self.row),
