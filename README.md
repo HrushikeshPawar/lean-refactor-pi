@@ -268,7 +268,7 @@ FTheory.SU5.ChargeSpectrum.isPhenoClosedQ10_viableCharges: cold-checking n30
 ...
 FTheory.SU5.ChargeSpectrum.isPhenoClosedQ10_viableCharges: v4.34.1 pass v4.34.0 pass
 ...
-/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/runs/submission/readme-demo
+/path/to/lean-refactor-pi/runs/submission/readme-demo
 ```
 
 `arena submit` finds the campaign's runs by their prefix (`final` by default, `--prefix` for another), picks each row's best verified proof and compiles it from scratch at every Lean version the row lists. With the defaults it prints `submit: 60 runs with prefix final-` and writes `runs/submission/final/`. It writes `runs/submission/final/`:
