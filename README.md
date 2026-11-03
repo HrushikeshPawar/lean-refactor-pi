@@ -32,9 +32,10 @@ elan 4.2.4 (227caca13 2026-08-25)
 
 If the command is missing, install elan: <https://github.com/leanprover/elan#installation>, then open a new shell.
 
+Any Lean version is fine: elan picks the toolchain, and setup installs the ones the rows need.
+
 ```console
 $ lean --version
-# Any version is fine. elan picks the Lean toolchain; setup installs the ones the rows need.
 Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)
 ```
 
@@ -68,19 +69,20 @@ curl 8.18.0 (x86_64-pc-linux-gnu) libcurl/8.18.0 OpenSSL/3.5.5 zlib/1.3.1 brotli
 
 If the command is missing, install curl with your package manager.
 
+You should see one line for the disk that holds this directory, with at least 150G in the `Avail` column, or about 20G if your Lean projects are already built elsewhere (see step 2).
+
 ```console
 $ df -h .
-# Expected: one line for the disk holding this directory, with at least 150G in the Avail column
-# (or about 20G if your Lean projects are already built elsewhere; see step 2).
 Filesystem      Size  Used Avail Use% Mounted on
 ...
 ```
 
 Linux with at least 150 GB free in the `Avail` column is needed. The 17 Lean workspaces (project and version pairs) of the 60 rows take about 75 GB here. Free space elsewhere or use another disk if it is less.
 
+You should see about 30 (GB) or more in the `total` column of the `Mem:` line. The `available` column matters most.
+
 ```console
 $ free -g
-# Expected: about 30 (GB) or more in the Mem: total column; the available column matters most.
                total        used        free      shared  buff/cache   available
 Mem:            ...
 ```
@@ -91,9 +93,11 @@ You also need an OpenRouter API key. The DeepSeek endpoint requires the account'
 
 ## 2. Set up
 
+The script downloads files and builds Lean projects, so the first run takes hours. The last lines on a finished machine look like this:
+
 ```console
 $ ./scripts/setup.sh
-# ... downloads and Lean builds; the first run takes hours. The last lines on a finished machine:
+...
 ok   putnam_2019_a1
 GO: 60 rows, 17 versions needed, 0 missing, 0.0 GB needed vs 94.0 GB free
 setup: done.
@@ -111,12 +115,11 @@ The script stops with a message if a tool from step 1 is missing. Then it:
 
 If the script reports a `FAILED` or `index FAILED` line, run it again until none appears. A run whose search index is missing gets empty search results without an error, so do not skip this. `ls runs/cache/index/*.sqlite | wc -l` should print `52`.
 
-If you already have the Lean toolchains and the benchmark's Lean projects built, point setup at them first, so it links them instead of cloning and building (about 75 GB and hours):
+If you already have the Lean toolchains and the benchmark's Lean projects built, point setup at them first, so it links them instead of cloning and building (about 75 GB and hours). Separate several directories with colons. The check prints one line per project and Lean version; `found at` means the project is reused as is:
 
 ```console
-$ export ARENA_WORKSPACES_DIR=/path/to/your/lean/projects   # colon-separated if there are several
+$ export ARENA_WORKSPACES_DIR=/path/to/your/lean/projects
 $ uv run arena provision --check
-# One line per project and Lean version; "found at" means it is reused as is.
 arklib       v4.30.0        toolchain ok       found at /path/to/your/lean/projects/arklib-v4.30.0  (9 modules)
 arklib       v4.31.0        toolchain ok       found at /path/to/your/lean/projects/arklib-v4.31.0  (9 modules)
 ...
@@ -126,10 +129,10 @@ strata       v4.31.0        toolchain ok       found at /path/to/your/lean/proje
 
 A project counts as found when its git commit equals the pinned one and the row's modules are built. Anything reported missing is built by `./scripts/setup.sh`; elan installs only the toolchains it lacks. `--check` builds nothing.
 
-Then put your key in `.env`:
+Then set `OPENROUTER_API_KEY=...` in `.env`:
 
 ```console
-$ $EDITOR .env        # set OPENROUTER_API_KEY=...
+$ $EDITOR .env
 ```
 
 Check the setup:
@@ -154,11 +157,10 @@ $ uv run arena doctor
 
 Every row must show `ok`. If one does not, its Detail column says what to fix; the usual causes are a wrong Pi version (step 1) or missing organizer files (rerun `./scripts/setup.sh`).
 
-Then check that Pi and both models work, and that our cost accounting matches your OpenRouter bill. This makes one short call per model and spends a few cents at most:
+Then check that Pi and both models work, and that our cost accounting matches your OpenRouter bill. This makes one short call per model and spends a few cents at most. The DeepSeek line below is our real output and the Sol line shows the expected shape; your token counts and costs will differ:
 
 ```console
 $ uv run arena check-models
-# The DeepSeek line is our real output; the Sol line shows the expected shape. Your token counts and costs will differ:
 pi 1.4.0; OPENROUTER_API_KEY from .env
 model                   answered  calls  tokens in/out/cache  harness cost  OpenRouter cost  diff
 gpt-6.1-sol-or          yes       1      <in>/<out>/<cache>   $0.00xxxx     $0.00xxxx        +0.000000
@@ -189,18 +191,16 @@ Add `--show-commands` to print the per-run `arena run ...` lines.
 
 The `Machine` and `Suggested` lines are read from your machine, so your numbers will differ. The Lean worker count per run is `min(CPUs - 1, (available GB - 5) / 3)`, kept between 2 and 10. It allows 3 GB per worker and keeps 5 GB free (in our runs the median worker used 0.6 GB, and the largest 10.7 GB). Each run also opens one background worker per extra toolchain of its row. The dry run suggests `--jobs 2` only when both runs still get 5 Lean workers each; with fewer, the orchestrator and its helpers wait for each other's compiles, so run one row at a time.
 
-Then run it. With no flags this is the configuration of our submission:
+Then run it. With no flags this is the configuration of our submission. The log prints one line per event, each prefixed with the date and time: for every row a packet, start, cleanup and done line, and at the end one summary line per row. Nothing is printed while a run works (watch it on the dashboard, below):
 
 ```console
 $ uv run arena campaign
-# One line per event, each prefixed with the date and time. For every row:
 packet 1/60 Core.InitsUpdatesComm: certified in 0s (39,494 chars)
 start  final-Core.InitsUpdatesComm-gpt-6.1-sol-or-r1 (row Core.InitsUpdatesComm, lane default)
-# ... the run works; nothing is printed until it ends (watch it on the dashboard, below) ...
+...
 cleanup final-Core.InitsUpdatesComm-gpt-6.1-sol-or-r1: reaped 0, closed Lean strata-v4.31.0, MemAvailable 17.3 GB
 done   final-Core.InitsUpdatesComm-gpt-6.1-sol-or-r1 (row Core.InitsUpdatesComm, lane default, exit 0): stop reason spend_threshold, spend $2.5318
-# ... the next row starts ...
-# At the end, one summary line per row:
+...
 Campaign final
 Core.InitsUpdatesComm gpt-6.1-sol-or runs 1 verified 1 spend $2.5318
 ...
@@ -230,12 +230,11 @@ Each run writes its record to `runs/pi-budget/<run-id>/`: `result.json` (stop re
 
 Use this only if the campaign stopped before all 60 rows were done: Ctrl+C, a crash, a reboot, or a provider error that ended a run early. Run the same command with `--resume` and nothing else. You do not need run ids.
 
-Check what it will do first. This spends nothing:
+Check what it will do first. This spends nothing. Below is our output for a campaign stopped part-way:
 
 ```console
 $ uv run arena campaign --resume --dry-run
-# Our real output for a campaign stopped part-way (--prefix p16d):
-resume p16d: 3 stopped runs to resume, 48 rows to start, 9 rows already done
+resume final: 3 stopped runs to resume, 48 rows to start, 9 rows already done
 Plan: 51 runs (3 resumed), one at a time
 ...
 ```
@@ -276,15 +275,16 @@ Open the URL in a browser. The hub lists every run whose id matches the pattern 
 
 ## 4. Build the submission
 
+Below is our output of the same command on six of our runs:
+
 ```console
 $ uv run arena submit
-# Our real run of the same command on six of our runs (--prefix fullh):
-submit: 6 runs with prefix fullh-
+submit: 6 runs with prefix final-
 FTheory.SU5.ChargeSpectrum.isPhenoClosedQ10_viableCharges: cold-checking n30
 ...
 FTheory.SU5.ChargeSpectrum.isPhenoClosedQ10_viableCharges: v4.34.1 pass v4.34.0 pass
 ...
-/path/to/lean-refactor-pi/runs/submission/readme-demo
+/path/to/lean-refactor-pi/runs/submission/final
 ```
 
 `arena submit` finds the campaign's runs by their prefix (`final` by default, `--prefix` for another), picks each row's best verified proof and compiles it from scratch at every Lean version the row lists. With the defaults it prints `submit: 60 runs with prefix final-` and writes `runs/submission/final/`. It writes `runs/submission/final/`:
@@ -428,67 +428,67 @@ Submission `20261103T164924783056Z-0b9de821`: scores, tokens and heartbeats are 
 
 ### Rows (sorted by score, descending)
 
-| Row | Project | Score % | Tokens (ours / ref) | Heartbeats (ours / ref) | Cost $ | Origin |
-|---|---|---:|---:|---:|---:|---|
-| putnam_1964_b2 | putnambench | 99.11 | 32 / 1754 | 1131 / 134499 | 0.50 | warm-up |
-| putnam_1970_b5 | putnambench | 97.51 | 136 / 2134 | 3211 / 288949 | 0.51 | full: full-putnam_1970_b5-gpt-6.1-sol-r1 |
-| putnam_2007_a1 | putnambench | 96.44 | 500 / 5464 | 8069 / 528139 | 0.52 | full: full-putnam_2007_a1-gpt-6.1-sol-r1 |
-| putnam_1964_a4 | putnambench | 96.39 | 147 / 1769 | 2810 / 111476 | 0.50 | warm-up |
-| putnam_2019_a1 | putnambench | 96.24 | 250 / 2381 | 24987 / 3223854 | 0.50 | full: full-putnam_2019_a1-gpt-6.1-sol-r1 |
-| inv_convex | QuantumInfo | 95.66 | 100 / 1025 | 6921 / 212771 | 0.36 | full: full-HermitianMat.inv_convex-gpt-6 |
-| putnam_1995_a3 | putnambench | 95.66 | 220 / 4085 | 1079 / 14130 | 0.50 | warm-up |
-| denote_replaceMetadata | Strata | 94.61 | 42 / 938 | 820 / 7016 | 0.50 | full: full-Lambda.denote_replaceMetadata |
-| putnam_1968_a1 | putnambench | 94.57 | 64 / 1084 | 6264 / 60256 | 0.50 | full: full-putnam_1968_a1-gpt-6.1-sol-r1 |
-| putnam_1988_a2 | putnambench | 94.34 | 177 / 2162 | 5110 / 58092 | 0.50 | full: full-putnam_1988_a2-gpt-6.1-sol-r1 |
-| fold_advances_evaluation_poly | ArkLib | 94.04 | 124 / 1906 | 5152 / 45273 | 2.50 | warm-up |
-| putnam_2001_b1 | putnambench | 93.78 | 276 / 3178 | 5021 / 50246 | 0.50 | full: full-putnam_2001_b1-gpt-6.1-sol-r1 |
-| putnam_1991_b1 | putnambench | 92.91 | 591 / 3313 | 11726 / 342800 | 0.51 | full: full-putnam_1991_b1-gpt-6.1-sol-r1 |
-| fiberwise_dist_lt_imp_dist_lt_unique_decoding_radius | ArkLib | 92.21 | 162 / 1463 | 1924 / 15645 | 2.50 | warm-up |
-| fundamental_theorem_of_variational_calculus' | Physlib | 91.53 | 112 / 851 | 1246 / 10163 | 2.50 | warm-up |
-| progress | Cslib | 91.46 | 71 / 408 | 4912 / 59698 | 2.50 | warm-up |
-| dir_close_of_many_close_pts | ArkLib | 91.21 | 949 / 5128 | 8329 / 105861 | 1.01 | p9 overnight resume: full-ProximityToRS.dir_close_of_ma |
-| master_lemma | ArkLib | 90.73 | 146 / 546 | 2004 / 189939 | 2.01 | p9 addendum: unsubmitted run bests (compatfix scan): full-Combine.master_lemma-gpt-6.1- |
-| interleaved_affine_gaps_imply_tensor_gaps | ArkLib | 90.60 | 128 / 1353 | 1298 / 6925 | 2.50 | warm-up |
-| erlv_case12_other_d1_bone_impossible | LeanPool | 89.66 | 544 / 2030 | 2069 / 49121 | 2.00 | p10-p16 (Nov 3): fullf-LeanPool.Erdos132ConvexK3.er |
-| cechCount | LeanPool | 89.41 | 252 / 911 | 6490 / 157353 | 2.00 | p10-p16 (Nov 3): fullc-RS.cechCount-gpt-6.1-sol-r1 |
-| InitsUpdatesComm | Strata | 88.98 | 64 / 224 | 180 / 4021 | 2.50 | warm-up |
-| bisimilarity_congr_choice | Cslib | 88.46 | 68 / 251 | 291 / 3871 | 2.50 | warm-up |
-| callOfLFunc_eraseMetadata_congr | Strata | 88.03 | 87 / 291 | 1276 / 21250 | 1.01 | full: full-Lambda.callOfLFunc_eraseMetad |
-| liftBVars_typeCheck | Strata | 87.27 | 34 / 209 | 3849 / 17566 | 1.01 | p9 overnight resume: full-Lambda.liftBVars_typeCheck-gp |
-| time_deriv_time_deriv_electricField_of_isExtrema | Physlib | 86.97 | 287 / 1372 | 4272 / 23499 | 2.50 | warm-up |
-| typeCheck_to_HasTypeA | Strata | 86.71 | 46 / 429 | 2066 / 7091 | 2.00 | p10-p16 (Nov 3): full-Lambda.LExpr.typeCheck_to_Has |
-| nonUniform_step | Cslib | 86.23 | 148 / 368 | 359 / 32853 | 2.02 | p9 addendum: unsubmitted run bests (compatfix scan): full-Cslib.FLP.OnePseudoConsensus. |
-| cauchyBinet | QuantumInfo | 85.34 | 454 / 1200 | 8803 / 143422 | 1.02 | fulli (fresh, $1): fulli-cauchyBinet-gpt-6.1-sol-r1 |
-| ι_timeOrderF_superCommuteF_eq_time | Physlib | 84.77 | 321 / 1217 | 6910 / 35785 | 2.50 | warm-up |
-| RS_exists_nonzero_kernelVec_of_det_eq_zero_natDegree_le_one | ArkLib | 84.67 | 863 / 2122 | 8684 / 163606 | 1.00 | p9 overnight resume: full-ProximityGap.RS_exists_nonzer |
-| ps_coprime_case_constant | ArkLib | 84.62 | 428 / 1105 | 2798 / 37691 | 2.01 | p9 addendum: unsubmitted run bests (compatfix scan): full-ps_coprime_case_constant-gpt- |
-| schemaTruthStage_imp | LeanPool | 84.61 | 256 / 746 | 23025 / 194117 | 2.01 | p9 addendum: unsubmitted run bests (compatfix scan): fullc-FirstOrder.Language.schemaTr |
-| step1_double | LeanPool | 83.28 | 606 / 2315 | 3081 / 12847 | 2.00 | p9 addendum: unsubmitted run bests (compatfix scan): fullc-ZetaZeros.step1_double-gpt-6 |
-| reduction_perfectCompleteness | ArkLib | 82.81 | 459 / 1426 | 8573 / 44263 | 2.06 | p10-p16 (Nov 3): p13d-Sumcheck.Spec.SingleRound.Sim |
-| matsumoto_reduced_aux | LeanPool | 81.91 | 516 / 1699 | 726 / 3038 | 2.02 | p10-p16 (Nov 3): fullf-CoxeterSystem.matsumoto_redu |
-| parallelReduction_diamond | Cslib | 81.18 | 130 / 407 | 339 / 1382 | 2.50 | warm-up |
-| insertZero_nonadjacent_disjoint | LeanPool | 80.06 | 567 / 1509 | 1327 / 5964 | 2.00 | p9 addendum: unsubmitted run bests (compatfix scan): fullc-LeanEval.Topology.Classifica |
-| subset_inp | Cslib | 79.48 | 214 / 364 | 812 / 29322 | 1.01 | p9 overnight resume: full-Cslib.FLP.CanReachVia.subset_ |
-| exists_chartMatchingControlOn_of_metricSpace | LeanPool | 79.46 | 635 / 1645 | 2584 / 11221 | 2.33 | p10-p16 (Nov 3): fullc-LeanEval.Topology.Classifica |
-| denote_Denotes | Strata | 79.41 | 335 / 931 | 2815 / 10911 | 2.00 | p9 overnight resume: full-Lambda.denote_Denotes-gpt-6.1 |
-| transportedIntegral_continuousOn | LeanPool | 78.20 | 784 / 2413 | 3192 / 9703 | 1.93 | p9 addendum: unsubmitted run bests (compatfix scan): fullg-Vlasov.transportedIntegral_c |
-| RS_jointAgreement_of_goodCoeffs_card_gt | ArkLib | 77.27 | 1977 / 5538 | 19788 / 60926 | 2.51 | p10-p16 (Nov 3): full-ProximityGap.RS_jointAgreemen |
-| buchiFamily_saturation | Cslib | 76.74 | 377 / 623 | 5279 / 56897 | 2.52 | p10-p16 (Nov 3): full-Cslib.Automata.NA.Buchi.buchi |
-| pauliContrDown_mul_pauliContr_mul_pauliContrDown | Physlib | 74.32 | 46 / 181 | 109627 / 212288 | 2.51 | p9 addendum: unsubmitted run bests (compatfix scan): fullh-PauliMatrix.pauliContrDown_m |
-| denote_ext | Strata | 73.04 | 275 / 1200 | 2566 / 4428 | 2.01 | p10-p16 (Nov 3): p13d-Lambda.denote_ext-gpt-6.1-sol |
-| of_consensus | Cslib | 72.90 | 241 / 433 | 2968 / 11578 | 2.50 | p10-p16 (Nov 3): fulli-Cslib.FLP.PseudoConsensus.of |
-| johnson_bound_alphabet_free | ArkLib | 70.96 | 1554 / 2440 | 19711 / 84181 | 2.00 | p9 addendum: unsubmitted run bests (compatfix scan): full-JohnsonBound.johnson_bound_al |
-| callOfLFunc_constr_disjoint_denote | Strata | 70.62 | 475 / 968 | 2703 / 6921 | 2.51 | p9 overnight resume: full-Lambda.callOfLFunc_constr_dis |
-| parallel_diamond | Cslib | 69.73 | 387 / 519 | 1385 / 8529 | 2.50 | p10-p16 (Nov 3): fulli-Cslib.LambdaCalculus.Locally |
-| pauliContr_mul_pauliContrDown_mul_pauliContr | Physlib | 69.69 | 48 / 183 | 88287 / 136440 | 2.00 | p10-p16 (Nov 3): fullh-PauliMatrix.pauliContr_mul_p |
-| preservation | Cslib | 69.50 | 305 / 391 | 5144 / 38105 | 2.50 | p10-p16 (Nov 3): fulli-Cslib.LambdaCalculus.Locally |
-| flatten_execution | Cslib | 68.39 | 195 / 312 | 8918 / 27587 | 2.53 | p10-p16 (Nov 3): full-Cslib.LTS.OmegaExecution.flat |
-| liftBVars_denote | Strata | 66.96 | 522 / 972 | 3869 / 8516 | 2.01 | p10-p16 (Nov 3): full-Lambda.liftBVars_denote-gpt-6 |
-| holomorphic_constant_rank | LeanPool | 63.33 | 774 / 1756 | 35031 / 53125 | 2.50 | p10-p16 (Nov 3): fullg-LocalComplexGeometry.holomor |
-| dfsNode_dom | LeanPool | 61.72 | 1908 / 2879 | 2000 / 4119 | 2.50 | p10-p16 (Nov 3): fullg-IsoGraph.Canon.dfsNode_dom-g |
-| denote_suffix_irrel | Strata | 57.58 | 481 / 904 | 2981 / 4025 | 2.53 | p9 overnight resume: full-Lambda.denote_suffix_irrel-gp |
-| isPhenoClosedQ10_viableCharges | Physlib | 43.34 | 6 / 12 | 94927 / 79112 | 0.27 | full: full-FTheory.SU5.ChargeSpectrum.is |
-| isPhenoClosedQ5_viableCharges | Physlib | 42.89 | 6 / 12 | 89848 / 74045 | 0.53 | full: full-FTheory.SU5.ChargeSpectrum.is |
-| containsPhenoCompletionsOfMinimallyAllows_viableCompletions | Physlib | 33.33 | 4 / 4 | 64055 / 64055 | 0.72 | reference proof kept (runs found no shorter proof) |
+| Row | Project | Score % | Tokens (ours / ref) | Heartbeats (ours / ref) | Cost $ |
+|---|---|---:|---:|---:|---:|
+| putnam_1964_b2 | putnambench | 99.11 | 32 / 1754 | 1131 / 134499 | 0.50 |
+| putnam_1970_b5 | putnambench | 97.51 | 136 / 2134 | 3211 / 288949 | 0.51 |
+| putnam_2007_a1 | putnambench | 96.44 | 500 / 5464 | 8069 / 528139 | 0.52 |
+| putnam_1964_a4 | putnambench | 96.39 | 147 / 1769 | 2810 / 111476 | 0.50 |
+| putnam_2019_a1 | putnambench | 96.24 | 250 / 2381 | 24987 / 3223854 | 0.50 |
+| inv_convex | QuantumInfo | 95.66 | 100 / 1025 | 6921 / 212771 | 0.36 |
+| putnam_1995_a3 | putnambench | 95.66 | 220 / 4085 | 1079 / 14130 | 0.50 |
+| denote_replaceMetadata | Strata | 94.61 | 42 / 938 | 820 / 7016 | 0.50 |
+| putnam_1968_a1 | putnambench | 94.57 | 64 / 1084 | 6264 / 60256 | 0.50 |
+| putnam_1988_a2 | putnambench | 94.34 | 177 / 2162 | 5110 / 58092 | 0.50 |
+| fold_advances_evaluation_poly | ArkLib | 94.04 | 124 / 1906 | 5152 / 45273 | 2.50 |
+| putnam_2001_b1 | putnambench | 93.78 | 276 / 3178 | 5021 / 50246 | 0.50 |
+| putnam_1991_b1 | putnambench | 92.91 | 591 / 3313 | 11726 / 342800 | 0.51 |
+| fiberwise_dist_lt_imp_dist_lt_unique_decoding_radius | ArkLib | 92.21 | 162 / 1463 | 1924 / 15645 | 2.50 |
+| fundamental_theorem_of_variational_calculus' | Physlib | 91.53 | 112 / 851 | 1246 / 10163 | 2.50 |
+| progress | Cslib | 91.46 | 71 / 408 | 4912 / 59698 | 2.50 |
+| dir_close_of_many_close_pts | ArkLib | 91.21 | 949 / 5128 | 8329 / 105861 | 1.01 |
+| master_lemma | ArkLib | 90.73 | 146 / 546 | 2004 / 189939 | 2.01 |
+| interleaved_affine_gaps_imply_tensor_gaps | ArkLib | 90.60 | 128 / 1353 | 1298 / 6925 | 2.50 |
+| erlv_case12_other_d1_bone_impossible | LeanPool | 89.66 | 544 / 2030 | 2069 / 49121 | 2.00 |
+| cechCount | LeanPool | 89.41 | 252 / 911 | 6490 / 157353 | 2.00 |
+| InitsUpdatesComm | Strata | 88.98 | 64 / 224 | 180 / 4021 | 2.50 |
+| bisimilarity_congr_choice | Cslib | 88.46 | 68 / 251 | 291 / 3871 | 2.50 |
+| callOfLFunc_eraseMetadata_congr | Strata | 88.03 | 87 / 291 | 1276 / 21250 | 1.01 |
+| liftBVars_typeCheck | Strata | 87.27 | 34 / 209 | 3849 / 17566 | 1.01 |
+| time_deriv_time_deriv_electricField_of_isExtrema | Physlib | 86.97 | 287 / 1372 | 4272 / 23499 | 2.50 |
+| typeCheck_to_HasTypeA | Strata | 86.71 | 46 / 429 | 2066 / 7091 | 2.00 |
+| nonUniform_step | Cslib | 86.23 | 148 / 368 | 359 / 32853 | 2.02 |
+| cauchyBinet | QuantumInfo | 85.34 | 454 / 1200 | 8803 / 143422 | 1.02 |
+| ι_timeOrderF_superCommuteF_eq_time | Physlib | 84.77 | 321 / 1217 | 6910 / 35785 | 2.50 |
+| RS_exists_nonzero_kernelVec_of_det_eq_zero_natDegree_le_one | ArkLib | 84.67 | 863 / 2122 | 8684 / 163606 | 1.00 |
+| ps_coprime_case_constant | ArkLib | 84.62 | 428 / 1105 | 2798 / 37691 | 2.01 |
+| schemaTruthStage_imp | LeanPool | 84.61 | 256 / 746 | 23025 / 194117 | 2.01 |
+| step1_double | LeanPool | 83.28 | 606 / 2315 | 3081 / 12847 | 2.00 |
+| reduction_perfectCompleteness | ArkLib | 82.81 | 459 / 1426 | 8573 / 44263 | 2.06 |
+| matsumoto_reduced_aux | LeanPool | 81.91 | 516 / 1699 | 726 / 3038 | 2.02 |
+| parallelReduction_diamond | Cslib | 81.18 | 130 / 407 | 339 / 1382 | 2.50 |
+| insertZero_nonadjacent_disjoint | LeanPool | 80.06 | 567 / 1509 | 1327 / 5964 | 2.00 |
+| subset_inp | Cslib | 79.48 | 214 / 364 | 812 / 29322 | 1.01 |
+| exists_chartMatchingControlOn_of_metricSpace | LeanPool | 79.46 | 635 / 1645 | 2584 / 11221 | 2.33 |
+| denote_Denotes | Strata | 79.41 | 335 / 931 | 2815 / 10911 | 2.00 |
+| transportedIntegral_continuousOn | LeanPool | 78.20 | 784 / 2413 | 3192 / 9703 | 1.93 |
+| RS_jointAgreement_of_goodCoeffs_card_gt | ArkLib | 77.27 | 1977 / 5538 | 19788 / 60926 | 2.51 |
+| buchiFamily_saturation | Cslib | 76.74 | 377 / 623 | 5279 / 56897 | 2.52 |
+| pauliContrDown_mul_pauliContr_mul_pauliContrDown | Physlib | 74.32 | 46 / 181 | 109627 / 212288 | 2.51 |
+| denote_ext | Strata | 73.04 | 275 / 1200 | 2566 / 4428 | 2.01 |
+| of_consensus | Cslib | 72.90 | 241 / 433 | 2968 / 11578 | 2.50 |
+| johnson_bound_alphabet_free | ArkLib | 70.96 | 1554 / 2440 | 19711 / 84181 | 2.00 |
+| callOfLFunc_constr_disjoint_denote | Strata | 70.62 | 475 / 968 | 2703 / 6921 | 2.51 |
+| parallel_diamond | Cslib | 69.73 | 387 / 519 | 1385 / 8529 | 2.50 |
+| pauliContr_mul_pauliContrDown_mul_pauliContr | Physlib | 69.69 | 48 / 183 | 88287 / 136440 | 2.00 |
+| preservation | Cslib | 69.50 | 305 / 391 | 5144 / 38105 | 2.50 |
+| flatten_execution | Cslib | 68.39 | 195 / 312 | 8918 / 27587 | 2.53 |
+| liftBVars_denote | Strata | 66.96 | 522 / 972 | 3869 / 8516 | 2.01 |
+| holomorphic_constant_rank | LeanPool | 63.33 | 774 / 1756 | 35031 / 53125 | 2.50 |
+| dfsNode_dom | LeanPool | 61.72 | 1908 / 2879 | 2000 / 4119 | 2.50 |
+| denote_suffix_irrel | Strata | 57.58 | 481 / 904 | 2981 / 4025 | 2.53 |
+| isPhenoClosedQ10_viableCharges | Physlib | 43.34 | 6 / 12 | 94927 / 79112 | 0.27 |
+| isPhenoClosedQ5_viableCharges | Physlib | 42.89 | 6 / 12 | 89848 / 74045 | 0.53 |
+| containsPhenoCompletionsOfMinimallyAllows_viableCompletions | Physlib | 33.33 | 4 / 4 | 64055 / 64055 | 0.72 |
 
-Full names for rows where the short name was ambiguous are shown in the Row column. Warm-up rows are origin `warm-up`.
+Full names for rows where the short name was ambiguous are shown in the Row column.

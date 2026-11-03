@@ -6,5 +6,6 @@ experiments/strategy-bank -export-ignore
 docs/history export-ignore
 docs/parked export-ignore
 docs/PLAN-*.md export-ignore
+docs/PLAN-cards-deck.md -export-ignore
 docs/DESIGN-*.md export-ignore
 addons/lean-bench/reports export-ignore

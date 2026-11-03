@@ -23,7 +23,12 @@ SECRETS = re.compile(rb"sk-or-v1-|sk-[A-Za-z0-9]{20,}|ghp_|hf_[A-Za-z0-9]{30,}|A
 PERSONAL = re.compile(rb"/mnt/SharedDrive|/home/hrushikesh|/run/media")
 
 
+KEEP = ("experiments/strategy-bank/", "docs/PLAN-cards-deck.md")  # how the strategy cards were made; the README cites them
+
+
 def excluded(name: str) -> bool:
+    if name.startswith(KEEP):
+        return False
     return name.startswith(EXCLUDE) or bool(EXCLUDE_RE.match(name))
 
 
