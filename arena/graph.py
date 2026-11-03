@@ -93,6 +93,25 @@ def measured_parent(texts: list[tuple[str, str]], text: str) -> tuple[str | None
     return best_id, best_score
 
 
+def toolchain_verdicts(history: list[dict]) -> dict[str, dict]:
+    """Saved proof id to its latest decided `toolchain_check` event (status pass or fail); an inconclusive check is
+    no verdict."""
+    found: dict[str, dict] = {}
+    for event in history:
+        if event.get("kind") == "toolchain_check" and event.get("status") in ("pass", "fail"):
+            found[event["proof_id"]] = event
+    return found
+
+
+def failed_toolchains(verdict: dict | None) -> dict[str, str]:
+    """Version to first error line for each toolchain a verdict found failing; empty without a failing verdict."""
+    if not verdict or verdict.get("status") != "fail":
+        return {}
+    errors = verdict.get("errors") or {}
+    return {version: errors.get(version, "") for version, status in (verdict.get("versions") or {}).items()
+            if status == "fail"}
+
+
 def _missing_fields(event: dict, keys: tuple[str, ...]) -> list[str]:
     data = event.get("data") if isinstance(event.get("data"), dict) else {}
     missing = list(data.get("missing") or [])
@@ -198,6 +217,7 @@ class Node:
     proof_text: str
     attempts: list[dict] = field(default_factory=list)
     derivations: list[dict] = field(default_factory=list)
+    toolchain_fail: dict[str, str] = field(default_factory=dict)  # version -> first error line, from a toolchain check
 
 
 @dataclass
@@ -218,6 +238,7 @@ class Graph:
         """Project legacy history and only receipt-backed operation events."""
         history = committed_history(history, committed_operations)
         total_versions = len((history[0].get("versions") if history else None) or [1])
+        verdicts = toolchain_verdicts(history)
         proof_ids: list[str] = []
         entries: dict[str, dict] = {}
         evaluations: dict[str, list[tuple[str, dict]]] = {}
@@ -313,7 +334,8 @@ class Graph:
             parents = (edge or {}).get("from") or []
             depth = depths.get(parents[0], -1) + 1 if parents else 0
             depths[proof_id] = depth
-            verified = bool(best and best[0] == "full")
+            failing = failed_toolchains(verdicts.get(proof_id))
+            verified = bool(best and best[0] == "full") and not failing  # a toolchain failure is never a best
             steps = split_steps(proof)
             goals_by_id = {goal.get("id"): goal for goal in step_goals.get(proof_id, [])}
             steps = [
@@ -328,11 +350,11 @@ class Graph:
                     proof_id,
                     status,
                     entries[proof_id].get("origin", "model"),
-                    None if best and version_failed(_versions(result)) else _score(result) if best else None,
+                    None if failing or (best and version_failed(_versions(result))) else _score(result) if best else None,
                     verified,
                     result.get("tokens"),
                     result.get("heartbeat"),
-                    _versions(result),
+                    {**_versions(result), **dict.fromkeys(failing, False)},
                     edge,
                     steps,
                     depth,
@@ -343,6 +365,7 @@ class Graph:
                     proof,
                     attempts.get(proof_id) or [_missing_attempt()],
                     _edge_derivations(edge) + derivations.get(proof_id, []),
+                    failing,
                 )
             )
         closing_fills: dict[tuple[str, str], list[Node]] = {}

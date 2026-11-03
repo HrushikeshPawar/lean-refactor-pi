@@ -1,4 +1,7 @@
 finish_remaining_pct: 10
+# not-model-facing: after a candidate fails a toolchain, the next-best this many candidates by score get their all-toolchain check; at run end at most toolchain_final_checks_max candidates are tried for the reported best.
+toolchain_runner_up_checks: 3
+toolchain_final_checks_max: 6
 original_candidate: 1
 max_failures: 3
 max_drafts: 4

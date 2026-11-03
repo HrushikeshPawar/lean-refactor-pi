@@ -134,7 +134,15 @@ def notices(directory: Path, bucket: dict, action: str | None) -> tuple[list[str
     failed = campaign.toolchain_failure(directory)
     if failed and _take(sent, "toolchain_fail", (failed["proof_id"], failed["milestone"]), calls):
         kinds.insert(0, "toolchain_fail")  # first: the best cannot be submitted until it compiles everywhere
-        first = [_render("toolchain_fail", version=version, error=failed["errors"].get(version, ""))
+        from arena.prices import fmt_hb
+
+        nodes = orchestration.proof_nodes(directory)
+        node, best = nodes.get(failed["proof_id"]), orchestration.run_best(directory)
+        fallback = (_render("toolchain_fail_best", best=best.id) if best is not None
+                    else _render("toolchain_fail_none"))
+        first = [_render("toolchain_fail", node=node.id if node else failed["proof_id"][:8],
+                         tokens=node.tokens if node else "-", hb=fmt_hb(node.heartbeats) if node else "-",
+                         version=version, error=failed["errors"].get(version, ""), fallback=fallback)
                  for version, status in failed["versions"].items() if status == "fail"]
         lines[:0] = first
     return kinds, lines

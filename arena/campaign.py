@@ -47,11 +47,13 @@ from arena.graph import (
     archive,
     changed_lines,
     effort_table,
+    failed_toolchains,
     measured_parent,
     merge_steps,
     splice_text,
     stall_fires,
     stall_target,
+    toolchain_verdicts,
 )
 from arena.graph import map_view as graph_map_view
 from arena.prices import changed_steps, fmt_hb, fmt_signed, rates, snippet_tokens, step_table
@@ -1617,6 +1619,7 @@ def _summaries(history: list[dict]) -> list[dict]:
                     "score": _metric_score(result.get("metrics")),
                 }
             )
+    verdicts = toolchain_verdicts(history)
     for row in rows.values():
         full = [e for e in row["evaluations"] if e["status"] == "full"]
         primary = [e for e in row["evaluations"] if e["status"] == "primary"]
@@ -1629,13 +1632,16 @@ def _summaries(history: list[dict]) -> list[dict]:
         )
         row["status"] = chosen["status"] if chosen else "unevaluated"
         result = chosen["result"] if chosen else {}
+        failing = failed_toolchains(verdicts.get(row["id"]))
         row.update(
             tokens=result.get("tokens"),
             heartbeats=result.get("heartbeat"),
             score=chosen["score"] if chosen else None,
-            verified=bool(full),
+            verified=bool(full) and not failing,  # a proof that fails a listed toolchain is not verified
             metrics=result.get("metrics"),
             evaluated=chosen is not None,
+            toolchain_fail=failing,
+            toolchain=verdicts[row["id"]]["status"] if row["id"] in verdicts else "unchecked",
         )
     return list(rows.values())
 
@@ -1649,6 +1655,7 @@ def _brief(row: dict | None) -> dict | None:
         "heartbeats": row["heartbeats"],
         ("proxy" if row["verified"] else "estimated_proxy"): row["score"],
         "status": row["status"],
+        **({"fails": sorted(row["toolchain_fail"])} if row.get("toolchain_fail") else {}),
     }
 
 
@@ -1657,6 +1664,7 @@ def _best(rows: list[dict], exclude: str | None = None) -> dict | None:
         r
         for r in rows
         if r["id"] != exclude
+        and not r.get("toolchain_fail")
         and r["score"] is not None
         and r["status"] in ("full", "primary")
         and r["origin"] != "reference"
@@ -3848,9 +3856,10 @@ def _toolchain_compile(directory: Path, row: dict, proof: str, version: str, com
             return {"passed": False, "outcome": "unchecked"}
 
 
-def _toolchain_check(name: str, run_id: str) -> bool:
+def _toolchain_check(name: str, run_id: str, target: str | None = None) -> bool:
     """At each new spend milestone (with --all-toolchains also for each new best), compile the best verified
-    candidate on the toolchains its run did not.
+    candidate that has not failed a toolchain on the toolchains its run did not. With `target` (a saved proof id), check
+    that candidate instead, once, whatever the milestone.
 
     Records a `toolchain_check` event (proof_id, milestone, status, versions: version -> pass/fail/inconclusive/
     unchecked, errors: version -> first error line). Returns True when it recorded one."""
@@ -3859,10 +3868,13 @@ def _toolchain_check(name: str, run_id: str) -> bool:
     history = events(directory)
     done = [e for e in history if e.get("kind") == "toolchain_check"]
     every_best = all_toolchains()  # --all-toolchains: each new best is checked, not only one per spend milestone
-    if not every_best and (milestone < 1 or milestone <= max((e["milestone"] for e in done if e.get("final")), default=0)):
+    if target is None and not every_best and (
+        milestone < 1 or milestone <= max((e["milestone"] for e in done if e.get("final")), default=0)
+    ):
         return False
-    best = _best([r for r in _summaries(history) if r["verified"]])
-    if best is None or (every_best and any(e["proof_id"] == best["id"] and e.get("final") for e in done)):
+    rows = [r for r in _summaries(history) if r["verified"]]
+    best = _best(rows) if target is None else next((r for r in rows if r["id"] == target), None)
+    if best is None or ((every_best or target is not None) and any(e["proof_id"] == best["id"] and e.get("final") for e in done)):
         return False
     row = problem(name)
     measured = measure_version(row)
@@ -3907,20 +3919,64 @@ def _close_checked(row: dict, others: list[tuple[str, str]]) -> None:
             continue
 
 
+def _runner_up(history: list[dict]) -> str | None:
+    """The proof id whose all-toolchain check is due because a candidate failed one: walking the verified candidates
+    that have not failed, best score first, the first within the top `toolchain_runner_up_checks` that no decided
+    check has settled. None when no candidate failed, or a passing one comes first."""
+    rows = _summaries(history)
+    if not any(r["toolchain_fail"] for r in rows):
+        return None
+    final = {e["proof_id"] for e in history if e.get("kind") == "toolchain_check" and e.get("final")}
+    pool = sorted(
+        (r for r in rows if r["verified"] and r["score"] is not None and r["origin"] != "reference"),
+        key=lambda r: (r["score"], -r["n"]),
+        reverse=True,
+    )[: agent_text.numbers()["toolchain_runner_up_checks"]]
+    for row in pool:
+        if row["toolchain"] == "pass":
+            return None
+        if row["id"] not in final:
+            return row["id"]
+    return None
+
+
+def final_toolchain_check(name: str, run_id: str) -> list[str]:
+    """Before the run's answer is chosen: check the best candidate that has not failed a toolchain on every listed
+    toolchain, and when it fails, the next one, until one passes (or its checks stay inconclusive). Returns the proof
+    ids checked."""
+    directory = run_dir(run_id)
+    if len(versions(problem(name))) < 2:
+        return []
+    checked: list[str] = []
+    for _ in range(agent_text.numbers()["toolchain_final_checks_max"]):
+        history = events(directory)
+        best = _best([r for r in _summaries(history) if r["verified"]])
+        if best is None or best["toolchain"] == "pass" or any(
+            e.get("kind") == "toolchain_check" and e["proof_id"] == best["id"] and e.get("final") for e in history
+        ):
+            break
+        if not _toolchain_check(name, run_id, best["id"]):
+            break
+        checked.append(best["id"])
+    return checked
+
+
 def _verified_best_id(history: list[dict]) -> str | None:
     best = _best([r for r in _summaries(history) if r["verified"]])
     return best["id"] if best else None
 
 
 def toolchain_failure(directory: Path) -> dict | None:
-    """The latest decided toolchain_check event when it found a failing toolchain, else None."""
+    """The toolchain_check event of the highest-scoring candidate that fails a toolchain while out-scoring the run's
+    best (which never includes it), else None."""
     history = events(directory)
-    latest = next((e for e in reversed(history) if e.get("kind") == "toolchain_check"
-                   and e.get("status") != "inconclusive"), None)
-    if not latest or latest.get("status") != "fail":
+    rows = _summaries(history)
+    best = _best([r for r in rows if r["verified"]])
+    ahead = [r for r in rows if r["toolchain_fail"] and r["score"] is not None
+             and (best is None or r["score"] > best["score"])]
+    if not ahead:
         return None
-    best = _best([r for r in _summaries(history) if r["verified"]])
-    return latest if best is not None and best["id"] == latest["proof_id"] else None  # a newer best is not this failure
+    return toolchain_verdicts(history)[max(ahead, key=lambda r: (r["score"], -r["n"]))["id"]]
 
 
 def _autocheck_impl(
@@ -3995,6 +4051,12 @@ def _autocheck_impl(
                 _beside_full_checks(lambda: _toolchain_check(name, run_id), serve_full)
                 milestone_tried["n"] = due  # once per milestone in this loop; an inconclusive one retries next milestone
                 continue  # full checks it served changed the ledger: re-read before picking jobs
+            runner_up = _runner_up(history) if kinds is None and not closing else None
+            if runner_up and runner_up not in milestone_tried:
+                # the best failed a toolchain: its next-best candidates are checked so a portable one takes its place
+                _beside_full_checks(lambda target=runner_up: _toolchain_check(name, run_id, target), serve_full)
+                milestone_tried[runner_up] = 1
+                continue
             # Closing drain: the model has stopped, so only full checks (and assemblies, whose
             # results become new candidates) matter; salvage, step goals and profiles (which only
             # feed price tables) only serve the model.
@@ -4860,6 +4922,8 @@ def submission(run_id: str) -> dict:
             "proxy": best["score"],
             "proof_file": "submission.lean",
             "verified_by": "cold compile",  # log: internal record # not-model-facing
+            "toolchains": "passed" if best.get("toolchain") == "pass"
+            else "unchecked" if len(versions(problem(history[0]["theorem"]))) > 1 else "single",
         }
         if cold and cold["confirmed"]:
             # The clean compile is the certified measurement; the session figure is kept for audit.

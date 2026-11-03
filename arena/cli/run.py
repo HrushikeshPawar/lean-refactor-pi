@@ -25,7 +25,7 @@ from cyclopts import Parameter
 
 from arena import campaign, engine, lean_health, lean_session, orchestration, resume_repair, run_control, text
 from arena import models as model_config
-from arena.campaign import _runtime_event, autocheck, init, packet, run_dir, submission
+from arena.campaign import _runtime_event, autocheck, final_toolchain_check, init, packet, run_dir, submission
 from arena.cli import live
 from arena.coordinator import Coordinator
 from arena.engine import ROOT
@@ -1020,6 +1020,8 @@ def finish(
         _runtime_event(
             directory, {"kind": "phase", "phase": "summary", "phase_id": summary_phase_id, "status": "start"}
         )
+        if not tripped:
+            final_toolchain_check(args.theorem, args.run_id)  # the reported best passed every listed toolchain
         submission(args.run_id)
         _runtime_event(directory, {"kind": "phase", "phase_id": summary_phase_id, "phase": "summary", "status": "end"})
         summary_phase_ended = True

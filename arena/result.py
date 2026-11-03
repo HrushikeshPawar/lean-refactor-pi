@@ -34,6 +34,7 @@ def build_result(directory: Path, stop_reason: str | None = None) -> dict:
             "score": answer.get("proxy"),
             "tokens": answer.get("tokens"),
             "heartbeats": answer.get("heartbeats"),
+            "toolchains": answer.get("toolchains"),  # passed on every listed toolchain, unchecked, or single
         }
     submission = directory / "submission.lean"
     return {
