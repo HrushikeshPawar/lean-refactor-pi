@@ -14,14 +14,20 @@ from arena.case_bodies import _CASE_HEAD, _PATTERN, _blocks, case_bodies
 # Most specific first: a rare, exact shape before a common one.
 SPECIFICITY = (
     "same_move_branches", "chained_combinators", "wrapper_have", "have_rewrite_only", "shared_branch_prefix", "costly_aesop",
-    "costly_grind", "costly_closer", "repeated_rewrite", "have_chain", "long_calc", "parallel_bullets",
-    "single_use_have",
+    "costly_grind", "costly_simp_all", "costly_decide", "costly_norm_num", "costly_closer", "repeated_rewrite",
+    "repeated_term", "long_simp_list", "have_chain", "long_calc", "parallel_bullets", "semicolon_chains", "single_use_have",
 )
 CLOSERS = frozenset({"simp", "simp_all", "grind", "aesop", "omega", "nlinarith", "linarith", "norm_num", "decide"})
 DOMINANT_SHARE = 0.4  # a closer step spends at least this share of the proof's heartbeats
 REPEATED_BRANCHES = 3  # branches that repeat another branch's move; fires on 6 of the 15 references
 _HAVE = re.compile(r"^(\s*)have\s+([A-Za-z][\w']*)\b")
 _REWRITE = re.compile(r"\brw\s*\[[^\]\n]*\]")
+LONG_SIMP_LIST = 4  # lemmas in one simp list
+REPEATED_TERM = 3  # times one parenthesised term of REPEATED_TERM_LENGTH characters is written
+REPEATED_TERM_LENGTH = 12
+_SIMP_LIST = re.compile(r"\bsimp\w*(?:\s+only)?\s*\[([^\]\n]*)\]")
+_TERM = re.compile(r"\([^()\n]{%d,}\)" % REPEATED_TERM_LENGTH)
+_SEMICOLON = re.compile(r"(?<!<);(?!>)")
 _CALC_STEP = re.compile(r"(?m)^\s*_\s*[=≤<≥>]")
 
 
@@ -105,6 +111,12 @@ def signals(proof: str, costs: list[tuple[str, float]] | None = None) -> list[st
         fired.add("have_rewrite_only")
     if any(n >= 3 for n in Counter(" ".join(m.split()) for m in _REWRITE.findall(proof)).values()):
         fired.add("repeated_rewrite")
+    if any(len(m.split(",")) >= LONG_SIMP_LIST for m in _SIMP_LIST.findall(proof)):
+        fired.add("long_simp_list")
+    if any(n >= REPEATED_TERM for n in Counter(" ".join(m.split()) for m in _TERM.findall(proof)).values()):
+        fired.add("repeated_term")
+    if any(len(_SEMICOLON.findall(line)) >= 2 for line in lines):
+        fired.add("semicolon_chains")
     if len(_CALC_STEP.findall(proof)) >= 4:
         fired.add("long_calc")
     for run in _blocks(lines):

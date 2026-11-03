@@ -263,7 +263,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/team` | 1280 | Initial theorem packet | once per run |
 | `packet/team-cost` | 10 | Initial theorem packet | once per run |
 | `packet/trim` | 118 | Initial theorem packet | once per run |
-| `packet/worker` | 345 | Initial theorem packet | once per run |
+| `packet/worker` | 381 | Initial theorem packet | once per run |
 | `replies/await_results.cursor` | 13 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.identity` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.job_ids` | 17 | Tool replies | when the matching tool result occurs |
@@ -746,7 +746,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.unfolds_section_unifier` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/tools.unfolds_step` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/tools.warnings_more` | 5 | Tool replies | when the matching tool result occurs |
-| `skill/SKILL` | 273 | Agent skill instructions | once per run |
+| `skill/SKILL` | 325 | Agent skill instructions | once per run |
 | `skill/lean-facts` | 145 | Agent skill instructions | once per run |
 | `tools/await_results.description` | 27 | Model tool definitions | every request |
 | `tools/await_results.params.cursor` | 9 | Model tool definitions | every request |

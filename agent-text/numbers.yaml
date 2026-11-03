@@ -80,7 +80,8 @@ budget:
   # 1155: 2026-11-02 compile drafts each test a different change.
   # 1181: 2026-11-03 the skill line on diagnose measure unfolds and against.
   # 1197: 2026-11-04 the skill line says the heartbeat split works on any closed proof and names kernel reduction for unfolds.
-  static_words: 1197
+  # 1249: 2026-11-04 the skill reads compile warnings and names the real tool argument forms.
+  static_words: 1249
   # 870: the team paragraph adds Sol's default stance (keep hill climbing) and a per-role guide (r12b analysis).
   # 920: keep every slot busy, refill ended islands, no best is final, combine axis extremes (r14 stall analysis).
   # 1040: the plan paragraph (ordered steps, one reshape and one merge step, re-plan after each best) and merge jobs.
@@ -114,7 +115,8 @@ budget:
   # 378: 2026-10-30 the worker brief says its source and step table are above and shows the anchor's step table.
   # 406: 2026-11-03 the worker packet line on diagnose measure unfolds and against.
   # 419: 2026-11-04 the worker packet line says the heartbeat split works on any closed proof and names kernel reduction for unfolds.
-  worker_words: 419
+  # 455: 2026-11-04 the worker packet says banned forms are rejected and to check both axes before keeping a cut.
+  worker_words: 455
   reply_words: 60
   # Continuation nudges are sent only after a turn with no tool call, a few times a run.
   nudge_words: 60

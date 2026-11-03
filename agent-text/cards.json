@@ -4,7 +4,8 @@
    "id": "S44-delete-dead-step",
    "title": "Delete scaffolding the goal does not need",
    "proof_signals": [
-    "wrapper_have"
+    "wrapper_have",
+    "long_simp_list"
    ],
    "tags": [
     "have",
@@ -22,7 +23,7 @@
    ],
    "at": {},
    "when": "The proof opens with an outer have key : <the goal> := by ... closed by exact key, or has haves that only restate a hypothesis or the goal, comments, try/skip lines, or a fallback tail such as <;> aesop after the goal is already closed.",
-   "how": "Delete the wrapper and put its body at top level; delete each restating have and use the hypothesis directly; delete every line whose removal still compiles (unusedTactic and unused-variable linters point at them). This is the largest saving there is, usually well over half of a first draft. If heartbeats go up, the deleted line was a cheap one: put back a short simp only. Also clear hypotheses a context-searching closer does not need before it runs (clear h1 h2; grind), then re-measure heartbeats.",
+   "how": "Delete the wrapper and put its body at top level; delete each restating have and use the hypothesis directly; delete every line whose removal still compiles (unusedTactic and unused-variable linters point at them). After each compile read the warnings: a simp or rw argument reported unused is dead weight, so remove every flagged argument (one compile often flags several) and compile again, since removing one can expose the next. Each removed name takes a token and its matching work, so both axes move. This is the largest saving there is, usually well over half of a first draft. If heartbeats go up, the deleted line was a light one: put back a short simp only. Also clear hypotheses a context-searching closer does not need before it runs (clear h1 h2; grind), then re-measure heartbeats.",
    "before": "example (a b : ℕ) (h : a < b) : a ≤ b + 1 := by\n  have key : a ≤ b + 1 := by\n    have h1 : a < b := h\n    have h2 : a ≤ b := by omega\n    try simp\n    omega\n  exact key",
    "after": "example (a b : ℕ) (h : a < b) : a ≤ b + 1 := by omega",
    "effect": {
@@ -318,7 +319,7 @@
    "move": "<\\|",
    "at": {},
    "when": "Nested applications ending in a long argument; constructor and lemma names written with their full namespace although the expected type is known; names inside simp lists spelled in full.",
-   "how": "f <| g <| x or x |> f in place of parenthesised nests; .inl, .inr, .intro, .symm, .ne' after a dot for names the expected type fixes; open a namespace for a name you use three times. Count tokens, since an open line costs some. Do not mix <| with long dot chains.",
+   "how": "f <| g <| x or x |> f in place of parenthesised nests; .inl, .inr, .intro, .symm, .ne' after a dot for names the expected type fixes; open a namespace for a name you use three times. A line break adds no token and a ; adds one: put each tactic on its own line, starting at the column of the chain's first tactic. Brackets and commas each add a token, so one simp only [a, b, c] beats two calls and ⟨_, _⟩ beats a named constructor. Do not mix <| with long dot chains.",
    "before": "example (a b : ℕ) (h : a ≤ b) (hb : ∀ n : ℕ, n ≤ n) : a ≤ b + 1 :=\n  Nat.le_succ_of_le (Nat.le_trans h (hb b))\n\nexample (p q : Prop) (hp : p) : (p ∨ q) ∧ (q ∨ p) :=\n  And.intro (Or.inl hp) (Or.inr hp)",
    "after": "example (a b : ℕ) (h : a ≤ b) (hb : ∀ n : ℕ, n ≤ n) : a ≤ b + 1 :=\n  Nat.le_succ_of_le <| Nat.le_trans h <| hb b\n\nexample (p q : Prop) (hp : p) : (p ∨ q) ∧ (q ∨ p) :=\n  ⟨.inl hp, .inr hp⟩",
    "effect": {
@@ -338,7 +339,10 @@
    },
    "version_notes": "Stable across 4.25-4.33 as far as known.",
    "move_class": "pipe_paren_removal",
-   "source": "both"
+   "source": "both",
+   "proof_signals": [
+    "semicolon_chains"
+   ]
   },
   {
    "id": "S09-grind-closer",
@@ -357,7 +361,7 @@
    "move": "\\bgrind\\b[^\\n]*\\[",
    "at": {},
    "when": "After intros or an induction the goal is first-order: equalities, linear arithmetic, constructor injectivity, and applications of a few named lemmas; the manual proof is several lines of have and exact.",
-   "how": "Name the facts: grind only [h1, h2] or grind [-> lemma], where -> fires the lemma forward from its premise; add (gen := 2) when grind runs out of instances. Close each case of an induction with all_goals grind [..]. Check the profile: an unguided grind can cost more than the steps it replaces.",
+   "how": "Name the facts: grind only [h1, h2] or grind [-> lemma], where -> fires the lemma forward from its premise; add (gen := 2) when grind runs out of instances. Close each case of an induction with all_goals grind [..]. Check the profile: an unguided grind can cost more than the steps it replaces. Options are config such as (gen := 2); -split is not one. When the context holds many unrelated hypotheses, clear them first.",
    "before": "def Reach (a b : ℕ) : Prop := a ≤ b\n\ntheorem reach_trans {a b c : ℕ} (h1 : Reach a b) (h2 : Reach b c) : Reach a c := Nat.le_trans h1 h2\n\ntheorem reach_succ {a b : ℕ} (h : Reach a b) : Reach a (b + 1) := Nat.le_succ_of_le h\n\nexample (a b c : ℕ) (h1 : Reach a b) (h2 : Reach b c) : Reach a (c + 1) ∧ Reach a c := by\n  have h3 := reach_trans h1 h2\n  exact ⟨reach_succ h3, h3⟩",
    "after": "example (a b c : ℕ) (h1 : Reach a b) (h2 : Reach b c) : Reach a (c + 1) ∧ Reach a c := by\n  grind only [-> reach_trans, -> reach_succ]",
    "effect": {
@@ -557,7 +561,7 @@
    "move": "\\bconvert\\b[^\\n]*\\busing\\b",
    "at": {},
    "when": "The goal differs from a known fact only in a subterm, typically index or offset arithmetic (n + k against n - i + i); a have e : a + n - n = a := by omega followed by rw [e] at h.",
-   "how": "convert h using 2 leaves only the differing subterms as goals; close them with omega (convert h using n <;> omega when there are several). congr 1 and congr! do the same for function applications; gcongr for monotone shapes. omega fails on nonlinear terms and casts, so use ring or push_cast there.",
+   "how": "convert h using 2 leaves only the differing subterms as goals; close them with omega (convert h using n <;> omega when there are several). congr 1 and congr! do the same for function applications; gcongr for monotone shapes. omega fails on nonlinear terms and casts, so use ring or push_cast there. For casts, prove the inequality over the base type first, then cast once with exact_mod_cast and close the rest with omega. Caveat: omega is not always the lightest; a direct inequality lemma on the index bounds can use fewer heartbeats, so compare.",
    "before": "example (f : ℕ → ℕ) (a b n : ℕ) (h : f (a + n - n) = b) : f a = b := by\n  have e : a + n - n = a := by omega\n  rw [e] at h\n  exact h",
    "after": "example (f : ℕ → ℕ) (a b n : ℕ) (h : f (a + n - n) = b) : f a = b := by\n  convert h using 2\n  omega",
    "effect": {
@@ -617,7 +621,10 @@
    },
    "version_notes": "Needs commutative ring structure. Over ℕ subtraction breaks the check; cast to ℤ first or use nlinarith.",
    "move_class": "calc_to_chain",
-   "source": "public:general-practice"
+   "source": "public:general-practice",
+   "proof_signals": [
+    "long_calc"
+   ]
   },
   {
    "id": "S53-combinators-imp",
@@ -739,7 +746,10 @@
   {
    "id": "S81-compute-once-reuse",
    "title": "Compute once, reuse",
-   "proof_signals": [],
+   "proof_signals": [
+    "repeated_rewrite",
+    "repeated_term"
+   ],
    "tags": [
     "have"
    ],
@@ -749,8 +759,8 @@
     "(?m)^\\s*set\\s+\\w+\\s*:?=?"
    ],
    "at": {},
-   "when": "A long term or type repeats across steps or set literals, or several branches each re-derive the same fact (for example each branch runs simp_all on the same equation).",
-   "how": "Name the term once with a local let (prefer let over set) and reuse the name; derive the shared fact once up front, as a named equation, and rewrite with it in every branch instead of splitting or simp_all per branch. Introduce a type abbreviation only after the object it feeds exists. Caveat: removing a shared let alias used by both a split and the goal cost heartbeats.",
+   "when": "The same long term, type or rewrite line appears three or more times, or several branches each re-derive the same fact (for example each branch runs simp_all on the same equation).",
+   "how": "Name the term once with a local let (prefer let over set) and use the name everywhere; a term of n tokens written k times is n*k tokens, the let is about n+k. Derive a shared fact once up front as a named equation and rewrite with it in every branch instead of splitting or simp_all per branch. Introduce a type abbreviation only after the object it feeds exists. Caveat: keep a let alias that feeds both a split and the goal; removing it raised heartbeats.",
    "before": "example (f : ℕ → ℕ) (n : ℕ) : f (n * n + 2 * n + 1) + f (n * n + 2 * n + 1) = 2 * f (n * n + 2 * n + 1) := by\n  omega",
    "after": "example (f : ℕ → ℕ) (n : ℕ) : f (n * n + 2 * n + 1) + f (n * n + 2 * n + 1) = 2 * f (n * n + 2 * n + 1) := by\n  let m := n * n + 2 * n + 1\n  show f m + f m = 2 * f m\n  omega",
    "effect": {
@@ -796,6 +806,88 @@
     "note": "The example only shows the shape; the card's evidence is route-level."
    },
    "verified": {},
+   "version_notes": "",
+   "move_class": "",
+   "source": "both"
+  },
+  {
+   "id": "S83-decide-what-it-evaluates",
+   "title": "Shrink what a decide evaluates",
+   "proof_signals": [
+    "costly_decide",
+    "costly_norm_num"
+   ],
+   "tags": [
+    "decide",
+    "kernel",
+    "norm_num",
+    "heartbeats"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bdecide\\b",
+    "\\bnorm_num\\b"
+   ],
+   "at": {},
+   "when": "One decide, norm_num or simp-arith step holds a large share of the heartbeats, usually because the goal still mentions unfolded definitions, casts or a function equality over a big domain.",
+   "how": "Run diagnose with measure unfolds on the step to see what Lean evaluates. Normalize both sides to one concrete representation first (one simp only call), apply the congruence so only the finite core is left, drop funext and revert plumbing, and try decide +kernel on that core. Fewer distinct unfolded constants and smaller literals mean less evaluation; a plain decide on a function equality evaluates the whole domain. Compare heartbeats after each change.",
+   "before": "example : ∀ x : Fin 6, x.val * 1 < 6 := by decide",
+   "after": "example : ∀ x : Fin 6, x.val * 1 < 6 := by\n  simp only [Nat.mul_one]\n  decide +kernel",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "down"
+    },
+    "confidence": "medium",
+    "note": "Route-level evidence from two rows; the example only shows the shape."
+   },
+   "verified": {
+    "v4.34.0": "pass",
+    "v4.27.0": "pass"
+   },
+   "version_notes": "decide +kernel exists from 4.25 on per the rows; the example compiled on 4.27 and 4.34.",
+   "move_class": "",
+   "source": "both"
+  },
+  {
+   "id": "S84-pin-the-rewrite",
+   "title": "Rewrite at the exact subterm instead of unfolding everything",
+   "proof_signals": [
+    "long_simp_list"
+   ],
+   "tags": [
+    "conv",
+    "rw",
+    "simp only",
+    "unfold",
+    "heartbeats"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bunfold\\b",
+    "\\bsimp\\s+only\\s*\\["
+   ],
+   "at": {},
+   "when": "A step unfolds a definition or runs simp with a lemma list to change one subterm, or a closer searches the context for an index or equation fact you could name.",
+   "how": "Name the fact once (generalize the inversion result, or take the lemma with its arguments) and rewrite with it where it applies: rw [h] at a named hypothesis, or conv_lhs => rw [h] to reach only one side. Bare unfold rewrites every occurrence and leaves the cleanup for simp; a long simp only list can use more heartbeats than the rw lines it replaces. Compare heartbeats against the broad version before keeping either.",
+   "before": "example (a b c : ℕ) (h : a = b) : a + c = c + b := by simp only [h, Nat.add_comm]",
+   "after": "example (a b c : ℕ) (h : a = b) : a + c = c + b := by\n  conv_lhs => rw [h, Nat.add_comm]",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "down",
+     "closing": "unknown"
+    },
+    "confidence": "medium",
+    "note": "Route-level evidence from four rows; the example only shows the shape."
+   },
+   "verified": {
+    "v4.34.0": "pass",
+    "v4.27.0": "pass"
+   },
    "version_notes": "",
    "move_class": "",
    "source": "both"

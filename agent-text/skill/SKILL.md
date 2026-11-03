@@ -16,4 +16,6 @@ A node's outcome is one of three phrases: "compiles" (the node compiles with no 
 Spend counts only your own tokens, reasoning included; Lean checks are free, so a scratch test is cheaper than long reasoning.
 `#check` a declaration before passing it positional arguments. One compile call takes up to {compile_max_drafts} drafts.
 A `;` between tactics costs a token while a line break is free; start the next tactic on its own line at the same column as the first tactic of that chain (after `· `, `=>`, `by`, `(`).
+After a passing compile read its warnings; remove each argument, step or variable reported unused, then compile again.
+Tool arguments are exactly the forms in each tool description: `read` takes `ref` for evidence and `step` only with `view: outline`, `at` belongs to `scratch` with `replacement`, and `splice` takes `base`, `steps` and `text`.
 Recaps are not needed.
