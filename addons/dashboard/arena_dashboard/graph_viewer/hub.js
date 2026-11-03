@@ -125,17 +125,19 @@
       (!view.campaign || run.campaign === view.campaign) && (!view.status || run.status === view.status);
   }
 
+  // One line: totals, then only what is happening now. Per-row bests live in the table, and a finished run's
+  // last job is history, not activity, so neither is repeated here.
   function strip(list) {
     const best = new Map();
-    for (const r of runs) if (r.best?.proxy != null && r.best.proxy > (best.get(r.theorem)?.best.proxy ?? -1)) best.set(r.theorem, r);
+    for (const r of list) if (r.best?.proxy != null) best.set(r.theorem, Math.max(r.best.proxy, best.get(r.theorem) ?? -Infinity));
+    const mean = best.size ? [...best.values()].reduce((a, v) => a + v, 0) / best.size : null;
     const spend = list.reduce((a, r) => a + (r.spent_usd || 0), 0);
-    const phaseCount = new Map();
-    for (const r of list.filter(r => r.status === 'live' && r.phase)) { const k = `${shortTheorem(r.theorem)}: ${r.phase}`; phaseCount.set(k, (phaseCount.get(k) || 0) + 1); }
-    const livePhases = [...phaseCount].map(([k, n]) => n > 1 ? `${k} \u00d7${n}` : k);
-    const stale = list.filter(r => r.full_check_stale).length;
-    const runningJobs = list.filter(r => r.active_job).map(r => `${shortTheorem(r.theorem)} ${r.active_job.job} ${dur(r.active_job_elapsed_s)}`);
-    const parts = [`<span><b>${list.filter(r => r.status === 'live').length}</b> live</span>`, `<span><b>${esc(money(spend))}</b> spent</span>`, ...(stale ? [`<span class="down"><b>${stale}</b> full check stale (&gt;10m)</span>`] : []), ...livePhases.map(p => `<span>${esc(p)}</span>`), ...runningJobs.map(p => `<span>${esc(p)}</span>`)];
-    for (const [theorem, r] of best) parts.push(`<span class="best" title="${esc(r.run_id)}">best ${esc(shortTheorem(theorem))} <b>${r.best.proxy.toFixed(2)}</b></span>`);
+    const live = list.filter(r => r.status === 'live');
+    const stale = live.filter(r => r.full_check_stale).length;
+    const now = live.map(r => `${shortTheorem(r.theorem)}: ${r.active_job ? `${r.active_job.job} ${dur(r.active_job_elapsed_s)}` : r.phase || 'running'}`);
+    const parts = [`<span><b>${live.length}</b> live</span>`, `<span><b>${esc(money(spend))}</b> spent</span>`,
+      ...(mean == null ? [] : [`<span title="mean of each row's best score over the rows shown">rows <b>${best.size}</b> \u00b7 mean best <b>${mean.toFixed(2)}</b></span>`]),
+      ...(stale ? [`<span class="down"><b>${stale}</b> full check stale (&gt;10m)</span>`] : []), ...now.map(p => `<span>${esc(p)}</span>`)];
     $('strip').innerHTML = parts.join('');
   }
 
