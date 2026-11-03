@@ -239,7 +239,12 @@ if __name__ == "__main__":
 def test_build_cards_merge_is_idempotent_and_keeps_curated_fields():
     import importlib.util
     from pathlib import Path
-    spec = importlib.util.spec_from_file_location("build_cards", Path("experiments/strategy-bank/build_cards.py"))
+
+    import pytest
+    script = Path("experiments/strategy-bank/build_cards.py")
+    if not script.is_file():
+        pytest.skip("experiments/ is not shipped in the code zip")
+    spec = importlib.util.spec_from_file_location("build_cards", script)
     bc = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(bc)
     deck = [{"id": "S80-a", "title": "curated", "before": "x", "after": "y", "move_class": "", "effect": {"tokens": "up"}, "verified": {}}]

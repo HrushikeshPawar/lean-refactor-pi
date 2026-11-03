@@ -40,7 +40,10 @@ def latex(spend: dict[str, float]) -> str:
 
 def write_tables(name: str) -> list[Path]:
     directory = engine.RUNS_ROOT / "submission" / name
-    spend = totals(json.loads((directory / "provenance.json").read_text()))
+    provenance = directory / "provenance.json"
+    if not provenance.is_file():
+        raise SystemExit(f"budget-table: {provenance} not found; run `uv run arena submit` first")
+    spend = totals(json.loads(provenance.read_text()))
     paths = [directory / "budget.md", directory / "budget.tex"]
     paths[0].write_text(markdown(spend))
     paths[1].write_text(latex(spend))

@@ -17,6 +17,7 @@ OUT = ROOT / "runs/submission/code.zip"
 EXCLUDE = ("experiments/", "docs/history/")
 EXCLUDE_RE = re.compile(r"^docs/PLAN-[^/]*\.md$")
 SELF = "scripts/build_code_zip.py"
+EXECUTABLE = {"scripts/setup.sh"}  # the README runs it as ./scripts/setup.sh
 MAX_FILE = 50 * 1024 * 1024
 SECRETS = re.compile(rb"sk-or-v1-|sk-[A-Za-z0-9]{20,}|ghp_|hf_[A-Za-z0-9]{30,}|AKIA|PRIVATE KEY")
 PERSONAL = re.compile(rb"/mnt/SharedDrive|/home/hrushikesh|/run/media")
@@ -35,6 +36,9 @@ def build() -> bytes:
         for info in src.infolist():
             if info.is_dir() or excluded(info.filename):
                 continue
+            info.create_system = 3  # unix permissions, so unzip restores them
+            executable = info.filename in EXECUTABLE or (info.external_attr >> 16) & 0o111
+            info.external_attr = (0o100755 if executable else 0o100644) << 16
             dst.writestr(info, src.read(info), compress_type=zipfile.ZIP_DEFLATED)
     return buf.getvalue()
 
