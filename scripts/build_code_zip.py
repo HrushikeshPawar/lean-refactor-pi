@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs/submission/code.zip"
 EXCLUDE = ("experiments/", "docs/history/")
 EXCLUDE_RE = re.compile(r"^docs/PLAN-[^/]*\.md$")
+SELF = "scripts/build_code_zip.py"
 MAX_FILE = 50 * 1024 * 1024
 SECRETS = re.compile(rb"sk-or-v1-|sk-[A-Za-z0-9]{20,}|ghp_|hf_[A-Za-z0-9]{30,}|AKIA|PRIVATE KEY")
 PERSONAL = re.compile(rb"/mnt/SharedDrive|/home/hrushikesh|/run/media")
@@ -63,6 +64,8 @@ def validate(data: bytes) -> list[str]:
         if info.file_size > MAX_FILE:
             errors.append(f"over 50 MB: {n}")
             continue
+        if n == SELF:
+            continue  # this script holds the patterns it scans for
         body = zf.read(info)
         for rx, label in ((SECRETS, "key pattern"), (PERSONAL, "personal path")):
             m = rx.search(body)
