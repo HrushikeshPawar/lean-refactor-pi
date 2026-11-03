@@ -364,6 +364,17 @@ packet 1/60 Core.InitsUpdatesComm: certified in 0s (39,494 chars)
 
 Cards are never applied automatically. A model reads a card and decides whether to write the rewrite.
 
+**Running without cards.** Cards are optional. If you would rather judge the harness without them, run the same campaign with `--no-cards`:
+
+```
+> uv run arena campaign --no-cards --dry-run
+...
+Settings: strategy cards off, code mode sol, all toolchains, Lean workers auto (5 on this machine)
+...
+```
+
+Everything else stays the same: the packet, the search index, the models, the budget and the scoring. The `patterns` tool is not registered, the helpers' packets carry no cards, and the orchestrator's first message drops the paragraph about them. Our submitted proofs were made with cards on, so a run without them shows how much the harness does on its own.
+
 ## Track, models and budget
 
 | Role | Model | OpenRouter id | Endpoint |
