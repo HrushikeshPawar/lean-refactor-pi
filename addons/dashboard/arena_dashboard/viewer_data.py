@@ -220,6 +220,45 @@ def _forget_journals(directory: Path) -> None:
         _CACHE.pop((kind, str(directory)), None)
 
 
+DISK_ROW_FORMAT = 1
+
+
+def _disk_row_path(run_id: str, directory: Path) -> Path | None:
+    """runs/cache/dashboard/<run_id>.json, for runs under the arena runs root only (never inside a run dir)."""
+    from arena.engine import RUNS_ROOT
+
+    if directory.parent != RUNS_ROOT / "pi-budget":
+        return None
+    return RUNS_ROOT / "cache" / "dashboard" / f"{run_id}.json"
+
+
+def _load_disk_row(path: Path | None, stamps: tuple, campaign: str | None) -> tuple[dict, dict] | None:
+    if path is None:
+        return None
+    try:
+        saved = json.loads(path.read_text())
+        row, moving = saved["row"], saved["moving"]
+        if saved["format"] != DISK_ROW_FORMAT or saved["stamps"] != json.loads(json.dumps(stamps)):
+            return None
+        if row["campaign"] != campaign or not isinstance(moving, dict):
+            return None
+        return row, moving
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _save_disk_row(path: Path | None, stamps: tuple, row: dict, moving: dict) -> None:
+    if path is None:
+        return
+    tmp = path.with_name(f"{path.name}.{threading.get_ident()}.tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(json.dumps({"format": DISK_ROW_FORMAT, "stamps": stamps, "row": row, "moving": moving}))
+        tmp.replace(path)
+    except (OSError, TypeError, ValueError):
+        tmp.unlink(missing_ok=True)
+
+
 def hub_row(run_id: str, directory: Path, campaign: str | None = None, now: float | None = None) -> dict:
     """The hub row; a finished run's row is computed once and reused until its files change (only the
     ages, which count from `now`, are refreshed)."""
@@ -227,13 +266,20 @@ def hub_row(run_id: str, directory: Path, campaign: str | None = None, now: floa
     stamps = _stamps(directory, ROW_FILES)
     frozen = _FROZEN.get(str(directory))
     if not (frozen and frozen[0] == stamps and frozen[1]["campaign"] == campaign):
-        row, moving = _build_row(run_id, directory, campaign, now)
-        if not row["finished"]:
-            _FROZEN.pop(str(directory), None)
+        disk = _disk_row_path(run_id, directory)
+        stored = _load_disk_row(disk, stamps, campaign)
+        if stored:
+            _FROZEN[str(directory)] = (stamps, dict(stored[0]), stored[1])
+            frozen = _FROZEN[str(directory)]
+        else:
+            row, moving = _build_row(run_id, directory, campaign, now)
+            if not row["finished"]:
+                _FROZEN.pop(str(directory), None)
+                return row
+            _FROZEN[str(directory)] = (stamps, dict(row), moving)
+            _forget_journals(directory)
+            _save_disk_row(disk, stamps, row, moving)
             return row
-        _FROZEN[str(directory)] = (stamps, dict(row), moving)
-        _forget_journals(directory)
-        return row
     row, moving = dict(frozen[1]), frozen[2]
     for field, ts in moving.items():
         row[field] = round(max(0, now - ts), 1) if ts else None
