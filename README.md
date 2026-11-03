@@ -163,11 +163,15 @@ Print the plan first. This spends nothing:
 Plan: 60 rows from benchmark/original/full.jsonl, 1 run each, one at a time
 Models: orchestrator GPT-6.1 Sol (OpenAI via OpenRouter), 4 workers DeepSeek V4.1 Flash (DeepSeek via OpenRouter)
 Budget: $2.50 per run, at most $150.00 in total
-Settings: strategy cards on, code mode sol, all toolchains, Lean workers auto (4 on this machine)
+Settings: strategy cards on, code mode sol, all toolchains, Lean workers auto (5 on this machine)
 Pi agent dir: .pi-agent   Results: runs/pi-budget/final-<row>-...
 Rows: Core.InitsUpdatesComm, Lambda.denote_suffix_irrel, Lambda.denote_Denotes, ... (+57 more)
+Machine: 8 CPUs (4 cores), 22.7 GB memory available, 89 GB free disk
+Suggested: 1 run at a time with 5 Lean workers (the defaults). 2 runs at once need 11+ CPUs and 41+ GB available, so keep --jobs 1
 Add `--show-commands` to print the per-run `arena run ...` lines.
 ```
+
+The `Machine` and `Suggested` lines are read from your machine, so your numbers will differ. The Lean worker count per run is `min(CPUs - 1, (available GB - 5) / 3)`, kept between 2 and 10. It allows 3 GB per worker and keeps 5 GB free (in our runs the median worker used 0.6 GB, and the largest 10.7 GB). Each run also opens one background worker per extra toolchain of its row. The dry run suggests `--jobs 2` only when both runs still get 5 Lean workers each; with fewer, the orchestrator and its helpers wait for each other's compiles, so run one row at a time.
 
 Then run it. With no flags this is the configuration of our submission:
 
@@ -193,11 +197,11 @@ What the defaults mean:
 - all 60 rows of the benchmark named in `pyproject.toml` (`benchmark/original/full.jsonl`), one run each, one row at a time
 - profile `openrouter`, $2.50 spend limit per run, thinking `high`
 - strategy cards (`agent-text/cards.json`), code mode `sol` (a sandboxed `run` tool for the orchestrator), all toolchains (each new best is compiled on every toolchain of its row during the run)
-- Lean workers sized to the CPUs and free memory; run ids start with `final`
+- Lean workers sized to the CPUs and free memory (rule above); run ids start with `final`
 
 Options:
 
-- `--resume` continues the campaign after a crash or a stop: it resumes every stopped run and then starts the rows not run yet.
+- `--resume` continues a stopped campaign. See [Resume a stopped campaign](#resume-a-stopped-campaign).
 - `--benchmark PATH.jsonl` runs another JSONL file. `--rows a,b` runs only the named rows.
 - `--lean-workers N` sets the number of Lean workers. `--jobs N` runs N rows at once.
 - `--limit-usd`, `--no-cards`, `--code-mode off` and `--no-all-toolchains` change the configuration. `uv run arena campaign --help` lists the rest.
@@ -205,6 +209,43 @@ Options:
 Each run stops when its summed list-price spend, orchestrator and workers together, reaches $2.50. The limit is checked after each call, so a run can pass it by the cost of its last call. Measured here, each $1.00 of spend took 10 to 50 minutes of wall time, depending on the row's Lean header cost.
 
 Each run writes its record to `runs/pi-budget/<run-id>/`: `result.json` (stop reason, spend, best proof), `cost.json`, the call ledger, and the candidate graph.
+
+### Resume a stopped campaign
+
+Use this only if the campaign stopped before all 60 rows were done: Ctrl+C, a crash, a reboot, or a provider error that ended a run early. Run the same command with `--resume` and nothing else. You do not need run ids.
+
+Check what it will do first. This spends nothing:
+
+```
+> uv run arena campaign --resume --dry-run
+# Our real output for a campaign stopped part-way (--prefix p16d):
+resume p16d: 3 stopped runs to resume, 48 rows to start, 9 rows already done
+Plan: 51 runs (3 resumed), one at a time
+...
+```
+
+Then resume:
+
+```
+> uv run arena campaign --resume
+```
+
+For each of the 60 rows it finds the row's run with the campaign prefix (`final` by default) and does one of three things:
+
+- **Already done:** the run spent its $2.50. The row is skipped.
+- **Stopped:** the run ended before its $2.50. It is resumed with the same run id: same proofs, same candidate graph, and its spend so far counts against the same $2.50 limit. If a row has more than one stopped run, the one that spent most is resumed.
+- **Not started:** the row gets a fresh run.
+
+Before each resumed run starts, `--resume` repairs the states that used to stop a resume, and logs each repair to `runs/pi-budget/<run-id>/repairs.jsonl`:
+
+- a lower `--limit-usd` than the run was started with: the run keeps its original limit
+- the skill text changed since the run started: the run's recorded skill hash is updated (the old `run-config.json` is backed up)
+- a worker that was being spawned when the campaign stopped: it is marked as never spawned
+- tool calls left marked in flight, and trace rows whose request id disagrees with the cost ledger
+
+A run that still cannot resume after these repairs is skipped with its reason, and the campaign goes on to the next row. It never stops the campaign. If a run is skipped, send us the reason line; the other rows are not affected.
+
+`--resume` can be run any number of times; each time it picks up whatever is still left. If you started the campaign with `--prefix NAME`, pass the same `--prefix NAME` to `--resume`. To resume only some runs, name their run ids: `uv run arena campaign --resume RUN_ID [RUN_ID ...]`.
 
 ### Watch the runs (optional)
 
@@ -239,7 +280,7 @@ FTheory.SU5.ChargeSpectrum.isPhenoClosedQ10_viableCharges: v4.34.1 pass v4.34.0 
 The per-problem spend table:
 
 ```
-> uv run arena submit budget-table --name final
+> uv run arena submit budget-table
 /path/to/lean-refactor-pi/runs/submission/final/budget.md
 /path/to/lean-refactor-pi/runs/submission/final/budget.tex
 ```
