@@ -33,6 +33,10 @@ def dry_run(stdout, plain=False):
                 rows="A.b,C.d",
                 profile="openrouter",
                 limit_usd=0.1,
+                replicates=3,
+                cards=False,
+                code_mode="off",
+                all_toolchains=False,
                 dry_run=True,
                 plain=plain,
             )

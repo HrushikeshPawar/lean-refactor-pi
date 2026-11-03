@@ -3,6 +3,8 @@
 import os
 import threading
 import time
+import unittest
+from unittest.mock import patch
 
 from arena import lean_session
 from tests.test_lean_session_warm import HEADER, Base
@@ -43,6 +45,7 @@ class PerRunLimitTests(Base):
             thread.join()
         self.assertEqual(len(self.events("didChange")), limit + 2)
 
+    @patch.object(lean_session, "PRIMARY_MAX_WORKERS", 3)
     def test_a_second_run_raises_the_entrys_model_cap(self):
         session = self.session()
         self.lease(session, "a")
@@ -159,3 +162,11 @@ class FairAdmissionTests(Base):
         for thread in (*first, third, starting):
             thread.join()
         self.assertEqual(done[1], "b")  # after a's quick first check, the starting run goes before a's third request
+
+
+class AutoWorkersTests(unittest.TestCase):
+    def test_the_automatic_cap_follows_cpus_and_memory_within_bounds(self):
+        with patch("os.cpu_count", return_value=64):
+            self.assertTrue(3 <= lean_session.auto_workers() <= 16)
+        with patch("os.cpu_count", return_value=1):
+            self.assertEqual(lean_session.auto_workers(), 3)

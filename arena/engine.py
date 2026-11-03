@@ -27,12 +27,15 @@ from arena import text as agent_text
 from arena.run_dir import Identity
 
 ROOT = Path(__file__).resolve().parents[1]
+BENCHMARK_ENV = "ARENA_BENCHMARK"
 ALL_TOOLCHAINS_ENV = "ARENA_ALL_TOOLCHAINS"  # "1" for a run started with --all-toolchains
 RUNS_ROOT = Path(os.environ.get("ARENA_RUNS_ROOT") or ROOT / "runs")  # where runs, caches and evaluations live; tests point it at a temp dir
 
 
 def benchmark_path() -> Path:
-    """The benchmark file, from `[tool.arena] benchmark` in pyproject.toml (relative to the repo root)."""
+    """The benchmark file: `ARENA_BENCHMARK` when set (`arena campaign --benchmark`), else `[tool.arena] benchmark` in pyproject.toml (relative to the repo root)."""
+    if os.environ.get(BENCHMARK_ENV):
+        return Path(os.environ[BENCHMARK_ENV]).resolve()
     with (ROOT / "pyproject.toml").open("rb") as handle:
         value = tomllib.load(handle).get("tool", {}).get("arena", {}).get("benchmark")
     if not value:

@@ -97,6 +97,10 @@ class PlanTests(unittest.TestCase):
                     rows="A.b,C.d",
                     profile="openrouter",
                     limit_usd=0.10,
+                    replicates=3,
+                    cards=False,
+                    code_mode="off",
+                    all_toolchains=False,
                     dry_run=True,
                 )
             )
@@ -106,6 +110,22 @@ class PlanTests(unittest.TestCase):
         self.assertIn("6 runs", text)
         self.assertIn("planned spend $0.60", text)
         self.assertIn("--limit-usd 0.1", text)
+
+    def test_bare_campaign_plans_every_benchmark_row_with_the_submission_defaults(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bench = Path(tmp) / "b.jsonl"
+            bench.write_text('{"name": "A.b", "version_info": []}\n{"name": "C.d", "version_info": []}\n')
+            out = io.StringIO()
+            with (
+                mock.patch.dict(os.environ, {}),
+                mock.patch.object(rc.engine, "problem", side_effect=lambda name: {"name": name, "source": name, "version_info": []}),
+                contextlib.redirect_stdout(out),
+            ):
+                code = rc.cli_execute(rc.CampaignOptions(benchmark=bench, dry_run=True, agent_dir=Path(tmp)))
+        self.assertEqual(code, 0)
+        text = out.getvalue()
+        self.assertIn("2 runs (2 rows x 1 replicates, profile openrouter, 1 lane(s) at a time)", text)
+        self.assertIn("--limit-usd 2.5 --thinking high --cards --code-mode sol --all-toolchains", text)
 
     def test_replicates_are_sequential_and_ids_distinct(self):
         specs = rc.plan("p", ["A", "B"], "openrouter", 2)
@@ -244,7 +264,7 @@ class GateTests(unittest.TestCase):
                 contextlib.redirect_stderr(err),
             ):
                 code = rc.cli_execute(
-                    rc.CampaignOptions(agent_dir=Path("/tmp"), prefix="zz-offline-test", rows="A", profile="openrouter", replicates=1)
+                    rc.CampaignOptions(agent_dir=Path("/tmp"), prefix="zz-offline-test", rows="A", profile="openrouter", replicates=1, all_toolchains=False)
                 )
             self.assertFalse((runs / "zz-offline-test-campaign").exists())
             execute.assert_not_called()
@@ -266,7 +286,7 @@ class GateTests(unittest.TestCase):
                 contextlib.redirect_stderr(err),
             ):
                 code = rc.cli_execute(
-                    rc.CampaignOptions(agent_dir=Path("/tmp"), prefix="zz-offline-test", rows="A,B", profile="openrouter", replicates=1)
+                    rc.CampaignOptions(agent_dir=Path("/tmp"), prefix="zz-offline-test", rows="A,B", profile="openrouter", replicates=1, all_toolchains=False)
                 )
             self.assertFalse((runs / "zz-offline-test-campaign").exists())
             execute.assert_not_called()
@@ -476,7 +496,7 @@ class PlainOutputTests(unittest.TestCase):
             code = rc.cli_execute(
                 rc.CampaignOptions(
                     agent_dir=Path("/tmp"),
-                    prefix="p", rows="A.b,C.d", profile="openrouter", limit_usd=0.1, dry_run=True
+                    prefix="p", rows="A.b,C.d", profile="openrouter", limit_usd=0.1, replicates=3, cards=False, code_mode="off", all_toolchains=False, dry_run=True
                 )
             )
         self.assertEqual(code, 0)
@@ -602,12 +622,14 @@ class CampaignRunOptionsTests(unittest.TestCase):
                            exit_on_error=False, print_error=False)
             return code, out.getvalue()
 
-        code, out = plan("--cards", "--code-mode", "sol")
+        code, out = plan()
         self.assertEqual(code, 0)
         self.assertIn("1 rows x 1 replicates, profile subscription", out)
         self.assertIn("--thinking", out)
-        self.assertIn("--cards --code-mode sol", out)
-        self.assertNotIn("--cards", plan()[1])
+        self.assertIn("--cards --code-mode sol --all-toolchains", out)  # the submission defaults
+        off = plan("--no-cards", "--code-mode", "off", "--no-all-toolchains")[1]
+        for flag in ("--cards", "--code-mode", "--all-toolchains"):
+            self.assertNotIn(flag, off)
         with self.assertRaises(CycloptsError):
             plan("--", "--cards")
 

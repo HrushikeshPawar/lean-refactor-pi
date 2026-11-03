@@ -50,7 +50,27 @@ SERVICE_DIR_ENV = "ARENA_LEAN_SERVICE_DIR"
 RUN_ID_ENV = "ARENA_LEAN_RUN_ID"
 SESSION_FILES = ("lean-session.sock", "lean-session.json", "lean-session")
 PRIMARY_MIN_WORKERS = 2
-PRIMARY_MAX_WORKERS = int(os.environ.get("ARENA_RUN_LEAN_WORKERS", "3"))  # model workers per run; the daemon reads it at start
+
+
+def auto_workers() -> int:
+    """Model workers the machine can carry: one per two CPUs, and as many 3 GB workers as the available memory
+    leaves room for after a 5 GB reserve (read when the daemon starts; the per-worker memory guard still applies),
+    never fewer than 3 nor more than 16."""
+    cpus = os.cpu_count() or 2
+    try:
+        meminfo = {line.split(":", 1)[0]: int(line.split()[1]) for line in Path("/proc/meminfo").read_text().splitlines()}
+        by_memory = int((meminfo["MemAvailable"] / 1024 / 1024 - 5.0) / 3.0)
+    except (OSError, ValueError, KeyError, IndexError):
+        by_memory = 3
+    return max(3, min(cpus // 2, by_memory, 16))
+
+
+def _workers_from_env(name: str) -> int:
+    value = os.environ.get(name, "")
+    return int(value) if value.isdigit() and int(value) > 0 else auto_workers()
+
+
+PRIMARY_MAX_WORKERS = _workers_from_env("ARENA_RUN_LEAN_WORKERS")  # model workers per run; the daemon reads it at start
 OTHER_WORKERS = 1  # background workers per run (work with no run shares one)
 TRY_MAX_SNIPPETS = 8
 BACKGROUND_TOKENS = (
@@ -60,7 +80,7 @@ MODEL_QUEUE_TIMEOUT = 900.0  # a model request may wait this long for a free wor
 QUEUE_LOG_S = 30  # waits for a worker longer than this are logged
 SALVAGE_WAIT = 60.0  # a "salvage" request waits this long for a worker and the loading gate, then is refused as busy
 OPEN_TIMEOUT = 900  # a fresh worker's header (imports) may take this long; not charged to a request's timeout
-MACHINE_MAX_WORKERS = 8  # model workers across every daemon on the machine (background workers are extra)
+MACHINE_MAX_WORKERS = _workers_from_env("ARENA_MACHINE_MAX_WORKERS")  # model workers across every daemon on the machine (background workers are extra)
 TOKEN_DIR_NAME = "arena-lean-workers"
 OPENING_NAME = (
     "opening.lock"  # held by whichever worker on the machine is loading its imports (see WorkerBudget.opening)

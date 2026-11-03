@@ -55,30 +55,33 @@ Parameters:
 ## `arena campaign`
 
 ```text
-Usage: arena campaign --prefix STR [OPTIONS]
+Usage: arena campaign [OPTIONS]
 
 Parameters:
-      --thinking STR           [default: high]
-      --cards                  [default: False]
-      --code-mode STR          [default: off]
-      --all-toolchains         [default: False]
-      --pi-extension PATH...   [default: []]
-        --empty-pi-extension
-   *  --prefix STR             [required]
-      --profile CHOICE         [choices: subscription, openrouter, deepseek]
-      --agent-dir PATH
-      --lanes PATH
-      --resume STR...          [default: []]
-      --rows STR
-      --replicates INT
-      --limit-usd FLOAT
-      --jobs INT
-      --min-free-gb FLOAT      [default: 8.0]
-      --cleanup-wait FLOAT     [default: 300.0]
-      --prewarm-minutes FLOAT  [default: 0]
-      --dry-run --no-dry-run   [default: False]
-      --json --no-json         [default: False]
-      --plain --no-plain       [default: False]
+   --thinking STR           [default: high]
+   --cards --no-cards       [default: True]
+   --code-mode STR          [default: sol]
+   --all-toolchains         [default: True]
+     --no-all-toolchains
+   --pi-extension PATH...   [default: []]
+     --empty-pi-extension
+   --prefix STR             [default: final]
+   --profile CHOICE         [choices: subscription, openrouter, deepseek]
+   --benchmark PATH
+   --agent-dir PATH
+   --lean-workers INT
+   --lanes PATH
+   --resume STR...          [default: []]
+   --rows STR
+   --replicates INT
+   --limit-usd FLOAT
+   --jobs INT
+   --min-free-gb FLOAT      [default: 8.0]
+   --cleanup-wait FLOAT     [default: 300.0]
+   --prewarm-minutes FLOAT  [default: 0]
+   --dry-run --no-dry-run   [default: False]
+   --json --no-json         [default: False]
+   --plain --no-plain       [default: False]
 ```
 
 ## `arena submit`

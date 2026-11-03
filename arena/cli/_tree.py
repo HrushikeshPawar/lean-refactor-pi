@@ -55,8 +55,11 @@ def run(options: Annotated[RunOptions, Parameter(name="*")]) -> int:
     return execute(options)
 
 
+_DEFAULT_CAMPAIGN = CampaignOptions()  # every default is the submission configuration
+
+
 @app.command()
-def campaign(options: Annotated[CampaignOptions, Parameter(name="*")]) -> int:
+def campaign(options: Annotated[CampaignOptions, Parameter(name="*")] = _DEFAULT_CAMPAIGN) -> int:
     load_env()
     from arena.cli.campaigns import cli_execute
 

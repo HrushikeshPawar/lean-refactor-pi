@@ -36,7 +36,7 @@ class TempCase(unittest.TestCase):
     def campaign(self, *argv: str) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = app(["campaign", "--plain", "--prefix", "t14", *argv], exit_on_error=False, print_error=False)
+            code = app(["campaign", "--plain", "--no-all-toolchains", "--prefix", "t14", *argv], exit_on_error=False, print_error=False)
         return code, out.getvalue(), err.getvalue()
 
 
@@ -85,7 +85,6 @@ class DryRunTests(TempCase):
 
     def test_agent_dir_or_lanes_is_required_and_exclusive(self):
         base = ("--rows", ROWS, "--profile", "openrouter", "--dry-run")
-        self.assertEqual(self.campaign(*base)[0], 2)
         both = self.campaign("--agent-dir", str(self.a), "--lanes", str(self.lanes_file("")), *base)
         self.assertEqual(both[0], 2)
         missing = self.campaign("--agent-dir", str(self.root / "missing"), *base)

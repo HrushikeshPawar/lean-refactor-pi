@@ -875,9 +875,15 @@ def execute(
 
 @dataclass(frozen=True, kw_only=True)
 class CampaignOptions(RunSettings):  # thinking, cards, code_mode: forwarded to every run
-    prefix: str
-    profile: Literal[PROFILES] | None = None  # models.yaml `profiles`: every run's orchestrator and worker models
-    agent_dir: Path | None = None  # one lane: the source Pi agent dir every run seeds from
+    # The defaults are the submission configuration: `arena campaign` alone runs every row of the benchmark.
+    prefix: str = "final"
+    profile: Literal[PROFILES] | None = None  # default openrouter (a resume keeps its runs' own); models.yaml `profiles`: every run's orchestrator and worker models
+    cards: Annotated[bool, Parameter(negative="--no-cards")] = True
+    code_mode: str = "sol"
+    all_toolchains: Annotated[bool, Parameter(negative="--no-all-toolchains")] = True
+    benchmark: Path | None = None  # a JSONL of rows (a `name` field each); default: pyproject.toml [tool.arena] benchmark
+    agent_dir: Path | None = None  # one lane: the source Pi agent dir every run seeds from; default `.pi-agent` in the repo
+    lean_workers: int | None = None  # Lean model workers (per run and machine-wide); default: automatic from CPUs and free memory
     lanes: Path | None = None  # a YAML list of `{name, agent_dir}`; lanes run concurrently, rows split across them
     resume: Annotated[list[str], Parameter(consume_multiple=True, negative=())] = field(default_factory=list)
     rows: str | None = None
@@ -897,17 +903,27 @@ def cli_execute(options: CampaignOptions) -> int:
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if callable(reconfigure):
         reconfigure(line_buffering=True)
+    if options.benchmark:
+        if not options.benchmark.is_file():
+            print(f"--benchmark {options.benchmark} is not a file", file=sys.stderr)
+            return 2
+        os.environ[engine.BENCHMARK_ENV] = str(options.benchmark.resolve())  # every child run reads it too
+    if options.lean_workers:
+        os.environ["ARENA_RUN_LEAN_WORKERS"] = os.environ["ARENA_MACHINE_MAX_WORKERS"] = str(options.lean_workers)
     args = SimpleNamespace(**asdict(options))
+    if not args.resume and not args.profile:
+        args.profile = "openrouter"
+    if not args.agent_dir and not args.lanes:
+        args.agent_dir = ROOT / ".pi-agent"
+        args.agent_dir.mkdir(exist_ok=True)
     run_flags = [
         *("--cards",) * options.cards,
         *("--code-mode", options.code_mode) * (options.code_mode != "off"),
         *("--all-toolchains",) * options.all_toolchains,
         *[item for path in options.pi_extension for item in ("--pi-extension", str(path))],
     ]
-    if options.all_toolchains:
-        os.environ[engine.ALL_TOOLCHAINS_ENV] = "1"  # the holds and pre-warms below cover every toolchain too
     resume_limit = args.limit_usd
-    for name, default in (("replicates", 3), ("limit_usd", CONFIG["spend_limit_usd"]), ("jobs", 1)):
+    for name, default in (("replicates", 1), ("limit_usd", CONFIG["spend_limit_usd"]), ("jobs", 1)):
         if getattr(args, name) is None:
             setattr(args, name, default)
     if bool(args.agent_dir) == bool(args.lanes):
@@ -926,11 +942,7 @@ def cli_execute(options: CampaignOptions) -> int:
             print("--resume takes its rows from the runs themselves; drop --rows", file=sys.stderr)
             return 2
     elif not args.rows:
-        print("--rows is required", file=sys.stderr)
-        return 2
-    elif not args.profile:
-        print("--profile is required", file=sys.stderr)
-        return 2
+        args.rows = ",".join(json.loads(line)["name"] for line in engine.benchmark_path().read_text().splitlines() if line.strip())
     if not 0 < args.limit_usd <= CONFIG["spend_limit_usd"]:
         print(f"--limit-usd must be above 0 and at most {CONFIG['spend_limit_usd']:g}", file=sys.stderr)
         return 2
@@ -980,6 +992,8 @@ def cli_execute(options: CampaignOptions) -> int:
             print(line)
     if args.dry_run:
         return 0
+    if options.all_toolchains:
+        os.environ[engine.ALL_TOOLCHAINS_ENV] = "1"  # the holds and pre-warms below cover every toolchain too
     clashes = [] if args.resume else [spec["run_id"] for spec in specs if (RUNS / spec["run_id"]).exists()]
     if clashes:
         print(f"run IDs already exist: {', '.join(clashes)}", file=sys.stderr)
