@@ -37,7 +37,7 @@ main()
 # The source Pi agent dir every fake run seeds from: an empty temp dir (no auth.json is needed offline).
 AGENT_DIR = Path(tempfile.mkdtemp(prefix="arena-test-agent-"))
 atexit.register(shutil.rmtree, AGENT_DIR, ignore_errors=True)
-PI_AVAILABLE = shutil.which("pi") is not None and (ROOT / "workspaces/strata-v4.29.1").is_dir()
+PI_AVAILABLE = shutil.which("pi") is not None and (ROOT / "workspaces/strata-v4.31.0").is_dir()
 
 
 # Fake runs use this profile: neither of its models has a peak window, so the clock never matters to them.

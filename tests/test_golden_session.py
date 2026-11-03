@@ -67,7 +67,7 @@ def script() -> tuple[list[tuple[str, dict, str | None]], int]:
 
 
 DIAGNOSE_STEP = re.compile(r"^L(\d+) (\S*) (\d+) HB: (.+)$")
-DISCLAIMER_START = "Shares come from a slower traced run"
+DISCLAIMER_START = "Shares come from a traced run"
 
 
 def check_diagnose_reply(case: unittest.TestCase, shown: str) -> None:
