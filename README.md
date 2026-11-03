@@ -18,58 +18,58 @@ The idea:
 
 Run each command from the repository root. Stop and install anything that is missing or does not match. The output below is from our machine; versions of `uv`, `elan`, `node`, `git` and `curl` may differ, `pi` may not.
 
-```bash
-> uv --version
+```console
+$ uv --version
 uv 0.13.6 (x86_64-unknown-linux-gnu)
 ```
 
 If the command is missing, install uv: <https://docs.astral.sh/uv/getting-started/installation/>.
 
-```bash
-> elan --version
+```console
+$ elan --version
 elan 4.2.4 (227caca13 2026-08-25)
 ```
 
 If the command is missing, install elan: <https://github.com/leanprover/elan#installation>, then open a new shell.
 
-```bash
-> lean --version
+```console
+$ lean --version
 # Any version is fine. elan picks the Lean toolchain; setup installs the ones the rows need.
 Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)
 ```
 
 If this fails, elan has no default toolchain yet. Run `elan default stable`, or skip this check: `scripts/setup.sh` installs the toolchains itself.
 
-```bash
-> node --version
+```console
+$ node --version
 v26.13.0
 ```
 
 Node.js 22.19 or newer is needed. Install it from <https://nodejs.org/>.
 
-```bash
-> pi --version
+```console
+$ pi --version
 1.4.0
 ```
 
 The output must be exactly `1.4.0`. Otherwise run `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.4.0`. The Pi extension in `packages/arena-pi` needs no `npm ci`.
 
-```bash
-> git --version
+```console
+$ git --version
 git version 2.56.0
 ```
 
 If the command is missing, install git with your package manager.
 
-```bash
-> curl --version | head -1
+```console
+$ curl --version | head -1
 curl 8.18.0 (x86_64-pc-linux-gnu) libcurl/8.18.0 OpenSSL/3.5.5 zlib/1.3.1 brotli/1.2.0 zstd/1.5.7 libidn2/2.3.8 libpsl/0.21.2 libssh2/1.11.1 nghttp2/1.68.0 librtmp/2.3 mit-krb5/1.22.1 OpenLDAP/2.6.10
 ```
 
 If the command is missing, install curl with your package manager.
 
-```bash
-> df -h .
+```console
+$ df -h .
 # Expected: one line for the disk holding this directory, with at least 150G in the Avail column
 # (or about 20G if your Lean projects are already built elsewhere; see step 2).
 Filesystem      Size  Used Avail Use% Mounted on
@@ -78,8 +78,8 @@ Filesystem      Size  Used Avail Use% Mounted on
 
 Linux with at least 150 GB free in the `Avail` column is needed. The 17 Lean workspaces (project and version pairs) of the 60 rows take about 75 GB here. Free space elsewhere or use another disk if it is less.
 
-```bash
-> free -g
+```console
+$ free -g
 # Expected: about 30 (GB) or more in the Mem: total column; the available column matters most.
                total        used        free      shared  buff/cache   available
 Mem:            ...
@@ -91,8 +91,8 @@ You also need an OpenRouter API key. The DeepSeek endpoint requires the account'
 
 ## 2. Set up
 
-```bash
-> ./scripts/setup.sh
+```console
+$ ./scripts/setup.sh
 # ... downloads and Lean builds; the first run takes hours. The last lines on a finished machine:
 ok   putnam_2019_a1
 GO: 60 rows, 17 versions needed, 0 missing, 0.0 GB needed vs 94.0 GB free
@@ -113,9 +113,9 @@ If the script reports a `FAILED` or `index FAILED` line, run it again until none
 
 If you already have the Lean toolchains and the benchmark's Lean projects built, point setup at them first, so it links them instead of cloning and building (about 75 GB and hours):
 
-```bash
-> export ARENA_WORKSPACES_DIR=/path/to/your/lean/projects   # colon-separated if there are several
-> uv run arena provision --check
+```console
+$ export ARENA_WORKSPACES_DIR=/path/to/your/lean/projects   # colon-separated if there are several
+$ uv run arena provision --check
 # One line per project and Lean version; "found at" means it is reused as is.
 arklib       v4.30.0        toolchain ok       found at /path/to/your/lean/projects/arklib-v4.30.0  (9 modules)
 arklib       v4.31.0        toolchain ok       found at /path/to/your/lean/projects/arklib-v4.31.0  (9 modules)
@@ -128,14 +128,14 @@ A project counts as found when its git commit equals the pinned one and the row'
 
 Then put your key in `.env`:
 
-```bash
-> $EDITOR .env        # set OPENROUTER_API_KEY=...
+```console
+$ $EDITOR .env        # set OPENROUTER_API_KEY=...
 ```
 
 Check the setup:
 
-```bash
-> uv run arena doctor
+```console
+$ uv run arena doctor
                                   Arena doctor                                  
 ┏━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ Check                  ┃ Status ┃ Detail                                     ┃
@@ -156,8 +156,8 @@ Every row must show `ok`. If one does not, its Detail column says what to fix; t
 
 Then check that Pi and both models work, and that our cost accounting matches your OpenRouter bill. This makes one short call per model and spends a few cents at most:
 
-```bash
-> uv run arena check-models
+```console
+$ uv run arena check-models
 # The DeepSeek line is our real output; the Sol line shows the expected shape. Your token counts and costs will differ:
 pi 1.4.0; OPENROUTER_API_KEY from .env
 model                   answered  calls  tokens in/out/cache  harness cost  OpenRouter cost  diff
@@ -174,8 +174,8 @@ How the key reaches Pi: `arena` reads `.env` into its environment, and Pi inheri
 
 Print the plan first. This spends nothing:
 
-```bash
-> uv run arena campaign --dry-run
+```console
+$ uv run arena campaign --dry-run
 Plan: 60 rows from benchmark/original/full.jsonl, 1 run each, one at a time
 Models: orchestrator GPT-6.1 Sol (OpenAI via OpenRouter), 4 workers DeepSeek V4.1 Flash (DeepSeek via OpenRouter)
 Budget: $2.50 per run, at most $150.00 in total
@@ -191,8 +191,8 @@ The `Machine` and `Suggested` lines are read from your machine, so your numbers 
 
 Then run it. With no flags this is the configuration of our submission:
 
-```bash
-> uv run arena campaign
+```console
+$ uv run arena campaign
 # One line per event, each prefixed with the date and time. For every row:
 packet 1/60 Core.InitsUpdatesComm: certified in 0s (39,494 chars)
 start  final-Core.InitsUpdatesComm-gpt-6.1-sol-or-r1 (row Core.InitsUpdatesComm, lane default)
@@ -232,8 +232,8 @@ Use this only if the campaign stopped before all 60 rows were done: Ctrl+C, a cr
 
 Check what it will do first. This spends nothing:
 
-```bash
-> uv run arena campaign --resume --dry-run
+```console
+$ uv run arena campaign --resume --dry-run
 # Our real output for a campaign stopped part-way (--prefix p16d):
 resume p16d: 3 stopped runs to resume, 48 rows to start, 9 rows already done
 Plan: 51 runs (3 resumed), one at a time
@@ -242,8 +242,8 @@ Plan: 51 runs (3 resumed), one at a time
 
 Then resume:
 
-```bash
-> uv run arena campaign --resume
+```console
+$ uv run arena campaign --resume
 ```
 
 For each of the 60 rows it finds the row's run with the campaign prefix (`final` by default) and does one of three things:
@@ -267,8 +267,8 @@ A run that still cannot resume after these repairs is skipped with its reason, a
 
 In a second terminal, while the campaign runs:
 
-```bash
-> uv run arena-dashboard serve --match 'final-*'
+```console
+$ uv run arena-dashboard serve --match 'final-*'
 Arena graph hub: http://127.0.0.1:8765/ (1 run(s) now); press Ctrl+C to stop
 ```
 
@@ -276,8 +276,8 @@ Open the URL in a browser. The hub lists every run whose id matches the pattern 
 
 ## 4. Build the submission
 
-```bash
-> uv run arena submit
+```console
+$ uv run arena submit
 # Our real run of the same command on six of our runs (--prefix fullh):
 submit: 6 runs with prefix fullh-
 FTheory.SU5.ChargeSpectrum.isPhenoClosedQ10_viableCharges: cold-checking n30
@@ -295,15 +295,15 @@ FTheory.SU5.ChargeSpectrum.isPhenoClosedQ10_viableCharges: v4.34.1 pass v4.34.0 
 
 The per-problem spend table:
 
-```bash
-> uv run arena submit budget-table
+```console
+$ uv run arena submit budget-table
 /path/to/lean-refactor-pi/runs/submission/final/budget.md
 /path/to/lean-refactor-pi/runs/submission/final/budget.tex
 ```
 
 `budget.md` starts like this (our own output for five rows):
 
-```bash
+```console
 | Problem | Spend (USD) |
 | --- | ---: |
 | FTheory.SU5.ChargeSpectrum.containsPhenoCompletionsOfMinimallyAllows_viableCompletions | 0.2223 |
@@ -334,7 +334,7 @@ The packet states facts about the row and contains no proof or hint for it. Its 
 
 **How it is made.** Before the first run of a row, Lean elaborates the reference proof in the row's pinned project, with two small Lean commands from `arena/lean/`. One records the goals and constants (the *context*). The other measures the heartbeats of each tactic (the *profile*) and of the statement alone with `sorry` (the *floor*). The results are cached in `runs/cache/context/`, `runs/cache/profile/` and `runs/cache/floor.json`. The packet text is then built from these caches and the templates in `agent-text/packet/`. The campaign certifies the packet before it spends anything: the Lean version, source, dependency and reference-proof sections must be present. You see this in the log:
 
-```bash
+```console
 packet 1/60 Core.InitsUpdatesComm: certified in 0s (39,494 chars)
 ```
 
@@ -366,8 +366,8 @@ Cards are never applied automatically. A model reads a card and decides whether 
 
 **Running without cards.** Cards are optional. If you would rather judge the harness without them, run the same campaign with `--no-cards`:
 
-```bash
-> uv run arena campaign --no-cards --dry-run
+```console
+$ uv run arena campaign --no-cards --dry-run
 ...
 Settings: strategy cards off, code mode sol, all toolchains, Lean workers auto (5 on this machine)
 ...
@@ -398,8 +398,8 @@ Everything else stays the same: the packet, the search index, the models, the bu
 
 ## Check the harness without spending
 
-```bash
-> uv run pytest -m "not slow" -q -p no:cacheprovider
+```console
+$ uv run pytest -m "not slow" -q -p no:cacheprovider
 ```
 
 The fast suite runs in under a minute and needs the workspaces from step 2. [Your first run](docs/tutorial/first-run.md) runs the harness end to end against a scripted fake model, with no API calls.
