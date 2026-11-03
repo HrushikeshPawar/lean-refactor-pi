@@ -15,6 +15,7 @@ from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn, TimeEl
 
 from arena import engine
 from arena.cli.campaigns import CampaignOptions
+from arena.cli.check_models import CheckModelsOptions
 from arena.cli.doctor import DoctorOptions
 from arena.cli.protocol import ProtocolOptions
 from arena.cli.provision import ProvisionOptions
@@ -171,7 +172,10 @@ def submit(
         )
     elif result.code == 0:
         if result.skipped:
-            print(f"skipped {len(result.skipped)} rows (no candidate passed every gate): {', '.join(result.skipped)}", file=sys.stderr)
+            print(
+                f"skipped {len(result.skipped)} rows (no candidate passed every gate): {', '.join(result.skipped)}",
+                file=sys.stderr,
+            )
         print(result.directory)
     else:
         print(f"blocked: {result.directory / 'blocked.json'}", file=sys.stderr)
@@ -190,6 +194,17 @@ def protocol(options: Annotated[ProtocolOptions, Parameter(name="*")]) -> int:
     from arena.cli.protocol import execute
 
     return execute(options)
+
+
+_DEFAULT_CHECK_MODELS = CheckModelsOptions()
+
+
+@app.command()
+def check_models(options: Annotated[CheckModelsOptions, Parameter(name="*")] = _DEFAULT_CHECK_MODELS) -> int:
+    """Live smoke check (costs a few cents): both profile models answer and our cost matches OpenRouter's bill."""
+    from arena.cli.check_models import execute
+
+    return execute(options, load_env())
 
 
 @app.command()
@@ -266,7 +281,11 @@ def index_status(
 ) -> int:
     from arena import index
 
-    rows = [engine.problem(row)] if row else [json.loads(line) for line in engine.benchmark_path().read_text().splitlines()]
+    rows = (
+        [engine.problem(row)]
+        if row
+        else [json.loads(line) for line in engine.benchmark_path().read_text().splitlines()]
+    )
     items = []
     for item in rows:
         for version, _commit in engine.versions(item):

@@ -14,6 +14,8 @@ Lean Refactor Arena harness.
 Commands:
    bench           Benchmark file tools.
    campaign
+   check-models    Live smoke check (costs a few cents): both profile models answer and our cost
+                   matches OpenRouter's bill.
    doctor
    fetch-official  Download the pinned organizer files into vendor/; --revision fetches another
                    arena-space revision, unverified.
@@ -38,7 +40,8 @@ Parameters:
       --all-toolchains              [default: False]
       --pi-extension PATH...        [default: []]
         --empty-pi-extension
-   *  --profile CHOICE              [choices: subscription, openrouter, deepseek] [required]
+   *  --profile CHOICE              [choices: subscription, openrouter, deepseek, deepseek-or]
+                                    [required]
    *  --theorem STR                 [required]
    *  --run-id STR                  [required]
    *  --agent-dir PATH              [required]
@@ -66,7 +69,7 @@ Parameters:
    --pi-extension PATH...              [default: []]
      --empty-pi-extension
    --prefix STR                        [default: final]
-   --profile CHOICE                    [choices: subscription, openrouter, deepseek]
+   --profile CHOICE                    [choices: subscription, openrouter, deepseek, deepseek-or]
    --benchmark PATH
    --agent-dir PATH
    --lean-workers INT
@@ -164,6 +167,20 @@ Parameters:
    CHECK --check --no-check           [default: False]
    WORKSPACES-DIR --workspaces-dir
    JSON --json --no-json              [default: False]
+```
+
+## `arena check-models`
+
+```text
+Usage: arena check-models [OPTIONS]
+
+Live smoke check (costs a few cents): both profile models answer and our cost matches OpenRouter's
+bill.
+
+Parameters:
+   --profile CHOICE  [choices: subscription, openrouter, deepseek, deepseek-or] [default:
+                     openrouter]
+   --agent-dir PATH  [default: .pi-agent]
 ```
 
 ## `arena doctor`

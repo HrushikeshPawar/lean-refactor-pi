@@ -35,6 +35,7 @@ profiles:
   subscription: {orchestrator: gpt-6.1-sol, worker: deepseek-v4.1-flash}
   openrouter: {orchestrator: gpt-6.1-sol-or, worker: deepseek-v4.1-flash-or}
   deepseek: {orchestrator: deepseek-v4.1-flash, worker: deepseek-v4.1-flash}  # 2026-10-29: all-DeepSeek A/B runs (cards on/off)
+  deepseek-or: {orchestrator: deepseek-v4.1-flash-or, worker: deepseek-v4.1-flash-or}  # `arena check-models`: DeepSeek on OpenRouter as the one-turn preflight model
 
 # Order here is the order of `arena_preflight` runs.
 models:
