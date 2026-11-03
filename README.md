@@ -154,6 +154,22 @@ Check the setup:
 
 Every row must show `ok`. If one does not, its Detail column says what to fix; the usual causes are a wrong Pi version (step 1) or missing organizer files (rerun `./scripts/setup.sh`).
 
+Then check that Pi and both models work, and that our cost accounting matches your OpenRouter bill. This makes one short call per model and spends a few cents at most:
+
+```
+> uv run arena check-models
+# Expected shape (your token counts and costs will differ):
+pi 1.4.0; OPENROUTER_API_KEY from .env
+model                   answered  calls  tokens in/out/cache  harness cost  OpenRouter cost  diff
+gpt-6.1-sol-or          yes       1      <in>/<out>/<cache>   $0.00xxxx     $0.00xxxx        +0.000000
+deepseek-v4.1-flash-or  yes       1      <in>/<out>/<cache>   $0.000xxx     $0.000xxx        +0.000000
+PASS
+```
+
+For each model it runs `arena run --preflight`: the same Pi launch, extension and cost ledger as a real run, with a one-turn instruction instead of the packet and no Lean. It then looks up each response on OpenRouter (`/api/v1/generation`) and compares the billed cost with the harness's own ledger. It passes when they agree within 10% or $0.0002. It fails with the reason if the key is missing (`set OPENROUTER_API_KEY in .env`), rejected (HTTP 401) or out of credit (HTTP 402).
+
+How the key reaches Pi: `arena` reads `.env` into its environment, and Pi inherits that environment. Our Pi extension registers the OpenRouter provider with `apiKey: "$OPENROUTER_API_KEY"` (built from `models.yaml`, `api_key_env`), which Pi resolves from the environment. Nothing is written to Pi's own `auth.json`, and `.pi-agent` needs no setup beyond existing.
+
 ## 3. Run
 
 Print the plan first. This spends nothing:
@@ -297,6 +313,56 @@ The per-problem spend table:
 | **Mean per problem** | 1.1296 |
 | **Maximum per problem** | 2.5144 |
 ```
+
+## What a run starts from: packets, indexes and cards
+
+Each run starts with three prepared inputs. None of them holds a proof from an earlier run; they are built from the benchmark row, its Lean project and the reference proof only.
+
+### Packet
+
+**What it is.** A text of at most 40,000 characters that describes one benchmark row. It is the orchestrator's first message. It has these sections, in this order:
+
+- the task and the scoring rule, with this row's numbers: reference tokens, reference heartbeats, and what one token is worth in heartbeats
+- the Lean version and the scope at the theorem (namespace, `open`, `variable`)
+- the reference proof, with a price per step
+- the heartbeat profile: the heartbeats each line of the reference proof costs, and how many are not tied to any line
+- the goal state before each step of the reference proof
+- the declarations the proof uses, project definitions, and earlier declarations of the same file, with their types
+- a ranked list of imported declarations
+
+The packet states facts about the row and contains no proof or hint for it. Its only general advice is two fixed paragraphs, how to search and how the team works, which are the same for every row. The code that builds it has nothing specific to any theorem.
+
+**How it is made.** Before the first run of a row, Lean elaborates the reference proof in the row's pinned project, with two small Lean commands from `arena/lean/`. One records the goals and constants (the *context*). The other measures the heartbeats of each tactic (the *profile*) and of the statement alone with `sorry` (the *floor*). The results are cached in `runs/cache/context/`, `runs/cache/profile/` and `runs/cache/floor.json`. The packet text is then built from these caches and the templates in `agent-text/packet/`. The campaign certifies the packet before it spends anything: the Lean version, source, dependency and reference-proof sections must be present. You see this in the log:
+
+```
+packet 1/60 Core.InitsUpdatesComm: certified in 0s (39,494 chars)
+```
+
+`./scripts/setup.sh` downloads our caches for all 60 rows (`benchmark/derived/packet-cache.txt`), so certifying takes seconds. Without them a row's first packet takes a few minutes of Lean. All runs of a row get the same packet; each run records its sha256.
+
+**How it is used.** The orchestrator (Sol) gets the whole packet as its first message. The helper workers (DeepSeek) do not get it. Each helper gets a smaller packet for its own job: the task, the part of the proof it was given (a step range, a hole, or the whole proof), the goals and step prices of that part, and, with cards on, up to 3 cards for its costliest step. Every run keeps its packet in `runs/pi-budget/<run-id>/packet.txt`.
+
+### Search index
+
+**What it is.** One SQLite file per row that lists every declaration visible from the theorem's imports, in Mathlib and the row's project: name, kind, type, module and source location. Rows with the same project, Lean version and imports share a file, so 60 rows need 52 files (about 18 GB).
+
+**How it is made.** `uv run arena index build ROW` runs a Lean command (`arena/lean/index.lean`) that walks the environment and the `.olean` files, then loads the result into SQLite. Building all 52 takes a long time, so `./scripts/setup.sh` downloads our files instead and keeps each one only if its sha256 matches `benchmark/derived/index-sha256.txt`. The campaign does not start a row whose index is missing.
+
+**How it is used.** Both the orchestrator and the helpers have a `search` tool. It looks up declarations by name, by type or by text in this index, and never starts Lean. A hit can be opened with the `read` tool. Without the index, `search` returns nothing, and the models must guess lemma names and pay a compile to check each guess.
+
+### Strategy cards
+
+**What they are.** `agent-text/cards.json` has 20 cards. Each card describes one rewrite move: the code it applies to (regular expressions over a proof step), when to use it, how, a before and after example, and the effect we measured on tokens and heartbeats. The cards are general Lean refactoring moves. They do not contain benchmark theorems or proofs.
+
+**How they are made.** The deck comes from our development runs, which include runs on rows of this benchmark. `experiments/strategy-bank/mine_moves.py` counted which kinds of edits (a parent proof and its improved child) lowered cost across those runs. We wrote one card for each kind of edit that helped, with its own small example instead of benchmark code, and compiled every example (`verify_cards.py`). A leak check (`leak_check.py`) rejected any benchmark identifier or any 25-character piece of a benchmark proof; it was written for the 15 warm-up rows. The last update, on Nov 3, added two cards and some caveats from reviews of rows that improved in our runs. The cards name techniques only. They contain no benchmark theorem names, statements or proof text, and no proof found in a run. The deck started at 78 cards and was cut to 20. `docs/PLAN-cards-deck.md` describes the cut.
+
+**How they are used.** Cards are on in `arena campaign`; `--no-cards` turns them off. With cards on:
+
+- Both roles have a `patterns` tool. Given a proof step, it returns up to 3 cards that match that step. Cards are ranked by how many of their patterns match, then by tactic and goal tags, then by confidence. A card is not shown twice to the same actor.
+- Each helper's first packet includes up to 3 cards for its costliest step.
+- The orchestrator's first message gets one paragraph that says the tool exists. It gets no cards up front.
+
+Cards are never applied automatically. A model reads a card and decides whether to write the rewrite.
 
 ## Track, models and budget
 
