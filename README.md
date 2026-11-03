@@ -1,23 +1,261 @@
 # Lean Refactor Arena harness
 
-This harness lets LLM agents shorten Lean 4 proofs for the Lean Refactor Arena competition (closed-source LLM track). For each benchmark row, an orchestrator model (GPT-6.1 Sol) leads four worker agents (DeepSeek V4.1 Flash) inside the Pi coding agent, with a Lean checker and a spend meter. The harness measures. The agents refactor. `arena submit` then collects the best verified proof per row into `proofs.jsonl`, the file the competition accepts.
+Official combined score: **81.55%**, with 60 of 60 rows compiled (closed-source LLM track). Total spend $102.55, mean $1.71 per problem, maximum $2.53 (the track cap is $3.00). Mean token reduction 68.3%, mean heartbeat reduction 76.3%. The per-row table is at the end of this file.
 
-Every run starts from the benchmark's reference proof. Nothing is seeded from earlier runs or submissions.
+The idea:
 
-## Quick start
+- An orchestrator model (GPT-6.1 Sol) leads four worker agents (DeepSeek V4.1 Flash) inside the Pi coding agent.
+- The harness measures. The agents refactor.
+- Each run starts from the benchmark's reference proof.
+- Each row gets a packet: context, the heartbeat profile's hot spots, and the floor. Offline search indexes answer lemma lookups.
+- Candidates form a graph with islands for tokens, heartbeats and structure, plus merge and trim jobs.
+- Every new best is compiled on all of the row's Lean toolchains.
+- Spend stops at $2.50 per problem.
 
-On a fresh Linux box with `git`, `uv`, Node.js, `elan` and Pi 1.4.0 installed (see [Requirements](#requirements)):
+`arena submit` then collects the best verified proof per row into `proofs.jsonl`, the file the competition accepts.
 
-```sh
-./scripts/setup.sh          # Python env, organizer files, search indexes, Lean workspaces, checks
-$EDITOR .env                # set OPENROUTER_API_KEY
-ROWS=$(uv run python -c "import json,tomllib; b=tomllib.load(open('pyproject.toml','rb'))['tool']['arena']['benchmark']; print(','.join(json.loads(l)['name'] for l in open(b) if l.strip()))")
-uv run arena campaign --prefix final --profile openrouter --agent-dir .pi-agent \
-  --rows "$ROWS" --replicates 1 --cards --code-mode sol
-uv run arena submit --name final --runs RUN_ID_1 RUN_ID_2 ...   # one run id per row, 60 in all
+## 1. Check your tools
+
+Run each command from the repository root. Stop and install anything that is missing or does not match. The output below is from our machine; versions of `uv`, `elan`, `node`, `git` and `curl` may differ, `pi` may not.
+
+```
+> uv --version
+uv 0.13.6 (x86_64-unknown-linux-gnu)
 ```
 
-`runs/submission/final/proofs.jsonl` is the regenerated JSONL. The numbered steps below do the same thing one command at a time.
+If the command is missing, install uv: <https://docs.astral.sh/uv/getting-started/installation/>.
+
+```
+> elan --version
+elan 4.2.4 (227caca13 2026-08-25)
+```
+
+If the command is missing, install elan: <https://github.com/leanprover/elan#installation>, then open a new shell.
+
+```
+> lean --version
+# Any version is fine. elan picks the Lean toolchain; setup installs the ones the rows need.
+Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)
+```
+
+If this fails, elan has no default toolchain yet. Run `elan default stable`, or skip this check: `scripts/setup.sh` installs the toolchains itself.
+
+```
+> node --version
+v26.13.0
+```
+
+Node.js 22.19 or newer is needed. Install it from <https://nodejs.org/>.
+
+```
+> pi --version
+1.4.0
+```
+
+The output must be exactly `1.4.0`. Otherwise run `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.4.0`. The Pi extension in `packages/arena-pi` needs no `npm ci`.
+
+```
+> git --version
+git version 2.56.0
+```
+
+If the command is missing, install git with your package manager.
+
+```
+> curl --version | head -1
+curl 8.18.0 (x86_64-pc-linux-gnu) libcurl/8.18.0 OpenSSL/3.5.5 zlib/1.3.1 brotli/1.2.0 zstd/1.5.7 libidn2/2.3.8 libpsl/0.21.2 libssh2/1.11.1 nghttp2/1.68.0 librtmp/2.3 mit-krb5/1.22.1 OpenLDAP/2.6.10
+```
+
+If the command is missing, install curl with your package manager.
+
+```
+> df -h .
+# Expected: one line for the disk holding this directory, with at least 150G in the Avail column
+# (or about 20G if your Lean projects are already built elsewhere; see step 2).
+Filesystem      Size  Used Avail Use% Mounted on
+...
+```
+
+Linux with at least 150 GB free in the `Avail` column is needed. The 17 Lean workspaces (project and version pairs) of the 60 rows take about 75 GB here. Free space elsewhere or use another disk if it is less.
+
+```
+> free -g
+# Expected: about 30 (GB) or more in the Mem: total column; the available column matters most.
+               total        used        free      shared  buff/cache   available
+Mem:            ...
+```
+
+About 30 GB of RAM in the `total` column is a good size: every Lean process loads Mathlib. With less, use `--lean-workers 1` or `2` when you run (see below).
+
+You also need an OpenRouter API key. The DeepSeek endpoint requires the account's paid-training privacy setting to be allowed.
+
+## 2. Set up
+
+```
+> ./scripts/setup.sh
+# ... downloads and Lean builds; the first run takes hours. The last lines on a finished machine:
+ok   putnam_2019_a1
+GO: 60 rows, 17 versions needed, 0 missing, 0.0 GB needed vs 94.0 GB free
+setup: done.
+```
+
+The script stops with a message if a tool from step 1 is missing. Then it:
+
+1. Runs `uv sync` (Python packages, exact versions from `uv.lock`).
+2. Runs `uv run arena fetch-official`, which downloads the organizer files (grader, token counter, benchmark, heartbeats) and checks each by sha256 against the pins in `pyproject.toml`.
+3. Downloads the search indexes (one SQLite file per row, 52 files) from <https://huggingface.co/datasets/Hrushi/lean-refactor-arena-indexes> into `runs/cache/index/`. Each file is kept only if its sha256 matches `benchmark/derived/index-sha256.txt`.
+4. Downloads the packet caches (the per-row context, profile and heartbeat floor that a fresh run reads at start) from the `packet-cache/` folder of the same dataset into `runs/cache/`, listed in `benchmark/derived/packet-cache.txt`. A file already present is never replaced. A file that fails to download is built by the run itself. `./scripts/setup.sh --skip-indexes` skips steps 3 and 4.
+5. Runs `uv run arena provision --primary`, which clones each Lean project and builds the Lean version each row is scored on. Then `uv run arena provision --rest` builds the other versions, which `arena submit` needs for its cold checks. Rows that share a project at the same commit share one workspace. One workspace took 5 to 50 minutes here. Provisioning is idempotent.
+6. Runs `uv run arena bench check`. The last line must read `GO: 60 rows, 17 versions needed, ...`.
+7. Creates `.pi-agent` (an empty Pi agent directory) and, if it is missing, `.env` from `.env.example`.
+
+If the script reports a `FAILED` or `index FAILED` line, run it again until none appears. A run whose search index is missing gets empty search results without an error, so do not skip this. `ls runs/cache/index/*.sqlite | wc -l` should print `52`.
+
+If you already have the Lean toolchains and the benchmark's Lean projects built, point setup at them first, so it links them instead of cloning and building (about 75 GB and hours):
+
+```
+> export ARENA_WORKSPACES_DIR=/path/to/your/lean/projects   # colon-separated if there are several
+> uv run arena provision --check
+# One line per project and Lean version; "found at" means it is reused as is.
+arklib       v4.30.0        toolchain ok       found at /path/to/your/lean/projects/arklib-v4.30.0  (9 modules)
+arklib       v4.31.0        toolchain ok       found at /path/to/your/lean/projects/arklib-v4.31.0  (9 modules)
+...
+strata       v4.31.0        toolchain ok       found at /path/to/your/lean/projects/strata-v4.31.0  (7 modules)
+17 found, 0 missing
+```
+
+A project counts as found when its git commit equals the pinned one and the row's modules are built. Anything reported missing is built by `./scripts/setup.sh`; elan installs only the toolchains it lacks. `--check` builds nothing.
+
+Then put your key in `.env`:
+
+```
+> $EDITOR .env        # set OPENROUTER_API_KEY=...
+```
+
+Check the setup:
+
+```
+> uv run arena doctor
+                                  Arena doctor                                  
+┏━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Check                  ┃ Status ┃ Detail                                     ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ Pins                   │ ok     │ Pi 1.4.0 (pinned 1.4.0)                    │
+│ Vendor files           │ ok     │ arena-space: 6 files match da5f650;        │
+│                        │        │ lean-refactor: 2 files match a2372ca       │
+│ Benchmark hash         │ ok     │ d53690b057f9972f44643678ee6b5eee7a66f56e1… │
+│                        │        │ (expected                                  │
+│                        │        │ d53690b057f9972f44643678ee6b5eee7a66f56e1… │
+│ Official token counter │ ok     │ 60 rows match                              │
+│ Model price table      │ ok     │ Pi catalog prices match                    │
+│ Measure versions       │ ok     │ no overrides                               │
+└────────────────────────┴────────┴────────────────────────────────────────────┘
+```
+
+Every row must show `ok`. If one does not, its Detail column says what to fix; the usual causes are a wrong Pi version (step 1) or missing organizer files (rerun `./scripts/setup.sh`).
+
+## 3. Run
+
+Print the plan first. This spends nothing:
+
+```
+> uv run arena campaign --dry-run
+Plan: 60 rows from benchmark/original/full.jsonl, 1 run each, one at a time
+Models: orchestrator GPT-6.1 Sol (OpenAI via OpenRouter), 4 workers DeepSeek V4.1 Flash (DeepSeek via OpenRouter)
+Budget: $2.50 per run, at most $150.00 in total
+Settings: strategy cards on, code mode sol, all toolchains, Lean workers auto (4 on this machine)
+Pi agent dir: .pi-agent   Results: runs/pi-budget/final-<row>-...
+Rows: Core.InitsUpdatesComm, Lambda.denote_suffix_irrel, Lambda.denote_Denotes, ... (+57 more)
+Add `--show-commands` to print the per-run `arena run ...` lines.
+```
+
+Then run it. With no flags this is the configuration of our submission:
+
+```
+> uv run arena campaign
+# One line per event, each prefixed with the date and time. For every row:
+packet 1/60 Core.InitsUpdatesComm: certified in 0s (39,494 chars)
+start  final-Core.InitsUpdatesComm-gpt-6.1-sol-or-r1 (row Core.InitsUpdatesComm, lane default)
+# ... the run works; nothing is printed until it ends (watch it on the dashboard, below) ...
+cleanup final-Core.InitsUpdatesComm-gpt-6.1-sol-or-r1: reaped 0, closed Lean strata-v4.31.0, MemAvailable 17.3 GB
+done   final-Core.InitsUpdatesComm-gpt-6.1-sol-or-r1 (row Core.InitsUpdatesComm, lane default, exit 0): stop reason spend_threshold, spend $2.5318
+# ... the next row starts ...
+# At the end, one summary line per row:
+Campaign final
+Core.InitsUpdatesComm gpt-6.1-sol-or runs 1 verified 1 spend $2.5318
+...
+```
+
+The example lines are from our own campaign log, with the run id changed to the default prefix. `done ... exit 0: stop reason spend_threshold` is a run that spent its $2.50. A run whose packet is not cached prints `building` first and takes a few minutes before `certified`. A row whose Lean session cannot start is skipped with `skipped <run-id>: Lean unhealthy, no model spend; continuing with the next row`.
+
+What the defaults mean:
+
+- all 60 rows of the benchmark named in `pyproject.toml` (`benchmark/original/full.jsonl`), one run each, one row at a time
+- profile `openrouter`, $2.50 spend limit per run, thinking `high`
+- strategy cards (`agent-text/cards.json`), code mode `sol` (a sandboxed `run` tool for the orchestrator), all toolchains (each new best is compiled on every toolchain of its row during the run)
+- Lean workers sized to the CPUs and free memory; run ids start with `final`
+
+Options:
+
+- `--resume` continues the campaign after a crash or a stop: it resumes every stopped run and then starts the rows not run yet.
+- `--benchmark PATH.jsonl` runs another JSONL file. `--rows a,b` runs only the named rows.
+- `--lean-workers N` sets the number of Lean workers. `--jobs N` runs N rows at once.
+- `--limit-usd`, `--no-cards`, `--code-mode off` and `--no-all-toolchains` change the configuration. `uv run arena campaign --help` lists the rest.
+
+Each run stops when its summed list-price spend, orchestrator and workers together, reaches $2.50. The limit is checked after each call, so a run can pass it by the cost of its last call. Measured here, each $1.00 of spend took 10 to 50 minutes of wall time, depending on the row's Lean header cost.
+
+Each run writes its record to `runs/pi-budget/<run-id>/`: `result.json` (stop reason, spend, best proof), `cost.json`, the call ledger, and the candidate graph.
+
+### Watch the runs (optional)
+
+In a second terminal, while the campaign runs:
+
+```
+> uv run arena-dashboard serve --match 'final-*'
+Arena graph hub: http://127.0.0.1:8765/ (1 run(s) now); press Ctrl+C to stop
+```
+
+Open the URL in a browser. The hub lists every run whose id matches the pattern and is re-scanned on each page load, so new runs appear as the campaign starts them. Each run's page shows its spend, its best score, the candidate graph and each node's proof. `--port N` picks another port. The dashboard only reads the run directories.
+
+## 4. Build the submission
+
+```
+> uv run arena submit
+# Our real run of the same command on six of our runs (--prefix fullh):
+submit: 6 runs with prefix fullh-
+FTheory.SU5.ChargeSpectrum.isPhenoClosedQ10_viableCharges: cold-checking n30
+...
+FTheory.SU5.ChargeSpectrum.isPhenoClosedQ10_viableCharges: v4.34.1 pass v4.34.0 pass
+...
+/mnt/SharedDrive/ActiveProjects/lean-refactor-pi/runs/submission/readme-demo
+```
+
+`arena submit` finds the campaign's runs by their prefix (`final` by default, `--prefix` for another), picks each row's best verified proof and compiles it from scratch at every Lean version the row lists. With the defaults it prints `submit: 60 runs with prefix final-` and writes `runs/submission/final/`. It writes `runs/submission/final/`:
+
+- `proofs.jsonl`: one `{"name": ..., "proof": ...}` per row. This is the file to upload.
+- `provenance.json`: for each row, the run, candidate, models, proof sha256, cold checks and every charged API call.
+- `MANIFEST.md` and `manifest.json`: what was selected and each row's local score.
+
+The per-problem spend table:
+
+```
+> uv run arena submit budget-table --name final
+/path/to/lean-refactor-pi/runs/submission/final/budget.md
+/path/to/lean-refactor-pi/runs/submission/final/budget.tex
+```
+
+`budget.md` starts like this (our own output for five rows):
+
+```
+| Problem | Spend (USD) |
+| --- | ---: |
+| FTheory.SU5.ChargeSpectrum.containsPhenoCompletionsOfMinimallyAllows_viableCompletions | 0.2223 |
+| FTheory.SU5.ChargeSpectrum.isPhenoClosedQ10_viableCharges | 0.4860 |
+...
+| **Total** | 5.6479 |
+| **Mean per problem** | 1.1296 |
+| **Maximum per problem** | 2.5144 |
+```
 
 ## Track, models and budget
 
@@ -27,8 +265,7 @@ uv run arena submit --name final --runs RUN_ID_1 RUN_ID_2 ...   # one run id per
 | Workers (4) | DeepSeek V4.1 Flash | `deepseek/deepseek-v4.1-flash-1017` | DeepSeek only, no fallbacks |
 
 - Every model call goes through OpenRouter (`--profile openrouter` in `models.yaml`). No other model is called: no embedding model, reranker or judge.
-- Each row's run stops when its summed list-price spend, orchestrator and workers together, reaches **$2.50** (`spend_limit_usd` in `models.yaml`). The track cap is $3.00 per problem. A run cannot ask for more than $2.50.
-- `arena submit budget-table` writes the per-problem spend table (total, mean, maximum) for the report.
+- A run stops at **$2.50** of list-price spend (`spend_limit_usd` in `models.yaml`). The track cap is $3.00 per problem.
 
 ## Pinned environment
 
@@ -36,185 +273,104 @@ uv run arena submit --name final --runs RUN_ID_1 RUN_ID_2 ...   # one run id per
 | --- | --- | --- |
 | Python packages | exact versions | `uv.lock` |
 | Pi coding agent | 1.4.0 | `pyproject.toml` `[tool.arena.pins]`, checked by `arena doctor` |
-| Organizer files (grader, token counter, benchmark, heartbeats) | arena-space `da5f6508`, lean-refactor `a2372caa`, each file by sha256 | `pyproject.toml`, fetched by `arena fetch-official` |
+| Organizer files | arena-space `da5f6508`, lean-refactor `a2372caa`, each file by sha256 | `pyproject.toml`, fetched by `arena fetch-official` |
 | Benchmark file (60 final rows) | sha256 `d53690b0…` | `benchmark/SHA256SUMS`, path in `pyproject.toml` `[tool.arena] benchmark` |
-| Lean projects and toolchains | one git commit per project and Lean version | `benchmark/derived/workspaces.tsv`; each workspace's `lean-toolchain` at that commit picks the toolchain |
+| Lean projects and toolchains | one git commit per project and Lean version | `benchmark/derived/workspaces.tsv` |
 | Model ids, endpoints and prices | per model | `models.yaml` |
-
-## Requirements
-
-- Linux, about 30 GB of RAM for three runs at once, and at least 150 GB of free disk. The 17 Lean workspaces (project and version pairs) of the 60 rows take about 75 GB here.
-- `git`, `curl`, [`uv`](https://docs.astral.sh/uv/), Node.js 22.19 or newer, and [`elan`](https://github.com/leanprover/elan). Provisioning installs each Lean toolchain a row needs. The zip contains no Lean environments: `scripts/setup.sh` clones and builds them.
-- Pi coding agent 1.4.0 on `PATH` as `pi`, package `@earendil-works/pi-coding-agent`. Install it with `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.4.0` (or the installer at `https://pi.dev/install.sh`, then `pi update` to 1.4.0 if it installed another version). Check with `pi --version`, which prints `1.4.0`. The Pi extension in `packages/arena-pi` needs no `npm ci`: Pi loads it directly with its own bundled modules.
-- An OpenRouter API key with the account's paid-training privacy setting allowed (the DeepSeek endpoint requires it).
-
-## Reproduce the submission
-
-Run every command from the repository root. `./scripts/setup.sh` runs steps 1, 2, 5 and 6, creates `.env` from step 3 and `.pi-agent` from step 7 for you; the steps below show what each does. Paths, free-disk numbers and timings in the outputs differ by machine.
-
-### 1. Install the Python environment
-
-```sh
-uv sync
-```
-
-```
-Resolved 26 packages in 1ms
-Checked 25 packages in 0.42ms
-```
-
-On a fresh clone uv prints `Installed …` lines instead of `Checked`.
-
-### 2. Fetch and verify the organizer files
-
-```sh
-uv run arena fetch-official
-```
-
-```
-arena-space @ da5f65085398d1d0ca7838fd56da3a9ec778af42
-  ok       app.py 5beb19d4575c90eef15e2c2a61a8ae0bc88cd16ca7b94659ae95848c2d85b9ec
-  ok       benchmark.py d7ce5863f9439ce7b4d3c0740b7609c8600770455278904a3a6cb6f3ea137344
-  ok       leaderboard.py 04475298b1058d74f945d07706f33c889926c40442eb388a828f5a30394f8e84
-  ok       benchmark_data_warmup.jsonl 6209680cf00cde0765b77b24834cd72c64dd585b2f7e3f2a58209980ab59a804
-  ok       benchmark_heartbeats.jsonl f342873a128281f858b9514ca4f3079dac8703515ff8a5510d5edffeecc0b6cb
-  ok       release.py ca9c00134c331a7af21dfc2d89ae3464ecdfbb144b0cec181b09952db18fd8a2
-lean-refactor @ a2372caad69ab61a42a0e997106b87e00d9d7d65
-  ok       lean_refactor/cc_agent/tools/check_proof.py 6cc3f27a64fda5847b8a8101ae071ee11f6388ba9762bc9732ef849015f2d60c
-  ok       lean_refactor/cc_agent/tools/heartbeat.py 2a0bd3e501f4626e18072aa66d75c1c0c8bdc5f36bfff73eca725452ff09a263
-```
-
-A second fetch adds `(already present)` to each line.
-
-### 3. Add the API key
-
-```sh
-cp .env.example .env
-```
-
-Set `OPENROUTER_API_KEY=` in `.env`. `arena run` loads it. The Langfuse keys are optional and unused by default.
-
-### 4. Check the setup
-
-```sh
-uv run arena doctor
-```
-
-Every row of the table it prints must show `ok` (pins, vendor files, benchmark hash, token counter, price table, measure versions).
-
-### 5. Select the benchmark
-
-The repository already points at the 60-row final benchmark, `benchmark/original/full.jsonl` (sha256 `d53690b0…`, listed in `benchmark/SHA256SUMS`), and `benchmark/derived/workspaces.tsv` lists every Lean project, version and commit the rows need. Runs read the reference heartbeat denominators from `benchmark/derived/official-reference-final.json`. Check the file:
-
-```sh
-uv run arena bench check
-```
-
-Each row prints `ok <row name>`, and the last line should be `GO: 60 rows, 17 versions needed, ...`. Before provisioning, the last line lists the missing versions and the disk they need. `GO` must be printed after step 6.
-
-### 6. Fetch the search indexes and build the Lean workspaces
-
-Each row's search index (a SQLite file, 52 for the 60 rows) is built from its workspace. We publish the finished files at <https://huggingface.co/datasets/Hrushi/lean-refactor-arena-indexes>, with their checksums in `benchmark/derived/index-sha256.txt`. `scripts/setup.sh` downloads each one that is not already in `runs/cache/index/`, and moves it there only if its checksum matches; a failed or mismatched download is left out, so provisioning builds that index itself. Skip the download with `./scripts/setup.sh --skip-indexes`, and provisioning builds every index itself.
-
-```sh
-uv run arena provision --primary
-uv run arena provision --rest
-```
-
-`--primary` clones and builds the Lean version each row is scored on, so runs can start. `--rest` builds the other versions, which `arena submit` needs for its cold checks. Time depends on the number of distinct project and Lean version pairs, not on the number of rows: rows that share a project at the same commit share one workspace. Each pair is a clone, a Mathlib cache download and a `lake build` of the modules the rows need. Measured here, one pair took 5 to 50 minutes (cslib about 5 to 15, arklib and physlib up to 50). `--dry-run` prints the plan first.
-
-Check that every index exists. A run whose index is missing gets empty search results without an error, so do not skip this:
-
-- Rerun both provision commands until no line starts with `index FAILED`. Provisioning is idempotent and only redoes what is missing.
-- Then `ls runs/cache/index/*.sqlite | wc -l` should print `52` (more if you also built indexes for other versions), Every downloaded file has already passed its checksum. An index that provisioning rebuilt may differ byte for byte from ours, and that is fine.
-
-### 7. Run every row
-
-Pi needs an agent directory. With OpenRouter it can be empty, because the key comes from `.env`.
-
-```sh
-mkdir -p .pi-agent
-ROWS=$(uv run python -c "import json,tomllib; b=tomllib.load(open('pyproject.toml','rb'))['tool']['arena']['benchmark']; print(','.join(json.loads(l)['name'] for l in open(b) if l.strip()))")
-uv run arena campaign --prefix final --profile openrouter --agent-dir .pi-agent \
-  --rows "$ROWS" --replicates 1 --cards --code-mode sol
-```
-
-`--cards` shows the agents general strategy cards (`agent-text/cards.json`). `--code-mode sol` gives the orchestrator a sandboxed `run` tool for scripted edits. `--all-toolchains` makes each run lease, warm and compile every provisioned toolchain of its row and check each new best on all of them during the run, instead of the measurement version alone with `arena submit` checking the rest. Use it only on a machine with spare RAM and CPU: every extra toolchain adds a Mathlib-sized Lean process. It is recorded in `run-config.json`, so a resume keeps it. Add `--dry-run` to print the plan without spending:
-
-```
-profile openrouter: orchestrator gpt-6.1-sol-or, worker deepseek-v4.1-flash-or
-60 runs (60 rows x 1 replicates, profile openrouter, 1 lane(s) at a time); limit $2.5 each; planned spend $150.00
-lanes:
-  default -> .pi-agent
-lane default:
-  arena run --profile openrouter --theorem <row name> --run-id final-<row name>-gpt-6.1-sol-or-r1 --limit-usd 2.5 --thinking high --cards --code-mode sol --agent-dir .pi-agent
-  ...
-```
-
-Measured here, each $1.00 of a run's spend took 10 to 50 minutes of wall time, depending on the row's Lean header cost. `--jobs 3` runs three rows at a time on one machine. When a run ends, the campaign prints a line such as:
-
-```
-12:06:37 done   final-<row name>-gpt-6.1-sol-or-r1 (row <row name>, lane default, exit 0): stop reason spend_threshold, spend $2.5053
-```
-
-and a summary table of rows, verified runs and spend at the end. A run's own log ends like this (shown for a $0.10 limit, from the offline run in [Your first run](docs/tutorial/first-run.md)):
-
-```
-Core.InitsUpdatesComm: stop spend_threshold
-Spent $0.100200 of the $0.10 limit
-Submission: none (the original proof stands)
-Spend overshot the $0.1 limit by $0.000200 on the last call
-```
-
-The limit is checked after each call, so a run can pass it by the cost of its last call (half a cent on the trial runs above). Each run writes its record to `runs/pi-budget/<run-id>/`: `result.json` (stop reason, spend, best proof), `cost.json`, the call ledger, and the candidate graph. A run interrupted by a crash continues with `uv run arena campaign --prefix final --agent-dir .pi-agent --resume RUN_ID ...`.
-
-### 8. Build the submission files
-
-Pass one run per row (60 run ids). The run ids are the ones the campaign printed; `uv run arena submit --help` lists the other options.
-
-```sh
-uv run arena submit --name final --runs RUN_ID_1 RUN_ID_2 ...
-```
-
-```
-<row name>: cold-checking <candidate>
-<row name>: v4.33.0-rc2 pass v4.32.0 pass ...
-<repo>/runs/submission/final
-```
-
-For each row, `arena submit` picks the run's best verified proof and compiles it from scratch at every Lean version the row lists. It writes `runs/submission/final/`:
-
-- `proofs.jsonl`: one `{"name": ..., "proof": ...}` per row. This is the file to upload.
-- `provenance.json`: for each row, the run, candidate, models, proof sha256, cold checks and every charged API call.
-- `MANIFEST.md` and `manifest.json`: what was selected and each row's local score.
-
-### 9. Write the budget table
-
-```sh
-uv run arena submit budget-table --name final
-```
-
-This writes `budget.md` and `budget.tex` next to `proofs.jsonl`:
-
-```
-| Problem | Spend (USD) |
-| --- | ---: |
-| <row name> | 2.5053 |
-| ... | ... |
-| **Total** | ... |
-| **Mean per problem** | ... |
-| **Maximum per problem** | ... |
-```
 
 ## Check the harness without spending
 
-```sh
-uv run pytest -m "not slow" -q -p no:cacheprovider
+```
+> uv run pytest -m "not slow" -q -p no:cacheprovider
 ```
 
-The fast suite runs in under a minute. It needs the workspaces from step 6, and then ends with a line like `1179 passed, 118 skipped`. [Your first run](docs/tutorial/first-run.md) runs the harness end to end against a scripted fake model, with no API calls.
+The fast suite runs in under a minute and needs the workspaces from step 2. [Your first run](docs/tutorial/first-run.md) runs the harness end to end against a scripted fake model, with no API calls.
 
 ## More
 
 - [`docs/`](docs/) holds the tutorial, how-to guides, reference and explanation pages. [Architecture](docs/explanation/architecture.md) is the place to start reading the code.
-- [`addons/README.md`](addons/README.md) lists the optional operator tools (dashboard, Langfuse tracing, account lanes and others). A reproduction needs none of them.
+- [`addons/README.md`](addons/README.md) lists the optional operator tools (dashboard, account lanes and others). A reproduction needs none of them.
+
+## What we submitted
+
+Submission `20261103T164924783056Z-0b9de821`: scores, tokens and heartbeats are the official per-row results. Costs are each run's `cost.json` spend. The 13 warm-up rows (`benchmark/original/warmup.jsonl`) are costed at $0.50 for the 3 Putnam rows, like the full Putnam rows, and $2.50 for the other 10. The FTheory `containsPhenoCompletions…` row kept the reference proof; its cost is what its runs spent.
+
+### Summary
+
+| Metric | Value |
+|---|---|
+| Combined official score | 81.55% |
+| Rows | 60 |
+| Total cost | $102.55 |
+| Mean cost per problem | $1.71 |
+| Max cost per problem | $2.53 (Lambda.denote_suffix_irrel) |
+| Mean token reduction | 68.32% |
+| Mean heartbeat reduction | 76.32% |
+| Warm-up rows (Putnam $0.50, others $2.50) | 13 |
+
+### Rows (sorted by score, descending)
+
+| Row | Project | Score % | Tokens (ours / ref) | Heartbeats (ours / ref) | Cost $ | Origin |
+|---|---|---:|---:|---:|---:|---|
+| putnam_1964_b2 | putnambench | 99.11 | 32 / 1754 | 1131 / 134499 | 0.50 | warm-up |
+| putnam_1970_b5 | putnambench | 97.51 | 136 / 2134 | 3211 / 288949 | 0.51 | full: full-putnam_1970_b5-gpt-6.1-sol-r1 |
+| putnam_2007_a1 | putnambench | 96.44 | 500 / 5464 | 8069 / 528139 | 0.52 | full: full-putnam_2007_a1-gpt-6.1-sol-r1 |
+| putnam_1964_a4 | putnambench | 96.39 | 147 / 1769 | 2810 / 111476 | 0.50 | warm-up |
+| putnam_2019_a1 | putnambench | 96.24 | 250 / 2381 | 24987 / 3223854 | 0.50 | full: full-putnam_2019_a1-gpt-6.1-sol-r1 |
+| inv_convex | QuantumInfo | 95.66 | 100 / 1025 | 6921 / 212771 | 0.36 | full: full-HermitianMat.inv_convex-gpt-6 |
+| putnam_1995_a3 | putnambench | 95.66 | 220 / 4085 | 1079 / 14130 | 0.50 | warm-up |
+| denote_replaceMetadata | Strata | 94.61 | 42 / 938 | 820 / 7016 | 0.50 | full: full-Lambda.denote_replaceMetadata |
+| putnam_1968_a1 | putnambench | 94.57 | 64 / 1084 | 6264 / 60256 | 0.50 | full: full-putnam_1968_a1-gpt-6.1-sol-r1 |
+| putnam_1988_a2 | putnambench | 94.34 | 177 / 2162 | 5110 / 58092 | 0.50 | full: full-putnam_1988_a2-gpt-6.1-sol-r1 |
+| fold_advances_evaluation_poly | ArkLib | 94.04 | 124 / 1906 | 5152 / 45273 | 2.50 | warm-up |
+| putnam_2001_b1 | putnambench | 93.78 | 276 / 3178 | 5021 / 50246 | 0.50 | full: full-putnam_2001_b1-gpt-6.1-sol-r1 |
+| putnam_1991_b1 | putnambench | 92.91 | 591 / 3313 | 11726 / 342800 | 0.51 | full: full-putnam_1991_b1-gpt-6.1-sol-r1 |
+| fiberwise_dist_lt_imp_dist_lt_unique_decoding_radius | ArkLib | 92.21 | 162 / 1463 | 1924 / 15645 | 2.50 | warm-up |
+| fundamental_theorem_of_variational_calculus' | Physlib | 91.53 | 112 / 851 | 1246 / 10163 | 2.50 | warm-up |
+| progress | Cslib | 91.46 | 71 / 408 | 4912 / 59698 | 2.50 | warm-up |
+| dir_close_of_many_close_pts | ArkLib | 91.21 | 949 / 5128 | 8329 / 105861 | 1.01 | p9 overnight resume: full-ProximityToRS.dir_close_of_ma |
+| master_lemma | ArkLib | 90.73 | 146 / 546 | 2004 / 189939 | 2.01 | p9 addendum: unsubmitted run bests (compatfix scan): full-Combine.master_lemma-gpt-6.1- |
+| interleaved_affine_gaps_imply_tensor_gaps | ArkLib | 90.60 | 128 / 1353 | 1298 / 6925 | 2.50 | warm-up |
+| erlv_case12_other_d1_bone_impossible | LeanPool | 89.66 | 544 / 2030 | 2069 / 49121 | 2.00 | p10-p16 (Nov 3): fullf-LeanPool.Erdos132ConvexK3.er |
+| cechCount | LeanPool | 89.41 | 252 / 911 | 6490 / 157353 | 2.00 | p10-p16 (Nov 3): fullc-RS.cechCount-gpt-6.1-sol-r1 |
+| InitsUpdatesComm | Strata | 88.98 | 64 / 224 | 180 / 4021 | 2.50 | warm-up |
+| bisimilarity_congr_choice | Cslib | 88.46 | 68 / 251 | 291 / 3871 | 2.50 | warm-up |
+| callOfLFunc_eraseMetadata_congr | Strata | 88.03 | 87 / 291 | 1276 / 21250 | 1.01 | full: full-Lambda.callOfLFunc_eraseMetad |
+| liftBVars_typeCheck | Strata | 87.27 | 34 / 209 | 3849 / 17566 | 1.01 | p9 overnight resume: full-Lambda.liftBVars_typeCheck-gp |
+| time_deriv_time_deriv_electricField_of_isExtrema | Physlib | 86.97 | 287 / 1372 | 4272 / 23499 | 2.50 | warm-up |
+| typeCheck_to_HasTypeA | Strata | 86.71 | 46 / 429 | 2066 / 7091 | 2.00 | p10-p16 (Nov 3): full-Lambda.LExpr.typeCheck_to_Has |
+| nonUniform_step | Cslib | 86.23 | 148 / 368 | 359 / 32853 | 2.02 | p9 addendum: unsubmitted run bests (compatfix scan): full-Cslib.FLP.OnePseudoConsensus. |
+| cauchyBinet | QuantumInfo | 85.34 | 454 / 1200 | 8803 / 143422 | 1.02 | fulli (fresh, $1): fulli-cauchyBinet-gpt-6.1-sol-r1 |
+| ι_timeOrderF_superCommuteF_eq_time | Physlib | 84.77 | 321 / 1217 | 6910 / 35785 | 2.50 | warm-up |
+| RS_exists_nonzero_kernelVec_of_det_eq_zero_natDegree_le_one | ArkLib | 84.67 | 863 / 2122 | 8684 / 163606 | 1.00 | p9 overnight resume: full-ProximityGap.RS_exists_nonzer |
+| ps_coprime_case_constant | ArkLib | 84.62 | 428 / 1105 | 2798 / 37691 | 2.01 | p9 addendum: unsubmitted run bests (compatfix scan): full-ps_coprime_case_constant-gpt- |
+| schemaTruthStage_imp | LeanPool | 84.61 | 256 / 746 | 23025 / 194117 | 2.01 | p9 addendum: unsubmitted run bests (compatfix scan): fullc-FirstOrder.Language.schemaTr |
+| step1_double | LeanPool | 83.28 | 606 / 2315 | 3081 / 12847 | 2.00 | p9 addendum: unsubmitted run bests (compatfix scan): fullc-ZetaZeros.step1_double-gpt-6 |
+| reduction_perfectCompleteness | ArkLib | 82.81 | 459 / 1426 | 8573 / 44263 | 2.06 | p10-p16 (Nov 3): p13d-Sumcheck.Spec.SingleRound.Sim |
+| matsumoto_reduced_aux | LeanPool | 81.91 | 516 / 1699 | 726 / 3038 | 2.02 | p10-p16 (Nov 3): fullf-CoxeterSystem.matsumoto_redu |
+| parallelReduction_diamond | Cslib | 81.18 | 130 / 407 | 339 / 1382 | 2.50 | warm-up |
+| insertZero_nonadjacent_disjoint | LeanPool | 80.06 | 567 / 1509 | 1327 / 5964 | 2.00 | p9 addendum: unsubmitted run bests (compatfix scan): fullc-LeanEval.Topology.Classifica |
+| subset_inp | Cslib | 79.48 | 214 / 364 | 812 / 29322 | 1.01 | p9 overnight resume: full-Cslib.FLP.CanReachVia.subset_ |
+| exists_chartMatchingControlOn_of_metricSpace | LeanPool | 79.46 | 635 / 1645 | 2584 / 11221 | 2.33 | p10-p16 (Nov 3): fullc-LeanEval.Topology.Classifica |
+| denote_Denotes | Strata | 79.41 | 335 / 931 | 2815 / 10911 | 2.00 | p9 overnight resume: full-Lambda.denote_Denotes-gpt-6.1 |
+| transportedIntegral_continuousOn | LeanPool | 78.20 | 784 / 2413 | 3192 / 9703 | 1.93 | p9 addendum: unsubmitted run bests (compatfix scan): fullg-Vlasov.transportedIntegral_c |
+| RS_jointAgreement_of_goodCoeffs_card_gt | ArkLib | 77.27 | 1977 / 5538 | 19788 / 60926 | 2.51 | p10-p16 (Nov 3): full-ProximityGap.RS_jointAgreemen |
+| buchiFamily_saturation | Cslib | 76.74 | 377 / 623 | 5279 / 56897 | 2.52 | p10-p16 (Nov 3): full-Cslib.Automata.NA.Buchi.buchi |
+| pauliContrDown_mul_pauliContr_mul_pauliContrDown | Physlib | 74.32 | 46 / 181 | 109627 / 212288 | 2.51 | p9 addendum: unsubmitted run bests (compatfix scan): fullh-PauliMatrix.pauliContrDown_m |
+| denote_ext | Strata | 73.04 | 275 / 1200 | 2566 / 4428 | 2.01 | p10-p16 (Nov 3): p13d-Lambda.denote_ext-gpt-6.1-sol |
+| of_consensus | Cslib | 72.90 | 241 / 433 | 2968 / 11578 | 2.50 | p10-p16 (Nov 3): fulli-Cslib.FLP.PseudoConsensus.of |
+| johnson_bound_alphabet_free | ArkLib | 70.96 | 1554 / 2440 | 19711 / 84181 | 2.00 | p9 addendum: unsubmitted run bests (compatfix scan): full-JohnsonBound.johnson_bound_al |
+| callOfLFunc_constr_disjoint_denote | Strata | 70.62 | 475 / 968 | 2703 / 6921 | 2.51 | p9 overnight resume: full-Lambda.callOfLFunc_constr_dis |
+| parallel_diamond | Cslib | 69.73 | 387 / 519 | 1385 / 8529 | 2.50 | p10-p16 (Nov 3): fulli-Cslib.LambdaCalculus.Locally |
+| pauliContr_mul_pauliContrDown_mul_pauliContr | Physlib | 69.69 | 48 / 183 | 88287 / 136440 | 2.00 | p10-p16 (Nov 3): fullh-PauliMatrix.pauliContr_mul_p |
+| preservation | Cslib | 69.50 | 305 / 391 | 5144 / 38105 | 2.50 | p10-p16 (Nov 3): fulli-Cslib.LambdaCalculus.Locally |
+| flatten_execution | Cslib | 68.39 | 195 / 312 | 8918 / 27587 | 2.53 | p10-p16 (Nov 3): full-Cslib.LTS.OmegaExecution.flat |
+| liftBVars_denote | Strata | 66.96 | 522 / 972 | 3869 / 8516 | 2.01 | p10-p16 (Nov 3): full-Lambda.liftBVars_denote-gpt-6 |
+| holomorphic_constant_rank | LeanPool | 63.33 | 774 / 1756 | 35031 / 53125 | 2.50 | p10-p16 (Nov 3): fullg-LocalComplexGeometry.holomor |
+| dfsNode_dom | LeanPool | 61.72 | 1908 / 2879 | 2000 / 4119 | 2.50 | p10-p16 (Nov 3): fullg-IsoGraph.Canon.dfsNode_dom-g |
+| denote_suffix_irrel | Strata | 57.58 | 481 / 904 | 2981 / 4025 | 2.53 | p9 overnight resume: full-Lambda.denote_suffix_irrel-gp |
+| isPhenoClosedQ10_viableCharges | Physlib | 43.34 | 6 / 12 | 94927 / 79112 | 0.27 | full: full-FTheory.SU5.ChargeSpectrum.is |
+| isPhenoClosedQ5_viableCharges | Physlib | 42.89 | 6 / 12 | 89848 / 74045 | 0.53 | full: full-FTheory.SU5.ChargeSpectrum.is |
+| containsPhenoCompletionsOfMinimallyAllows_viableCompletions | Physlib | 33.33 | 4 / 4 | 64055 / 64055 | 0.72 | reference proof kept (runs found no shorter proof) |
+
+Full names for rows where the short name was ambiguous are shown in the Row column. Warm-up rows are origin `warm-up`.

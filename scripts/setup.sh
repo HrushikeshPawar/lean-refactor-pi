@@ -41,7 +41,31 @@ if [ "$SKIP_INDEXES" = 0 ]; then
   done < benchmark/derived/index-sha256.txt
 fi
 
+if [ "$SKIP_INDEXES" = 0 ]; then
+  # Packet caches (context, profile, heartbeat floor) a fresh run reads at start. Same rules as the indexes:
+  # list in packet-cache.txt, download to staging, never replace a file already in runs/cache.
+  PC=runs/cache
+  DLP=runs/cache/packet-download
+  mkdir -p "$DLP"
+  while read -r f; do
+    [ -n "$f" ] || continue
+    [ -f "$PC/$f" ] && continue
+    mkdir -p "$DLP/$(dirname "$f")" "$PC/$(dirname "$f")"
+    curl -fsSL --retry 3 -o "$DLP/$f" "https://huggingface.co/datasets/$HF_DATASET/resolve/main/packet-cache/$f" \
+      && mv "$DLP/$f" "$PC/$f" \
+      || { echo "setup: could not download packet-cache/$f; the run builds it." >&2; rm -f "$DLP/$f"; }
+  done < benchmark/derived/packet-cache.txt
+  rm -rf "$DLP"
+fi
+
 status=0
+# Find what already exists (elan toolchains; Lean projects under workspaces/ or $ARENA_WORKSPACES_DIR) and
+# build only what is missing. Provision itself links found copies and skips their builds.
+if uv run arena provision --check; then
+  echo "setup: every toolchain and workspace was found; no builds needed (provision only links them and checks indexes)."
+else
+  echo "setup: hint: set ARENA_WORKSPACES_DIR=/path/to/your/lean/projects to reuse existing builds."
+fi
 uv run arena provision --primary || status=1
 uv run arena provision --rest || status=1
 [ "$status" = 0 ] || echo "setup: provisioning reported a failure (a FAILED or 'index FAILED' line above); rerun ./scripts/setup.sh until none does." >&2
