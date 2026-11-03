@@ -71,7 +71,7 @@ app.command(submit_app)
 
 
 @submit_app.command(name="budget-table")
-def submit_budget_table(*, name: str) -> int:
+def submit_budget_table(*, name: str = "final") -> int:
     """Write budget.md and budget.tex from runs/submission/NAME/provenance.json."""
     from arena.submit.budget import write_tables
 

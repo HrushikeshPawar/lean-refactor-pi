@@ -131,12 +131,12 @@ Parameters:
 ### `arena submit budget-table`
 
 ```text
-Usage: arena submit budget-table --name STR
+Usage: arena submit budget-table [OPTIONS]
 
 Write budget.md and budget.tex from runs/submission/NAME/provenance.json.
 
 Parameters:
-   *  --name STR  [required]
+   --name STR  [default: final]
 ```
 
 ## `arena provision`

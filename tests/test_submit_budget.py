@@ -31,3 +31,14 @@ def test_calls_record_provider_and_lane_name(tmp_path):
     assert call["worker_provider"] == "opencode-go"
     assert call["agent_dir"] == "lane-a"
     assert not re.search(r"sk-|Bearer|api[_-]?key|/home/", json.dumps(call), re.I)
+
+
+def test_budget_table_name_defaults_to_final(tmp_path, monkeypatch):
+    from arena.cli import _tree
+
+    monkeypatch.setattr(engine, "RUNS_ROOT", tmp_path)
+    directory = tmp_path / "submission" / "final"
+    directory.mkdir(parents=True)
+    (directory / "provenance.json").write_text(json.dumps({"problems": {"a": {"spend_usd": 1.0}}}))
+    assert _tree.submit_budget_table() == 0
+    assert (directory / "budget.md").exists()

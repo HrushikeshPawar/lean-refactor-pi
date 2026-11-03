@@ -1109,6 +1109,52 @@ def _short(path) -> str:
     return os.path.relpath(path, ROOT) if path.startswith(f"{ROOT}/") else path
 
 
+def machine_readings() -> tuple[int, int, float, float]:
+    """(logical CPUs, physical cores, MemAvailable GB, free disk GB under runs/)."""
+    logical = os.cpu_count() or 1
+    try:
+        pairs, physical_id = set(), ""
+        for line in Path("/proc/cpuinfo").read_text().splitlines():
+            key, _, value = line.partition(":")
+            if key.strip() == "physical id":
+                physical_id = value.strip()
+            elif key.strip() == "core id":
+                pairs.add((physical_id, value.strip()))
+        cores = len(pairs) or logical
+    except OSError:
+        cores = logical
+    try:
+        meminfo = {line.split(":", 1)[0]: int(line.split()[1]) for line in Path("/proc/meminfo").read_text().splitlines()}
+        memory = meminfo["MemAvailable"] / 1024 / 1024
+    except (OSError, ValueError, KeyError, IndexError):
+        memory = 0.0
+    probe = RUNS if RUNS.exists() else ROOT
+    return logical, cores, memory, shutil.disk_usage(probe).free / 1024**3
+
+
+RUN_WORKERS = 5  # Lean workers one run needs to avoid queueing (Sol plus four helpers); fewer slowed our runs
+
+
+def machine_lines() -> list[str]:
+    """What this machine can carry: Lean workers per run, and --jobs 2 only when both runs still get RUN_WORKERS
+    model workers plus a background worker each."""
+    cpus, cores, memory, disk = machine_readings()
+    workers = lean_session.workers_for(cpus, memory)
+    need_cpus = 2 * RUN_WORKERS + 1
+    need_memory = lean_session.RESERVE_GB + 2 * (RUN_WORKERS + 1) * lean_session.WORKER_GB
+    if cpus >= need_cpus and memory >= need_memory:
+        suggestion = f"Suggested: --jobs 2 --lean-workers {RUN_WORKERS} (2 runs at once, {RUN_WORKERS} Lean workers each)"
+    else:
+        suggestion = (f"Suggested: 1 run at a time with {workers} Lean workers (the defaults). "
+                      f"2 runs at once need {need_cpus}+ CPUs and {need_memory:.0f}+ GB available, so keep --jobs 1")
+    lines = [f"Machine: {cpus} CPUs ({cores} cores), {memory:.1f} GB memory available, {disk:.0f} GB free disk", suggestion]
+    if memory < 12 or disk < 20:
+        lines.append("Warning: " + "; ".join(
+            ([f"only {memory:.1f} GB memory available (under 12 GB)"] if memory < 12 else [])
+            + ([f"only {disk:.0f} GB free disk (under 20 GB)"] if disk < 20 else [])))
+    return lines
+
+
 def short_plan(args, rows, lanes, specs, orchestrator, worker) -> list[str]:
     """The default dry-run text: what the campaign will do in a handful of lines."""
     config = model_config.load()["models"]
@@ -1133,6 +1179,7 @@ def short_plan(args, rows, lanes, specs, orchestrator, worker) -> list[str]:
         f"Pi agent dir: {', '.join(_short(lane['agent_dir']) for lane in lanes)}   "
         f"Results: {_short(RUNS)}/{args.prefix}-<row>-...",
         f"Rows: {shown}",
+        *machine_lines(),
         "Add `--show-commands` to print the per-run `arena run ...` lines.",
     ]
 

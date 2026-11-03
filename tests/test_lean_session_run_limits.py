@@ -166,7 +166,11 @@ class FairAdmissionTests(Base):
 
 class AutoWorkersTests(unittest.TestCase):
     def test_the_automatic_cap_follows_cpus_and_memory_within_bounds(self):
+        self.assertEqual(lean_session.workers_for(1, 4), 2)  # tiny machine
+        self.assertEqual(lean_session.workers_for(64, 512), 10)  # big machine
+        self.assertEqual(lean_session.workers_for(8, 21.4), 5)  # memory-bound: (21.4 - 5) / 3
+        self.assertEqual(lean_session.workers_for(4, 64), 3)  # cpu-bound: cpus - 1
         with patch("os.cpu_count", return_value=64):
-            self.assertTrue(3 <= lean_session.auto_workers() <= 16)
+            self.assertTrue(2 <= lean_session.auto_workers() <= 10)
         with patch("os.cpu_count", return_value=1):
-            self.assertEqual(lean_session.auto_workers(), 3)
+            self.assertEqual(lean_session.auto_workers(), 2)

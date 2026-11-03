@@ -50,19 +50,27 @@ SERVICE_DIR_ENV = "ARENA_LEAN_SERVICE_DIR"
 RUN_ID_ENV = "ARENA_LEAN_RUN_ID"
 SESSION_FILES = ("lean-session.sock", "lean-session.json", "lean-session")
 PRIMARY_MIN_WORKERS = 2
+WORKER_GB = 3.0  # planning figure until a real worker has been measured
+RESERVE_GB = 5.0  # memory that must stay available after opening another worker
+
+
+def workers_for(cpus: int, available_gb: float) -> int:
+    """The worker rule on given readings: min(cpus - 1, (available GB - 5) / 3 workers), clamped to 2..10."""
+    return max(2, min(cpus - 1, int((available_gb - RESERVE_GB) / WORKER_GB), 10))
 
 
 def auto_workers() -> int:
-    """Model workers the machine can carry: one per two CPUs, and as many 3 GB workers as the available memory
-    leaves room for after a 5 GB reserve (read when the daemon starts; the per-worker memory guard still applies),
-    never fewer than 3 nor more than 16."""
+    """Model workers the machine can carry: one fewer than the logical CPUs, and as many 3 GB workers as the
+    available memory leaves room for after a 5 GB reserve (read when the daemon starts; the per-worker memory guard
+    still applies), never fewer than 2 nor more than 10. One run cannot use more than about 10 concurrent compiles
+    (Sol plus four helpers with 2-3 drafts each); the background worker per toolchain is extra."""
     cpus = os.cpu_count() or 2
     try:
         meminfo = {line.split(":", 1)[0]: int(line.split()[1]) for line in Path("/proc/meminfo").read_text().splitlines()}
-        by_memory = int((meminfo["MemAvailable"] / 1024 / 1024 - 5.0) / 3.0)
+        available = meminfo["MemAvailable"] / 1024 / 1024
     except (OSError, ValueError, KeyError, IndexError):
-        by_memory = 3
-    return max(3, min(cpus // 2, by_memory, 16))
+        available = RESERVE_GB + 3 * WORKER_GB
+    return workers_for(cpus, available)
 
 
 def _workers_from_env(name: str) -> int:
@@ -85,8 +93,6 @@ TOKEN_DIR_NAME = "arena-lean-workers"
 OPENING_NAME = (
     "opening.lock"  # held by whichever worker on the machine is loading its imports (see WorkerBudget.opening)
 )
-WORKER_GB = 3.0  # planning figure until a real worker has been measured
-RESERVE_GB = 5.0  # memory that must stay available after opening another worker
 PRESSURE_LIMIT = 20.0  # memory-pressure "some avg10" (%) above which the machine counts as full; oomd kills the slice at 50% for 20 s
 ADHOC_IDLE_S = 600  # a project no lease or hold ever named closes after this long without a request
 RELEASE_GRACE_S = 120.0  # a project stays warm this long after its last lease or hold ends, for the row's next run

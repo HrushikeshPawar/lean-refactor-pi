@@ -135,11 +135,15 @@ class PlanTests(unittest.TestCase):
             out = io.StringIO()
             with (
                 mock.patch.object(rc.engine, "problem", side_effect=lambda name: {"name": name, "source": name, "version_info": []}),
+                mock.patch.object(rc, "machine_readings", return_value=(8, 4, 8.0, 15.0)),
                 contextlib.redirect_stdout(out),
             ):
                 code = rc.cli_execute(rc.CampaignOptions(benchmark=bench, dry_run=True, agent_dir=Path(tmp)))
         self.assertEqual(code, 0)
         text = out.getvalue()
+        self.assertIn("Machine: 8 CPUs (4 cores), 8.0 GB memory available, 15 GB free disk", text)
+        self.assertIn("Suggested: 1 run at a time with 2 Lean workers (the defaults). 2 runs at once need 11+ CPUs and 41+ GB available, so keep --jobs 1", text)
+        self.assertIn("Warning: only 8.0 GB memory available (under 12 GB); only 15 GB free disk (under 20 GB)", text)
         self.assertIn("Plan: 5 rows from", text)
         self.assertIn("Budget: $2.50 per run, at most $12.50 in total", text)
         self.assertIn("(+2 more)", text)
