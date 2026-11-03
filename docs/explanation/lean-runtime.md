@@ -20,6 +20,8 @@ Before the model starts, `lean_health.gate` warms at least two workers and compi
 
 Each benchmark row lists several Lean toolchain versions, and the score includes the share of listed versions on which the proof compiles. A run compiles one version, the measurement version, which is the newest listed version unless `benchmark/derived/measure-versions.json` overrides it for that row. `engine.run_versions` returns that single pair, and `lease_projects` leases that one workspace.
 
+`arena run --all-toolchains` turns this off for a run: it leases and warms every provisioned toolchain of the row, and each new best is compiled on all of them during the run, so the lead agent hears of a failing toolchain at once. The default stays single-version.
+
 The reason is cost and memory. Compiling every version on every draft multiplies Lean time and worker memory by the number of versions, and the single version is what lets two or three lanes share one machine. The scoring text the agents see says it plainly: a run compiles only the measurement version, and submit checks the rest. The consequence is that compatibility is unknown until submit, and a proof that passes in the run can fail on an older toolchain. The cold gate at submit is where that surfaces.
 
 ## No cold fallback

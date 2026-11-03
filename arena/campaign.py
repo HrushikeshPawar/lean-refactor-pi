@@ -26,6 +26,7 @@ from arena import text as agent_text
 from arena.engine import (
     RUNS_ROOT,
     actor_request_class,
+    all_toolchains,
     candidate_file,
     compile_version,
     evaluate,
@@ -3804,7 +3805,8 @@ def _toolchain_compile(directory: Path, row: dict, proof: str, version: str, com
 
 
 def _toolchain_check(name: str, run_id: str) -> bool:
-    """At each new spend milestone, compile the best verified candidate on the toolchains its run did not.
+    """At each new spend milestone (with --all-toolchains also for each new best), compile the best verified
+    candidate on the toolchains its run did not.
 
     Records a `toolchain_check` event (proof_id, milestone, status, versions: version -> pass/fail/inconclusive/
     unchecked, errors: version -> first error line). Returns True when it recorded one."""
@@ -3812,10 +3814,11 @@ def _toolchain_check(name: str, run_id: str) -> bool:
     milestone = _spend_milestone(directory)
     history = events(directory)
     done = [e for e in history if e.get("kind") == "toolchain_check"]
-    if milestone < 1 or milestone <= max((e["milestone"] for e in done if e.get("final")), default=0):
+    every_best = all_toolchains()  # --all-toolchains: each new best is checked, not only one per spend milestone
+    if not every_best and (milestone < 1 or milestone <= max((e["milestone"] for e in done if e.get("final")), default=0)):
         return False
     best = _best([r for r in _summaries(history) if r["verified"]])
-    if best is None:
+    if best is None or (every_best and any(e["proof_id"] == best["id"] and e.get("final") for e in done)):
         return False
     row = problem(name)
     measured = measure_version(row)
@@ -3845,7 +3848,24 @@ def _toolchain_check(name: str, run_id: str) -> bool:
     tries = sum(1 for e in prior if e.get("status") == "inconclusive" and e["milestone"] == milestone) + 1
     event["final"] = status != "inconclusive" or tries >= TOOLCHAIN_CHECK_ATTEMPTS
     _append(directory, {**event, "status": status, "versions": statuses, "errors": errors})
+    _close_checked(row, others)
     return True
+
+
+def _close_checked(row: dict, others: list[tuple[str, str]]) -> None:
+    """A toolchain check's workspaces are not leased, so their Lean workers would idle for the ad hoc wait: close them
+    now. A leased (--all-toolchains) or busy project stays open."""
+    for version, commit in others:
+        try:
+            project = workspace(row, version, commit)
+            lean_session.request({"op": "close_project", "protocol": lean_session.PROTOCOL, "project": str(project)}, 5)
+        except Exception:  # a cleanup: an unprovisioned pin or an absent service must never fail the check
+            continue
+
+
+def _verified_best_id(history: list[dict]) -> str | None:
+    best = _best([r for r in _summaries(history) if r["verified"]])
+    return best["id"] if best else None
 
 
 def toolchain_failure(directory: Path) -> dict | None:
@@ -3925,10 +3945,11 @@ def _autocheck_impl(
                 history, _proof_reader(directory), committed_operations=committed_operation_ids(directory)
             )
             milestone = _spend_milestone(directory)
-            if kinds is None and not closing and milestone >= 1 and milestone_tried.get("n") != milestone:
+            due = (milestone, _verified_best_id(history)) if all_toolchains() else milestone
+            if kinds is None and not closing and (milestone >= 1 or all_toolchains()) and milestone_tried.get("n") != due:
                 # beside the full checks, like salvage: a cold older toolchain must not stall the verified best
                 _beside_full_checks(lambda: _toolchain_check(name, run_id), serve_full)
-                milestone_tried["n"] = milestone  # once per milestone in this loop; an inconclusive one retries next milestone
+                milestone_tried["n"] = due  # once per milestone in this loop; an inconclusive one retries next milestone
                 continue  # full checks it served changed the ledger: re-read before picking jobs
             # Closing drain: the model has stopped, so only full checks (and assemblies, whose
             # results become new candidates) matter; salvage, step goals and profiles (which only

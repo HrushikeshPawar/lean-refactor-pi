@@ -71,3 +71,54 @@ class PrimaryOnlyTests(unittest.TestCase):
                 result = engine.evaluate("T", "by trivial", mode)
                 self.assertEqual(list(result["compat"]), ["v4.27.0"])
         self.assertEqual(compiled, ["v4.27.0", "v4.27.0"])
+
+
+class AllToolchainsTests(unittest.TestCase):
+    """`--all-toolchains` (ARENA_ALL_TOOLCHAINS=1) adds every other pin to the lease, the warm-up and the holds."""
+
+    def test_off_there_are_no_other_pins_and_on_there_are_two(self):
+        with mock.patch.object(engine, "measure_version", return_value=PIN):
+            self.assertEqual(engine.other_versions(ROW), [])
+            with mock.patch.dict("os.environ", {engine.ALL_TOOLCHAINS_ENV: "1"}):
+                self.assertEqual(engine.other_versions(ROW), [("v4.26.0", "a"), ("v4.25.0", "c")])
+
+    def test_on_the_lease_and_the_warm_up_include_the_provisioned_other_pins(self):
+        sent, warmed = [], []
+
+        def workspace(_row, version, _commit):
+            if version == "v4.25.0":
+                raise FileNotFoundError(version)  # not provisioned: left out, never counted as passing
+            return Path(f"/w/{version}")
+
+        def warm(_row, version, _commit, _slots, lane="model"):
+            warmed.append((version, lane))
+            return {"ok": True, "workers": 1, "seconds": [1.0], "failed": []}
+
+        def request(payload, *_args):
+            sent.append(payload)
+            return {"ok": True, "pid": 1}
+
+        with (
+            mock.patch.dict("os.environ", {engine.ALL_TOOLCHAINS_ENV: "1"}),
+            mock.patch.object(engine, "measure_version", return_value=PIN),
+            mock.patch.object(engine, "workspace", side_effect=workspace),
+            mock.patch.object(lean_session, "ensure_service", return_value="/sock"),
+            mock.patch.object(lean_session, "request", side_effect=request),
+        ):
+            self.assertIsNone(run_cli.start_lean_session(Path("/tmp"), ROW, "r"))
+            lease = next(item for item in sent if item["op"] == "lease")
+            self.assertEqual((lease["primary"], lease["others"]), ("/w/v4.27.0", ["/w/v4.26.0"]))
+            self.assertEqual(
+                scheduler.row_projects(ROW), [Path("/w/v4.27.0"), Path("/w/v4.26.0")]
+            )
+            lean_health.gate(
+                "T",
+                2,
+                row_fn=lambda _name: ROW,
+                warm_fn=warm,
+                check_fn=lambda *_a, **_k: {"seconds": 1.0, "passed": True, "timed_out": False},
+                log=lambda _m: None,
+            )
+        self.assertEqual(
+            warmed, [("v4.27.0", "model"), ("v4.26.0", "background"), ("v4.25.0", "background")]
+        )

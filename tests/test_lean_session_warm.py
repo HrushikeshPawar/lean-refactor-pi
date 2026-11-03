@@ -821,6 +821,19 @@ class ServiceLeaseTests(Base):
         self.assertIn(project, closed)
         self.assertIn(other, session.entries)
 
+    def test_close_project_closes_an_ad_hoc_check_at_once_but_never_a_leased_project(self):
+        """A toolchain check's unleased workspace must not idle for the ad hoc wait beside live runs."""
+        session = self.session()
+        project, leased = str(self.dir / "proj"), str(self.dir / "v2")
+        (self.dir / "v2").mkdir()
+        self.lease(session, "live", leased)
+        self.assertTrue(session.check(self.request())["ok"])  # no lease names proj: ad hoc
+        self.assertTrue(session.check(self.request(run_id="live", project=leased))["ok"])
+        session.close_project(project)
+        session.close_project(leased)
+        self.assertNotIn(project, session.entries)
+        self.assertIn(leased, session.entries)
+
     def test_close_idle_stops_a_finished_runs_project_even_while_a_check_is_busy(self):
         """v7/22 handoff test: the run's last background check outlived it and kept strata open past the next row."""
         session = self.session()

@@ -56,6 +56,13 @@ def gate_versions(row: dict) -> list[tuple[str, str]]:
     return engine.run_versions(row)
 
 
+def gate_others(row: dict) -> list[tuple[str, str]]:
+    """The other toolchains a run warms (none unless it runs with --all-toolchains)."""
+    from arena import engine
+
+    return engine.other_versions(row)
+
+
 def _warm(row: dict, version: str, commit: str, slots: int, lane: str = "model") -> dict | None:
     from arena import engine
 
@@ -117,6 +124,7 @@ def gate(
     *,
     row_fn=None,
     versions_fn=None,
+    others_fn=None,
     warm_fn=None,
     check_fn=None,
     log=print,
@@ -124,7 +132,7 @@ def gate(
     sleep_fn=time.sleep,
     room_wait_s: float = ROOM_WAIT_S,
 ) -> dict:
-    """Warm and check the measurement version.
+    """Warm and check the measurement version; with --all-toolchains also warm one background worker per other toolchain.
 
     Blocking and free of model calls. The four functions are injected in tests. Persists `lean-health.json` in
     `directory` when given. Returns {"verdict": "healthy"|"unhealthy", "timeout": int, "reasons": [...],
@@ -136,6 +144,7 @@ def gate(
         row_fn = engine.problem
     row = row_fn(theorem)
     targets = (versions_fn or gate_versions)(row)
+    others = (others_fn or gate_others)(row)
     warm_fn = warm_fn or _warm
     check_fn = check_fn or _reference_check
     report: dict = {"theorem": theorem, "slots": slots, "started": now_fn(), "versions": {}}
@@ -190,6 +199,19 @@ def gate(
         f"reference {version}: {checked['seconds']:.0f} s "
         + ("passed" if checked["passed"] else f"FAILED ({entry['detail'][:100]})"),
     )
+    for other_version, other_commit in others:
+        # --all-toolchains: one background worker per other toolchain, header loaded; a failure leaves it unchecked.
+        try:
+            warmed = warm_fn(row, other_version, other_commit, 1, lane="background")
+        except Exception as error:
+            warmed = {"ok": False, "workers": 0, "seconds": [], "failed": [f"{type(error).__name__}: {error}"]}
+        warm_result = warmed if isinstance(warmed, dict) else {}
+        report["versions"][other_version] = {
+            "workers": warm_result.get("workers"),
+            "warm_failed": [str(item) for item in warm_result.get("failed") or []],
+            "warm_ok": bool(warm_result.get("ok")),
+        }
+        _say(log, f"lean warm {other_version} (other toolchain): {warm_result.get('workers') or 0} workers ready")
     slowest = float(entry["check_seconds"])
     limit = choose_limit(slowest)
     reasons = []

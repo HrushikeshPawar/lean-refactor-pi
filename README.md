@@ -161,7 +161,7 @@ uv run arena campaign --prefix final --profile openrouter --agent-dir .pi-agent 
   --rows "$ROWS" --replicates 1 --cards --code-mode sol
 ```
 
-`--cards` shows the agents general strategy cards (`agent-text/cards.json`). `--code-mode sol` gives the orchestrator a sandboxed `run` tool for scripted edits. Add `--dry-run` to print the plan without spending:
+`--cards` shows the agents general strategy cards (`agent-text/cards.json`). `--code-mode sol` gives the orchestrator a sandboxed `run` tool for scripted edits. `--all-toolchains` makes each run lease, warm and compile every provisioned toolchain of its row and check each new best on all of them during the run, instead of the measurement version alone with `arena submit` checking the rest. Use it only on a machine with spare RAM and CPU: every extra toolchain adds a Mathlib-sized Lean process. It is recorded in `run-config.json`, so a resume keeps it. Add `--dry-run` to print the plan without spending:
 
 ```
 profile openrouter: orchestrator gpt-6.1-sol-or, worker deepseek-v4.1-flash-or

@@ -106,6 +106,7 @@ The shipped pins are `arena-space` and `lean-refactor`. `arena fetch-official` w
 | `ARENA_AUTOCONTINUE` | `1` makes the extension continue after a finished turn. `0` with `--preflight`. |
 | `ARENA_CARDS` | `1` registers the `patterns` tool and cards. Set by `--cards`. |
 | `ARENA_CODE_MODE` | `1` registers the `run` tool. `arena run` sets it when `--code-mode` is `sol` or `all`. |
+| `ARENA_ALL_TOOLCHAINS` | `1` makes the run lease, warm and check every provisioned toolchain. Set by `--all-toolchains`; `arena run` clears it otherwise. |
 | `ARENA_ISLAND` | `1` marks an island worker session. |
 | `ARENA_ANCHOR` | JSON anchor of a worker job. |
 | `ARENA_LEAN_SESSION`, `ARENA_LEAN_RUN_ID` | Socket and run id of the Lean session service. |

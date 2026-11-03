@@ -31,6 +31,7 @@ class RunConfig:
     worker_thinking: str = ""
     cards: bool = False
     code_mode: str = "off"
+    all_toolchains: bool = False
     skill: dict | None = None
     code: dict | None = None
 

@@ -135,6 +135,17 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `messages/phase.stall_focus` | 14 | Agent messages and notices | when the matching event occurs |
 | `messages/run.preflight` | 9 | Agent messages and notices | when the matching event occurs |
 | `messages/run.resume` | 10 | Agent messages and notices | when the matching event occurs |
+| `messages/run.resume_job` | 11 | Agent messages and notices | when the matching event occurs |
+| `messages/run.resume_job_best` | 12 | Agent messages and notices | when the matching event occurs |
+| `messages/run.resume_job_line` | 11 | Agent messages and notices | when the matching event occurs |
+| `messages/run.resume_no_focus` | 2 | Agent messages and notices | when the matching event occurs |
+| `messages/run.resume_roster_head` | 17 | Agent messages and notices | when the matching event occurs |
+| `messages/run.resume_roster_tail` | 22 | Agent messages and notices | when the matching event occurs |
+| `messages/run.resume_state_ended` | 2 | Agent messages and notices | when the matching event occurs |
+| `messages/run.resume_state_failed` | 4 | Agent messages and notices | when the matching event occurs |
+| `messages/run.resume_state_queued` | 6 | Agent messages and notices | when the matching event occurs |
+| `messages/run.resume_state_resumed` | 1 | Agent messages and notices | when the matching event occurs |
+| `messages/run.resume_state_running` | 1 | Agent messages and notices | when the matching event occurs |
 | `messages/run.system_prompt` | 18 | Agent messages and notices | when the matching event occurs |
 | `messages/salvage.fill_many` | 9 | Agent messages and notices | when the matching event occurs |
 | `messages/salvage.fill_none` | 5 | Agent messages and notices | when the matching event occurs |
@@ -168,7 +179,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/price-table.row` | 11 | Prices action replies | when the table is requested |
 | `packet/price-table.row_no_hb` | 9 | Prices action replies | when the table is requested |
 | `packet/price-table.summary` | 28 | Prices action replies | when the table is requested |
-| `packet/scoring` | 177 | Initial theorem packet | once per run |
+| `packet/scoring` | 191 | Initial theorem packet | once per run |
 | `packet/search` | 190 | Initial theorem packet | once per run |
 | `packet/sections.fixed.anchor_best` | 13 | Initial theorem packet | once per run |
 | `packet/sections.fixed.anchor_hole` | 9 | Initial theorem packet | once per run |
@@ -437,8 +448,10 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/team.island_none` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/team.island_open` | 8 | Tool replies | when the matching tool result occurs |
 | `replies/team.job_card` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/team.job_failed` | 16 | Tool replies | when the matching tool result occurs |
 | `replies/team.job_line` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/team.job_open_ask` | 4 | Tool replies | when the matching tool result occurs |
+| `replies/team.job_queued` | 24 | Tool replies | when the matching tool result occurs |
 | `replies/team.job_task` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/team.jobs_head` | 12 | Tool replies | when the matching tool result occurs |
 | `replies/team.jobs_none` | 6 | Tool replies | when the matching tool result occurs |
@@ -474,12 +487,16 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/team.reject_bare` | 3 | Tool replies | when the matching tool result occurs |
 | `replies/team.role_family` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/team.role_heartbeats` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/team.role_merge` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/team.role_proof` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/team.role_step` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/team.role_tokens` | 2 | Tool replies | when the matching tool result occurs |
+| `replies/team.role_trim` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/team.steer_best` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/team.steer_task` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/team.token_short` | 36 | Tool replies | when the matching tool result occurs |
 | `replies/team.token_short_step` | 5 | Tool replies | when the matching tool result occurs |
-| `replies/team.toolchain_fail` | 24 | Tool replies | when the matching tool result occurs |
+| `replies/team.toolchain_fail` | 45 | Tool replies | when the matching tool result occurs |
 | `replies/team.trim_continue` | 12 | Tool replies | when the matching tool result occurs |
 | `replies/team.trim_line` | 9 | Tool replies | when the matching tool result occurs |
 | `replies/tools.best_all_pin` | 3 | Tool replies | when the matching tool result occurs |

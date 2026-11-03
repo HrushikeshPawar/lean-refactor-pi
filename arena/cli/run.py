@@ -399,6 +399,7 @@ def start_lean_session(directory: Path, row: dict, run_id: str) -> str | None:
         path = lean_session.ensure_service()
         os.environ[lean_session.ENV] = path
         primary = engine.lease_projects(row)
+        others = engine.lease_others(row)
         reply = lean_session.request(
             {
                 "op": "lease",
@@ -406,6 +407,7 @@ def start_lean_session(directory: Path, row: dict, run_id: str) -> str | None:
                 "run_id": run_id,
                 "pid": os.getpid(),
                 "primary": primary,
+                **({"others": others} if others else {}),
             },
             5,
             path,
@@ -435,7 +437,8 @@ def lean_gate(theorem: str, directory: Path, gate_fn=None) -> dict | None:
         return None
     slots = lean_session.PRIMARY_MIN_WORKERS
     print(
-        f"Lean health gate: warming {slots} workers and checking the reference proof on the measurement toolchain",
+        f"Lean health gate: warming {slots} workers and checking the reference proof on the measurement toolchain"
+        + ("; warming the other toolchains" if engine.all_toolchains() else ""),
         flush=True,
     )
     report = (gate_fn or lean_health.gate)(theorem, slots, directory)
@@ -512,6 +515,9 @@ class RunSettings:
     cards: Annotated[bool, Parameter(negative="")] = False
     # Code mode: the `run` tool (a JavaScript snippet that calls the Lean tools) for sol, workers, or all. Off by default.
     code_mode: str = "off"
+    # Compile every best on every provisioned toolchain during the run (more RAM and CPU). Off: the run compiles the
+    # measurement version only and `arena submit` checks the rest.
+    all_toolchains: Annotated[bool, Parameter(negative="")] = False
     # Extra Pi extensions (repeatable), loaded after arena.ts: an addon's tracing hook, for one. None loads nothing.
     pi_extension: list[Path] = field(default_factory=list)
 
@@ -595,6 +601,12 @@ def run(options: RunOptions) -> int:
             return 2
     models = run_models(args, directory)
     args.model, args.worker_model = (name for _role, name in models)
+    if args.resume_run:
+        args.all_toolchains = open_run(directory).all_toolchains  # a resume keeps what the run started with
+    if args.all_toolchains:
+        os.environ[engine.ALL_TOOLCHAINS_ENV] = "1"
+    else:
+        os.environ.pop(engine.ALL_TOOLCHAINS_ENV, None)
     global _SETUP
     if not args.dry_run and live.enabled(args.plain):
         _SETUP = _Setup(args.run_id)
@@ -689,6 +701,7 @@ def run(options: RunOptions) -> int:
                 "worker_thinking": CONFIG["models"][args.worker_model]["worker_thinking"],
                 **({"cards": True} if args.cards else {}),
                 **({"code_mode": args.code_mode} if args.code_mode != "off" else {}),
+                **({"all_toolchains": True} if args.all_toolchains else {}),
                 "skill": {"name": "arena-lean", "sha256": skill_hash()},
                 "code": code_version(),
             },
@@ -793,6 +806,8 @@ def run(options: RunOptions) -> int:
         live_view(args, directory, health),
     ):
         env["ARENA_GENERATION"] = coordinator.generation
+        if args.resume_run:
+            command[-1] = resume_prompt(directory)  # the coordinator has relaunched the earlier jobs by now
         model_phase_id = f"model:{os.getpid()}:{time.monotonic_ns()}"
         process = subprocess.Popen(
             command,
@@ -872,6 +887,16 @@ def run(options: RunOptions) -> int:
         segment_started,
         tripped=state["tripped"] or lean_health.tripped(directory) is not None,
     )
+
+
+def resume_prompt(directory: Path) -> str:
+    """The orchestrator's resume message: the plain continuation line, then each earlier job's role, state and best."""
+    roster = orchestration.resume_roster(directory)
+    head = text.render("messages/run.resume")
+    if not roster:
+        return head
+    return "\n".join([head, text.render("messages/run.resume_roster_head"), *roster,
+                      text.render("messages/run.resume_roster_tail")])
 
 
 def stamp_tool_event(line: str) -> str:

@@ -2752,3 +2752,88 @@ class TokenIslandAnchorTests(unittest.TestCase):
                 heartbeats = orchestration._resolve_anchor(directory, "island", None, "heartbeats")
             self.assertEqual((tokens["node"], heartbeats["node"]), ("n2", "n1"))
             self.assertEqual(orchestration._resolve_anchor(directory, "island", None)["node"], "n1")
+
+
+class ResumeRosterTests(unittest.TestCase):
+    def _stopped_run(self, directory: Path) -> dict:
+        """Three jobs open at a spend stop, one of them cancelled by the orchestrator first."""
+        _seed_parent(directory)
+        jobs = {}
+        for name in ("a", "b", "c"):
+            jobs[name] = orchestration.delegate(
+                directory, operation_id=f"op-{name}", run_id="run-1", actor_id="sol", session_id="sol-session",
+                task=f"hypothesis {name}", scope="proof", anchor={"node": "n1"}, open_child=lambda _launch: _HeldChild(),
+            )["job_id"]
+        orchestration.cancel(directory, operation_id="op-cancel", run_id="run-1", actor_id="sol",
+                             session_id="sol-session", job_id=jobs["c"])
+        orchestration._record_state(directory, orchestration._job_rows(directory, jobs["c"])[0], "cancelled")
+        run_control.stop_run(directory, "spend_threshold")
+        orchestration.end_open_jobs(directory)
+        return jobs
+
+    def test_resume_relaunches_stopped_jobs_in_their_own_sessions_on_their_own_best(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            directory = Path(tmp)
+            jobs = self._stopped_run(directory)
+            self.assertEqual(orchestration.interrupted_jobs(directory), [jobs["a"], jobs["b"]])
+            launches = []
+            run_control.record_resume(directory)
+            with patch.object(orchestration, "_own_best", return_value={"id": "n7", "shown": "n7 70.5"}), \
+                    patch.object(orchestration, "_PERSISTENT", ("island", "trim", "proof")):
+                orchestration.resume_interrupted(directory, lambda launch: launches.append(launch) or _HeldChild())
+            self.assertEqual(
+                [Path(item["session_dir"]).name for item in launches],
+                [orchestration._job_rows(directory, jobs[name])[0]["worker_session_id"] for name in ("a", "b")])
+            for name in ("a", "b"):
+                rows = orchestration._job_rows(directory, jobs[name])
+                self.assertTrue(rows[-1]["resumed"] and rows[-1]["resume"])
+                self.assertEqual(rows[-1]["worker_session_id"], rows[0]["worker_session_id"])
+                self.assertEqual(rows[-1]["anchor"], {"node": "n7"})
+                self.assertIn("n7 70.5", rows[-1]["task"])
+            self.assertEqual(len(orchestration._job_rows(directory, jobs["c"])), 1)
+            self.assertEqual(orchestration.interrupted_jobs(directory), [])
+
+    def test_resume_message_lists_each_job_with_role_state_and_best(self):
+        from arena.cli.run import resume_prompt
+
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            directory = Path(tmp)
+            self._stopped_run(directory)
+            run_control.record_resume(directory)
+            orchestration.resume_interrupted(directory, lambda _launch: _HeldChild())
+            message = resume_prompt(directory)
+            self.assertIn(text.render("messages/run.resume"), message)
+            lines = [line for line in message.splitlines() if " · " in line]
+            self.assertEqual(len(lines), 3)
+            self.assertIn("job1 · proof job · resumed", lines[0])
+            self.assertIn("job3 · proof job · ended (cancelled)", lines[2])
+
+    def test_failed_and_queued_jobs_notify_sol_once(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            directory = Path(tmp)
+            _seed_parent(directory)
+
+            def refuse(_launch):
+                raise OSError("no such binary")
+
+            failed = orchestration.delegate(
+                directory, operation_id="op-f", run_id="run-1", actor_id="sol", session_id="sol-session",
+                task="hypothesis f", scope="proof", anchor={"node": "n1"}, open_child=refuse)
+            row = orchestration._job_rows(directory, failed["job_id"])[0]
+            self.assertIn("no such binary", orchestration._last_error(directory, row["activation_id"]))
+            with patch.object(orchestration, "_MODEL_SLOTS", 0):
+                queued = orchestration.delegate(
+                    directory, operation_id="op-q", run_id="run-1", actor_id="sol", session_id="sol-session",
+                    task="hypothesis q", scope="proof", anchor={"node": "n1"}, open_child=lambda _launch: _HeldChild())
+            self.assertEqual(queued["state"], "queued")
+            bucket = {"calls": 1}
+            with patch.object(team_reply.ideas, "lines_for", return_value=([], [])), \
+                    patch.object(team_reply.campaign, "toolchain_failure", return_value=None):
+                kinds, lines = team_reply.notices(directory, bucket, None)
+                self.assertEqual(kinds, ["job_failed"])
+                self.assertIn("no such binary", lines[0])
+                bucket["calls"] = 2
+                kinds, lines = team_reply.notices(directory, bucket, None)
+                self.assertEqual(kinds, ["job_queued"])
+                bucket["calls"] = 3
+                self.assertEqual(team_reply.notices(directory, bucket, None), ([], []))

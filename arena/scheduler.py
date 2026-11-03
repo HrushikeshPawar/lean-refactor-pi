@@ -103,13 +103,17 @@ def row_group(row: dict) -> tuple:
 
 
 def row_projects(row: dict, *, workspace_fn=None) -> list[Path]:
-    """The one project a run of `row` uses: the measurement pin's checkout (none when it is not provisioned)."""
+    """The projects a run of `row` uses: the measurement pin's checkout, then with --all-toolchains every other
+    provisioned one (none for a pin that is not provisioned)."""
     from arena import engine
 
-    try:
-        return [(workspace_fn or engine.workspace)(row, *engine.measure_version(row))]
-    except (FileNotFoundError, ValueError):
-        return []
+    projects = []
+    for pin in [engine.measure_version(row), *engine.other_versions(row)]:
+        try:
+            projects.append((workspace_fn or engine.workspace)(row, *pin))
+        except (FileNotFoundError, ValueError):
+            continue
+    return projects
 
 
 class HoldError(RuntimeError):

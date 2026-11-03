@@ -875,6 +875,7 @@ def reconcile(directory: Path, *, inspect, signal, open_child) -> dict:
                 _open_activation(directory, delegation, open_child, command_id, expected_generation=generation)
                 if _live_ownership(_ownership_rows(directory, delegation["activation_id"])) is not None:
                     replacements += 1
+            resume_interrupted(directory, open_child)
             _fill_slots(directory)
         return {"ok": True, "status": "recovering" if held else "running",
                 "generation": _control_generation(directory), "replacements": replacements, "blocked": bool(held),
@@ -1108,7 +1109,7 @@ def _open_activation(directory: Path, stored: dict, open_child, command_id: str,
                 if not_spawned and state == "cancelling":
                     state = "cancelled"
                 _append_state(directory, stored, state, command_id=command_id,
-                              reason=type(error).__name__, occupies_slot=not not_spawned)
+                              reason=type(error).__name__, error=str(error)[:300], occupies_slot=not not_spawned)
             if not_spawned:
                 _fill_slots(directory)
             elif transport is not None:
@@ -1176,6 +1177,7 @@ def _follow_up(
     job_id: str,
     open_child,
     idea: str = "",
+    resume_anchor: dict | None = None,
 ) -> dict:
     activation_id = uuid.uuid4().hex
 
@@ -1228,9 +1230,10 @@ def _follow_up(
                 "hypothesis": source.get("hypothesis", source["task"]),
                 **({"idea": idea} if idea else {}),
                 "scope": source["scope"],
-                "anchor": source["anchor"],
+                "anchor": resume_anchor or source["anchor"],
                 "objective": source.get("objective"),
                 "tools": list(source["tools"]),
+                **({"resume": True} if resume_anchor is not None else {}),
                 # A settled job whose process has not exited yet keeps its slot: queue behind it.
                 "state": "launching" if not current["occupies_slot"] and _can_admit_directly(directory, source["scope"]) else "queued",
                 "resumed": True,
@@ -2582,6 +2585,105 @@ def ended_islands(directory: Path) -> list[str]:
             ended[row["job_id"]] = text.render("replies/team.idle_ended_job",
                                                job=labels.get(row["job_id"], row["job_id"]), role=role)
     return list(ended.values())
+
+
+def _own_best(directory: Path, job_id: str) -> dict | None:
+    """The job's own best node as `{id, shown}` (`shown` is the text `n57 68.21`), or None while it has none."""
+    original = _job_original(directory, job_id)
+    if original.get("scope") in _PERSISTENT:
+        status = island_status(directory, job_id)
+        if status is None or status["node"] is None:
+            return None
+        return {"id": status["node"], "shown": _shown_best(status, original.get("objective"))}
+    own = [node for node in proof_nodes(directory).values() if node.score is not None and node_author_job(node) == job_id]
+    top = _best_of(own)
+    return None if top is None else {"id": top.id, "shown": text.render("replies/team.island_best", node=top.id,
+                                                                         score=round(top.score, 2))}
+
+
+def interrupted_jobs(directory: Path) -> list[str]:
+    """Jobs the run stop ended (cancelled run_stopped on their latest activation), unless the orchestrator had cancelled
+    them. Those that had started come first, then those still queued, each in creation order."""
+    found: list[tuple[int, str]] = []
+    for job_id in _first_delegations(directory):
+        last = _job_rows(directory, job_id)[-1]
+        rows = [row for row in _states(directory) if row.get("activation_id") == last["activation_id"]]
+        if not rows or rows[-1].get("state") != "cancelled" or any(row.get("cancel_operation_id") for row in rows):
+            continue
+        if any(row.get("state") == "cancelled" and row.get("reason") == "run_stopped" for row in rows):
+            found.append((0 if any(row.get("state") == "active" for row in rows) else 1, job_id))
+    return [job_id for _rank, job_id in sorted(found, key=lambda item: item[0])]
+
+
+def resume_interrupted(directory: Path, open_child) -> None:
+    """After a resume, relaunch every interrupted job in its own worker session (same job id and card), anchored on
+    its own best node. Admission follows the slot rules: what does not fit waits queued."""
+    for job_id in interrupted_jobs(directory):
+        source = _job_rows(directory, job_id)[0]
+        last = _job_rows(directory, job_id)[-1]
+        best = _own_best(directory, job_id)
+        anchor = last["anchor"]
+        if best is not None and source["scope"] in _PERSISTENT:
+            anchor = {"node": best["id"]}
+        task = (text.render("messages/run.resume_job_best", node=best["shown"]) if best is not None
+                else text.render("messages/run.resume_job"))
+        try:
+            _follow_up(directory, operation_id=f"resume-{last['activation_id']}", run_id=source["run_id"],
+                       actor_id=source["actor_id"], session_id=last["session_id"], task=task, scope=None,
+                       anchor=None, job_id=job_id, open_child=open_child, resume_anchor=anchor)
+        except Exception:
+            continue
+
+
+def _role(original: dict) -> str:
+    if original.get("scope") == "island":
+        return text.render(f"replies/team.role_{original.get('objective') or 'family'}")
+    return text.render(f"replies/team.role_{original.get('scope')}")
+
+
+def _last_error(directory: Path, activation_id: str) -> str:
+    rows = [row for row in _states(directory) if row.get("activation_id") == activation_id and row.get("state") == "failed"]
+    return (rows[-1].get("error") or rows[-1].get("reason") or "") if rows else ""
+
+
+def resume_roster(directory: Path) -> list[str]:
+    """One line per job for the orchestrator's resume message: label, role, state, its own best node and its card focus."""
+    labels = job_labels(directory)
+    cards = {row["job_id"]: row for row in current_cards(directory).values() if row.get("job_id")}
+    lines = []
+    for job_id in _first_delegations(directory):
+        original = _job_original(directory, job_id)
+        last = _job_rows(directory, job_id)[-1]
+        state = _activation_view(directory, last)["state"]
+        if state == "failed":
+            shown = text.render("messages/run.resume_state_failed", error=_last_error(directory, last["activation_id"]) or "-")
+        elif state == "queued":
+            shown = text.render("messages/run.resume_state_queued")
+        elif state in _live_states:
+            shown = text.render("messages/run.resume_state_resumed" if last.get("resume")
+                                else "messages/run.resume_state_running")
+        else:
+            shown = text.render("messages/run.resume_state_ended", state=state)
+        best = _own_best(directory, job_id)
+        focus = " ".join(((cards.get(job_id) or {}).get("fields") or {}).get("focus", "").split())
+        lines.append(text.render("messages/run.resume_job_line", job=labels[job_id], role=_role(original), state=shown,
+                                 best=best["shown"] if best else text.render("replies/team.island_none"),
+                                 focus=focus or text.render("messages/run.resume_no_focus")))
+    return lines
+
+
+def job_problems(directory: Path) -> list[dict]:
+    """Jobs that need the orchestrator: `failed` (with the launch error) or `queued`, each as
+    `{job_id, label, kind, activation_id, error}`."""
+    labels = job_labels(directory)
+    found = []
+    for job_id in _first_delegations(directory):
+        last = _job_rows(directory, job_id)[-1]
+        state = _activation_view(directory, last)["state"]
+        if state in ("failed", "queued"):
+            found.append({"job_id": job_id, "label": labels[job_id], "kind": state, "activation_id": last["activation_id"],
+                          "error": _last_error(directory, last["activation_id"]) if state == "failed" else ""})
+    return found
 
 
 def wake_waiters() -> None:

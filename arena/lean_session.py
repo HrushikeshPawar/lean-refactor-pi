@@ -940,7 +940,7 @@ class Session:
         return str(Path(project).resolve())
 
     def _referenced_locked(self, name: str) -> bool:
-        return any(name == lease["primary"] for lease in self.leases.values()) or any(
+        return any(name == lease["primary"] or name in lease.get("others", []) for lease in self.leases.values()) or any(
             name in hold["projects"] for hold in self.holds.values()
         )
 
@@ -971,9 +971,10 @@ class Session:
         if not run_id or not self._pid_alive(pid):
             return {"ok": False, "reason": "lease pid is not alive"}
         primary = self._name(request["primary"])
+        others = [self._name(project) for project in request.get("others", [])]
         with self.lock:
-            self.leases[run_id] = {"pid": pid, "primary": primary}
-            self._claim([primary])
+            self.leases[run_id] = {"pid": pid, "primary": primary, **({"others": others} if others else {})}
+            self._claim([primary, *others])
         return {"ok": True}
 
     def hold(self, request: dict) -> dict:
@@ -993,7 +994,7 @@ class Session:
         """Drop a lease. Projects nothing else references close after RELEASE_GRACE_S (`closing`)."""
         with self.lock:
             lease = self.leases.pop(run_id, None)
-            closing = self._unclaim([lease["primary"]]) if lease else []
+            closing = self._unclaim([lease["primary"], *lease.get("others", [])]) if lease else []
         self._close_background(run_id)
         return {"ok": True, "closing": closing}
 
@@ -1032,6 +1033,14 @@ class Session:
             self._stop_entry(entry)  # under the condition, as before: no waiter takes a slot of a closing entry
         _log(f"closed: no run or queued row needs it ({entry.project.name})")
 
+    def close_project(self, project: str) -> dict:
+        """Close one ad hoc project now, when its one-off check is done: never one a lease or hold names, never a busy one."""
+        with self.lock:
+            entry = self.entries.get(str(Path(project).resolve()))
+        if entry is not None and self._is_adhoc(entry):
+            self._close_unreferenced(entry)
+        return {"ok": True}
+
     def close_idle(self) -> dict:
         """Close now, without the grace period, every project no live lease or hold names: a campaign calls this
         between runs so nothing of a finished run stays in memory. A project a finished run leased is closed even
@@ -1066,7 +1075,7 @@ class Session:
             self.leases = {key: value for key, value in self.leases.items() if self._pid_alive(value["pid"])}
             self.holds = {key: value for key, value in self.holds.items() if self._pid_alive(value["pid"])}
             for item in dead:
-                self._unclaim([item["primary"]] if "primary" in item else item["projects"])
+                self._unclaim([item["primary"], *item.get("others", [])] if "primary" in item else item["projects"])
         for run_id in dead_runs:
             self._close_background(run_id)
 
@@ -1875,6 +1884,8 @@ class _Handler(socketserver.StreamRequestHandler):
                 reply = session.unhold(str(request.get("owner", "")))
             elif op == "close_idle":
                 reply = session.close_idle()
+            elif op == "close_project":
+                reply = session.close_project(str(request.get("project", "")))
             elif op == "shutdown":
                 reply = {"ok": True}
                 threading.Thread(target=self.server.shutdown, daemon=True).start()

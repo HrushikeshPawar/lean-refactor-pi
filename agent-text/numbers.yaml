@@ -87,7 +87,8 @@ budget:
   # 1508: 2026-10-28 Sol: branch tokens follow distinct branch bodies (compression); merge and trim name `from`.
   # 1538: 2026-10-28 Sol: same-move branches become siblings first and share one body that names hypotheses by type.
   # 1700: 2026-11-02 Sol: briefs start from the definitions behind the goal; fewer helpers after the first pass; distinct drafts per compile.
-  packet_words: 1700
+  # 1714: 2026-11-03 the scoring lines are true with and without --all-toolchains (the harness reports a best that fails on another version).
+  packet_words: 1714
   # 215: the worker packet explains the card (what to write, what arrives in replies).
   # 240: read a definition's source before using it instead of reconstructing it (GLM trace analysis 2026-10-23).
   # 260: short card fields, only what is new or still true.

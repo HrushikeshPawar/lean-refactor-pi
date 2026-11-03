@@ -27,6 +27,7 @@ from arena import text as agent_text
 from arena.run_dir import Identity
 
 ROOT = Path(__file__).resolve().parents[1]
+ALL_TOOLCHAINS_ENV = "ARENA_ALL_TOOLCHAINS"  # "1" for a run started with --all-toolchains
 RUNS_ROOT = Path(os.environ.get("ARENA_RUNS_ROOT") or ROOT / "runs")  # where runs, caches and evaluations live; tests point it at a temp dir
 
 
@@ -166,9 +167,34 @@ def workspace(row: dict, version: str, commit: str) -> Path:
     return environments.resolve(row["source"], version, commit)
 
 
+def all_toolchains() -> bool:
+    """`arena run --all-toolchains`: the run also leases, warms and checks the row's other toolchains."""
+    return os.environ.get(ALL_TOOLCHAINS_ENV) == "1"
+
+
 def lease_projects(row: dict) -> str:
-    """The one workspace a run of `row` leases on the Lean service: the measurement pin's."""
+    """The workspace a run of `row` leases as its primary on the Lean service: the measurement pin's."""
     return str(workspace(row, *measure_version(row)))
+
+
+def other_versions(row: dict) -> list[tuple[str, str]]:
+    """The toolchains a run checks besides the measurement pin: every other listed pin with `--all-toolchains`,
+    none without it."""
+    if not all_toolchains():
+        return []
+    measured = measure_version(row)
+    return [pair for pair in versions(row) if pair != measured]
+
+
+def lease_others(row: dict) -> list[str]:
+    """The provisioned workspaces of `other_versions`; an unprovisioned toolchain is left out (it stays unchecked)."""
+    found = []
+    for version, commit in other_versions(row):
+        try:
+            found.append(str(workspace(row, version, commit)))
+        except FileNotFoundError:
+            continue
+    return found
 
 
 def source_path(row: dict) -> str:

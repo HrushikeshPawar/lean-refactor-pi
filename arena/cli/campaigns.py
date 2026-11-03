@@ -901,8 +901,11 @@ def cli_execute(options: CampaignOptions) -> int:
     run_flags = [
         *("--cards",) * options.cards,
         *("--code-mode", options.code_mode) * (options.code_mode != "off"),
+        *("--all-toolchains",) * options.all_toolchains,
         *[item for path in options.pi_extension for item in ("--pi-extension", str(path))],
     ]
+    if options.all_toolchains:
+        os.environ[engine.ALL_TOOLCHAINS_ENV] = "1"  # the holds and pre-warms below cover every toolchain too
     resume_limit = args.limit_usd
     for name, default in (("replicates", 3), ("limit_usd", CONFIG["spend_limit_usd"]), ("jobs", 1)):
         if getattr(args, name) is None:
@@ -1330,6 +1333,10 @@ def _warm_row(name: str) -> None:
     result = engine.warm_session(row, primary_version, primary_commit, slots=1, lane="model")
     if _warm_refused(result):
         print(f"pre-warm {name}: {result}", flush=True)
+    for version, commit in engine.other_versions(row):
+        result = engine.warm_session(row, version, commit, 1, lane="background")
+        if _warm_refused(result):
+            print(f"pre-warm {name} {version}: {result}", flush=True)
 
 
 def _warm_refused(result: dict | None) -> bool:

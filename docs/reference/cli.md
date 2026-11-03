@@ -35,6 +35,7 @@ Parameters:
       --thinking STR                [default: high]
       --cards                       [default: False]
       --code-mode STR               [default: off]
+      --all-toolchains              [default: False]
       --pi-extension PATH...        [default: []]
         --empty-pi-extension
    *  --profile CHOICE              [choices: subscription, openrouter, deepseek] [required]
@@ -60,6 +61,7 @@ Parameters:
       --thinking STR           [default: high]
       --cards                  [default: False]
       --code-mode STR          [default: off]
+      --all-toolchains         [default: False]
       --pi-extension PATH...   [default: []]
         --empty-pi-extension
    *  --prefix STR             [required]

@@ -110,13 +110,24 @@ def notices(directory: Path, bucket: dict, action: str | None) -> tuple[list[str
             lines.append(_render("token_short", node=item["node"], saved=item["saved"], best=item["best"],
                                  tokens=item["tokens"], heartbeats=item["heartbeats"],
                                  steps=steps))
+    for item in orchestration.job_problems(directory):
+        if item["kind"] == "failed":
+            if _take(sent, f"job_failed:{item['job_id']}", item["activation_id"], calls):
+                kinds.append("job_failed")
+                lines.append(_render("job_failed", job=item["label"], error=item["error"] or "-"))
+            continue
+        # A queued job is named once it is still queued on a later call than the one that first saw it.
+        first = sent.setdefault(f"queued_seen:{item['activation_id']}", {"call": calls})["call"]
+        if calls > first and _take(sent, f"job_queued:{item['job_id']}", item["activation_id"], calls):
+            kinds.append("job_queued")
+            lines.append(_render("job_queued", job=item["label"]))
     failed = campaign.toolchain_failure(directory)
     if failed:
         if _take(sent, "toolchain_fail", (failed["proof_id"], failed["milestone"]), calls):
-            kinds.append("toolchain_fail")
-            for version, status in failed["versions"].items():
-                if status == "fail":
-                    lines.append(_render("toolchain_fail", version=version, error=failed["errors"].get(version, "")))
+            kinds.insert(0, "toolchain_fail")  # first: the best cannot be submitted until it compiles everywhere
+            first = [_render("toolchain_fail", version=version, error=failed["errors"].get(version, ""))
+                     for version, status in failed["versions"].items() if status == "fail"]
+            lines[:0] = first
     return kinds, lines
 
 
