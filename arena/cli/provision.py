@@ -28,7 +28,7 @@ from typing import Annotated
 from cyclopts import Parameter
 
 from arena import engine, scheduler
-from arena.cli import provision_view
+from arena.cli import provision_check, provision_view
 from arena.engine import ROOT, RUNS_ROOT
 
 WORKSPACES = ROOT / "workspaces"
@@ -495,11 +495,13 @@ class ProvisionOptions:
     only: list[str] = field(default_factory=list)
     index_workers: int = 3  # parallel index builds; 1 leaves the cores to a campaign running beside it
     index_shards: int = 0  # Lean processes per index; 0 = physical cores, cut to what free memory holds
+    check: bool = False  # only report what is found or missing; build nothing
+    workspaces_dir: str | None = None  # existing Lean projects to reuse (also $ARENA_WORKSPACES_DIR)
     json_output: Annotated[bool, Parameter(name="json")] = field(default=False, metadata={"flag": "--json"})
 
 
 def execute(options: ProvisionOptions) -> int:
-    if options.dry_run or options.progress:
+    if options.dry_run or options.progress or options.check:
         return _execute(options)
     active = scheduler.holder()
     if active is not None:
@@ -540,6 +542,17 @@ def _execute(options: ProvisionOptions) -> int:
                 return 0
             time.sleep(3)
     work = _work(options)
+    if options.check or not options.dry_run:
+        lines, todo = provision_check.report(work, provision_check.extra_roots(options.workspaces_dir), _built, link=not options.check)
+        print("\n".join(lines))
+        print(f"{len(lines) - len(todo)} found, {len(todo)} missing" + ("" if not todo else f"; {provision_check.HINT}"), flush=True)
+        if options.check:
+            return 1 if todo else 0
+        have = provision_check.installed_toolchains()
+        for version in sorted({s["version"] for _, s in todo} - have):
+            if have:  # elan answered: install only what it lacks
+                subprocess.run(["elan", "toolchain", "install", version], check=False)
+        work = [(row, {**step, "build": step["build"] and (row, step) in todo}) for row, step in work]
     for row, step in work:
         print(
             f"{row['source']} {step['version']} {step['commit'][:12]} -> {step['worktree'].relative_to(ROOT)}"
