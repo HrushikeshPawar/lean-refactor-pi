@@ -116,7 +116,7 @@ budget:
   # 406: 2026-11-03 the worker packet line on diagnose measure unfolds and against.
   # 419: 2026-11-04 the worker packet line says the heartbeat split works on any closed proof and names kernel reduction for unfolds.
   # 455: 2026-11-04 the worker packet says banned forms are rejected and to check both axes before keeping a cut.
-  worker_words: 455
+  worker_words: 490
   reply_words: 60
   # Continuation nudges are sent only after a turn with no tool call, a few times a run.
   nudge_words: 60

@@ -891,6 +891,84 @@
    "version_notes": "",
    "move_class": "",
    "source": "both"
+  },
+  {
+   "id": "S85-state-shared-facts-once",
+   "title": "State shared facts once before the split",
+   "proof_signals": [
+    "shared_branch_prefix"
+   ],
+   "tags": [
+    "have",
+    "cases",
+    "induction",
+    "rcases"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "(?:<;>|\\|[^\\n]*=>)\\s*\\(\\s*have\\b"
+   ],
+   "at": {},
+   "when": "Several cases of a case split or induction each derive the same fact (the same have, rewrite or bound) from hypotheses that do not depend on the case.",
+   "how": "Derive the fact once before the split, so it is in the context of every case, and let each case use it by name; if a case needs it in a different form, generalize it before the split. Keep the shared have only when it replaces the same text in two or more cases, since its own tokens count.",
+   "before": "example (a b : Nat) (h : a < b) (p : Bool) : a ≤ b ∧ p = p := by cases p <;> (have hab := Nat.le_of_lt h; exact ⟨hab, rfl⟩)",
+   "after": "example (a b : Nat) (h : a < b) (p : Bool) : a ≤ b ∧ p = p := by have hab := Nat.le_of_lt h; cases p <;> exact ⟨hab, rfl⟩",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "medium",
+    "note": "The example only shows the shape; whether it pays depends on how many cases repeat the fact."
+   },
+   "verified": {
+    "v4.34.0": "pass",
+    "v4.27.0": "pass"
+   },
+   "version_notes": "",
+   "move_class": "",
+   "source": "public:general-practice"
+  },
+  {
+   "id": "S86-merge-cases-with-one-inversion",
+   "title": "Merge cases that share an inversion pattern into one branch",
+   "proof_signals": [
+    "same_move_branches"
+   ],
+   "tags": [
+    "cases",
+    "rcases",
+    "<;>",
+    "obtain"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bcases\\s+\\w+\\s+with\\s*\\n?\\s*\\|"
+   ],
+   "at": {},
+   "when": "Two or more cases of a cases, rcases or obtain step end in the same body, or invert the same hypothesis the same way, and each is written out as its own branch.",
+   "how": "Write one rcases pattern with alternatives (rcases h with h | h) or run the shared tactic on all resulting goals with <;> (cases h <;> omega), so the body appears once. If only some cases share a body, merge those in one case A | B => line and leave the others as they are.",
+   "before": "example (a : Nat) (h : a = 0 ∨ a = 1) : a ≤ 1 := by cases h with | inl h => omega | inr h => omega",
+   "after": "example (a : Nat) (h : a = 0 ∨ a = 1) : a ≤ 1 := by rcases h with h | h <;> omega",
+   "effect": {
+    "tokens": "down",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "medium",
+    "note": "The example only shows the shape."
+   },
+   "verified": {
+    "v4.34.0": "pass",
+    "v4.27.0": "pass"
+   },
+   "version_notes": "",
+   "move_class": "",
+   "source": "public:general-practice"
   }
  ]
 }

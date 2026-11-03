@@ -1030,8 +1030,8 @@ def _plateau_axes(nodes: list) -> str | None:
     )
 
 
-def _plateau_costly(history: list, best) -> str | None:
-    """The run best's three costliest top-level steps, from cached profiles only (never Lean)."""
+def _profiled_rows(history: list, best) -> list[dict] | None:
+    """The step table rows of a closed node from its cached profile only (never Lean); None when no profile is cached."""
     from arena import campaign
     from arena.context import reference_profile
     from arena.prices import step_table
@@ -1046,17 +1046,55 @@ def _plateau_costly(history: list, best) -> str | None:
     if profile is None or not best.proof_text:
         return None
     no_points = {"points_per_token": 0.0, "points_per_1k_hb": 0.0, "points_per_version": 0.0}
-    rows = step_table(best.proof_text, profile, no_points, best.tokens or 0, best.heartbeats, "")["rows"]
-    # A step's cost in tokens plus heartbeats, with the same 3.4 heartbeats-per-token exchange the report uses.
-    rows.sort(key=lambda row: -((row["tokens"] or 0) + (row["incl_hb"] or 0) / 3.4))
+    return step_table(best.proof_text, profile, no_points, best.tokens or 0, best.heartbeats, "")["rows"]
+
+
+def _plateau_costly(history: list, best) -> str | None:
+    """The run best's three costliest top-level steps, from cached profiles only (never Lean)."""
+    rows = _profiled_rows(history, best)
     if not rows:
         return None
+    # A step's cost in tokens plus heartbeats, with the same 3.4 heartbeats-per-token exchange the report uses.
+    rows.sort(key=lambda row: -((row["tokens"] or 0) + (row["incl_hb"] or 0) / 3.4))
     steps = "; ".join(
         text.render("replies/tools.plateau_step", step=row["id"], tokens=row["tokens"],
                     heartbeats=shown(row["incl_hb"]))
         for row in rows[:3]
     )
     return text.render("replies/tools.plateau_costly", node=best.id, steps=steps)
+
+
+def _hb_view_note(run_id: str, actor: str, bucket: dict) -> list[str]:
+    """Where a new run best's heartbeats go: its three costliest steps from the cached profile, its total against the
+    reference's, and where to ask for more. Said once per actor per best node; when the profile is not cached yet the
+    note waits for the next reply that has it. Never starts a Lean run."""
+    from arena import orchestration
+
+    try:
+        directory = campaign.run_dir(run_id)
+        best = orchestration.run_best(directory)
+        if best is None or best.origin == "reference" or not best.heartbeats or bucket.get("hb_view") == best.id:
+            return []
+        history = campaign.events(directory)
+        rows = [row for row in _profiled_rows(history, best) or [] if row["incl_hb"]]
+        if not rows:
+            return []
+        bucket["hb_view"] = best.id
+        rows.sort(key=lambda row: -row["incl_hb"])
+        steps = [
+            text.render("replies/tools.hb_view_step", line=row["first_line"], head=(row["text"].split() or [""])[0],
+                        hb=shown(row["incl_hb"]), share=round(100 * row["incl_hb"] / best.heartbeats))
+            for row in rows[:3]
+        ]
+        reference = next((node.heartbeats for node in orchestration.proof_nodes(directory).values()
+                          if node.origin == "reference" and node.heartbeats is not None), None)
+        total = (text.render("replies/tools.hb_view_total_ref", node=best.id, hb=shown(best.heartbeats),
+                             reference=shown(reference)) if reference is not None
+                 else text.render("replies/tools.hb_view_total", node=best.id, hb=shown(best.heartbeats)))
+        return [total + " " + text.render("replies/tools.hb_view_steps", steps="; ".join(steps)),
+                text.render("replies/tools.hb_view_pointer", node=best.id)]
+    except (OSError, ValueError, KeyError, IndexError):
+        return []
 
 
 def _plateau_note(run_id: str, actor: str, bucket: dict) -> list[str]:
@@ -1234,6 +1272,7 @@ def attach_context(
         "best": [] if role in ("trim", "merge") else _best_note(run_id, actor, bucket, bool(fresh)),
         "ideas": logged,
         "plateau": _plateau_note(run_id, actor, bucket),
+        "hb_view": _hb_view_note(run_id, actor, bucket),
         "compile_nudge": _compile_nudge(actor, bucket, action),
         "open_ask": _open_ask_note(run_id, actor),
         "messages": _message_status_note(run_id, actor, bucket),

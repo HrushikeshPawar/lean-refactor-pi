@@ -231,6 +231,31 @@ class CardDeliveryTests(unittest.TestCase):
         self.assertEqual(line, "Costliest steps of n1: s2 1 tok 200 HB; s3 1 tok 90 HB; s1 1 tok 10 HB.")
         self.assertIsNone(proof_reply._plateau_costly([{"kind": "candidate", "theorem": "demo"}], node))
 
+    def test_a_new_best_shows_its_costliest_steps_once_and_waits_for_a_profile(self):
+        proof = "theorem demo : True ∧ True := by\n  constructor\n  trivial\n  trivial\n"
+        best = SimpleNamespace(id="n2", proof_id="p-n2", proof_text=proof, tokens=40, heartbeats=300, origin="model")
+        reference = SimpleNamespace(id="n1", origin="reference", heartbeats=500)
+        entries = [{"depth": 0, "proof_line": 2, "hb": 10, "self_hb": 10, "kind": "tactic"},
+                   {"depth": 0, "proof_line": 3, "hb": 200, "self_hb": 200, "kind": "tactic"},
+                   {"depth": 0, "proof_line": 4, "hb": 90, "self_hb": 90, "kind": "tactic"}]
+        profiled = [{"kind": "profile", "proof_id": "p-n2", "theorem": "demo",
+                     "result": {"entries": entries, "measured_total": 300}}]
+        unprofiled = [{"kind": "candidate", "theorem": "demo"}]
+        bucket: dict = {}
+        with patch.object(campaign, "run_dir", return_value=Path("/nonexistent")), \
+                patch.object(orchestration, "run_best", return_value=best), \
+                patch.object(orchestration, "proof_nodes", return_value={"p-n1": reference}):
+            with patch.object(campaign, "events", return_value=unprofiled):
+                self.assertEqual(proof_reply._hb_view_note("run-1", "sol", bucket), [])
+            with patch.object(campaign, "events", return_value=profiled):
+                first = proof_reply._hb_view_note("run-1", "sol", bucket)
+                again = proof_reply._hb_view_note("run-1", "sol", bucket)
+        print("\n".join(first))
+        self.assertEqual(first[0], "New best n2: 300 HB (reference 500 HB). Costliest steps: L3 trivial 200 HB (67% of total); "
+                         "L4 trivial 90 HB (30% of total); L2 constructor 10 HB (3% of total).")
+        self.assertIn("diagnose(node=n2, measure=heartbeats)", first[1])
+        self.assertEqual(again, [])
+
 
 if __name__ == "__main__":
     unittest.main()

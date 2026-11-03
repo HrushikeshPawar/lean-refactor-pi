@@ -39,3 +39,24 @@ class PushedCard(unittest.TestCase):
         self.assertEqual(first[0], "Reference card that fits the shape of best n9; the patterns tool shows more:")
         self.assertIn("Give mirrored branches one shared body", first[1])
         self.assertNotIn("Give mirrored branches one shared body", "".join(second))
+
+    def test_a_card_is_never_pushed_twice_to_one_actor_even_on_a_new_best(self):
+        directory = Path(tempfile.mkdtemp())
+        (directory / "run-config.json").write_text('{"theorem": "T"}')
+        with mock.patch("arena.campaign.run_dir", return_value=directory), \
+                mock.patch.object(patterns, "step_costs", return_value=[]):
+            shown = []
+            for node in ("n3", "n4", "n5"):
+                with mock.patch("arena.orchestration.run_best", return_value=SimpleNamespace(id=node, proof_text=MIRRORED)):
+                    shown.append("".join(patterns.pushed_card("run", "worker-a")))
+        titles = [card["title"] for card in patterns.signalled_cards(["same_move_branches"], set())]
+        for title in titles:
+            self.assertEqual(sum(title in block for block in shown), 1)
+
+    def test_the_new_cards_are_wired_and_carry_short_examples(self):
+        cards = {card["id"]: card for card in patterns.load_cards()}
+        for card_id in ("S85-state-shared-facts-once", "S86-merge-cases-with-one-inversion"):
+            card = cards[card_id]
+            self.assertTrue(card["proof_signals"])
+            self.assertLessEqual(len(card["before"].splitlines()), 2)
+            self.assertLessEqual(len(card["after"].splitlines()), 2)

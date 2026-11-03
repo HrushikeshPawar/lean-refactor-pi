@@ -263,7 +263,7 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `packet/team` | 1280 | Initial theorem packet | once per run |
 | `packet/team-cost` | 10 | Initial theorem packet | once per run |
 | `packet/trim` | 118 | Initial theorem packet | once per run |
-| `packet/worker` | 381 | Initial theorem packet | once per run |
+| `packet/worker` | 412 | Initial theorem packet | once per run |
 | `replies/await_results.cursor` | 13 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.identity` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/await_results.job_ids` | 17 | Tool replies | when the matching tool result occurs |
@@ -552,6 +552,11 @@ The budget table counts whitespace-separated words in each raw template. Regener
 | `replies/tools.goal_map_untagged` | 8 | Tool replies | when the matching tool result occurs |
 | `replies/tools.goal_untagged` | 7 | Tool replies | when the matching tool result occurs |
 | `replies/tools.hb_pending` | 1 | Tool replies | when the matching tool result occurs |
+| `replies/tools.hb_view_pointer` | 15 | Tool replies | when the matching tool result occurs |
+| `replies/tools.hb_view_step` | 7 | Tool replies | when the matching tool result occurs |
+| `replies/tools.hb_view_steps` | 3 | Tool replies | when the matching tool result occurs |
+| `replies/tools.hb_view_total` | 5 | Tool replies | when the matching tool result occurs |
+| `replies/tools.hb_view_total_ref` | 8 | Tool replies | when the matching tool result occurs |
 | `replies/tools.hole_item` | 4 | Tool replies | when the matching tool result occurs |
 | `replies/tools.lean_messages` | 2 | Tool replies | when the matching tool result occurs |
 | `replies/tools.map_archive` | 7 | Tool replies | when the matching tool result occurs |
