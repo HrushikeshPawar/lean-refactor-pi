@@ -1,6 +1,6 @@
 # Lean Refactor Arena harness
 
-Latest official combined score: **82.07%** (Nov 4 morning submission, 60 of 60 rows, closed-source LLM track). The final Nov 4 submission adds 16 cold-checked row gains on top of it (every listed toolchain passes), for an expected combined score of about **82.65%** (+0.145, +0.037, then +0.395 from `Lambda.denote_suffix_irrel`, 57.86 to 81.53, found with the new module-private search). The per-row table at the end of this file is the Nov 3 submission (81.55%).
+Combined score: **82.65%** (expected, 60 of 60 rows, closed-source LLM track). The per-row table is at the end of this file.
 
 **We never ran a full $3.00 budget.** See [Hardware and budget](#hardware-and-budget): every row stopped at our own $2.50 cap (passed by at most one call, max $2.66) or earlier, on one laptop CPU.
 
@@ -425,19 +425,19 @@ The fast suite runs in under a minute and needs the workspaces from step 2. [You
 
 ## What we submitted
 
-Submission `20261103T164924783056Z-0b9de821`: scores, tokens and heartbeats are the official per-row results. Costs are each run's `cost.json` spend. The 13 warm-up rows (`benchmark/original/warmup.jsonl`) are costed at $0.50 for the 3 Putnam rows, like the full Putnam rows, and $2.50 for the other 10. The FTheory `containsPhenoCompletions…` row kept the reference proof; its cost is what its runs spent.
+Scores, tokens and heartbeats are our cold-checked results on every listed toolchain. Costs are each run's `cost.json` spend. The 13 warm-up rows (`benchmark/original/warmup.jsonl`) are costed at $0.50 for the 3 Putnam rows, like the full Putnam rows, and $2.50 for the other 10. The FTheory `containsPhenoCompletions…` row kept the reference proof; its cost is what its runs spent.
 
 ### Summary
 
 | Metric | Value |
 |---|---|
-| Combined official score | 81.55% |
+| Combined score (expected) | 82.65% |
 | Rows | 60 |
-| Total cost | $102.55 |
-| Mean cost per problem | $1.71 |
-| Max cost per problem | $2.53 (Lambda.denote_suffix_irrel) |
-| Mean token reduction | 68.32% |
-| Mean heartbeat reduction | 76.32% |
+| Total cost | $117.57 |
+| Mean cost per problem | $1.96 |
+| Max cost per problem | $2.66 (exists_chartMatchingControlOn_of_metricSpace) |
+| Mean token reduction | 70.09% |
+| Mean heartbeat reduction | 78.53% |
 | Warm-up rows (Putnam $0.50, others $2.50) | 13 |
 
 ### Rows (sorted by score, descending)
@@ -449,58 +449,58 @@ Submission `20261103T164924783056Z-0b9de821`: scores, tokens and heartbeats are 
 | putnam_2007_a1 | putnambench | 96.44 | 500 / 5464 | 8069 / 528139 | 0.52 |
 | putnam_1964_a4 | putnambench | 96.39 | 147 / 1769 | 2810 / 111476 | 0.50 |
 | putnam_2019_a1 | putnambench | 96.24 | 250 / 2381 | 24987 / 3223854 | 0.50 |
-| inv_convex | QuantumInfo | 95.66 | 100 / 1025 | 6921 / 212771 | 0.36 |
+| inv_convex | QuantumInfo | 96.10 | 94 / 1025 | 5354 / 212771 | 1.02 |
 | putnam_1995_a3 | putnambench | 95.66 | 220 / 4085 | 1079 / 14130 | 0.50 |
+| putnam_1991_b1 | putnambench | 95.31 | 397 / 3313 | 7124 / 342800 | 1.52 |
+| dir_close_of_many_close_pts | ArkLib | 94.68 | 556 / 5128 | 5428 / 105861 | 2.02 |
 | denote_replaceMetadata | Strata | 94.61 | 42 / 938 | 820 / 7016 | 0.50 |
 | putnam_1968_a1 | putnambench | 94.57 | 64 / 1084 | 6264 / 60256 | 0.50 |
 | putnam_1988_a2 | putnambench | 94.34 | 177 / 2162 | 5110 / 58092 | 0.50 |
 | fold_advances_evaluation_poly | ArkLib | 94.04 | 124 / 1906 | 5152 / 45273 | 2.50 |
 | putnam_2001_b1 | putnambench | 93.78 | 276 / 3178 | 5021 / 50246 | 0.50 |
-| putnam_1991_b1 | putnambench | 92.91 | 591 / 3313 | 11726 / 342800 | 0.51 |
 | fiberwise_dist_lt_imp_dist_lt_unique_decoding_radius | ArkLib | 92.21 | 162 / 1463 | 1924 / 15645 | 2.50 |
 | fundamental_theorem_of_variational_calculus' | Physlib | 91.53 | 112 / 851 | 1246 / 10163 | 2.50 |
 | progress | Cslib | 91.46 | 71 / 408 | 4912 / 59698 | 2.50 |
-| dir_close_of_many_close_pts | ArkLib | 91.21 | 949 / 5128 | 8329 / 105861 | 1.01 |
-| master_lemma | ArkLib | 90.73 | 146 / 546 | 2004 / 189939 | 2.01 |
+| callOfLFunc_eraseMetadata_congr | Strata | 91.21 | 62 / 291 | 1078 / 21250 | 2.50 |
+| master_lemma | ArkLib | 91.05 | 141 / 546 | 1949 / 189939 | 2.53 |
 | interleaved_affine_gaps_imply_tensor_gaps | ArkLib | 90.60 | 128 / 1353 | 1298 / 6925 | 2.50 |
-| erlv_case12_other_d1_bone_impossible | LeanPool | 89.66 | 544 / 2030 | 2069 / 49121 | 2.00 |
+| RS_exists_nonzero_kernelVec_of_det_eq_zero_natDegree_le_one | ArkLib | 90.00 | 592 / 2122 | 3432 / 163606 | 2.01 |
+| erlv_case12_other_d1_bone_impossible | LeanPool | 89.86 | 535 / 2030 | 2005 / 49121 | 2.50 |
 | cechCount | LeanPool | 89.41 | 252 / 911 | 6490 / 157353 | 2.00 |
 | InitsUpdatesComm | Strata | 88.98 | 64 / 224 | 180 / 4021 | 2.50 |
+| liftBVars_typeCheck | Strata | 88.83 | 43 / 209 | 2271 / 17566 | 2.01 |
 | bisimilarity_congr_choice | Cslib | 88.46 | 68 / 251 | 291 / 3871 | 2.50 |
-| callOfLFunc_eraseMetadata_congr | Strata | 88.03 | 87 / 291 | 1276 / 21250 | 1.01 |
-| liftBVars_typeCheck | Strata | 87.27 | 34 / 209 | 3849 / 17566 | 1.01 |
+| schemaTruthStage_imp | LeanPool | 88.15 | 257 / 746 | 2142 / 194117 | 2.51 |
+| reduction_perfectCompleteness | ArkLib | 87.49 | 209 / 1426 | 10121 / 44263 | 2.50 |
+| cauchyBinet | QuantumInfo | 87.46 | 406 / 1200 | 5452 / 143422 | 2.02 |
+| typeCheck_to_HasTypeA | Strata | 87.05 | 61 / 429 | 1746 / 7091 | 2.51 |
 | time_deriv_time_deriv_electricField_of_isExtrema | Physlib | 86.97 | 287 / 1372 | 4272 / 23499 | 2.50 |
-| typeCheck_to_HasTypeA | Strata | 86.71 | 46 / 429 | 2066 / 7091 | 2.00 |
-| nonUniform_step | Cslib | 86.23 | 148 / 368 | 359 / 32853 | 2.02 |
-| cauchyBinet | QuantumInfo | 85.34 | 454 / 1200 | 8803 / 143422 | 1.02 |
+| nonUniform_step | Cslib | 86.33 | 147 / 368 | 353 / 32853 | 2.51 |
+| ps_coprime_case_constant | ArkLib | 85.07 | 410 / 1105 | 2894 / 37691 | 2.51 |
 | ι_timeOrderF_superCommuteF_eq_time | Physlib | 84.77 | 321 / 1217 | 6910 / 35785 | 2.50 |
-| RS_exists_nonzero_kernelVec_of_det_eq_zero_natDegree_le_one | ArkLib | 84.67 | 863 / 2122 | 8684 / 163606 | 1.00 |
-| ps_coprime_case_constant | ArkLib | 84.62 | 428 / 1105 | 2798 / 37691 | 2.01 |
-| schemaTruthStage_imp | LeanPool | 84.61 | 256 / 746 | 23025 / 194117 | 2.01 |
-| step1_double | LeanPool | 83.28 | 606 / 2315 | 3081 / 12847 | 2.00 |
-| reduction_perfectCompleteness | ArkLib | 82.81 | 459 / 1426 | 8573 / 44263 | 2.06 |
-| matsumoto_reduced_aux | LeanPool | 81.91 | 516 / 1699 | 726 / 3038 | 2.02 |
+| step1_double | LeanPool | 83.39 | 599 / 2315 | 3080 / 12847 | 2.50 |
+| matsumoto_reduced_aux | LeanPool | 82.00 | 512 / 1699 | 725 / 3038 | 2.52 |
+| subset_inp | Cslib | 81.71 | 179 / 364 | 1666 / 29322 | 2.02 |
+| denote_suffix_irrel | Strata | 81.53 | 349 / 904 | 676 / 4025 | 2.53 |
 | parallelReduction_diamond | Cslib | 81.18 | 130 / 407 | 339 / 1382 | 2.50 |
-| insertZero_nonadjacent_disjoint | LeanPool | 80.06 | 567 / 1509 | 1327 / 5964 | 2.00 |
-| subset_inp | Cslib | 79.48 | 214 / 364 | 812 / 29322 | 1.01 |
-| exists_chartMatchingControlOn_of_metricSpace | LeanPool | 79.46 | 635 / 1645 | 2584 / 11221 | 2.33 |
+| insertZero_nonadjacent_disjoint | LeanPool | 80.15 | 563 / 1509 | 1326 / 5964 | 2.52 |
+| exists_chartMatchingControlOn_of_metricSpace | LeanPool | 79.60 | 635 / 1645 | 2536 / 11221 | 2.66 |
 | denote_Denotes | Strata | 79.41 | 335 / 931 | 2815 / 10911 | 2.00 |
-| transportedIntegral_continuousOn | LeanPool | 78.20 | 784 / 2413 | 3192 / 9703 | 1.93 |
-| RS_jointAgreement_of_goodCoeffs_card_gt | ArkLib | 77.27 | 1977 / 5538 | 19788 / 60926 | 2.51 |
-| buchiFamily_saturation | Cslib | 76.74 | 377 / 623 | 5279 / 56897 | 2.52 |
+| transportedIntegral_continuousOn | LeanPool | 79.07 | 736 / 2413 | 3133 / 9703 | 2.51 |
+| RS_jointAgreement_of_goodCoeffs_card_gt | ArkLib | 77.35 | 1981 / 5538 | 19613 / 60926 | 2.51 |
+| buchiFamily_saturation | Cslib | 76.94 | 373 / 623 | 5291 / 56897 | 2.52 |
 | pauliContrDown_mul_pauliContr_mul_pauliContrDown | Physlib | 74.32 | 46 / 181 | 109627 / 212288 | 2.51 |
-| denote_ext | Strata | 73.04 | 275 / 1200 | 2566 / 4428 | 2.01 |
+| johnson_bound_alphabet_free | ArkLib | 73.98 | 1385 / 2440 | 17941 / 84181 | 2.00 |
+| denote_ext | Strata | 73.89 | 262 / 1200 | 2502 / 4428 | 2.51 |
 | of_consensus | Cslib | 72.90 | 241 / 433 | 2968 / 11578 | 2.50 |
-| johnson_bound_alphabet_free | ArkLib | 70.96 | 1554 / 2440 | 19711 / 84181 | 2.00 |
-| callOfLFunc_constr_disjoint_denote | Strata | 70.62 | 475 / 968 | 2703 / 6921 | 2.51 |
+| callOfLFunc_constr_disjoint_denote | Strata | 70.97 | 471 / 968 | 2659 / 6921 | 2.51 |
+| preservation | Cslib | 70.58 | 294 / 391 | 4980 / 38105 | 2.50 |
 | parallel_diamond | Cslib | 69.73 | 387 / 519 | 1385 / 8529 | 2.50 |
 | pauliContr_mul_pauliContrDown_mul_pauliContr | Physlib | 69.69 | 48 / 183 | 88287 / 136440 | 2.00 |
-| preservation | Cslib | 69.50 | 305 / 391 | 5144 / 38105 | 2.50 |
+| liftBVars_denote | Strata | 69.66 | 389 / 972 | 4342 / 8516 | 2.50 |
 | flatten_execution | Cslib | 68.39 | 195 / 312 | 8918 / 27587 | 2.53 |
-| liftBVars_denote | Strata | 66.96 | 522 / 972 | 3869 / 8516 | 2.01 |
-| holomorphic_constant_rank | LeanPool | 63.33 | 774 / 1756 | 35031 / 53125 | 2.50 |
+| holomorphic_constant_rank | LeanPool | 65.41 | 743 / 1756 | 32658 / 53125 | 2.50 |
 | dfsNode_dom | LeanPool | 61.72 | 1908 / 2879 | 2000 / 4119 | 2.50 |
-| denote_suffix_irrel | Strata | 57.58 | 481 / 904 | 2981 / 4025 | 2.53 |
 | isPhenoClosedQ10_viableCharges | Physlib | 43.34 | 6 / 12 | 94927 / 79112 | 0.27 |
 | isPhenoClosedQ5_viableCharges | Physlib | 42.89 | 6 / 12 | 89848 / 74045 | 0.53 |
 | containsPhenoCompletionsOfMinimallyAllows_viableCompletions | Physlib | 33.33 | 4 / 4 | 64055 / 64055 | 0.72 |
