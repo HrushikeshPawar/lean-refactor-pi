@@ -1,6 +1,6 @@
 # Lean Refactor Arena harness
 
-Latest official combined score: **82.07%** (Nov 4 submission, 60 of 60 rows, closed-source LLM track). The per-row table at the end of this file is the Nov 3 submission (81.55%).
+Latest official combined score: **82.07%** (Nov 4 morning submission, 60 of 60 rows, closed-source LLM track). The final Nov 4 submission adds 16 cold-checked row gains on top of it (every listed toolchain passes), for an expected combined score of about **82.65%** (+0.145, +0.037, then +0.395 from `Lambda.denote_suffix_irrel`, 57.86 to 81.53, found with the new module-private search). The per-row table at the end of this file is the Nov 3 submission (81.55%).
 
 **We never ran a full $3.00 budget.** See [Hardware and budget](#hardware-and-budget): every row stopped at our own $2.50 cap (passed by at most one call, max $2.66) or earlier, on one laptop CPU.
 
