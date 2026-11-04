@@ -3228,6 +3228,16 @@ def _profile_jobs(history: list[dict], graph: Graph) -> list[Node]:
     return [node for node in closed if not (best and node.heartbeats and node.heartbeats > PROFILE_HB_FACTOR * best)]
 
 
+def _best_profile_first(order: tuple, profile_jobs: list[Node], best_id: str | None) -> tuple:
+    """The background order with "profiles" moved right after "full" when the run best itself awaits a profile
+    (its reply note reads the cache); that node is also the first profile job. Other profiles keep their place."""
+    if "profiles" not in order or not any(node.proof_id == best_id for node in profile_jobs):
+        return order
+    profile_jobs.sort(key=lambda node: node.proof_id != best_id)
+    rest = [kind for kind in order if kind not in ("full", "profiles")]
+    return tuple(kind for kind in order if kind == "full") + ("profiles", *rest)
+
+
 def profile_pending(run_id: str, proof_id: str) -> bool:
     """True when the background loop will profile this node but has not yet: it is closed, not the reference, and no
     profile or profile error is recorded for it."""
@@ -4070,6 +4080,7 @@ def _autocheck_impl(
                 "step_goals": _step_goal_jobs(history, directory) if not closing else [],
                 "profiles": _profile_jobs(history, projection) if not closing else [],
             }
+            order = _best_profile_first(order, jobs_by_kind["profiles"], _verified_best_id(history))
             queued_by_kind = {}
             eligible_kinds = ("full", "assembly") if closing else tuple(jobs_by_kind)
             for queued_kind in eligible_kinds:

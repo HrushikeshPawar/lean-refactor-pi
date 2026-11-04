@@ -15,3 +15,11 @@ class ProfileJobTests(unittest.TestCase):
         with patch.object(campaign, "archive", return_value=cells):
             jobs = campaign._profile_jobs([], None)
         self.assertEqual([node.proof_id for node in jobs], ["best", "near"])
+
+    def test_run_best_profile_runs_ahead_of_step_goals_and_salvage(self):
+        order = ("full", "salvage", "assembly", "step_goals", "profiles")
+        jobs = [SimpleNamespace(proof_id="other"), SimpleNamespace(proof_id="best")]
+        self.assertEqual(campaign._best_profile_first(order, jobs, "best"),
+                         ("full", "profiles", "salvage", "assembly", "step_goals"))
+        self.assertEqual(jobs[0].proof_id, "best")
+        self.assertEqual(campaign._best_profile_first(order, jobs, "gone"), order)
