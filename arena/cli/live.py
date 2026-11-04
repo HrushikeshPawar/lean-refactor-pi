@@ -252,6 +252,36 @@ def _clock(seconds: float) -> str:
     return f"{seconds // 3600}:{seconds // 60 % 60:02d}:{seconds % 60:02d}"
 
 
+def _base(run, field: str) -> float | None:
+    """The run's reference node value for `field` (score, tokens, heartbeats): the baseline the board compares to."""
+    reference = run.figures.reference if run.started is not None else None
+    return None if reference is None else getattr(reference, field)
+
+
+def _with_change(text: str | None, value: float | None, base: float | None, higher_is_better: bool,
+                 points: bool = False) -> Text:
+    """`text (+x%)`, or `text (+x.xx)` in points: the change from the reference, green when better, red when worse."""
+    if text is None or value is None:
+        return Text("-")
+    if not base:
+        return Text(text)
+    change = value - base if points else 100 * (value - base) / abs(base)
+    better = change > 0 if higher_is_better else change < 0
+    style = "green" if better else ("red" if change else "dim")
+    return Text.assemble(text, (f" ({change:+.2f})" if points else f" ({change:+.0f}%)", style))
+
+
+def _team(spec: dict) -> str:
+    """Orchestrator + worker model of a run's profile (models.yaml), or the recorded model when the profile is unknown."""
+    from arena import models as model_config
+
+    try:
+        orchestrator, worker = model_config.profile_models(spec["profile"])
+    except (KeyError, ValueError, model_config.ModelConfigError):
+        return str(spec.get("model") or "-")
+    return orchestrator if worker == orchestrator else f"{orchestrator} + {worker}"
+
+
 def _count(value: int | float | None) -> str:
     if value is None:
         return "-"
@@ -917,28 +947,32 @@ class CampaignView:
         table = Table(expand=True, box=None, pad_edge=False, show_edge=False)
         for name, justify in (
             ("theorem", "left"),
-            ("model", "left"),
+            ("models", "left"),
             ("lane", "left"),
-            ("agent dir", "left"),
             ("r", "right"),
             ("status", "left"),
             ("spend", "right"),
             ("best", "right"),
+            ("tokens", "right"),
+            ("heartbeats", "right"),
             ("nodes", "right"),
             ("elapsed", "right"),
         ):
-            table.add_column(name, justify=justify, no_wrap=name not in ("theorem", "agent dir"), overflow="ellipsis")
+            table.add_column(name, justify=justify, no_wrap=name != "theorem", overflow="ellipsis")
         for run in self.runs:
             best = run.figures.best
             table.add_row(
                 run.spec["row"],
-                run.spec["model"],
+                _team(run.spec),
                 str(run.spec.get("lane") or "-"),
-                str(run.spec.get("agent_dir") or "-"),
                 str(run.spec.get("replicate", "")),
                 self._status(run),
                 "-" if run.started is None else f"${run.figures.spent_usd:.4f}",
-                "-" if best is None else f"{best.id} {_score(best.score)}",
+                "-" if best is None else _with_change(f"{best.id} {_score(best.score)}", best.score, _base(run, "score"), True, points=True),
+                _with_change(None if best is None or best.tokens is None else f"{best.tokens:,}",
+                             None if best is None else best.tokens, _base(run, "tokens"), False),
+                _with_change(None if best is None or best.heartbeats is None else f"{best.heartbeats:,}",
+                             None if best is None else best.heartbeats, _base(run, "heartbeats"), False),
                 str(len(run.figures.nodes)) if run.started is not None else "-",
                 self._elapsed(run),
             )
@@ -956,9 +990,6 @@ class CampaignView:
         limit = run.figures.limit_usd or self.limit_usd
         lane = run.spec.get("lane")
         where = f"  lane {lane}" if lane else ""
-        agent = run.spec.get("agent_dir")
-        if agent:
-            where += f"  {agent}"
         line = Text.assemble(
             (marker + " ", style),
             (run.spec["run_id"], "bold"),
