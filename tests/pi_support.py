@@ -125,6 +125,9 @@ class FakeRun:
         if session and lean_session.SERVICE_DIR_ENV not in (env or {}):
             self.service = self.work / "lean"
             self.env[lean_session.SERVICE_DIR_ENV] = str(self.service)
+        # Machine-wide worker tokens would make the session depend on other runs' workers and on the memory free now.
+        self.env.setdefault("ARENA_LEAN_TOKEN_DIR", str(self.work / "tokens"))
+        self.env.setdefault("ARENA_MACHINE_MAX_WORKERS", "6")
         self.timeout = timeout
         self.result: subprocess.CompletedProcess | None = None
 
