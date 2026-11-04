@@ -1119,6 +1119,19 @@ def _one_line(source: str, limit: int) -> str:
     return flat if len(flat) <= limit else flat[:limit].rstrip() + "…"
 
 
+def _toolchain_note(run_id: str, actor: str, bucket: dict) -> list[str]:
+    """A helper's copy of the notice sol gets (see team_reply.toolchain_lines): said once per new toolchain failure."""
+    if actor == "sol":
+        return []
+    from arena import team_reply
+
+    try:
+        return team_reply.toolchain_lines(campaign.run_dir(run_id), bucket.setdefault("notices", {}),
+                                          bucket.get("calls", 0), actor)
+    except (OSError, ValueError, KeyError):
+        return []
+
+
 def _hb_view_note(run_id: str, actor: str, bucket: dict) -> list[str]:
     """Where a new run best's heartbeats go: its three costliest steps from the cached profile, its total against the
     reference's, and where to ask for more. Said once per actor per best node; when the profile is not cached yet the
@@ -1356,6 +1369,7 @@ def attach_context(
         "compile_nudge": _compile_nudge(actor, bucket, action),
         "open_ask": _open_ask_note(run_id, actor),
         "messages": _message_status_note(run_id, actor, bucket),
+        "toolchain": _toolchain_note(run_id, actor, bucket),
     }
     for lines in notes.values():
         facts += lines

@@ -52,3 +52,9 @@ def test_every_card_signal_is_a_known_signal_and_each_detector_feeds_a_card():
     listed = {s for card in patterns.load_cards() for s in card.get("proof_signals", ())}
     assert listed <= set(SPECIFICITY)
     assert {"repeated_rewrite", "long_calc", "costly_decide", "costly_simp_all", "long_simp_list", "repeated_term", "semicolon_chains"} <= listed
+
+
+def test_grind_options_fires_on_options_and_restricted_lists_only():
+    assert "grind_options" in signals("example : True := by\n  grind -ext only [foo]")
+    assert "grind_options" in signals("example : True := by\n  grind +splitImp")
+    assert "grind_options" not in signals("example : True := by\n  grind")

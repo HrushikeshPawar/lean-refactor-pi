@@ -8,6 +8,8 @@ from pathlib import Path
 
 from arena import campaign, ideas, orchestration, text
 
+TOOLCHAIN_CARD = "S89-automation-options-across-versions"  # pushed with a toolchain failure notice
+
 
 def _render(key: str, **values) -> str:
     return text.render(f"replies/team.{key}", **values)
@@ -131,21 +133,45 @@ def notices(directory: Path, bucket: dict, action: str | None) -> tuple[list[str
         if calls > first and _take(sent, f"job_queued:{item['job_id']}", item["activation_id"], calls):
             kinds.append("job_queued")
             lines.append(_render("job_queued", job=item["label"]))
-    failed = campaign.toolchain_failure(directory)
-    if failed and _take(sent, "toolchain_fail", (failed["proof_id"], failed["milestone"]), calls):
+    fail_lines = toolchain_lines(directory, sent, calls)
+    if fail_lines:
         kinds.insert(0, "toolchain_fail")  # first: the best cannot be submitted until it compiles everywhere
-        from arena.prices import fmt_hb
-
-        nodes = orchestration.proof_nodes(directory)
-        node, best = nodes.get(failed["proof_id"]), orchestration.run_best(directory)
-        fallback = (_render("toolchain_fail_best", best=best.id) if best is not None
-                    else _render("toolchain_fail_none"))
-        first = [_render("toolchain_fail", node=node.id if node else failed["proof_id"][:8],
-                         tokens=node.tokens if node else "-", hb=fmt_hb(node.heartbeats) if node else "-",
-                         version=version, error=failed["errors"].get(version, ""), fallback=fallback)
-                 for version, status in failed["versions"].items() if status == "fail"]
-        lines[:0] = first
+        lines[:0] = fail_lines
     return kinds, lines
+
+
+def toolchain_lines(directory: Path, sent: dict, calls: int, actor: str = "sol") -> list[str]:
+    """The notice for a candidate that out-scores the best but fails a listed toolchain, once per new failure for the
+    actor whose `sent` ledger is given: the failing proof line and the error's first line, one notice per failing
+    toolchain, then the automation-versions card when the actor has not seen it. Empty when there is no new failure."""
+    import re
+
+    failed = campaign.toolchain_failure(directory)
+    if not failed or not _take(sent, "toolchain_fail", (failed["proof_id"], failed["milestone"]), calls):
+        return []
+    from arena.prices import fmt_hb
+
+    nodes = orchestration.proof_nodes(directory)
+    node, best = nodes.get(failed["proof_id"]), orchestration.run_best(directory)
+    fallback = (_render("toolchain_fail_best", best=best.id) if best is not None
+                else _render("toolchain_fail_none"))
+    proof = node.proof_text.splitlines() if node else []
+    notices = []
+    for version, status in failed["versions"].items():
+        if status != "fail":
+            continue
+        error = " ".join(str(failed["errors"].get(version, "")).split())
+        found = re.match(r"line \d+ \(proof line (\d+)\):\s*(.*)", error)  # log
+        number = int(found.group(1)) if found else 0
+        error = (found.group(2) if found else error)[: text.numbers()["toolchain_error_chars"]]
+        where = (_render("toolchain_fail_line", n=number, line=proof[number - 1].strip())
+                 if 0 < number <= len(proof) and proof[number - 1].strip() else "")
+        notices.append(_render("toolchain_fail", node=node.id if node else failed["proof_id"][:8],
+                               tokens=node.tokens if node else "-", hb=fmt_hb(node.heartbeats) if node else "-",
+                               version=version, error=error or "-", where=where, fallback=fallback))
+    from arena import patterns
+
+    return notices + patterns.failure_card(directory, actor, TOOLCHAIN_CARD)
 
 
 def _costly_steps(directory: Path, proof_id: str) -> str:

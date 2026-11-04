@@ -265,6 +265,15 @@ def pushed_card(run_id: str, actor: str) -> list[str]:
     return [text.render("replies/patterns.pushed_proof", node=best.id), render_card(card, "middle")]
 
 
+def failure_card(directory: Path, actor: str, card_id: str) -> list[str]:
+    """The named card as lines for an actor that has not been shown it, remembered as pushed; nothing otherwise."""
+    card = next((c for c in load_cards() if c["id"] == card_id), None)
+    if card is None or card_id in _load_seen(directory, actor):
+        return []
+    _remember(directory, actor, [card_id], "pushed")
+    return [render_card(card, "middle")]
+
+
 def brief_cards(directory: Path, actor: str, theorem: str, node, costly: tuple[str, str, str],
                 objective: str | None = None, limit: int = 3) -> str:
     """The cards of a worker's first packet: the anchor's signalled card first, then the best cards for its costliest

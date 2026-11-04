@@ -44,6 +44,31 @@ class ToolchainCheckTests(FakeRunCase):
         self.assertIn("toolchain_fail", team_reply.notices(self.directory, {}, None)[0])
 
 
+class ToolchainNoticeDetailTests(FakeRunCase):
+    def test_the_notice_quotes_the_failing_line_and_error_and_goes_to_helpers_once_with_the_card(self):
+        from arena import reply
+
+        proof = "theorem t := by\n  exact True.intro"
+        with patch.object(campaign, "measure_version", return_value=("v1", "a")):
+            campaign.record_evaluation("T", "logic", proof, "full", materialize_live=False,
+                                       operation={"type": "root", "from": []})
+            failed = {"passed": False, "outcome": "proof_error",
+                      "error_headlines": ["line 9 (proof line 2): invalid pattern(s) for `x.match_3.congr_eq_2`"]}
+            with patch.object(campaign, "_spend_milestone", return_value=1), \
+                    patch.object(campaign, "_toolchain_compile", return_value=failed):
+                campaign._toolchain_check("T", "logic")
+        lines = team_reply.notices(self.directory, {}, None)[1]
+        self.assertIn("proof line 2: exact True.intro", lines[0])
+        self.assertIn("(invalid pattern(s) for `x.match_3.congr_eq_2`)", lines[0])
+        self.assertIn("sharing that construct fail the same way", lines[0])
+        self.assertTrue(any(line.startswith("Automation options") or "Automation options" in line for line in lines[1:]))
+        bucket = {}
+        first = reply._toolchain_note("logic", "w1", bucket)
+        self.assertEqual(first[0], lines[0])
+        self.assertEqual(reply._toolchain_note("logic", "w1", bucket), [])
+        self.assertEqual(reply._toolchain_note("logic", "sol", {}), [])
+
+
 class ToolchainCheckCloseTests(FakeRunCase):
     def test_a_check_closes_the_workspaces_it_opened(self):
         sent = []

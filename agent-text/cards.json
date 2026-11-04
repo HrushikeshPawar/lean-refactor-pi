@@ -1050,6 +1050,45 @@
    "version_notes": "The example compiled on 4.27 and 4.34.",
    "move_class": "",
    "source": "both"
+  },
+  {
+   "id": "S89-automation-options-across-versions",
+   "title": "Automation options and patterns can fail on another toolchain",
+   "proof_signals": [
+    "grind_options"
+   ],
+   "tags": [
+    "grind",
+    "options",
+    "toolchains",
+    "e-matching"
+   ],
+   "goal_tags": [],
+   "replaces": [
+    "\\bgrind\\s+(?:[-+]\\w+|only)\\b"
+   ],
+   "at": {},
+   "when": "A step calls automation with options, a restricted lemma list or custom matching patterns (for example grind with -ext, +splitImp or only [...]), and the task lists more than one Lean version.",
+   "how": "The internals of such automation differ between Lean versions: an option or a pattern that is accepted on one toolchain can be rejected on another, and a node that fails a listed toolchain cannot be submitted. Keep one variant of the best that does without the options and the restricted list (plain closer, explicit rewrites, or terms), and compile it on every listed toolchain before building further on the option-heavy form. Variants of one failing construct fail alike, so change the construct itself.",
+   "before": "example (a b c : Nat) (h : a = b) : a + c = c + b := by grind -ext only [Nat.add_comm]",
+   "after": "example (a b c : Nat) (h : a = b) : a + c = c + b := by omega",
+   "effect": {
+    "tokens": "unknown",
+    "heartbeats": {
+     "opening": "unknown",
+     "middle": "unknown",
+     "closing": "unknown"
+    },
+    "confidence": "low",
+    "note": "The example only shows the shape."
+   },
+   "verified": {
+    "v4.34.0": "pass",
+    "v4.27.0": "pass"
+   },
+   "version_notes": "Both lines compiled on 4.27 and 4.34; the card is about options that do not.",
+   "move_class": "",
+   "source": "both"
   }
  ]
 }
