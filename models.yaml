@@ -36,6 +36,7 @@ profiles:
   openrouter: {orchestrator: gpt-6.1-sol-or, worker: deepseek-v4.1-flash-or}
   deepseek: {orchestrator: deepseek-v4.1-flash, worker: deepseek-v4.1-flash}  # 2026-10-29: all-DeepSeek A/B runs (cards on/off)
   deepseek-or: {orchestrator: deepseek-v4.1-flash-or, worker: deepseek-v4.1-flash-or}  # `arena check-models`: DeepSeek on OpenRouter as the one-turn preflight model
+  sol-terra: {orchestrator: gpt-6.1-sol, worker: gpt-6.1-terra}  # 2026-11-04: A/B of a stronger worker (Terra) in place of DeepSeek
 
 # Order here is the order of `arena_preflight` runs.
 models:
@@ -74,6 +75,18 @@ models:
     request_output_tokens: 32000
     compaction:
       # Window 272K: compaction at 200K leaves room for one turn's results (~25K) and a 32K output turn.
+      at_tokens: 200000
+      keep_recent_tokens: 40000
+
+  gpt-6.1-terra:               # OpenAI Responses API via Pi's built-in openai provider, as gpt-6.1-sol
+    provider: openai
+    # Pi catalog list prices (half of Sol); prompts above 272K tokens cost 2x input (catalog tier).
+    price: {input: 1.0, output: 5.0, cache_read: 0.05, cache_write: 1.25}
+    context_window: 272000
+    max_tokens: 128000
+    worker_thinking: medium
+    request_output_tokens: 32000
+    compaction:
       at_tokens: 200000
       keep_recent_tokens: 40000
 

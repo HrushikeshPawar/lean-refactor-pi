@@ -341,7 +341,16 @@ def pi_catalog(provider_name: str, home: Path | None = None) -> dict[str, dict]:
         )
     except (OSError, ValueError):
         return {}
-    return {row["id"]: row for rows in data.values() for row in rows.values() if isinstance(row, dict) and "id" in row}
+    catalog = {row["id"]: row for rows in data.values() for row in rows.values() if isinstance(row, dict) and "id" in row}
+    # Pi also prices from its refreshed remote catalog (models-store.json), which adds models newer than the release.
+    try:
+        stored = json.loads((home / ".pi/agent/models-store.json").read_text()).get(provider_name) or {}
+    except (OSError, ValueError, AttributeError):
+        stored = {}
+    for row in stored.get("models") or []:
+        if isinstance(row, dict) and "id" in row:
+            catalog[row["id"]] = row
+    return catalog
 
 
 def catalog_price_problems(config: dict | None = None, home: Path | None = None) -> list[str]:

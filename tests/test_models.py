@@ -126,6 +126,7 @@ class ProfileTests(unittest.TestCase):
             "openrouter": ("gpt-6.1-sol-or", "deepseek-v4.1-flash-or"),
             "deepseek": ("deepseek-v4.1-flash", "deepseek-v4.1-flash"),
             "deepseek-or": ("deepseek-v4.1-flash-or", "deepseek-v4.1-flash-or"),
+            "sol-terra": ("gpt-6.1-sol", "gpt-6.1-terra"),
         }
         self.assertEqual(models.profile_names(), tuple(expected))
         for name, pair in expected.items():
