@@ -102,7 +102,7 @@ class SubmissionReceiptTests(unittest.TestCase):
             self.assertEqual(refused["status"], "run_stopped")
             self.assertEqual(run_control.read_state(directory)["stop_reason"], "spend_threshold")
 
-        # The run's threshold comes from its run-config; a run without one uses 2.50.
+        # The run's threshold comes from its run-config; a run without one uses models.yaml's spend_limit_usd.
         def charge(directory, amount):
             run_control.prepare_request(
                 directory,
@@ -140,7 +140,7 @@ class SubmissionReceiptTests(unittest.TestCase):
             self.assertFalse(view["stopped"])
             self.assertEqual(view["limit_usd"], "2.5")
             (directory / "run-config.json").write_text('{"run_schema": "v10", "limit_usd": 9}')
-            self.assertEqual(run_control.run_threshold(directory), Decimal("2.50"))
+            self.assertEqual(run_control.run_threshold(directory), Decimal("2.9"))
 
 
 class ResumeAfterStopTests(unittest.TestCase):

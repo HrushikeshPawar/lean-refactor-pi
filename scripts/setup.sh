@@ -24,21 +24,18 @@ uv sync
 uv run arena fetch-official
 
 if [ "$SKIP_INDEXES" = 0 ]; then
-  # Download into a staging folder; only a file that passes its checksum enters the cache, and an index
-  # already in the cache (downloaded before, or built by provision) is never replaced or deleted.
+  # Each file name carries a hash of the indexer and the row's header, so a downloaded file is used only when it
+  # matches this code. A file that is not on the dataset is built by provision below. An index already in the
+  # cache (downloaded before, or built by provision) is never replaced or deleted.
   DL=runs/cache/index-download
   mkdir -p "$IDX" "$DL"
-  while read -r sum f; do
+  while read -r f; do
+    [ -n "$f" ] || continue
     [ -f "$IDX/$f" ] && continue
-    [ -s "$DL/$f" ] || curl -fsSL --retry 3 -o "$DL/$f" "https://huggingface.co/datasets/$HF_DATASET/resolve/main/$f" \
-      || { echo "setup: could not download $f; provision will build it." >&2; rm -f "$DL/$f"; continue; }
-    if echo "$sum  $DL/$f" | sha256sum -c --quiet - 2>/dev/null; then
-      mv "$DL/$f" "$IDX/$f"
-    else
-      echo "setup: checksum mismatch for $f; provision will build it." >&2
-      rm -f "$DL/$f"
-    fi
-  done < benchmark/derived/index-sha256.txt
+    curl -fsSL --retry 3 -o "$DL/$f" "https://huggingface.co/datasets/$HF_DATASET/resolve/main/$f" \
+      && mv "$DL/$f" "$IDX/$f" \
+      || { echo "setup: could not download $f; provision will build it." >&2; rm -f "$DL/$f"; }
+  done < benchmark/derived/index-files.txt
 fi
 
 if [ "$SKIP_INDEXES" = 0 ]; then

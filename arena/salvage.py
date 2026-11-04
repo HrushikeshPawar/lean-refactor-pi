@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import difflib
+import functools
 import re
 import textwrap
 from collections.abc import Callable
@@ -97,8 +98,16 @@ def plan(lines: list[str], roots: list[Node], errors: set[int]) -> tuple[list[st
     return changed, used | {"S4"}, None
 
 
+@functools.lru_cache(maxsize=4096)
 def _visible_sorries(proof: str) -> list[tuple[int, int]]:
-    """Return character offsets for sorry tokens outside line and nested block comments."""
+    """Return character offsets for sorry tokens outside line and nested block comments.
+    Cached: one tool call scans the same texts thousands of times. Callers must not mutate the result."""
+    if "sorry" not in proof:
+        return []
+    return _scan_sorries(proof)
+
+
+def _scan_sorries(proof: str) -> list[tuple[int, int]]:
     found: list[tuple[int, int]] = []
     i = 0
     block_depth = 0

@@ -288,22 +288,24 @@ def search_streaks(run_id: str, outcomes: list[bool]) -> list[int]:
 SEARCH_MISSES = "search_misses.json"
 
 
-def cached_search_misses(run_id: str) -> dict:
-    """Name queries any actor of this run has missed, with the answer the index gave. The index never changes within a
-    run, so a repeat from another actor is answered from here without touching it."""
+def cached_search_misses(run_id: str, index_id: str = "") -> dict:
+    """Name queries any actor of this run has missed, with the answer the index gave. Entries belong to one index
+    (`index_id`: its path, size and mtime); a rebuilt index or an older cache file serves nothing."""
     try:
         value = json.loads((campaign.run_dir(run_id) / SEARCH_MISSES).read_text())
     except (OSError, ValueError):
         return {}
-    return value if isinstance(value, dict) else {}
+    if not isinstance(value, dict) or value.get("index") != index_id or not isinstance(value.get("rows"), dict):
+        return {}
+    return value["rows"]
 
 
-def remember_search_misses(run_id: str, rows: dict) -> None:
+def remember_search_misses(run_id: str, rows: dict, index_id: str = "") -> None:
     if not rows:
         return
     directory = campaign.run_dir(run_id)
     path = directory / SEARCH_MISSES
-    merged = {**cached_search_misses(run_id), **rows}
+    merged = {"index": index_id, "rows": {**cached_search_misses(run_id, index_id), **rows}}
     try:
         temporary = path.with_name(f"{SEARCH_MISSES}.{os.getpid()}")
         temporary.write_text(json.dumps(merged))

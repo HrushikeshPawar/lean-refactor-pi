@@ -22,9 +22,10 @@ from arena import engine
 
 LEAN_FILE = Path(__file__).with_name("lean") / "index.lean"
 INDEX_TIMEOUT = 1800
-SCHEMA_VERSION = "declaration-index-v2"
+SCHEMA_VERSION = "declaration-index-v3"
 # Names the harness inserts into the pinned project (arena/lean/index.lean, arena/lean/context.lean).
-HARNESS_NAME_PREFIXES = ("arenaGenerated", "arenaNumbered", "arena_index", "arena_moduleRanges")
+# `elab "arena_index"` also declares the parser `commandArena_index` in the row namespace.
+HARNESS_NAME_PREFIXES = ("arenaGenerated", "arenaNumbered", "arenaIndexRun", "arena_index", "arena_moduleRanges", "commandArena_index")
 
 
 def is_harness_name(name: str) -> bool:
@@ -135,6 +136,7 @@ def _restore_current_file_lines(jsonl_path: Path, insertion_line: int, shift: in
     jsonl_path.write_text("\n".join(remapped) + "\n", encoding="utf-8")
 
 
+_PRIVATE_NAME = re.compile(r"^_private\.(?:.+?\.)?0\.(.+)$")
 def load_index(jsonl_path: Path, db_path: Path) -> int:
     """Load Lean JSONL into the same indexed SQLite schema used by production builds.
 
@@ -189,6 +191,15 @@ def load_index(jsonl_path: Path, db_path: Path) -> int:
         components: dict[str, int] = {}
         documents: dict[str, set[int]] = {}
         count = 0
+        # Lean stores a private declaration as `_private.<Module>.0.<name>`. When Lean resolves `<name>` to it from
+        # the row's file (index.lean's `usable`), search shows it, and type terms naming it, by that name.
+        usable_private: dict[str, str] = {}
+        with jsonl_path.open(encoding="utf-8") as source:
+            for raw in source:
+                record = json.loads(raw)
+                user = _PRIVATE_NAME.match(str(record["name"]))
+                if user and record.get("usable"):
+                    usable_private[str(record["name"])] = user.group(1)
         with jsonl_path.open(encoding="utf-8") as source:
             for raw in source:
                 record = json.loads(raw)
@@ -198,10 +209,20 @@ def load_index(jsonl_path: Path, db_path: Path) -> int:
                 normalized = unicodedata.normalize("NFKC", name).casefold()
                 generated = bool(record.get("generated", False))
                 private = bool(record.get("private", False))
+                if name in usable_private:
+                    name, private = usable_private[name], False
+                    last = name.rsplit(".", 1)[-1]
+                    folded_last = last.casefold()
+                    normalized = unicodedata.normalize("NFKC", name).casefold()
+                    if connection.execute("SELECT 1 FROM declarations WHERE name = ?", (name,)).fetchone():
+                        continue
                 # Hidden rows are never search results, so they carry no type terms and add nothing to IDF.
                 hidden = generated or private
-                consts = [] if hidden else list(dict.fromkeys(str(value) for value in record.get("consts") or []))
+                consts = [] if hidden else list(
+                    dict.fromkeys(usable_private.get(str(value), str(value)) for value in record.get("consts") or [])
+                )
                 head = "" if hidden else str(record.get("head") or "")
+                head = usable_private.get(head, head)
                 component_id = components.get(folded_last)
                 if component_id is None:
                     component_id = components[folded_last] = len(components) + 1
@@ -212,8 +233,9 @@ def load_index(jsonl_path: Path, db_path: Path) -> int:
                         "INSERT INTO component_grams VALUES (?, ?)",
                         ((gram, component_id) for gram in _trigrams(folded_last)),
                     )
-                decl_id = connection.execute(
-                    "INSERT INTO declarations VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                # OR IGNORE: a public name already taken by a visible private one of the same name keeps the first.
+                cursor = connection.execute(
+                    "INSERT OR IGNORE INTO declarations VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         name,
                         name.casefold(),
@@ -231,7 +253,10 @@ def load_index(jsonl_path: Path, db_path: Path) -> int:
                         head,
                         json.dumps(consts, ensure_ascii=False),
                     ),
-                ).lastrowid
+                )
+                if not cursor.rowcount:
+                    continue
+                decl_id = cursor.lastrowid
                 assert decl_id is not None
                 for constant in set(consts) | ({head} if head else set()):
                     documents.setdefault(constant, set()).add(decl_id)

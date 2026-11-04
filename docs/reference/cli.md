@@ -45,7 +45,7 @@ Parameters:
    *  --theorem STR                 [required]
    *  --run-id STR                  [required]
    *  --agent-dir PATH              [required]
-      --limit-usd FLOAT             [default: 2.5]
+      --limit-usd FLOAT             [default: 2.9]
       --no-lean-session             [default: False]
       --preflight --no-preflight    [default: False]
       --test-extension PATH...      [default: []]

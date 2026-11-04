@@ -9,6 +9,7 @@ open-hole rows empty for later tickets.
 
 from __future__ import annotations
 
+import json
 import re
 import textwrap
 from collections.abc import Callable
@@ -220,6 +221,9 @@ class Node:
     toolchain_fail: dict[str, str] = field(default_factory=dict)  # version -> first error line, from a toolchain check
 
 
+_FROM_HISTORY_CACHE: dict[tuple, "Graph"] = {}
+
+
 @dataclass
 class Graph:
     nodes: list[Node]
@@ -235,7 +239,24 @@ class Graph:
         *,
         committed_operations: set[str] | frozenset[str] = frozenset(),
     ) -> Graph:
-        """Project legacy history and only receipt-backed operation events."""
+        """Project legacy history and only receipt-backed operation events. One tool call projects the same
+        history ~20 times, so the projection is cached on the whole history's content and the receipts."""
+        key = (json.dumps(history, sort_keys=True, default=str), frozenset(committed_operations))
+        hit = _FROM_HISTORY_CACHE.get(key)
+        if hit is None:
+            if len(_FROM_HISTORY_CACHE) >= 8:
+                _FROM_HISTORY_CACHE.clear()
+            hit = _FROM_HISTORY_CACHE[key] = cls._project(history, read_text, committed_operations=committed_operations)
+        return hit
+
+    @classmethod
+    def _project(
+        cls,
+        history: list[dict],
+        read_text: Callable[[str], str | None],
+        *,
+        committed_operations: set[str] | frozenset[str] = frozenset(),
+    ) -> Graph:
         history = committed_history(history, committed_operations)
         total_versions = len((history[0].get("versions") if history else None) or [1])
         verdicts = toolchain_verdicts(history)

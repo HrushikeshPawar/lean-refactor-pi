@@ -9,7 +9,7 @@ import json
 import re
 import time
 
-from arena import campaign, engine, experiments, graph, reply, salvage, search, text, tokview, unfolds
+from arena import campaign, engine, experiments, graph, index as index_module, reply, salvage, search, text, tokview, unfolds
 from arena.forbidden import official_filter
 from arena.prices import fmt_hb, fmt_signed, rates, snippet_tokens
 from arena.run_control import committed_operation_ids
@@ -153,6 +153,10 @@ def _item_error(
     ref: str, code: str, bad: object, valid: list[str], forms: list[str], lines: list[str] | None = None
 ) -> dict:
     return reply.error_item(ref, code, bad, valid, forms, lines)
+
+
+def _stopped_item(ref: str) -> dict:
+    return {"ref": ref, "ok": False, "lines": [_render("run_stopped_note")], "error": None}
 
 
 def _render(key: str, **values) -> str:
@@ -1121,7 +1125,9 @@ def _compile_tool(theorem: str, run_id: str, request: dict) -> dict:
                 handles.append(node.id)
                 continue
             items.append(
-                _item_error(
+                _stopped_item(ref)
+                if outcome.get("error") == "run_stopped"
+                else _item_error(
                     ref, "compile_failed", outcome.get("error", "compile"), ["valid proof text"], TOOL_FORMS["compile"]
                 )
             )
@@ -1172,7 +1178,7 @@ def _compile_tool(theorem: str, run_id: str, request: dict) -> dict:
                     facts.extend(item_result["facts"])
                     handles.append(node.id)
                 else:
-                    items.append(_item_error(
+                    items.append(_stopped_item(ref) if "run_stopped" in {str(error), getattr(error, "category", "")} else _item_error(
                         ref,
                         "invalid_operation",
                         error,
@@ -1289,6 +1295,23 @@ def _try_goals(item: dict) -> str:
 
 
 @_ledgered("goal")
+def _inner_span(proof: str, step, line: int) -> tuple[int, int] | None:
+    """Proof lines (first, last) of the tactic at `line` when it sits inside a multi-line step (an induction or
+    cases alternative): the line and the deeper-indented lines after it. None when `line` opens the step."""
+    if line == step.first_line:
+        return None
+    lines = proof.splitlines()
+    indent = len(lines[line - 1]) - len(lines[line - 1].lstrip())
+    last = line
+    while last < step.last_line and (
+        not lines[last].strip() or len(lines[last]) - len(lines[last].lstrip()) > indent
+    ):
+        last += 1
+    while last > line and not lines[last - 1].strip():
+        last -= 1
+    return line, last
+
+
 def goal_tool(theorem: str, run_id: str, request: dict) -> dict:
     if _is_empty(request, "goal"):
         return _empty_error("goal")
@@ -1383,8 +1406,11 @@ def goal_tool(theorem: str, run_id: str, request: dict) -> dict:
             extra = [_render("try_replaces")]
         elif tries:
             owner = next(item for item in split_steps(proof) if item.first_line <= proof_line <= item.last_line)
+            inner = _inner_span(proof, owner, proof_line)
             extra = [
-                _render(
+                _render("try_replaces_inner", line=proof_line, step=owner.id, last=inner[1])
+                if inner
+                else _render(
                     "try_replaces_step", line=proof_line, step=owner.id, first=owner.first_line, last=owner.last_line
                 )
             ]
@@ -1418,13 +1444,15 @@ def goal_tool(theorem: str, run_id: str, request: dict) -> dict:
                 }
             else:
                 step = next(item for item in split_steps(proof) if item.first_line <= proof_line <= item.last_line)
-                start = built["start_line"] + step.first_line - 2
-                end = built["start_line"] + step.last_line - 2
+                inner = _inner_span(proof, step, proof_line)
+                first_line, last_line = inner or (step.first_line, step.last_line)
+                start = built["start_line"] + first_line - 2
+                end = built["start_line"] + last_line - 2
                 final_line = built["text"].splitlines()[end]
                 lsp_hole = {
                     "line": start,
                     "end_line": end,
-                    "column": 0,
+                    "column": len(proof.splitlines()[first_line - 1]) - len(proof.splitlines()[first_line - 1].lstrip()) if inner else 0,
                     "end_column": len(final_line),
                 }
             valid_tries = []
@@ -1571,7 +1599,7 @@ def _hit_file(hit: dict) -> str:
 
 
 def _is_name_hit(hit: dict) -> bool:
-    return hit.get("why") in ("exact", "suffix")
+    return hit.get("why") in ("exact", "suffix", "dotted_suffix")
 
 
 def _absent_lines(label: str, nearest: list[dict], listed: bool, streak: int, plain: list[str]) -> list[str]:
@@ -1659,7 +1687,9 @@ def search_tool(theorem: str, run_id: str, request: dict) -> dict:
     kind = request.get("kind", "name")
     string_queries = [(index, query) for index, query in enumerate(queries) if isinstance(query, str)]
     # A name another actor already missed in this run is answered from the run's shared record.
-    cache = reply.cached_search_misses(run_id) if kind == "name" and after is None else {}
+    index_file = index_module.index_path(theorem) if kind == "name" and after is None else None
+    index_id = f"{index_file}:{index_file.stat().st_size}:{index_file.stat().st_mtime_ns}" if index_file else ""
+    cache = reply.cached_search_misses(run_id, index_id) if kind == "name" and after is None else {}
     asked = [(index, query) for index, query in string_queries if query not in cache]
     found = search.search(theorem, [query for _, query in asked], kind=kind, after=after) if asked else {}
     by_index = dict(zip((index for index, _ in asked), found.get("queries", []), strict=False))
@@ -1751,7 +1781,7 @@ def search_tool(theorem: str, run_id: str, request: dict) -> dict:
                 "dropped": row.get("dropped"),
             }
         )
-    reply.remember_search_misses(run_id, remembered)
+    reply.remember_search_misses(run_id, remembered, index_id)
     first = next((item for item in items if item.get("lines")), None)
     if first is not None:
         first["lines"] = [_render("search_result", queries=len(queries), exact=exact), *first["lines"]]
@@ -1785,13 +1815,13 @@ def _file_read(theorem: str, run_id: str, handle: str) -> dict:
             return _invalid("bad_handle", _render("read_handle_no_lean", fixed=fixed), [], TOOL_FORMS["read"])
         return _invalid("bad_handle", handle, valid, TOOL_FORMS["read"])
     path = match.group(1)
-    size = int(text.numbers().get("read_source_lines", 400))
+    size = campaign.MAX_SOURCE_LINES
     # Without a range the read starts at the top of the file, capped at one read's size.
     first = int(match.group(2) or 1)
     last = int(match.group(3)) if match.group(3) else first + size - 1
     if last < first:
         return _invalid("bad_handle", handle, ["first <= last"], TOOL_FORMS["read"])
-    end = min(last, first + size - 1)
+    end = last
     try:
         result = campaign.source_range(theorem, path, first, end)
     except ValueError as error:
@@ -1838,11 +1868,10 @@ def _decl_read(theorem: str, run_id: str, handle: str) -> dict:
         )
     # Ranges are file line numbers; without one the read covers the declaration only.
     base = int(resolved.get("line") or 1)
-    size = int(text.numbers().get("read_source_lines", 400))
+    size = campaign.MAX_SOURCE_LINES
     start = int(first) if first else base
     indexed_end = resolved.get("end_line")
     end = int(last) if last else (int(indexed_end) if isinstance(indexed_end, int) and indexed_end >= start else None)
-    end = None if end is None else min(end, start + size - 1)
     try:
         result = campaign.source_range(theorem, canonical, start, end)
     except ValueError as error:

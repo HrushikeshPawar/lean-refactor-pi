@@ -126,7 +126,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(code, 0)
         text = out.getvalue()
         self.assertIn("2 runs (2 rows x 1 replicates, profile openrouter, 1 lane(s) at a time)", text)
-        self.assertIn("--limit-usd 2.5 --thinking high --cards --code-mode sol --all-toolchains", text)
+        self.assertIn("--limit-usd 2.9 --thinking high --cards --code-mode sol --all-toolchains", text)
 
     def test_default_dry_run_is_a_short_plan(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -145,7 +145,7 @@ class PlanTests(unittest.TestCase):
         self.assertIn("Suggested: 1 run at a time with 2 Lean workers (the defaults). 2 runs at once need 11+ CPUs and 41+ GB available, so keep --jobs 1", text)
         self.assertIn("Warning: only 8.0 GB memory available (under 12 GB); only 15 GB free disk (under 20 GB)", text)
         self.assertIn("Plan: 5 rows from", text)
-        self.assertIn("Budget: $2.50 per run, at most $12.50 in total", text)
+        self.assertIn("Budget: $2.90 per run, at most $14.50 in total", text)
         self.assertIn("(+2 more)", text)
         self.assertIn("--show-commands", text)
         self.assertNotIn("arena run --profile", text)

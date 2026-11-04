@@ -461,12 +461,28 @@ def _apply_locked(directory: Path, operation: dict, mutate: Callable[[LedgerWrit
     }
 
 
+_COMMITTED_CACHE: dict[tuple[str, int, int], frozenset[str]] = {}
+
+
 def committed_operation_ids(directory: Path) -> set[str]:
-    return {
-        row["operation_id"]
-        for row in _control_rows(directory)
-        if row.get("kind") == "operation_receipt" and row.get("status") == "committed" and row.get("operation_id")
-    }
+    # One tool call asks ~150 times; the answer changes only when control.jsonl does.
+    try:
+        stat = (Path(directory) / "control.jsonl").stat()
+    except OSError:
+        stat = None
+    key = (str(directory), stat.st_size, stat.st_mtime_ns) if stat else None
+    if key is None or key not in _COMMITTED_CACHE:
+        found = frozenset(
+            row["operation_id"]
+            for row in _control_rows(directory)
+            if row.get("kind") == "operation_receipt" and row.get("status") == "committed" and row.get("operation_id")
+        )
+        if key is None:
+            return set(found)
+        if len(_COMMITTED_CACHE) >= 8:
+            _COMMITTED_CACHE.clear()
+        _COMMITTED_CACHE[key] = found
+    return set(_COMMITTED_CACHE[key])
 
 
 def published_history(directory: Path, history: list[dict]) -> list[dict]:

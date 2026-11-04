@@ -157,7 +157,13 @@ def _name_query(connection: sqlite3.Connection, theorem: dict, query: str, after
         result.update(missing=True, sibling_prefix=prefix, siblings=siblings)
     exact_last = [] if "." in lookup else _visible_rows(connection, "last_component = ?", (lookup,))
     exact_last.sort(key=lambda row: (len(row["name"]), row["name"]))
+    dotted = []
+    if "." in lookup and not exact_only:
+        dotted = _visible_rows(connection, "folded_name LIKE ? ESCAPE '\\'", ("%." + _like_prefix(lookup)[:-1],))
+        dotted = [row for row in dotted if row["name"].endswith("." + lookup)]
+        dotted.sort(key=lambda row: (len(row["name"]), row["name"]))
     candidates: list[tuple[sqlite3.Row, str]] = [(row, "exact") for row in exact]
+    candidates.extend((row, "suffix") for row in dotted)
     confusable = []
     if not exact_only:
         candidates.extend((row, "suffix") for row in exact_last)
@@ -358,16 +364,18 @@ def _text_query(
         absolute = path.resolve()
         line = raw["line_number"]
         module = None
+        matches = []
         for root in roots:
             try:
-                relative = absolute.relative_to(root.resolve()).as_posix()
+                matches.append((root.resolve(), absolute.relative_to(root.resolve()).as_posix()))
             except ValueError:
                 continue
+        if matches:
+            relative = max(matches, key=lambda match: len(match[0].parts))[1]
             if relative == theorem.get("file_path"):
                 module = "(this file)"
             elif relative.endswith(".lean"):
                 module = relative[:-5].replace("/", ".")
-            break
         enclosing = [
             decl for decl in declarations_by_module.get(module or "", []) if decl["line"] <= line <= decl["end_line"]
         ]

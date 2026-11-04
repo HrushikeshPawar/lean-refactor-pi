@@ -376,10 +376,24 @@ class ReadGoalSearchTests(CascadeToolCase):
             patch("arena.tools.engine.lean_goals", return_value={"goals": ["⊢ 1 = 1"], "rendered": "⊢ 1 = 1"}),
             patch("arena.tools.engine.lean_try", return_value={"results": [{"returncode": 0, "goals_after": None}]}),
         ):
-            result = tools.goal_tool("T", "logic", {"node": node, "line": 5, "try": ["rfl"]})
+            result = tools.goal_tool("T", "logic", {"node": node, "line": 4, "try": ["rfl"]})
         shown = "\n".join(result["items"][0]["lines"])
-        self.assertIn("Line 5 belongs to step s2 (lines 4-5)", shown)
+        self.assertIn("Line 4 belongs to step s2 (lines 4-5)", shown)
         self.assertIn("replaces that whole step", shown)
+
+    def test_goal_try_inside_an_alternative_replaces_only_that_tactic(self):
+        proof = "theorem t : 1 = 1 := by\n  induction 1 with\n  | zero =>\n    simp\n    rfl\n  | succ k ih =>\n    simp"
+        tried = {}
+        with (
+            patch("arena.tools._node", return_value=SimpleNamespace(id="n9", proof_text=proof, proof_id="p", holes=[])),
+            patch("arena.tools._primary", return_value={"diagnostics": []}),
+            patch("arena.tools._node_result", return_value={}),
+            patch("arena.tools.engine.candidate_file", return_value={"path": "T.lean", "text": "\n" + proof, "head": 0, "start_line": 2}),
+            patch("arena.tools.engine.lean_goals", return_value={"goals": ["g"], "rendered": "g"}),
+            patch("arena.tools.engine.lean_try", side_effect=lambda *a: tried.update(hole=a[4]) or {"results": [{"returncode": 0, "goals_after": None}]}),
+        ):
+            tools.goal_tool("T", "logic", {"node": "n9", "line": 4, "try": ["rfl"]})
+        self.assertEqual((tried["hole"]["line"], tried["hole"]["end_line"], tried["hole"]["column"]), (4, 4, 4))
 
     def test_search_is_per_query_and_does_not_price_hits(self):
         with patch(

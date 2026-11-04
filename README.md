@@ -12,7 +12,7 @@ The idea:
 - Each row gets a packet: context, the heartbeat profile's hot spots, and the floor. Offline search indexes answer lemma lookups.
 - Candidates form a graph with islands for tokens, heartbeats and structure, plus merge and trim jobs.
 - Every new best is compiled on all of the row's Lean toolchains.
-- Spend stops at $2.50 per problem.
+- Spend stops at $2.90 per problem (the track cap is $3.00).
 
 `arena submit` then collects the best verified proof per row into `proofs.jsonl`, the file the competition accepts.
 
@@ -109,7 +109,7 @@ The script stops with a message if a tool from step 1 is missing. Then it:
 
 1. Runs `uv sync` (Python packages, exact versions from `uv.lock`).
 2. Runs `uv run arena fetch-official`, which downloads the organizer files (grader, token counter, benchmark, heartbeats) and checks each by sha256 against the pins in `pyproject.toml`.
-3. Downloads the search indexes (one SQLite file per row, 52 files) from <https://huggingface.co/datasets/Hrushi/lean-refactor-arena-indexes> into `runs/cache/index/`. Each file is kept only if its sha256 matches `benchmark/derived/index-sha256.txt`.
+3. Downloads the search indexes (one SQLite file per row, 52 files) from <https://huggingface.co/datasets/Hrushi/lean-refactor-arena-indexes> into `runs/cache/index/`, by the names in `benchmark/derived/index-files.txt`. A name carries a hash of the indexer, so only indexes that match this code are used; any file the dataset does not have is built by `arena provision` in step 5 (a few minutes to about 20 minutes per row).
 4. Downloads the packet caches (the per-row context, profile and heartbeat floor that a fresh run reads at start) from the `packet-cache/` folder of the same dataset into `runs/cache/`, listed in `benchmark/derived/packet-cache.txt`. A file already present is never replaced. A file that fails to download is built by the run itself. `./scripts/setup.sh --skip-indexes` skips steps 3 and 4.
 5. Runs `uv run arena provision --primary`, which clones each Lean project and builds the Lean version each row is scored on. Then `uv run arena provision --rest` builds the other versions, which `arena submit` needs for its cold checks. Rows that share a project at the same commit share one workspace. One workspace took 5 to 50 minutes here. Provisioning is idempotent.
 6. Runs `uv run arena bench check`. The last line must read `GO: 60 rows, 17 versions needed, ...`.
@@ -182,7 +182,7 @@ Print the plan first. This spends nothing:
 $ uv run arena campaign --dry-run
 Plan: 60 rows from benchmark/original/full.jsonl, 1 run each, one at a time
 Models: orchestrator GPT-6.1 Sol (OpenAI via OpenRouter), 4 workers DeepSeek V4.1 Flash (DeepSeek via OpenRouter)
-Budget: $2.50 per run, at most $150.00 in total
+Budget: $2.90 per run, at most $174.00 in total
 Settings: strategy cards on, code mode sol, all toolchains, Lean workers auto (5 on this machine)
 Pi agent dir: .pi-agent   Results: runs/pi-budget/final-<row>-...
 Rows: Core.InitsUpdatesComm, Lambda.denote_suffix_irrel, Lambda.denote_Denotes, ... (+57 more)
@@ -208,12 +208,12 @@ Core.InitsUpdatesComm gpt-6.1-sol-or runs 1 verified 1 spend $2.5318
 ...
 ```
 
-The example lines are from our own campaign log, with the run id changed to the default prefix. `done ... exit 0: stop reason spend_threshold` is a run that spent its $2.50. A run whose packet is not cached prints `building` first and takes a few minutes before `certified`. A row whose Lean session cannot start is skipped with `skipped <run-id>: Lean unhealthy, no model spend; continuing with the next row`.
+The example lines are from our own campaign log, with the run id changed to the default prefix. `done ... exit 0: stop reason spend_threshold` is a run that spent its $2.90. A run whose packet is not cached prints `building` first and takes a few minutes before `certified`. A row whose Lean session cannot start is skipped with `skipped <run-id>: Lean unhealthy, no model spend; continuing with the next row`.
 
 What the defaults mean:
 
 - all 60 rows of the benchmark named in `pyproject.toml` (`benchmark/original/full.jsonl`), one run each, one row at a time
-- profile `openrouter`, $2.50 spend limit per run, thinking `high`
+- profile `openrouter`, $2.90 spend limit per run, thinking `high`
 - strategy cards (`agent-text/cards.json`), code mode `sol` (a sandboxed `run` tool for the orchestrator), all toolchains (each new best is compiled on every toolchain of its row during the run)
 - Lean workers sized to the CPUs and free memory (rule above); run ids start with `final`
 
@@ -224,7 +224,7 @@ Options:
 - `--lean-workers N` sets the number of Lean workers. `--jobs N` runs N rows at once.
 - `--limit-usd`, `--no-cards`, `--code-mode off` and `--no-all-toolchains` change the configuration. `uv run arena campaign --help` lists the rest.
 
-Each run stops when its summed list-price spend, orchestrator and workers together, reaches $2.50. The limit is checked after each call, so a run can pass it by the cost of its last call. Measured here, each $1.00 of spend took 10 to 50 minutes of wall time, depending on the row's Lean header cost.
+Each run stops when its summed list-price spend, orchestrator and workers together, reaches $2.90. The limit is checked after each call, so a run can pass it by the cost of its last call (at most $0.16 in our runs, so the $3.00 track cap holds). Measured here, each $1.00 of spend took 10 to 50 minutes of wall time, depending on the row's Lean header cost.
 
 Each run writes its record to `runs/pi-budget/<run-id>/`: `result.json` (stop reason, spend, best proof), `cost.json`, the call ledger, and the candidate graph.
 
@@ -249,8 +249,8 @@ $ uv run arena campaign --resume
 
 For each of the 60 rows it finds the row's run with the campaign prefix (`final` by default) and does one of three things:
 
-- **Already done:** the run spent its $2.50. The row is skipped.
-- **Stopped:** the run ended before its $2.50. It is resumed with the same run id: same proofs, same candidate graph, and its spend so far counts against the same $2.50 limit. If a row has more than one stopped run, the one that spent most is resumed.
+- **Already done:** the run spent its limit. The row is skipped.
+- **Stopped:** the run ended before its limit. It is resumed with the same run id: same proofs, same candidate graph, and its spend so far counts against the same limit. If a row has more than one stopped run, the one that spent most is resumed.
 - **Not started:** the row gets a fresh run.
 
 Before each resumed run starts, `--resume` repairs the states that used to stop a resume, and logs each repair to `runs/pi-budget/<run-id>/repairs.jsonl`:
@@ -348,7 +348,7 @@ packet 1/60 Core.InitsUpdatesComm: certified in 0s (39,494 chars)
 
 **What it is.** One SQLite file per row that lists every declaration visible from the theorem's imports, in Mathlib and the row's project: name, kind, type, module and source location. Rows with the same project, Lean version and imports share a file, so 60 rows need 52 files (about 18 GB).
 
-**How it is made.** `uv run arena index build ROW` runs a Lean command (`arena/lean/index.lean`) that walks the environment and the `.olean` files, then loads the result into SQLite. Building all 52 takes a long time, so `./scripts/setup.sh` downloads our files instead and keeps each one only if its sha256 matches `benchmark/derived/index-sha256.txt`. The campaign does not start a row whose index is missing.
+**How it is made.** `uv run arena index build ROW` runs a Lean command (`arena/lean/index.lean`) that walks the environment and the `.olean` files, then loads the result into SQLite. Building all 52 takes a long time, so `./scripts/setup.sh` downloads our files instead, by the names in `benchmark/derived/index-files.txt`, and `arena provision` builds any the dataset lacks. Module-private declarations (`_private.<Module>.0.<name>` in Lean) appear under their user name when the row's file can use them: declared in the same file, or in a module it imports with `import all`. The campaign does not start a row whose index is missing.
 
 **How it is used.** Both the orchestrator and the helpers have a `search` tool. It looks up declarations by name, by type or by text in this index, and never starts Lean. A hit can be opened with the `read` tool. Without the index, `search` returns nothing, and the models must guess lemma names and pay a compile to check each guess.
 
@@ -385,7 +385,7 @@ Everything else stays the same: the packet, the search index, the models, the bu
 | Workers (4) | DeepSeek V4.1 Flash | `deepseek/deepseek-v4.1-flash-1017` | DeepSeek only, no fallbacks |
 
 - Every model call goes through OpenRouter (`--profile openrouter` in `models.yaml`). No other model is called: no embedding model, reranker or judge.
-- A run stops at **$2.50** of list-price spend (`spend_limit_usd` in `models.yaml`). The track cap is $3.00 per problem.
+- A run stops at **$2.90** of list-price spend (`spend_limit_usd` in `models.yaml`). The track cap is $3.00 per problem. Our submitted runs used a $2.50 limit.
 
 ## Hardware and budget
 
@@ -393,10 +393,10 @@ All our runs used one laptop: Intel Core i5-1135G7 (4 cores, 8 threads), 30 GB R
 
 - No submitted row used the full $3.00 track cap. Over the 51 rows with a full spend trace, mean spend was $1.89, median $2.50, maximum $2.66.
 - Many rows stopped well below the cap because we ran out of time before the deadline, not because the agents ran out of ideas.
-- A rerun on a larger machine with `--limit-usd 3.0` and the [`fastcache`](addons/fastcache/) add-on (agent tool calls 2 to 4 times faster, identical output) should score higher than our submission:
+- The final code makes agent tool calls 2 to 3 times faster than the code most rows ran on (measured on read, search and jobs calls: cached graph projection, identical output), and fixes search so module-private declarations are found. A rerun on a larger machine with the default $2.90 limit should score higher than our submission:
 
 ```console
-$ PYTHONPATH=addons/fastcache ARENA_FAST_CACHE=1 uv run arena campaign --limit-usd 3.0
+$ uv run arena campaign
 ```
 
 ## Pinned environment

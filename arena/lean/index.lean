@@ -25,9 +25,12 @@ elab "arena_index" : command => do
   let outputPath : System.FilePath := @@INDEX_PATH@@
   let handle ← IO.FS.Handle.mk outputPath .write
   let moduleRanges ← IO.mkRef ({} : Std.HashMap Lean.Name (Std.HashMap Lean.Name Lean.DeclarationRanges))
+  -- A private name `_private.<Module>.0.<user name>` is judged by its user name: the `_private` prefix alone
+  -- makes every private declaration internal, though in-file and `import all` code can use it.
   let isGenerated (declName : Lean.Name) : Bool :=
-    declName.isInternal || declName.isInternalDetail || Lean.isAuxRecursor env declName || Lean.isNoConfusion env declName ||
-      Lean.Meta.isMatcherCore env declName || match declName with
+    let userName := (Lean.privateToUserName? declName).getD declName
+    userName.isInternal || userName.isInternalDetail || Lean.isAuxRecursor env declName || Lean.isNoConfusion env declName ||
+      Lean.Meta.isMatcherCore env declName || match userName with
         | .str _ last => arenaGeneratedSuffixes.contains last || arenaNumberedAux last
         | _ => false
   let declKind (declName : Lean.Name) (info : Lean.ConstantInfo) : String :=
@@ -83,6 +86,12 @@ elab "arena_index" : command => do
       | none => "(this file)"
       | some idx => (env.header.moduleNames[idx.toNat]!).toString
     let range ← rangesFor declName
+    -- A private name is usable from this file exactly when Lean resolves its user name to it here
+    -- (same file, `import all`, or a private part loaded anywhere in the imports).
+    let usable ← if privateName && !generated then do
+        let found ← try resolveGlobalName ((Lean.privateToUserName? declName).getD declName) catch _ => pure []
+        pure (found.any (·.1 == declName))
+      else pure false
     let mut fields : List (String × Json) := [
       ("name", toJson declName.toString),
       ("kind", toJson (declKind declName info)),
@@ -90,12 +99,14 @@ elab "arena_index" : command => do
       ("line", match range with | some (line, _) => toJson line | none => Json.null),
       ("end_line", match range with | some (_, line) => toJson line | none => Json.null),
       ("generated", toJson generated),
-      ("private", toJson privateName)]
-    -- Search never shows generated or private declarations; handle resolution needs only the fields
-    -- above, so skip the pretty-printer and constant walk for them.
-    if !generated && !privateName then
+      ("private", toJson privateName),
+      ("usable", toJson usable)]
+    -- Search never shows generated declarations; handle resolution needs only the fields above, so skip the
+    -- pretty-printer and constant walk for them. Private ones keep their type: the loader decides who sees them.
+    if !generated then
       let signature ← typeText info
-      let consts := info.type.getUsedConstants.filter (fun used => !used.isInternal && !Lean.Meta.isInstanceCore env used)
+      let consts := info.type.getUsedConstants.filter (fun used =>
+        !((Lean.privateToUserName? used).getD used).isInternal && !Lean.Meta.isInstanceCore env used)
       fields := fields ++ [
         ("type", toJson signature),
         ("head", toJson (headOf info.type)),
