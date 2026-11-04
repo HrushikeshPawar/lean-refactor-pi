@@ -1,6 +1,8 @@
 # Lean Refactor Arena harness
 
-Official combined score: **81.55%**, with 60 of 60 rows compiled (closed-source LLM track). Total spend $102.55, mean $1.71 per problem, maximum $2.53 (the track cap is $3.00). Mean token reduction 68.3%, mean heartbeat reduction 76.3%. The per-row table is at the end of this file.
+Latest official combined score: **82.07%** (Nov 4 submission, 60 of 60 rows, closed-source LLM track). The per-row table at the end of this file is the Nov 3 submission (81.55%).
+
+**We never ran a full $3.00 budget.** See [Hardware and budget](#hardware-and-budget): every row stopped at our own $2.50 cap (passed by at most one call, max $2.66) or earlier, on one laptop CPU.
 
 The idea:
 
@@ -384,6 +386,18 @@ Everything else stays the same: the packet, the search index, the models, the bu
 
 - Every model call goes through OpenRouter (`--profile openrouter` in `models.yaml`). No other model is called: no embedding model, reranker or judge.
 - A run stops at **$2.50** of list-price spend (`spend_limit_usd` in `models.yaml`). The track cap is $3.00 per problem.
+
+## Hardware and budget
+
+All our runs used one laptop: Intel Core i5-1135G7 (4 cores, 8 threads), 30 GB RAM, no GPU. Lean compiles are the bottleneck, so each run is wall-time bound long before it is spend bound.
+
+- No submitted row used the full $3.00 track cap. Over the 51 rows with a full spend trace, mean spend was $1.89, median $2.50, maximum $2.66.
+- Many rows stopped well below the cap because we ran out of time before the deadline, not because the agents ran out of ideas.
+- A rerun on a larger machine with `--limit-usd 3.0` and the [`fastcache`](addons/fastcache/) add-on (agent tool calls 2 to 4 times faster, identical output) should score higher than our submission:
+
+```console
+$ PYTHONPATH=addons/fastcache ARENA_FAST_CACHE=1 uv run arena campaign --limit-usd 3.0
+```
 
 ## Pinned environment
 

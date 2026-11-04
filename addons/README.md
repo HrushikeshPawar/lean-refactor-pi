@@ -9,3 +9,4 @@ Operator tooling kept outside the core harness. Each is a uv workspace member wi
 - `check/`: Operator checks: certify, check, smoke, evaluate, tool schema and text budget.
 - `hybrids/`: Cross-run proof recombination and the --previous submission diff.
 - `accounts/`: Account quota, lane files and resume of usage-limited runs across Pi agent dirs.
+- `fastcache/`: Per-process caches that make agent tool calls 2 to 4 times faster, output-identical. Loaded with `PYTHONPATH=addons/fastcache ARENA_FAST_CACHE=1`.
