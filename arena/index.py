@@ -367,6 +367,52 @@ def build_index(name: str, version: str | None = None, shards: int | None = None
         return _build(row, name, version, commit, path, shard_count(shards))
 
 
+def _type_cache_dir(row: dict, version: str, commit: str, index_source: str) -> Path:
+    """Printed types of imported declarations, shared by every row of one workspace, toolchain and indexer."""
+    digest = hashlib.sha256((index_source + SCHEMA_VERSION).encode()).hexdigest()[:12]
+    safe_source = re.sub(r"[^A-Za-z0-9_.-]", "_", str(row.get("source") or "rows"))
+    safe_version = re.sub(r"[^A-Za-z0-9_.-]", "_", version)
+    return engine.RUNS_ROOT / "cache" / "index-types" / f"{safe_source}-{safe_version}-{commit[:12]}-{digest}"
+
+
+def _load_type_cache(folder: Path) -> dict[str, dict]:
+    cache: dict[str, dict] = {}
+    for part in sorted(folder.glob("part-*.jsonl")):
+        with part.open(encoding="utf-8") as source:
+            for raw in source:
+                record = json.loads(raw)
+                cache[record["name"]] = record
+    return cache
+
+
+def _fill_from_type_cache(jsonl_path: Path, cache: dict[str, dict], folder: Path) -> tuple[int, int]:
+    """Fill the records Lean skipped from the cache; add this row's newly printed imported types to it."""
+    filled = added = 0
+    out: list[str] = []
+    fresh: list[str] = []
+    with jsonl_path.open(encoding="utf-8") as source:
+        for raw in source:
+            record = json.loads(raw)
+            if record.pop("cached", False):
+                hit = cache.get(record["name"])
+                if hit is None:
+                    raise RuntimeError(f"type cache lost {record['name']}")
+                record.update(type=hit["type"], head=hit["head"], consts=hit["consts"])
+                filled += 1
+            elif record.get("type") is not None and record.get("module") != "(this file)" and record["name"] not in cache:
+                fresh.append(json.dumps({key: record[key] for key in ("name", "type", "head", "consts")}, ensure_ascii=False))
+                added += 1
+            out.append(json.dumps(record, ensure_ascii=False))
+    jsonl_path.write_text("\n".join(out) + "\n", encoding="utf-8")
+    if fresh:
+        folder.mkdir(parents=True, exist_ok=True)
+        part = folder / f"part-{os.getpid()}-{time.time_ns()}.jsonl"
+        temporary = part.with_suffix(".tmp")
+        temporary.write_text("\n".join(fresh) + "\n", encoding="utf-8")
+        temporary.replace(part)  # a reader never sees half a part
+    return filled, added
+
+
 def _build(row: dict, name: str, version: str, commit: str, path: Path, shards: int) -> dict:
     started = time.monotonic()
     _log_build(path, "build_started", row=name, version=version, commit=commit, shards=shards)
@@ -377,6 +423,11 @@ def _build(row: dict, name: str, version: str, commit: str, path: Path, shards: 
     # A row file may `open Set Multiset`, where a bare `range` pattern is ambiguous; rename the local.
     # Done here, not in index.lean, so cached indexes (keyed by index.lean's text) stay valid.
     renamed = re.sub(r"(?<![.\w])range(?!\w)", "arenaRange", index_source)
+    type_folder = _type_cache_dir(row, version, commit, index_source)
+    type_cache = _load_type_cache(type_folder)
+    cached_names_path = path.with_suffix(".cached-names.txt")
+    cached_names_path.write_text("\n".join(type_cache) + "\n", encoding="utf-8")
+    renamed = renamed.replace("@@CACHED_PATH@@", json.dumps(str(cached_names_path)))
     built = engine.candidate_file(row, row["src"], version, commit)
     full_head = built["text"][: built["head"]]
     head = shared_head(full_head)
@@ -444,6 +495,8 @@ def _build(row: dict, name: str, version: str, commit: str, path: Path, shards: 
                         shutil.copyfileobj(part, merged)
         _log_build(path, "sqlite_load_started", jsonl_bytes=jsonl_path.stat().st_size)
         _restore_current_file_lines(jsonl_path, insertion_line, line_shift)
+        filled, added = _fill_from_type_cache(jsonl_path, type_cache, type_folder)
+        _log_build(path, "type_cache", reused=filled, added=added)
         declarations = load_index(jsonl_path, database_path)
         database_path.replace(path)
         _log_build(path, "sqlite_load_finished", declarations=declarations, bytes=path.stat().st_size)
@@ -453,6 +506,7 @@ def _build(row: dict, name: str, version: str, commit: str, path: Path, shards: 
         raise
     finally:
         _clear_leftovers(path)
+        cached_names_path.unlink(missing_ok=True)
     result = {
         "path": str(path),
         "declarations": declarations,

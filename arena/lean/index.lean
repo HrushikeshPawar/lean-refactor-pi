@@ -77,12 +77,15 @@ elab "arena_index" : command => do
         match ranges[declName]? with
         | some range => pure (some (range.range.pos.line, range.range.endPos.line))
         | none => pure none
+  -- Types already printed for this workspace and toolchain by an earlier row: Python fills them in.
+  let cachedNames : Std.HashSet String := ((← IO.FS.readFile @@CACHED_PATH@@).splitOn "\n").foldl
+    (fun acc line => if line.isEmpty then acc else acc.insert line) {}
   let rows := env.constants.map₁.toList ++ env.constants.map₂.toList
-  let localNames := env.constants.map₂.toList.map (fun item => item.1)
   for (declName, info) in rows do
     let privateName := isPrivateName declName
     let generated := isGenerated declName
-    let moduleName := if localNames.contains declName then "(this file)" else match env.getModuleIdxFor? declName with
+    -- A constant of the current file has no module index.
+    let moduleName := match env.getModuleIdxFor? declName with
       | none => "(this file)"
       | some idx => (env.header.moduleNames[idx.toNat]!).toString
     let range ← rangesFor declName
@@ -103,8 +106,14 @@ elab "arena_index" : command => do
       ("usable", toJson usable)]
     -- Search never shows generated declarations; handle resolution needs only the fields above, so skip the
     -- pretty-printer and constant walk for them. Private ones keep their type: the loader decides who sees them.
-    if !generated then
-      let signature ← typeText info
+    let declText := declName.toString
+    if !generated && moduleName != "(this file)" && cachedNames.contains declText then
+      fields := fields ++ [("type", Json.null), ("head", toJson ""), ("consts", Json.arr #[]), ("cached", toJson true)]
+    else if !generated then
+      -- Imported types print in a neutral scope (no namespace, no `open`), so every row of the workspace
+      -- shares one cached text; the row's own declarations print where they stand.
+      let signature ← if moduleName == "(this file)" then typeText info else
+        withScope (fun scope => { scope with currNamespace := .anonymous, openDecls := [] }) (typeText info)
       let consts := info.type.getUsedConstants.filter (fun used =>
         !((Lean.privateToUserName? used).getD used).isInternal && !Lean.Meta.isInstanceCore env used)
       fields := fields ++ [
