@@ -1,0 +1,31 @@
+\documentclass{article}
+\newcommand{\ownerTODO}[1]{\textcolor{red}{[OWNER: #1]}}
+\newcommand{\pending}[1]{\textcolor{orange}{[PENDING: #1]}}
+\newcommand{\officialscore}{82.65}
+\newcommand{\expectedscore}{82.65}
+\newcommand{\totalcost}{117.57}
+\newcommand{\meancost}{1.96}
+\newcommand{\maxcost}{2.66}
+\begin{document}
+
+\maketitle
+
+\input{review/pandoc-src/sections/abstract}
+\input{review/pandoc-src/sections/introduction}
+\input{review/pandoc-src/sections/approach}
+\input{review/pandoc-src/sections/models}
+\input{review/pandoc-src/sections/budget}
+\input{review/pandoc-src/sections/reproduction}
+\input{review/pandoc-src/sections/lessons}
+
+\begin{ack}
+This work received no funding, and the author has no competing interests. No model vendor provided compute or API credits.
+\end{ack}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+\input{review/pandoc-src/sections/appendix}
+
+\end{document}
