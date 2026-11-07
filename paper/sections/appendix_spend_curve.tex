@@ -1,0 +1,51 @@
+\subsection{When the gains arrive}\label{app:curves}
+
+A run spends its whole limit, but most of its gain comes early. For 38 runs of the final harness, one per problem, we took the best measured score after every model call and asked how much of the run's final gain over the reference proof it had reached at a given share of its spend. Scores here are measured on the problem's measurement toolchain, with the compatibility axis at 100\%. Table~\ref{tab:gain-share} gives the medians and Figure~\ref{fig:curves} shows one run from each project.
+
+\begin{table}[h]
+  \caption{Median share of a run's final gain reached by a given share of its spend, over 38 runs.}
+  \label{tab:gain-share}
+  \centering
+  \small
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    Share of the run's spend & 10\% & 25\% & 50\% & 75\% \\
+    \midrule
+    Median share of the final gain & 40\% & 82\% & 94\% & 99\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% Okabe-Ito palette: distinct for colour-blind readers and in greyscale together with the marker shapes.
+\definecolor{oiBlack}{HTML}{000000}\definecolor{oiOrange}{HTML}{E69F00}\definecolor{oiSky}{HTML}{56B4E9}
+\definecolor{oiGreen}{HTML}{009E73}\definecolor{oiBlue}{HTML}{0072B2}\definecolor{oiVermillion}{HTML}{D55E00}
+\definecolor{oiPurple}{HTML}{CC79A7}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth, height=7.2cm, xmin=0, xmax=2.6, ymin=30, ymax=100,
+  xlabel={spend so far (US\$)}, ylabel={best score so far (\%)},
+  tick label style={font=\footnotesize}, label style={font=\footnotesize},
+  legend style={font=\scriptsize, at={(0.5,-0.2)}, anchor=north, draw=none}, legend columns=2, legend cell align=left,
+  grid=major, grid style={dotted,gray!60}, const plot, every axis plot/.append style={line width=1.4pt}]
+\addplot[oiBlack] table[x=usd, y=score] {figures/data/curve-putnam.dat};
+\addlegendentry{putnambench: \texttt{putnam\_1991\_b1}}
+\addplot[oiBlue] table[x=usd, y=score] {figures/data/curve-master.dat};
+\addlegendentry{ArkLib: \texttt{Combine.master\_lemma}}
+\addplot[oiVermillion, dashed] table[x=usd, y=score] {figures/data/curve-denotes.dat};
+\addlegendentry{Strata: \texttt{Lambda.denote\_Denotes}}
+\addplot[oiGreen, densely dashed] table[x=usd, y=score] {figures/data/curve-schema.dat};
+\addlegendentry{LeanPool: \texttt{schemaTruthStage\_imp}}
+\addplot[oiOrange, dashdotted] table[x=usd, y=score] {figures/data/curve-cslib.dat};
+\addlegendentry{Cslib: \texttt{OnePseudoConsensus.nonUniform\_step}}
+\addplot[oiPurple, densely dotted] table[x=usd, y=score] {figures/data/curve-pauli.dat};
+\addlegendentry{Physlib: \texttt{pauliContrDown\_mul\_pauliContr\_\dots}}
+\addplot[oiSky, dotted] table[x=usd, y=score] {figures/data/curve-quantum.dat};
+\addlegendentry{QuantumInfo: \texttt{HermitianMat.inv\_convex}}
+\end{axis}
+\end{tikzpicture}
+\caption{Best measured score against spend in seven runs of the final harness, one per project. Each step is a new best. The first point is the reference proof (33.3\%, both reductions at zero). The Putnam and QuantumInfo runs had lower spend limits. Four of the seven still found a new best in the last tenth of their spend, which is one reason the harness has no stop besides the budget.}
+\label{fig:curves}
+\end{figure}
+
+\texttt{paper/tools/appendix\_data.py} computes the table and the curves from each run's \path{cost-ledger.jsonl} and \path{ledger.jsonl}. Over the whole month of development, the 325 runs that called a real model (Appendix~\ref{app:history}) recorded US\$276.00 at list prices.

@@ -1,0 +1,11 @@
+\section{Introduction}\label{sec:intro}
+
+The Lean Refactor Arena gives each of 60 problems a working Lean~4 proof \citep{lean4}, most of them built on Mathlib \citep{mathlib}, and asks for a cheaper one. Each problem scores the mean of three axes: token reduction, heartbeat reduction, and the share of the problem's listed Lean toolchains where the proof compiles. The closed track allows API models under a spend cap of US\$3 per problem (Section~\ref{sec:budget}).
+
+The axes trade against each other at a rate that depends on the problem. On the electromagnetism problem \texttt{time\_deriv\_time\_deriv\_electricField\_of\_isExtrema}, the reference proof has 1372 tokens and 23,499 heartbeats. One token saved is worth $100/1372/3 \approx 0.024$ points. One thousand heartbeats saved are worth $1000\cdot 100/23499/3 \approx 1.42$ points, about 58 tokens. A shorter proof that lets automation search harder can therefore lose points. Heartbeat reduction is not floored at zero, so a heavier proof scores negative on that axis.
+
+We had one laptop (Intel i5-1135G7, 4 cores, 30 GB RAM, no GPU) and subscription quotas for the models. Lean compiles are the bottleneck on this machine, so a wasted compile costs wall time.
+
+The design rule is that the harness measures and the agents refactor. The agents decide what to try. The harness compiles each candidate, counts tokens and heartbeats, checks every new best on all listed toolchains, tracks spend, and keeps the graph of candidates. Models never report their own scores.
+
+Prior work optimizes Lean proofs with an agent that rewrites toward a chosen metric \citep{improver,improver2}, with a model trained to simplify proofs \citep{proofoptimizer}, or with a frozen agent steered by a retrieved library of refactoring strategies \citep{leanrefactor}. Proof-Refactor \citep{proofrefactor} restructures proofs into modular pieces rather than cutting their cost. Our system is closest to Lean Refactor, with a team of agents inside a measuring harness.

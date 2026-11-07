@@ -1,0 +1,72 @@
+\documentclass{article}
+
+% Submission version: default option of the competition style, unmodified.
+\usepackage{neurips_2026_vericode_competition}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\renewcommand{\ttdefault}{lmtt}  % vector typewriter font (EC tt is bitmap-only here)
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{longtable}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+
+% Draft markers. \ownerTODO marks a decision only the author can make.
+\newcommand{\ownerTODO}[1]{\textcolor{red}{[OWNER: #1]}}
+\newcommand{\pending}[1]{\textcolor{orange}{[PENDING: #1]}}
+
+% Numbers used in several places. Edit here only.
+\newcommand{\officialscore}{82.65}
+\newcommand{\expectedscore}{82.65}
+\newcommand{\totalcost}{117.57}
+\newcommand{\meancost}{1.96}
+\newcommand{\maxcost}{2.66}
+
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,breaklines=true,keepspaces=true}
+
+\title{The Harness Measures, the Agents Refactor:\\A System for Lean Proof Refactoring}
+
+\author{%
+  Hrushikesh Pawar \\
+  Independent researcher \\
+  \texttt{hrushikesh.vpawar@gmail.com} \\
+}
+
+\hypersetup{pdftitle={The Harness Measures, the Agents Refactor: A System for Lean Proof Refactoring},pdfauthor={Hrushikesh Pawar}}
+
+\begin{document}
+
+\maketitle
+
+\input{sections/abstract}
+\input{sections/introduction}
+\input{sections/approach}
+\input{sections/models}
+\input{sections/budget}
+\input{sections/reproduction}
+\input{sections/lessons}
+
+\begin{ack}
+This work received no funding, and the author has no competing interests. No model vendor provided compute or API credits.
+\end{ack}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+\input{sections/appendix}
+
+\end{document}

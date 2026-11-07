@@ -1,0 +1,19 @@
+\section{Introduction}\label{sec:intro}
+
+The Lean Refactor Arena gives each of 60 problems a working Lean proof and asks for a cheaper one. Each row scores the mean of three axes: token reduction, heartbeat reduction, and the share of the row's listed Lean toolchains where the proof compiles. The tracks differ in resources. The closed track allows API models at \$3 per problem at list prices.
+
+The axes trade against each other at a rate that depends on the row. On the electromagnetism row \texttt{time\_deriv\_time\_deriv\_electricField\_of\_isExtrema}, the reference proof has 1372 tokens and 23,499 heartbeats. One token saved is worth $100/1372/3 \approx 0.024$ points. One thousand heartbeats saved are worth $1000\cdot 100/23499/3 \approx 1.42$ points, about 58 tokens. A shorter proof that lets automation search harder can therefore lose points. Heartbeat reduction is not floored at zero, so a heavier proof scores negative on that axis.
+
+Our constraints shaped the design. We had one laptop (4 cores, 30 GB RAM, no GPU), no spare money for API calls, and subscription quotas for the models. Lean compiles are the bottleneck on this machine, so every wasted compile costs wall time as well as dollars.
+
+The design principle is that the harness measures and the agents refactor. The agents decide what to try. The harness does all counting, checking and bookkeeping: it compiles each candidate on the row's measurement toolchain, checks every new best on all listed toolchains, counts tokens and heartbeats, tracks spend, and keeps the graph of candidates. Models never report their own scores, and they see a stop option only in the last 10\% of the budget.
+
+Our contributions are:
+\begin{itemize}
+\item A harness design in which the orchestrator and four workers share compile, search and goal tools, and a per-row packet carries the measured facts.
+\item Measured ablations, including stock Codex against the harness on one row, with small n that we state.
+\item The failure modes and negative results we met, such as gamed stop conditions, mechanical search without gains and a search bug.
+\item A reproduction check of the code archive, with reruns of archive code on selected rows.
+\end{itemize}
+
+Sections Approach, Models, Budget accounting and Reproduction follow the competition's required order. Section~\ref{sec:lessons} collects the lessons.

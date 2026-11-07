@@ -1,0 +1,33 @@
+\section{Agent text, verbatim}\label{app:agent-text}
+
+Every string a model reads lives in \texttt{agent-text/}, not in code (Section~\ref{sec:approach}). This appendix prints the files that define the roles, copied from the submitted code by \texttt{paper/tools/copy\_agent\_text.py}, which changes only the line breaks. Braces mark values the harness fills in per run: \texttt{\{workers\}} is the number of job slots, 4 (\texttt{WORKER\_SLOTS}); the merge job takes the fifth, extra slot, as the last paragraph of the team text says. \texttt{\{families\}} lists the proof families already in the graph, \texttt{\{ceiling\}} is the token island's heartbeat ceiling, and \texttt{\{compile\_max\_drafts\}} is 4. Every actor's system prompt is the body of the skill file (without its front matter) followed by \path{agent-text/skill/lean-facts.md} (\texttt{arena/skill.py}). Sol's packet then carries the team text, and each worker's first message carries the worker text plus the brief of its job.
+
+\lstdefinestyle{agenttext}{basicstyle=\ttfamily\scriptsize, frame=single, breaklines=true, breakatwhitespace=true, columns=fullflexible, keepspaces=true,
+  literate={×}{{$\times$}}1 {·}{{$\cdot$}}1}
+
+\paragraph{Skill, every actor (\texttt{agent-text/skill/SKILL.md}).}
+\lstinputlisting[style=agenttext]{figures/agent-text/skill-SKILL.md}
+
+\paragraph{Lean facts, every actor (\texttt{agent-text/skill/lean-facts.md}).}
+\lstinputlisting[style=agenttext]{figures/agent-text/skill-lean-facts.md}
+
+\paragraph{Team text, Sol (\texttt{agent-text/packet/team.md}).}
+\lstinputlisting[style=agenttext]{figures/agent-text/packet-team.md}
+
+\paragraph{Worker text, every worker (\texttt{agent-text/packet/worker.md}).}
+\lstinputlisting[style=agenttext]{figures/agent-text/packet-worker.md}
+
+\paragraph{Trim job (\texttt{agent-text/packet/trim.md}).}
+\lstinputlisting[style=agenttext]{figures/agent-text/packet-trim.md}
+
+\paragraph{Token island (\texttt{agent-text/packet/island\_tokens.md}).}
+\lstinputlisting[style=agenttext]{figures/agent-text/packet-island_tokens.md}
+
+\paragraph{Heartbeat island (\texttt{agent-text/packet/island\_heartbeats.md}).}
+\lstinputlisting[style=agenttext]{figures/agent-text/packet-island_heartbeats.md}
+
+\paragraph{Family island (\texttt{agent-text/packet/island.md}).}
+\lstinputlisting[style=agenttext]{figures/agent-text/packet-island.md}
+
+\paragraph{Merge job (\texttt{agent-text/packet/merge.md}).}
+\lstinputlisting[style=agenttext]{figures/agent-text/packet-merge.md}

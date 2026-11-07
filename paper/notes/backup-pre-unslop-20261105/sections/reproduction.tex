@@ -1,0 +1,47 @@
+\section{Reproduction}\label{sec:reproduction}
+
+\paragraph{Archive and entry point.}
+The archive \texttt{code.zip} (sha256 \texttt{c78b1621\ldots 7474bdbe}) was built from commit \texttt{505ab339}. Its \texttt{README.md} is the documented entry point. Section 1, ``Check your tools'', tells a reviewer what to run to see whether the machine has enough disk, memory and tools. Section 2, ``Set up'', runs \texttt{./scripts/setup.sh}, which downloads the 52 search indexes (about 18 GB) and the cached packets from our Hugging Face dataset, and builds the Lean projects. Section 3, ``Run'', is \texttt{uv run arena campaign}. Section 4, ``Build the submission'', is \texttt{uv run arena submit}, which picks the best verified proof per row, compiles it from scratch on every listed toolchain, and writes \texttt{proofs.jsonl}. The commands and their expected output live in the README, as the template asks.
+
+The environment is pinned. \texttt{uv.lock} fixes the Python packages and Pi is held at 1.4.0. The organizer files are fetched by sha256, the benchmark file is checked against \texttt{benchmark/SHA256SUMS}, each Lean project and version has one git commit in \texttt{benchmark/derived/workspaces.tsv}, and \texttt{models.yaml} fixes model ids, endpoints and prices. Two checks spend nothing. The fast test suite runs in under a minute, and \texttt{docs/tutorial/first-run.md} runs the harness end to end against a scripted fake model. A dry run, \texttt{uv run arena campaign --dry-run}, prints the plan, the machine's capacity and the worst-case cost.
+
+\paragraph{Expected cost and time.}
+The code default is a \$2.90 limit per row, so a full rerun of 60 rows costs at most \$174 at list price. With that limit most rows will reach it. Our submitted runs used \$2.50 and cost \$\totalcost{} in total (Section~\ref{sec:budget}). On our laptop (4 cores, 30 GB RAM, no GPU) a run of \$2 or more took a median of about 0.8 hours, and the electromagnetism rerun below took 41 minutes. The README advises one row at a time on a machine this size, which puts a full rerun at roughly 60 to 90 hours. A larger machine can run rows in parallel with \texttt{--jobs}. Disk is the larger hardware need. The README asks for 150 GB free, because the 17 Lean workspaces take about 75 GB and the indexes about 18 GB.
+
+\paragraph{What is not deterministic.}
+A rerun will not reproduce \texttt{proofs.jsonl} line for line. Model sampling is unseeded, and the providers vary on their side. The four workers race for slots and the order of results changes which candidate the orchestrator sees first. Lean runs under wall-clock timeouts, so machine load changes which compiles finish. Heartbeat counts drift by about 2.6\% between machines. DeepSeek is billed at twice list price in some weekday hours, so the same budget buys fewer calls at peak time.
+
+\paragraph{Measured variation.}
+Table~\ref{tab:rerun} gives all the repeat runs we have. The first three lines are repeats from our development, with the code and budget of the time. The remaining lines are single clean reruns of the archived code (commit \texttt{505ab339}) with the default campaign settings (cards on, code mode for Sol, all toolchains), a \$2.90 limit, one run per row, and the same development profile as the submitted runs, which differs from the OpenRouter profile only in billing route and the worker thinking level (Section~\ref{sec:models}). We chose these rows for this reason: \ownerTODO{why these rows}.
+
+\begin{table}[t]
+  \caption{Scores of repeated runs. The lower block compares one clean rerun of the archived code with the submitted score for the same row.}
+  \label{tab:rerun}
+  \centering
+  \begin{tabular}{llrl}
+    \toprule
+    Row & Limit & Runs & Scores \\
+    \midrule
+    SKI, development code & \$0.50 & 6 & 57.6 to 68.9 \\
+    SKI, earlier code & \$2.50 & 2 & 80.86, 79.62 \\
+    Wick, earlier code & \$2.50 & 3 & 79.81, 76.77, 78.42 \\
+    \midrule
+    \multicolumn{2}{l}{Archived code, one rerun per row} & & Rerun / submitted \\
+    \midrule
+    EM (electric field) & \$2.90 & 1 & \reproEM{} / 86.97 \\
+    Wick & \$2.90 & 1 & \reproWick{} / 84.77 \\
+    SKI & \$2.90 & 1 & \reproSKI{} / 81.18 \\
+    Fundamental theorem of variational calculus & \$2.90 & 1 & \reproFTVC{} / 91.53 \\
+    Interleaved & \$2.90 & 1 & \reproInterleaved{} / 90.60 \\
+    Binius fold & \$2.90 & 1 & \reproBinius{} / 94.04 \\
+    \texttt{Core.InitsUpdatesComm} & \$2.90 & 1 & \reproInits{} / 88.98 \\
+    \texttt{putnam\_1995\_a3} & \$2.90 & 1 & \reproPutnamA{} / 95.66 \\
+    \texttt{putnam\_1964\_b2} & \$2.90 & 1 & \reproPutnamB{} / 99.11 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Six SKI runs at \$0.50 span 11 points, and three Wick runs at \$2.50 span 3 points. A single rerun tends to land below the submitted score for its row. The submission keeps the best verified proof per row from several runs, so the expected value of one run is lower than the best of several. The electromagnetism rerun shows how a score grows with spend. It scored 73.8 at \$0.54, 80.5 at \$1.06, 83.4 at \$1.68, 84.15 at \$1.90, and 84.42 when it stopped at \$2.92, against 86.97 submitted.
+
+\paragraph{What a reviewer should expect.}
+A rerun of one row will land within a few points of its submitted score, and sometimes below it by more than that. The combined score over 60 rows averages out part of that spread, so we expect it to move less than any single row. We did not measure the spread of the combined score, since that needs several full reruns of 60 rows. \ownerTODO{final sentence once all reruns finish}

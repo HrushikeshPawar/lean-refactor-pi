@@ -1,0 +1,9 @@
+# LaTeX build output; the uploaded PDF is kept in submission/ and every revision in versions/
+main.aux
+main.bbl
+main.blg
+main.log
+main.out
+main.pdf
+build.log
+*.synctex.gz

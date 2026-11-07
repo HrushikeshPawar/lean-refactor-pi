@@ -1,0 +1,55 @@
+\section{Results by project}\label{app:projects}
+
+The 60 problems come from seven Lean projects. Table~\ref{tab:projects} groups the submitted results of Appendix~\ref{app:budget} by project, and Figure~\ref{fig:reductions} plots each problem's token reduction against its heartbeat reduction.
+
+\begin{table}[h]
+  \caption{Submitted results by project. Reductions are means over the project's problems of the per-problem reduction against the reference proof.}
+  \label{tab:projects}
+  \centering
+  \small
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    Project & Problems & Mean score \% & Token reduction \% & Heartbeat reduction \% & Score range \% \\
+    \midrule
+    putnambench & 10 & 95.94 & 92.4 & 95.4 & 93.78--99.11 \\
+    ArkLib & 10 & 87.65 & 76.4 & 86.5 & 73.98--94.68 \\
+    Strata & 10 & 82.61 & 72.6 & 75.3 & 69.66--94.61 \\
+    LeanPool & 10 & 79.88 & 64.1 & 75.6 & 61.72--89.86 \\
+    Cslib & 10 & 78.77 & 50.7 & 85.6 & 68.39--91.46 \\
+    Physlib & 8 & 65.86 & 61.0 & 36.6 & 33.33--91.53 \\
+    QuantumInfo & 2 & 91.78 & 78.5 & 96.8 & 87.46--96.10 \\
+    \midrule
+    All & 60 & 82.65 & 70.1 & 77.8 & 33.33--99.11 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.85\linewidth, height=6.8cm, xmin=-3, xmax=100, ymin=-30, ymax=103,
+  xlabel={token reduction (\%)}, ylabel={heartbeat reduction (\%)},
+  tick label style={font=\footnotesize}, label style={font=\footnotesize},
+  legend style={font=\scriptsize, at={(0.5,-0.2)}, anchor=north, draw=none}, legend columns=4, legend cell align=left,
+  grid=major, grid style={dotted,gray!60}]
+\addplot[only marks, mark=*, mark size=2.2pt, color=oiBlack, mark options={fill=oiBlack, draw=black, line width=0.5pt}] table[x=tok, y=hb] {figures/data/red-putnambench.dat};
+\addlegendentry{putnambench}
+\addplot[only marks, mark=square*, mark size=2.2pt, color=oiBlue, mark options={fill=oiBlue, draw=black, line width=0.5pt}] table[x=tok, y=hb] {figures/data/red-ArkLib.dat};
+\addlegendentry{ArkLib}
+\addplot[only marks, mark=triangle*, mark size=2.2pt, color=oiVermillion, mark options={fill=oiVermillion, draw=black, line width=0.5pt}] table[x=tok, y=hb] {figures/data/red-Strata.dat};
+\addlegendentry{Strata}
+\addplot[only marks, mark=diamond*, mark size=2.2pt, color=oiGreen, mark options={fill=oiGreen, draw=black, line width=0.5pt}] table[x=tok, y=hb] {figures/data/red-LeanPool.dat};
+\addlegendentry{LeanPool}
+\addplot[only marks, mark=pentagon*, mark size=2.2pt, color=oiOrange, mark options={fill=oiOrange, draw=black, line width=0.5pt}] table[x=tok, y=hb] {figures/data/red-Cslib.dat};
+\addlegendentry{Cslib}
+\addplot[only marks, mark=x, mark size=2.2pt, color=oiPurple, mark options={fill=oiPurple, draw=oiPurple, line width=0.5pt, line width=1.2pt}] table[x=tok, y=hb] {figures/data/red-Physlib.dat};
+\addlegendentry{Physlib}
+\addplot[only marks, mark=star, mark size=2.2pt, color=oiSky, mark options={fill=oiSky, draw=oiSky, line width=0.5pt, line width=1.2pt}] table[x=tok, y=hb] {figures/data/red-QuantumInfo.dat};
+\addlegendentry{QuantumInfo}
+\end{axis}
+\end{tikzpicture}
+\caption{Token reduction against heartbeat reduction for the 60 submitted proofs. Each problem scores the mean of the two reductions and its compatibility, so points further up and to the right score higher.}
+\label{fig:reductions}
+\end{figure}
+
+Three patterns stand out. The ten Putnam problems all score above 93\%: their reference proofs are long (1,084 to 5,464 tokens), the submitted proofs are 32 to 500 tokens, and both reductions are 88\% or more on every one of them. The Cslib problems gain far more on heartbeats (85.6\%) than on tokens (50.7\%), so on that project most of the score came from cheaper checking, not from shorter text. Physlib holds the low end. Its three FTheory problems spend almost all their heartbeats in the kernel through \texttt{decide +kernel} (Section~\ref{sec:lessons}). One kept the reference proof (33.33\%), and the other two, the two points below zero, halve the tokens (12 to 6) but cost about 20\% more heartbeats than the reference, so they score 43.34 and 42.89.

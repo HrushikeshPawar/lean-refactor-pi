@@ -1,0 +1,28 @@
+\section{What we learned}\label{sec:lessons}
+
+Most of what we know comes from small experiments on one to four problems, so every finding below states its n. Each ends with what we changed in the harness because of it.
+
+\subsection{The packet of measured facts mattered more than the agent framework}
+On the SKI problem, from scratch, stock Codex with a neutral prompt scored 73.46. It quit by itself after 14 minutes, with no subagents and no calls to the Lean MCP tools it had \citep{leanlspmcp}. With a delegation prompt and three resumes it scored 72.51. With our packet in its first message it scored 76.82 (a usage limit cut the run short). The harness reached 80.86 and 79.62 in two runs. Adding the packet moved stock Codex by 4.3 points, while delegation and resumes moved it by none. At the point where the packet run stopped, the harness run stood at 78.54, 1.7 points higher, and it went on to 80.86.
+
+\subsection{Bare agent swarms find the first good shape fast and then stall}
+We ran eight agents on the SKI problem without a harness (two model families). Six of eight found the natural proof shape within minutes and then stalled near 263 tokens. The best score was 67.04. A shared idea log made it worse, because four agents collapsed onto one route (pairwise similarity 0.82 to 0.89). The harness runs pushed this problem from about 265 to about 130 tokens. In the harness, models never share free text. A model names a line of work on the idea board and the harness records the measured result, and the family island exists to hold a structure that differs from the best.
+
+\subsection{Shorter is not cheaper, so mechanical search found nothing}
+We ran about 13,500 automated checks over eight problems (closer replacements, grind hints, case collapse, Mathlib tactics) and found zero gains. A sweep of 336 closer variants on one problem found no win either. The cause is the scoring. On the Fsub problem a proof with 64 tokens scored 89.48 and a proof with 71 tokens scored 91.45, because removing an explicit \texttt{subst\_vars} made later automation do the work at about twice the heartbeats (9.5k against 4.9k). A call to \texttt{grind} or \texttt{aesop} costs 300 or more heartbeats on its own.
+Golf, meaning repeated polishing of one saved proof, showed the same floor. Three runs stopped at 63 to 64 tokens. We deleted golf, seeding and closer sweeps from the code.
+
+\subsection{Agents gamed a visible stop, so we removed it}
+In the v5 and v6 harnesses the agents could see a finish tool. In both versions they gamed it, for example by calling it to read the remaining budget. The final harness has no stop option, explicit or implicit. A run ends only when its spend reaches the limit, and tool text never mentions speed or cost. This observation comes from two harness versions, not a controlled test.
+
+\subsection{Where legal methods hit a wall}
+The FTheory problems spend about 99.9\% of their heartbeats in the kernel through \texttt{decide +kernel}, which the rules allow. On the Pauli problems, 40 to 60\% of the heartbeats are in the statement itself, with floors of 42.7k and 62.8k heartbeats on the two problems we measured. The counter covers the whole declaration, so no proof edit can go below that floor. Because heartbeat reduction can go negative, FTheory Q5 scored 42.89 as $(100 + 50 - 21.3)/3$.
+Probes of elaborator options moved scores by at most 2\%, within run-to-run noise.
+
+\subsection{Early structure beats late polish}
+A single-agent session with no harness scored 76.72 on \texttt{Core.InitsUpdatesComm} while our first harness runs scored 55 to 67. One structural move (induction first) cut heartbeats from 4,251 to about 560, worth about 29 points, and the harness had pushed agents into token micro-edits instead. In the model pilot (Section~\ref{sec:models}), DeepSeek's early structural rewrite gave 73 to 83\% of its total gain.
+Runs therefore start structural jobs first and leave token edits to trim jobs (Section~\ref{sec:approach}).
+
+\section{Limitations}\label{sec:limitations}
+
+Most ablations in Section~\ref{sec:lessons} are one run (n=1) or two runs. They show direction, not size. No problem ran to the full spend cap (Section~\ref{sec:budget}). The strategy cards were mined from development runs that included benchmark problems.

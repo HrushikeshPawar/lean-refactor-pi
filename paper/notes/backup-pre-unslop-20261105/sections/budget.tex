@@ -1,0 +1,31 @@
+\section{Budget accounting}\label{sec:budget}
+
+The closed track caps spend at US\$3 per problem at list prices. Our 60 submitted rows cost US\$\totalcost{} in total, US\$\meancost{} on average and US\$\maxcost{} at most. The maximum belongs to \texttt{exists\_chartMatchingControlOn\_of\_metricSpace} and is below the cap. No row reached US\$3. We set our own limit at US\$2.50 per run, so the cap leaves room for the last call of a run to overshoot. Table~\ref{tab:budget-summary} summarizes the spend and Appendix~\ref{app:budget} lists every row.
+
+\begin{table}[t]
+  \caption{Closed track spend per problem at list prices over the 60 rows (US\$).}
+  \label{tab:budget-summary}
+  \centering
+  \begin{tabular}{lr}
+    \toprule
+    Quantity & Cost (USD) \\
+    \midrule
+    Total & \totalcost \\
+    Mean & \meancost \\
+    Median & 2.50 \\
+    Maximum & \maxcost \\
+    Rows at US\$3 & 0 \\
+    Our run limit & 2.50 \\
+    Mean over the 51 rows with a full spend trace & 1.89 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{How the harness counts spend.} After every model call, the Pi extension in \path{packages/arena-pi/extensions/spend.ts} adds the call's actual cost to the run total. Pi reports that cost as \texttt{usage.cost.total}, priced from the model's entry in \texttt{models.yaml}. When the total reaches the limit, the extension stops the run. The harness makes no estimates and holds no reservations. Sol, the four DeepSeek workers, merge jobs and compaction summaries all draw from one shared total, with no per-actor or per-island caps.
+
+The call that crosses the limit can overshoot it. The largest overshoot we measured is US\$0.16, which is the \maxcost{} maximum against the US\$2.50 limit. DeepSeek calls sent during its weekday peak windows (UTC 01:00 to 04:00 and 06:00 to 10:00) cost twice the list price. The extension multiplies every cost component of such a call by 2 when it settles the call, so the total already includes the surcharge.
+
+Four checks guard the count. The run writes one settle row per call to \path{cost-ledger.jsonl}, and a resumed run restarts from that sum. \texttt{arena/spend.py} also sums the costs in Pi's own session files, and the recorded spend is never below that sum. A call with unknown usage is recorded as unknown and \texttt{cost.json} says \texttt{accounting: unknown}, so the harness never counts it as free. Before a real run, \texttt{arena run} compares Pi's catalog prices with \texttt{models.yaml} and refuses to start if they differ.
+
+\paragraph{How the per-row cost is computed.} Costs in Appendix~\ref{app:budget} are each run's \texttt{cost.json} spend. The 13 warm-up rows are costed at US\$0.50 for the 3 Putnam rows, like the full Putnam rows, and US\$2.50 for the other 10. The FTheory \texttt{containsPhenoCompletions} row kept the reference proof, and its cost is what its runs spent.
+\ownerTODO{README lists denote\_suffix\_irrel at 2.53, but the submitted proof came from a later US\$0.75 run (d2) that is not obviously in that figure. Confirm what the row cost covers.}
