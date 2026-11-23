@@ -12,7 +12,7 @@ Section~\ref{sec:budget} gives the expected cost of a rerun. On our laptop (4 co
 A rerun will not reproduce \texttt{proofs.jsonl} line for line. Model sampling is unseeded, and the providers vary on their side. The workers race for slots and the order of results changes which candidate the orchestrator sees first. Lean runs under wall-clock timeouts, so machine load changes which compiles finish. Heartbeat counts drift by about 2.6\% between machines. DeepSeek's peak-hour prices (Section~\ref{sec:budget}) change how many calls a run's limit buys.
 
 \paragraph{Measured variation.}
-Table~\ref{tab:rerun} gives the repeat runs from our development, each with the code and budget of its time. Six SKI runs on the development code span 11 points, and three Wick runs span 3 points. The submitted proofs are the best we found per problem over many runs, so one run's expected score is lower than the submitted score.
+Table~\ref{tab:rerun} gives the repeat runs from our development, each with the code and budget of its time. Six SKI runs on the development code span 11 points, and three Wick runs span 3 points. A rerun on the final code can therefore score above or below the submitted proof on any one problem.
 
 \begin{table}[t]
   \caption{Scores of repeated development runs on the same problem.}
