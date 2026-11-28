@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from arena_hybrids.submit import build_hybrid_submission
 
+from arena import graph
 from arena.steps import split_steps
 
 STATEMENTS = {
@@ -21,6 +22,9 @@ AXES = {"tokens": 1.0, "heartbeats": 2.0, "compat": 30.0}
 
 class HybridSubmitTests(unittest.TestCase):
     def setUp(self):
+        # Every fixture run names its proof `cand-<run_id>`, so two tests' ledgers can be byte-identical while their
+        # proof files differ. Real proof ids are content hashes; here the projection cache must start empty.
+        graph._FROM_HISTORY_CACHE.clear()
         self._tmp = TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
