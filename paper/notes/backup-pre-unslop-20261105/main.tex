@@ -1,0 +1,73 @@
+\documentclass{article}
+
+% Submission version: default option of the competition style, unmodified.
+\usepackage{neurips_2026_vericode_competition}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{longtable}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+
+% Draft markers. \ownerTODO marks a decision only the author can make.
+\newcommand{\ownerTODO}[1]{\textcolor{red}{[OWNER: #1]}}
+\newcommand{\pending}[1]{\textcolor{orange}{[PENDING: #1]}}
+
+% Numbers that change while reproduction reruns finish. Edit here only.
+\newcommand{\officialscore}{\pending{official p14 score}}
+\newcommand{\expectedscore}{82.65}
+\newcommand{\totalcost}{117.57}
+\newcommand{\meancost}{1.96}
+\newcommand{\maxcost}{2.66}
+\newcommand{\reproEM}{84.42}
+\newcommand{\reproWick}{82.79}
+\newcommand{\reproSKI}{\pending{SKI}}
+\newcommand{\reproFTVC}{\pending{FTVC}}
+\newcommand{\reproInterleaved}{\pending{interleaved}}
+\newcommand{\reproBinius}{\pending{Binius}}
+\newcommand{\reproInits}{\pending{Inits}}
+\newcommand{\reproPutnamA}{\pending{putnam a3}}
+\newcommand{\reproPutnamB}{\pending{putnam b2}}
+
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,breaklines=true,keepspaces=true}
+
+\title{The Harness Measures, the Agents Refactor:\\Lean Proof Refactoring on One Laptop for \$1.96 per Problem}
+
+\author{%
+  Hrushikesh Pawar \\
+  Independent researcher \\
+  \texttt{hrushikesh.vpawar@gmail.com} \\
+}
+
+\begin{document}
+
+\maketitle
+
+\input{sections/abstract}
+\input{sections/introduction}
+\input{sections/approach}
+\input{sections/models}
+\input{sections/budget}
+\input{sections/reproduction}
+\input{sections/lessons}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+\input{sections/appendix}
+
+\end{document}

@@ -1,0 +1,40 @@
+\section{Models}\label{sec:models}
+
+The submitted pipeline calls two language models, both through the Pi coding agent \citep[version 1.4.0, pinned in \texttt{pyproject.toml}]{piagent}. Sol orchestrates and four DeepSeek workers run concurrently. Every role runs inside Pi, started with \texttt{--no-builtin-tools --no-extensions}, so the models see only the harness's own tools (Section~\ref{sec:approach}). They have no shell, no file editor and no web access. Table~\ref{tab:models} lists every setting the harness sends, read from \texttt{models.yaml} and the Pi extension in \texttt{packages/arena-pi/}.
+
+\begin{table}[t]
+\centering
+\caption{Models in the submitted pipeline, as configured in \texttt{models.yaml} for \texttt{--profile openrouter}. Prices are US dollars per million tokens. No other model is called.}
+\label{tab:models}
+\small
+\begin{tabular}{@{}p{2.2cm}p{4.6cm}p{4.9cm}@{}}
+\toprule
+ & Orchestrator & Workers (4 slots, one merge slot) \\
+\midrule
+Model & GPT-6.1 Sol & DeepSeek V4.1 Flash, 1017 snapshot \\
+OpenRouter id & \texttt{openai/gpt-6.1-sol} & \texttt{deepseek/deepseek-v4.1-flash-1017} \\
+Routing & OpenAI endpoint only, no fallbacks & DeepSeek endpoint only, no fallbacks \\
+Thinking level & \texttt{high} & \texttt{medium} in the OpenRouter profile, \texttt{low} in the development profile \\
+Temperature, top-$p$ & provider default (not set) & provider default (not set) \\
+Max output per request & 32,000 tokens (model limit 128,000) & 64,000 tokens (endpoint limit 393,216) \\
+Context window & 272,000 tokens & 1,048,576 tokens \\
+Context handling & Pi compacts at 200,000 tokens, keeps the last 40,000 & Pi compacts at 850,000 tokens, keeps the last 40,000 \\
+Price: input & 2.00 & 0.15 (0.30 in peak windows) \\
+Price: cache read & 0.10 & 0.003 (0.006 in peak windows) \\
+Price: output & 10.00 & 0.60 (1.20 in peak windows) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The harness does not set temperature or top-$p$. Each request carries Pi's default body for the provider, so both values come from the provider. The harness changes two things in the request. It lowers the output ceiling to the value in the table, and it passes the thinking level through \texttt{--thinking}. Sol runs at the default level \texttt{high}. The OpenRouter entry for DeepSeek sets \texttt{medium}, the level our workers used on OpenRouter in an earlier harness version. The runs behind the submission used the development profile, which sets \texttt{low}, because Pi raises its default \texttt{medium} to \texttt{high} on that route. A rerun through the OpenRouter profile therefore runs the workers at a higher thinking level than our runs did. \ownerTODO{keep this disclosure, or note it to the organizers instead} Sol's list prices double for prompts above 272,000 tokens, which compaction at 200,000 tokens avoids. The harness counts every call at these list prices and ends a run at the spend limit (Section~\ref{sec:budget}). DeepSeek bills twice the listed price on weekdays between 01:00 and 04:00 and between 06:00 and 10:00 UTC. The harness applies that multiplier when it settles each call, and a run continues through a window.
+
+\ownerTODO{Keep or cut: our development runs used a ChatGPT (Codex) subscription login for Sol and an OpenCode Go subscription login for DeepSeek. The harness charged every call at the list prices above, so the spend totals match what the OpenRouter profile would bill.}
+
+\paragraph{Why these two models.}
+Sol costs about 17 times as much per output token as DeepSeek, and it takes about 58 to 60\% of a run's spend. We spend it where judgment pays. Sol reads the packet, decides which lines of work to start, delegates them and picks what to keep. DeepSeek does the volume, one compile-and-revise turn at a time. In a three-theorem pilot DeepSeek V4.1 Flash beat the other worker candidates on all three theorems, with scores of 86.07 on Core, 88.25 on PhysLib and 86.44 on CSLib. Its structural rewrite came within the first two to five minutes and cost \$0.02 to \$0.04.
+
+\paragraph{No other models.}
+The pipeline uses no embedding model, no reranker and no judge. Search over Lean declarations is a SQLite index, one file per project, Lean version and import set. Whether a proof is correct and how many tokens and heartbeats it costs comes from Lean and the grader's counting rules, never from a model. We fine-tuned nothing. Both models run as served.
+
+\paragraph{Models we tried and dropped.}
+None of these is part of the submitted pipeline. During development we also ran Qwen3.8-flash, GPT-6 Luna, MiMo 2.6 Pro, and GLM5.3-flash as workers. For the open track we tested Qwen3.8-27B, Gemma4-31B and Leanstral on rented GPUs. On replayed turns of one row, 42\% of Qwen3.8-27B's turns compiled against 50\% for DeepSeek, and the small orchestrators never delegated, so we entered the closed track only.

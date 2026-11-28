@@ -1,0 +1,33 @@
+\section{Reproduction}\label{sec:reproduction}
+
+\paragraph{Code and entry point.}
+The submitted code is \texttt{code.zip} (sha256 \texttt{c78b1621\ldots 7474bdbe}). Its \texttt{README.md} is the documented entry point. Section 1, ``Check your tools'', tells a reviewer what to run to see whether the machine has enough disk, memory and tools. Section 2, ``Set up'', runs \texttt{./scripts/setup.sh}, which downloads the 52 search indexes (about 18 GB) and the cached packets from our Hugging Face dataset, and builds the Lean projects. Section 3, ``Run'', is \texttt{uv run arena campaign}. Section 4, ``Build the submission'', is \texttt{uv run arena submit}, which picks the best verified proof per problem, compiles it from scratch on every listed toolchain, and writes \texttt{proofs.jsonl}. The commands and their expected output live in the README, as the template asks.
+
+The environment is pinned. \texttt{uv.lock} fixes the Python packages and Pi is held at 1.4.0. The organizer files are fetched by sha256, the benchmark file is checked against \texttt{benchmark/SHA256SUMS}, each Lean project and version has one git commit in \texttt{benchmark/derived/workspaces.tsv}, and \texttt{models.yaml} fixes model ids, endpoints and prices. Two checks spend nothing. The fast test suite runs in under a minute, and \texttt{docs/tutorial/first-run.md} runs the harness end to end against a scripted fake model. A dry run, \texttt{uv run arena campaign -{}-dry-run}, prints the plan, the machine's capacity and the worst-case cost.
+
+\paragraph{Expected time.}
+Section~\ref{sec:budget} gives the expected cost of a rerun. On our laptop (4 cores, 30 GB RAM, no GPU) a full-budget run took a median of about 0.8 hours, and one electromagnetism run took 41 minutes. The README advises one problem at a time on a machine this size, which puts a full rerun at roughly 60 to 90 hours. A larger machine can run problems in parallel with \texttt{-{}-jobs}. Disk is the larger hardware need. The README asks for 150 GB free, because the 17 Lean workspaces take about 75 GB and the indexes about 18 GB.
+
+\paragraph{What is not deterministic.}
+A rerun will not reproduce \texttt{proofs.jsonl} line for line. Model sampling is unseeded, and the providers vary on their side. The workers race for slots and the order of results changes which candidate the orchestrator sees first. Lean runs under wall-clock timeouts, so machine load changes which compiles finish. Heartbeat counts drift by about 2.6\% between machines. DeepSeek's peak-hour prices (Section~\ref{sec:budget}) change how many calls a run's limit buys.
+
+\paragraph{Measured variation.}
+Table~\ref{tab:rerun} gives the repeat runs from our development, each with the code and budget of its time. Six SKI runs on the development code span 11 points, and three Wick runs span 3 points. A rerun on the final code can therefore score above or below the submitted proof on any one problem.
+
+\begin{table}[t]
+  \caption{Scores of repeated development runs on the same problem.}
+  \label{tab:rerun}
+  \centering
+  \begin{tabular}{lrl}
+    \toprule
+    Problem & Runs & Scores \\
+    \midrule
+    SKI, development code & 6 & 57.6 to 68.9 \\
+    SKI, earlier code & 2 & 80.86, 79.62 \\
+    Wick, earlier code & 3 & 79.81, 76.77, 78.42 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{What a reviewer should expect.}
+A rerun of one problem will land within a few points of its submitted score, and sometimes below it by more than that. The combined score over 60 problems averages out part of that spread, so we expect it to move less than any single problem. We did not measure the spread of the combined score, since that needs several full reruns of 60 problems.

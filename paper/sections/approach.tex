@@ -1,0 +1,76 @@
+\section{Approach}\label{sec:approach}
+
+The harness turns one benchmark problem into one verified proof file in five stages. It reads the problem, measures the reference proof with Lean, writes the measurements into a packet, lets a team of agents search under one spend limit, and then re-checks the winner on every listed toolchain. Figure~\ref{fig:pipeline} shows the stages. The names in the figure are the names in the code.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/svg/out/fig1_pipeline.pdf}
+\caption{The pipeline for one benchmark problem. Lean measures the reference proof (2), the packet of measured facts becomes Sol's first message (3), Sol delegates jobs to up to five DeepSeek workers inside one \texttt{arena run} (4), and \texttt{arena submit} re-checks the chosen proof on every listed toolchain (5). The Lean service compiles every candidate on the problem's measurement toolchain and checks each new best on all listed toolchains. Chips are tool names as they appear in the code.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{The packet}
+
+Before any model runs, two Lean commands in \texttt{arena/lean/} measure the problem. The first collects the context, meaning the namespace and \texttt{open} lines, the imports, the declarations the reference proof uses, and the goal state before each proof step. The second profiles the reference proof and returns its heartbeats per line, plus the heartbeats not tied to any line. The harness also builds the floor, which is the statement closed with \texttt{sorry}, so the floor's heartbeats are known.
+
+The packet is the orchestrator's first message and holds at most 40,000 characters. It contains:
+\begin{itemize}\setlength{\itemsep}{-1.5pt}\setlength{\topsep}{2pt}
+\item the scoring rule with this problem's numbers: reference tokens, reference heartbeats, and how many heartbeats one token is worth;
+\item the Lean versions the proof must compile on, and its scope;
+\item the reference proof, with a token and heartbeat price for each step and the goal before each step;
+\item the declarations the reference proof uses, and a ranked list of declarations it can import.
+\end{itemize}
+It states facts and contains no proof hint and no problem-specific code. Appendix~\ref{app:examples} shows an excerpt, and Section~\ref{sec:lessons} measures its effect.
+
+The search index is one SQLite file per problem. Problems that share a library, Lean version and imports share a file, so the 60 problems need 52 files. \texttt{arena index build} makes them from a Lean pass over the environment, and \texttt{./scripts/setup.sh} downloads ours. The \texttt{search} tool reads SQLite and never starts Lean.
+
+\subsection{The team and its jobs}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/svg/out/fig2_team.pdf}
+\caption{The team inside one run. Sol delegates five kinds of job to up to five DeepSeek workers: a trim job, token, heartbeat and family islands, and merge jobs. Sol and the workers compile through the shared Lean service and get a verdict back. The harness records measured results, shows Sol its portfolio and gaps, starts a job when a gap stays open for 5 requests, starts a merge when jobs have new record nodes, and ends an island after 4 turns without a new best.}
+\label{fig:team}
+\end{figure}
+
+Sol (GPT-6.1 Sol) is the orchestrator. It reads the packet, plans the lines of work, gives each worker a written mission, sends follow-up guidance as results come in, compiles its own drafts, and decides which structures to keep. The workers (DeepSeek V4.1 Flash) carry out the jobs. Each worker compiles many drafts and reports back to Sol. Both roles use the same proof tools and the same Lean service.
+
+Sol starts jobs with \texttt{delegate}. A job is one mission for one worker. Up to five worker sessions run at once: four job slots (\texttt{WORKER\_SLOTS} in \texttt{arena/models.py}) and one slot kept for a merge job. A \emph{trim} job runs for the whole run and makes small token edits on the newest best. A \emph{token island} and a \emph{heartbeat island} each push one measure down, and a \emph{family island} owns one proof structure that differs from the best. The islands borrow the island model of FunSearch \citep{funsearch} and the per-niche archive of MAP-Elites and AlphaEvolve \citep{mapelites,alphaevolve}: each keeps its own best on its own measure, so a structure that loses on score is not dropped. A \emph{merge} job combines record nodes from other jobs into one proof. Sol can also start one-shot \emph{proof} and \emph{step} jobs, which it rarely did.
+Figure~\ref{fig:team} shows how the roles and the harness interact. All jobs write nodes into one shared candidate graph. The harness ends an island after \texttt{island\_stale\_turns} $=4$ consecutive full turns without a new island best. It starts a merge job on its own when jobs have new record nodes and the merge slot is free. A merge needs material from at least two lines of work, so the first merge waits until a job other than the one that found the run best holds a record node.
+
+The harness keeps an idea board, a list of lines of work (I1, I2, \dots) with every attempt's measured result. It follows the results log of autoresearch \citep{autoresearch} and the shared whiteboard of OpenProver \citep{openprover}, and like OPRO \citep{opro} it shows the model scored past attempts. The split into a coordinator, short-lived workers and a persistent tree of hypotheses follows Arbor \citep{arbor}. A model only names a line. The harness does the counting. Sol reads a portfolio of structures and a list of gaps, such as ``no structure besides the best's is open''. If Sol leaves a gap unanswered for \texttt{gap\_sol\_turns} $=5$ of its own requests, the harness starts the job itself and tells Sol. Autonomous research loops tend to collapse onto one mechanism while their edits still look varied \citep{beneaththediff}. We added this gap rule after a rewrite of the team code regressed from 67--80 to 57--59 on SKI, Wick and EM (one trial), because nothing any longer forced a whole-proof rework. Restoring that pressure, through islands and the gap rule, fixed it.
+
+Run state reaches the models as one hidden \texttt{arena-context} message per turn, with updates, notices and the remaining budget. Tool replies stay short.
+
+\subsection{The tools}
+
+Following the agent-computer interface idea of SWE-agent \citep{sweagent}, the tools are few, each reply is short, and every model-facing string, tool descriptions included, lives in \texttt{agent-text/}, not in code. Sol and the workers share the proof tools:
+\begin{itemize}\setlength{\itemsep}{-1.5pt}\setlength{\topsep}{2pt}
+\item \texttt{compile}: compile up to four proof drafts, or apply one graph edit (splice, fill or merge). Returns each node's outcome, errors, open holes with goals, and price.
+\item \texttt{goal}: show the goals at a line or hole, and try snippets there with a verdict for each.
+\item \texttt{search}: find declarations visible from the problem's imports, by name, type or source text.
+\item \texttt{read}: return pinned source, or a node's prices, diff, outline or the graph map.
+\item \texttt{scratch}: run an isolated Lean experiment.
+\item \texttt{diagnose}: for a closed proof, say what kind of work its costliest steps' heartbeats go to, and where its tokens go.
+\item \texttt{ideas}: the idea board, with each line's best, status and measured effect.
+\item \texttt{card}: update the actor's own note (its focus and asks) that the other actors read.
+\item \texttt{patterns}: return strategy cards for a step (with \texttt{-{}-cards}).
+\end{itemize}
+Sol also has \texttt{delegate} (start or follow up a job), \texttt{jobs} (read job states), \texttt{await\_results} (wait for the nodes workers saved), \texttt{cancel} (stop one job), and \texttt{run}, which executes a JavaScript snippet that calls only the proof tools (with \texttt{-{}-code-mode sol}), the code mode of Pi \citep{piagent} and OpenCode \citep{opencode}. Cards and code mode are campaign defaults. The Pi launch line is the allowlist (\texttt{-{}-no-builtin-tools -{}-no-extensions} plus our extension \texttt{packages/arena-pi/extensions/arena.ts}), so an agent cannot call a tool it was not started with.
+
+\subsection{Lean runtime}
+
+Every compile goes to one shared Lean service (\texttt{arena/lean\_session.py}) that keeps Lean workers warm, so a check does not re-import Mathlib. It follows the REPL pool with header caching of the Kimina Lean Server \citep{kimina}. The service sets the number of Lean workers from the machine, $N=\mathrm{clamp}(\min(\mathrm{cpus}-1,(\mathrm{MemAvailable}-5\,\mathrm{GB})/3),2,10)$. Before the models start, a health gate compiles the untouched reference proof on at least two warm workers, and the run exits with code 75 if it fails. The same gate sets the per-check time limit to three times the slowest warm reference check, between 60 and 900 seconds. During the run, a breaker ends the run as \texttt{lean\_unhealthy} after five consecutive checks that timed out or could not run Lean. We added the gate after one early campaign ran 5.6 hours with every check timing out (a cold import took 128 to 192 s against a 180 s limit) while the models kept spending.
+
+Compiles use two levels of toolchain checking. Every candidate compiles on one toolchain only, the problem's measurement toolchain, which is the newest listed one unless \texttt{benchmark/derived/measure-versions.json} overrides it. Only a candidate that becomes the new best is then compiled on every other listed toolchain, in the background. If it fails any of them, it does not count as the best. The best that passed all of them is the portable best, and that is what the run returns.
+
+\subsection{Stop and budget rules}
+
+A run has one spend total, and the run stops when the total reaches its limit (Section~\ref{sec:budget} gives the accounting). This is the only stop. No agent has a finish or stop tool. Sol and the workers draw on that total with no per-actor or per-island caps. A split would strand money in whichever share goes idle, and which one idles changes from problem to problem.
+
+\subsection{Strategy cards}
+
+The idea of a database of refactoring strategies that the agent retrieves while it works comes from Lean Refactor \citep{leanrefactor}, and is close to the skill library of Voyager \citep{voyager}. \texttt{agent-text/cards.json} holds 27 cards, cut down from a first deck of 78. Each card describes one general rewrite move, with regular-expression triggers, when and how to apply it, a small before-and-after example, and the measured effect on tokens and heartbeats. \texttt{experiments/strategy-bank/mine\_moves.py} counted which kinds of edits, a parent proof and its improved child, lowered cost across our runs on the 15 warm-up problems. The 18 cards in use when the 47 new problems were released came from those runs only, and during the campaign we added 9 cards that name general techniques. We wrote one card per kind of edit, with its own example, and \texttt{verify\_cards.py} compiled every example. \texttt{leak\_check.py} rejects a card that contains a benchmark identifier or any 25-character piece of a benchmark proof. The cards name techniques and never give problem-specific code. A model reads a card and decides whether to use it, and the harness never applies one automatically. Each worker's first packet shows up to three cards for its costliest step, and \texttt{patterns} returns up to three more on request. The deck is optional: \texttt{-{}-no-cards} turns it off, and the harness then runs with no cards at all. Appendix~\ref{app:examples} shows one card.
+
+\subsection{From runs to the submitted file}
+
+A run ends when the limit is reached. The harness drains running jobs, picks the portable best, and writes \texttt{result.json}. \texttt{arena submit -{}-name NAME -{}-runs RUN...} then selects one run per problem (it refuses two runs for one problem), applies the static gate (exact statement, the organizers' proof filter, and no \texttt{sorry}), and runs the cold gate. The cold gate compiles each chosen proof on every listed toolchain, one at a time, from a fresh Lean process. The command then writes the spend ledger and emits \texttt{proofs.jsonl}.

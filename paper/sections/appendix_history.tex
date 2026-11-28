@@ -1,0 +1,49 @@
+\section{Development history and scale}\label{app:history}
+
+The harness was built over one month, from the first commit on 3 October 2026 to the final shape (v10) on 31 October, followed by the 60-problem campaign from 1 to 4 November. The repository has 894 commits. Table~\ref{tab:versions} lists the harness versions and what each one added. The design records for every version are in \path{docs/history/} of the code.
+
+\begin{table}[h]
+  \caption{Harness versions. Dates are the git tags, or the date of the spec or plan where no tag exists. Scores are leaderboard scores of the submission built in that period, which took the best verified proof per problem from the runs so far. The first phase had 15 warm-up problems, the final benchmark 60.}
+  \label{tab:versions}
+  \centering
+  \small
+  \begin{tabular}{@{}l l p{8.0cm} r@{}}
+    \toprule
+    Version & Date & What it added & Score \\
+    \midrule
+    v5 & 6 Oct & Model-owned lines of work instead of a fixed idea schedule; the scoring rule and this problem's rates in the packet; per-tactic heartbeat costs shown to the model. & -- \\
+    v6 & 10 Oct & A certified packet listing every declaration the reference proof uses and its costliest steps; a lossless journal of every model request, tool call and settled cost; the first submission. & 84.41 (15) \\
+    v7 & 16 Oct & Spend control from actual cost only, with no estimates or reservations; every model-facing string moved to \texttt{agent-text/}; a price for every proof step; the candidate graph with exact parents and merges. & 88.45 (15) \\
+    v8 & 23 Oct & Sol as orchestrator over parallel DeepSeek workers; worker islands; one cost ledger shared by all actors; the \texttt{arena submit} tooling. & 90.63 (15) \\
+    v9 & 28 Oct & Code mode (\texttt{run}) for Sol. & -- \\
+    v10 & 31 Oct & The final shape: a small core with optional tools moved to \texttt{addons/}; the idea board and gap rule; the merge slot; the 27-card strategy deck; the portable best checked on every toolchain. & 82.65 (60) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The warm-up and final scores are not comparable. The final benchmark keeps 13 of the 15 warm-up problems and adds 47 new ones, among them the FTheory and Pauli problems whose heartbeats sit in the kernel or the statement (Section~\ref{sec:lessons}).
+
+\paragraph{Scale.} Table~\ref{tab:scale} counts every development run that called a real model, from 5 October to 4 November. Runs against the scripted fake model are left out. The counts come from each run's \path{ledger.jsonl} and \path{cost-ledger.jsonl} (\texttt{paper/tools/appendix\_data.py}).
+
+\begin{table}[h]
+  \caption{Development runs with a real model, 5 October to 4 November 2026.}
+  \label{tab:scale}
+  \centering
+  \small
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    Quantity & Count \\
+    \midrule
+    Runs & 325 \\
+    Theorems run (the 60 problems and 2 early test theorems) & 62 \\
+    Model requests & 61,968 \\
+    Lean evaluations of candidate proofs & 29,834 \\
+    Distinct candidate proofs (graph nodes) & 18,697 \\
+    Jobs delegated by an orchestrator & 1,548 \\
+    \midrule
+    Runs led by GPT-6.1 Sol & 160 \\
+    Runs led by DeepSeek V4.1 Flash alone & 104 \\
+    Runs with other models (GPT-6 Luna, Qwen3.8-flash, MiMo 2.6 Pro, unrecorded) & 61 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

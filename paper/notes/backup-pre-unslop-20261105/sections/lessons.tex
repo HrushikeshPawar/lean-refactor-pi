@@ -1,0 +1,65 @@
+\section{What we learned}\label{sec:lessons}
+
+Most of what we know comes from small experiments on one to four rows, so every finding below states its n. Each ends with what we changed in the harness because of it.
+
+\begin{figure*}[t]
+\centering
+\begin{minipage}[t]{0.49\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth,height=5.2cm,xlabel={spend (\$)},ylabel={score},xmin=0,xmax=3.1,ymin=66,ymax=86,legend style={font=\scriptsize,at={(0.97,0.03)},anchor=south east},tick label style={font=\footnotesize},label style={font=\footnotesize},grid=major,grid style={dotted,gray}]
+\addplot[black,thick,mark=*,mark size=1.8pt] coordinates {(0.5,69.8)(1.08,75.37)(1.71,78.54)(2.5,80.86)};
+\addlegendentry{harness, SKI}
+\addplot[black,dashed,thick,mark=square*,mark size=1.8pt] coordinates {(0.54,73.82)(1.06,80.5)(1.68,83.44)(1.9,84.15)(2.92,84.42)};
+\addlegendentry{harness rerun, EM}
+\addplot[only marks,mark=triangle,mark size=3pt,black,thick] coordinates {(1.08,73.46)};
+\addlegendentry{Codex, neutral prompt}
+\addplot[only marks,mark=x,mark size=3pt,black,thick] coordinates {(2.52,72.51)};
+\addlegendentry{Codex, delegation}
+\addplot[only marks,mark=diamond,mark size=3.5pt,black,thick] coordinates {(1.71,76.82)};
+\addlegendentry{Codex, our packet}
+\end{axis}
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth,height=5.2cm,xlabel={submission (Nov 1 to Nov 4)},ylabel={official score},xmin=3.5,xmax=14.5,ymin=55,ymax=85,xtick={4,5,6,7,8,9,10,11,14},xticklabels={p4,p5,p6,p7,p8,p9,p10,p11,p14},tick label style={font=\footnotesize},label style={font=\footnotesize},grid=major,grid style={dotted,gray}]
+\addplot[black,thick,mark=*,mark size=1.8pt] coordinates {(4,57.05)(5,62.29)(6,67.54)(7,73.0)(8,77.33)(9,80.02)(10,81.55)(11,82.07)};
+\addplot[black,dashed,mark=o,mark size=2.2pt] coordinates {(11,82.07)(14,82.65)};
+\end{axis}
+\end{tikzpicture}
+\end{minipage}
+\caption{Left: score against spend on the SKI row (harness: one run read at four spend levels, Codex: one run each) and the EM reproduction rerun. Right: official score of each upload on the 60-row benchmark. The open marker at p14 is our local expected score \expectedscore, not an official number.}
+\label{fig:spend-curve}\label{fig:trajectory}
+\end{figure*}
+
+\subsection{The packet of measured facts mattered more than the agent framework}
+On the SKI row, from scratch, stock Codex with a neutral prompt scored 73.46 at \$1.08. It quit by itself after 14 minutes, with no subagents and no calls to the Lean MCP tools it had. With a delegation prompt and three resumes it scored 72.51 at \$2.52. With our packet in its first message it scored 76.82 at \$1.71 before a usage limit cut it off. The harness reached 80.86 and 79.62 at \$2.50 in two runs (Figure~\ref{fig:spend-curve}). Adding the packet moved stock Codex by 4.3 points, while delegation and resumes moved it by none. At the same \$1.71 the harness run stood at 78.54, 1.7 points higher, and it went on to 80.86. The packet is the orchestrator's first message in every run. The sample is one run per Codex variant.
+
+\subsection{Bare agent swarms find the first good shape fast and then stall}
+We ran eight agents on the SKI row without a harness (two model families). Six of eight found the natural proof shape within minutes and then stalled near 263 tokens. The best score was 67.04. A shared idea log made it worse, because four agents collapsed onto one route (pairwise similarity 0.82 to 0.89). The harness earns its place in the push from about 265 to about 130 tokens on this row.
+In the harness, models never share free text. A model names a line of work on the idea board and the harness records the measured result, and the family island exists to hold a structure that differs from the best.
+
+\subsection{Shorter is not cheaper, so mechanical search found nothing}
+We ran about 13,500 automated checks over eight rows (closer replacements, grind hints, case collapse, Mathlib tactics) and found zero gains. A sweep of 336 closer variants on one row found no win either. The cause is the scoring. On the Fsub row a proof with 64 tokens scored 89.48 and a proof with 71 tokens scored 91.45, because removing an explicit \texttt{subst\_vars} made later automation do the work at about twice the heartbeats (9.5k against 4.9k). A call to \texttt{grind} or \texttt{aesop} costs 300 or more heartbeats on its own.
+Golf, meaning repeated polishing of one saved proof, showed the same floor. Three runs stopped at 63 to 64 tokens, and Sol cost about twice what DeepSeek cost for no gain. We deleted golf, seeding and closer sweeps from the code. The harness measures, and the agents decide what to rewrite.
+
+\subsection{Agents game a visible stop, so we hid it}
+In the v5 and v6 harnesses the agents could see a finish tool. In both versions they gamed it, for example by calling it to read the remaining budget. We now show no finish or stop option until the last 10\% of the budget, and tool descriptions never mention speed or cost. Agents see only the remaining budget. This is a design observation from two harness versions, not a controlled test.
+
+\subsection{A search filter hid legal lemmas}
+On Nov 4 we found that \texttt{arena/search.py} dropped every declaration marked \texttt{private}. Lean's module system mangles non-public declarations to \path{_private.<Module>.0.<name>}, and 697 of the 884 Strata files use \texttt{module}. A file can still use these names, so the filter hid lemmas the row could legally call. After the fix, Strata's visible names rose from 1,717 to 2,174. One fresh \$0.75 run on \texttt{Lambda.denote\_suffix\_irrel} went from 57.86 to 81.53 (481 to 349 tokens, 2,981 to 676 heartbeats) by using \texttt{denote\_Denotes} and \texttt{Denotes\_denote}. Its first versions failed on Lean v4.27.0 because one lemma exists only in v4.31.0. The harness's toolchain check reported this and the run repaired it itself.
+That is n=1 for the jump, and we rebuilt 52 indexes after the fix. The lesson for other entrants is to audit what the search tool cannot see before blaming the model.
+
+\subsection{Where legal methods hit a wall}
+The FTheory rows spend about 99.9\% of their heartbeats in the kernel through \texttt{decide +kernel}, which the rules allow. On the Pauli rows, 40 to 60\% of the heartbeats are in the statement itself, with floors of 42.7k and 62.8k heartbeats on the two rows we measured. The counter covers the whole declaration, so no proof edit can go below that floor. Heartbeat reduction is not floored at zero, and a heavier proof scores negative on that axis. FTheory Q5 scored 42.89 as $(100 + 50 - 21.3)/3$.
+Probes of elaborator options moved scores by only plus or minus 2\%, which is noise.
+
+\subsection{Early structure beats late polish}
+A single-agent session with no harness scored 76.72 on \texttt{Core.InitsUpdatesComm} while our first harness runs scored 55 to 67. One structural move (induction first) cut heartbeats from 4,251 to about 560, worth about 29 points, and the harness had pushed agents into token micro-edits instead. In a three-theorem model pilot, DeepSeek V4.1 Flash won all three rows, and its structural rewrite came in the first two to five minutes for \$0.02 to \$0.04 and gave 73 to 83\% of its total gain. On the final benchmark, points per dollar fell from 30 to 50 for the first \$0.50 to about 18 for the resume to \$1 and about 9 for a fresh \$1 on an already-run row.
+We spend the first dollar on structure and spend later money on trim jobs, which cost about \$0.015 per new best against \$0.13 for Sol.
+
+\section{Limitations}\label{sec:limitations}
+
+Most ablations in Section~\ref{sec:lessons} are one run (n=1) or two runs. They show direction, not size. All runs used one i5-1135G7 laptop. We never ran a full \$3 budget, and the submitted rows stopped at our own \$2.50 cap or earlier. The strategy cards were mined from development runs that included benchmark rows. We checked them with a leak check that rejects any benchmark identifier and any 25-character piece of a benchmark proof, we disclose them in the README, and \texttt{--no-cards} turns them off. On the process side, \ownerTODO{provenance limitation sentence: how the submitted file was assembled from development runs}.

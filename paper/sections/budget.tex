@@ -1,0 +1,97 @@
+\section{Budget accounting}\label{sec:budget}
+
+The closed track caps spend at US\$3 per problem at list prices. Our 60 submitted problems cost US\$\totalcost{} in total, US\$\meancost{} on average and US\$\maxcost{} at most. Our runs used a US\$2.50 limit, which leaves room under the cap for the last call to overshoot, and no problem ran to the full cap. Table~\ref{tab:budget-summary} summarizes the spend and Appendix~\ref{app:budget} lists every problem.
+
+\begin{table}[t]
+  \centering
+  \begin{minipage}[t]{0.36\textwidth}
+  \centering
+  \caption{Spend per problem at list prices over the 60 problems (US\$).}
+  \label{tab:budget-summary}
+  \small
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    Quantity & US\$ \\
+    \midrule
+    Total & \totalcost \\
+    Mean & \meancost \\
+    Median & 2.50 \\
+    Maximum & \maxcost \\
+    Problems at US\$3 & 0 \\
+    Our run limit & 2.50 \\
+    \bottomrule
+  \end{tabular}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.6\textwidth}
+  \centering
+  \caption{List prices in \texttt{models.yaml}, US\$ per million tokens.}
+  \label{tab:prices}
+  \small
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Model & Input & Cache read & Output \\
+    \midrule
+    GPT-6.1 Sol & 2.00 & 0.10 & 10.00 \\
+    DeepSeek V4.1 Flash & 0.15 & 0.003 & 0.60 \\
+    DeepSeek, peak hours & 0.30 & 0.006 & 1.20 \\
+    \bottomrule
+  \end{tabular}\\[3pt]
+  {\footnotesize DeepSeek's peak hours are weekdays UTC 01:00--04:00 and 06:00--10:00. Sol's prices double above 272,000 prompt tokens, which compaction at 200,000 tokens avoids (Table~\ref{tab:models}).}
+  \end{minipage}
+\end{table}
+
+\paragraph{Prices.} The harness charges every call at the list prices in Table~\ref{tab:prices}. Because of our budget constraints, our development runs used a ChatGPT (Codex) subscription login for Sol and an OpenCode Go subscription login for DeepSeek. The harness still charged every call at the list prices, so the spend totals are what the OpenRouter profile would bill.
+
+\paragraph{How the harness counts spend.} After every model call, the Pi extension in \path{packages/arena-pi/extensions/spend.ts} adds the call's actual cost to the run total. Pi reports that cost as \texttt{usage.cost.total}, priced from the model's entry in \texttt{models.yaml}. When the total reaches the limit, the extension stops the run. The harness makes no estimates and holds no reservations. Every call counts, including merge jobs and compaction summaries.
+
+The call that crosses the limit can overshoot it. The largest overshoot we measured is US\$0.16, the \maxcost{} maximum against the US\$2.50 limit. The extension doubles every cost component of a DeepSeek call sent in a peak window when it settles it.
+
+Four checks guard the count. The run writes one settle record per call to \path{cost-ledger.jsonl}, and a resumed run restarts from that sum. \texttt{arena/spend.py} also sums the costs in Pi's own session files, and the recorded spend is never below that sum. A call with unknown usage is recorded as unknown and \texttt{cost.json} says \texttt{accounting: unknown}, so the harness never counts it as free. Before a real run, \texttt{arena run} compares Pi's catalog prices with \texttt{models.yaml} and refuses to start if they differ.
+
+\paragraph{No best-of-N.} We never ran the same harness more than once on a problem to pick a winner. The few repeat runs on warm-up problems (Table~\ref{tab:rerun}) were development checks of harness changes. Every run started from scratch from the original proof, with no seeding, and ran end to end. A run could be resumed with a higher limit (US\$0.50 first, then up to US\$2.50), and a resume continues the same run and its spend. Every run stayed under the US\$3 cap. Appendix~\ref{app:budget} gives the cost of each problem's run.
+
+\paragraph{Who spends and who gains.} Table~\ref{tab:roles} and Figure~\ref{fig:roles} split the work of the runs behind all 60 submitted proofs by role. A new best is a node whose measured score beats every earlier node of its run. We credit each new best to the role that wrote it, with the points it added on the token axis and on the heartbeat axis (one third of each axis's percentage).
+
+\begin{table}[t]
+  \caption{Spend and gains by role over the 60 submitted problems. Points are score points summed over problems. Run best counts the role that wrote the best node of the run behind each problem.}
+  \label{tab:roles}
+  \centering
+  \small
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    Role & Spend \% & New bests & Token pts & Heartbeat pts & Gain \% & Run best \\
+    \midrule
+    Sol (orchestrator) & 54.4 & 697 & 691.4 & 656.3 & 52.0 & 21 \\
+    Trim job & 11.1 & 625 & 220.9 & 127.2 & 13.4 & 18 \\
+    Token island & 10.1 & 191 & 138.6 & 94.3 & 9.0 & 0 \\
+    Family island & 9.7 & 143 & 111.2 & 144.0 & 9.8 & 3 \\
+    Heartbeat island & 8.9 & 145 & $-$32.8 & 267.2 & 9.0 & 1 \\
+    Merge job & 5.8 & 258 & 79.3 & 39.1 & 4.6 & 7 \\
+    Other & -- & 86 & 25.0 & 29.5 & 2.1 & 10 \\
+    \midrule
+    Total & 100 & 2,145 & 1,233.6 & 1,357.6 & 100 & 60 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[xbar, width=0.82\linewidth, height=5.4cm, bar width=5pt, xmin=0, xmax=62,
+  xlabel={share (\%)}, symbolic y coords={Merge,Heartbeat island,Family island,Token island,Trim,Sol},
+  ytick=data, enlarge y limits=0.12, legend style={font=\footnotesize, at={(0.97,0.05)}, anchor=south east},
+  tick label style={font=\footnotesize}, label style={font=\footnotesize}, grid=major, grid style={dotted,gray},
+  nodes near coords, nodes near coords style={font=\scriptsize}]
+\addplot[fill=black!25, draw=black!60] coordinates {(54.4,Sol) (11.1,Trim) (10.1,Token island) (9.7,Family island) (8.9,Heartbeat island) (5.8,Merge)};
+\addlegendentry{spend}
+\addplot[fill=black!75, draw=black] coordinates {(52.0,Sol) (13.4,Trim) (9.0,Token island) (9.8,Family island) (9.0,Heartbeat island) (4.6,Merge)};
+\addlegendentry{score gain}
+\end{axis}
+\end{tikzpicture}
+\caption{Share of spend against share of score gain for each role (Table~\ref{tab:roles}).}
+\label{fig:roles}
+\end{figure}
+
+Each role's share of the gain is close to its share of the spend. Sol re-reads a long context each turn, so it takes 54\% of the spend, and since it compiles its own drafts in code mode it returns 52\% of the gain and wrote the run best on 21 of the 60 problems. The trim job is the cheapest per point. The heartbeat island adds more heartbeat points than any other worker job and gives back tokens to do it, the trade the scoring rewards. Merge jobs take the least spend and wrote the run best on 7 problems.
+
+\paragraph{Cost of a rerun.} The code default is US\$2.90 per problem, so a full rerun of the 60 problems costs at most US\$174 at list price, and with that limit most problems will reach it.

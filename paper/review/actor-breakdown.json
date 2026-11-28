@@ -1,0 +1,4142 @@
+[
+ {
+  "problem": "Core.InitsUpdatesComm",
+  "run": "runs/pi-budget/golf-ds-01",
+  "source": "origin",
+  "schema": null,
+  "spend": {
+   "heartbeat island": 0.139405644,
+   "proof": 0.10922085,
+   "trim": 0.12454789799999999,
+   "Sol": 0.144403236
+  },
+  "attempts": {
+   "Sol": 48,
+   "trim": 58,
+   "heartbeat island": 69,
+   "proof": 35
+  },
+  "gains": {
+   "trim": {
+    "new_bests": 1,
+    "token_pts": 0.14880952380952195,
+    "hb_pts": 0.0,
+    "score_pts": 0.1488095238095255
+   },
+   "Sol": {
+    "new_bests": 1,
+    "token_pts": 0.0,
+    "hb_pts": 0.008289811821271087,
+    "score_pts": 0.008289811821271087
+   }
+  },
+  "final": "unattributed",
+  "by_actor": {
+   "3d198bd7e3344a67a781e170c4cce73f": "0.007495998",
+   "5a8c2d4326034685aecfc5501166432b": "0.12454789799999999272",
+   "b28e211fddb947dab5a544fe806eba95": "0.13190964599999999589",
+   "e924eab96f4745168da2c88f2ea712da": "0.10922084999999999519",
+   "sol": "0.14440323599999999665"
+  },
+  "by_job": {
+   "38d66d0d06ca49b5986f3e2d5e102afa": "0.13190964599999999589",
+   "3cf10a2988384ec594ed05a4ba8f66d0": "0.007495998",
+   "6281e69be32b42feb5ed2713ecfd4294": "0.10922084999999999519",
+   "b637803a6b9a4dcca583d555a01ab153": "0.12454789799999999272"
+  }
+ },
+ {
+  "problem": "Lambda.denote_suffix_irrel",
+  "run": "runs/pi-budget/d2-Lambda.denote_suffix_irrel-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "token island": 0.0,
+   "trim": 0.0,
+   "heartbeat island": 0.0,
+   "family island": 0.0,
+   "Sol": 0.7454540000000001
+  },
+  "attempts": {
+   "Sol": 63
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 16,
+    "token_pts": 21.644542772861357,
+    "hb_pts": 28.107660455486542,
+    "score_pts": 49.752203228347895
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "1b502289c345425bb7278b0b6eeba4c4": "0",
+   "2dd505f36e024f1fbd9ca412fd6a3497": "0",
+   "5afb25b722d144e69b0327be599c3fe2": "0",
+   "7b27af9de39a4b2ea8e1912c84927667": "0",
+   "9dd295e24cc54c87aeee263fdb99fa7c": "0",
+   "aed68d29c27341f8bdc497932a3755ec": "0",
+   "b540e8560216442eb1fb6603b2e6d991": "0",
+   "f715cad80c7345aa94950659d522ca1f": "0",
+   "sol": "0.745454000000000056"
+  },
+  "by_job": {
+   "1018e1cf8904492bae6416bd1987c3aa": "0",
+   "150752d2c2624763bab02b4cdf0e4f94": "0",
+   "1bd6abc29409401e8cc8eff98b1b538e": "0",
+   "227c71dcb139458f865e8ff7ff493cdf": "0",
+   "84c22069b20c48929a8394ec3569f6cc": "0",
+   "9d2e19dfd4824a9eb6347d0193aa02fa": "0",
+   "d4595a52308d40adbecd58b897d133a9": "0",
+   "d73733e771a147e493f65f88fd802059": "0"
+  }
+ },
+ {
+  "problem": "Lambda.denote_Denotes",
+  "run": "runs/pi-budget/full-Lambda.denote_Denotes-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "family island": 0.20636964599999996,
+   "token island": 0.212822964,
+   "heartbeat island": 0.17829525000000002,
+   "merge": 0.17843151599999998,
+   "trim": 0.199468404,
+   "Sol": 1.4538796
+  },
+  "attempts": {
+   "Sol": 56,
+   "token island": 63,
+   "family island": 66,
+   "trim": 83,
+   "heartbeat island": 52,
+   "merge": 96
+  },
+  "gains": {
+   "trim": {
+    "new_bests": 22,
+    "token_pts": 9.881847475832442,
+    "hb_pts": 4.860538294687315,
+    "score_pts": 14.74238577051976
+   },
+   "Sol": {
+    "new_bests": 16,
+    "token_pts": 8.091657715717865,
+    "hb_pts": 19.469648367091313,
+    "score_pts": 27.561306082809185
+   },
+   "merge": {
+    "new_bests": 6,
+    "token_pts": 2.4704618689581075,
+    "hb_pts": -0.7912504200653778,
+    "score_pts": 1.6792114488927297
+   },
+   "token island": {
+    "new_bests": 8,
+    "token_pts": 0.8592910848549966,
+    "hb_pts": 1.1028625546085031,
+    "score_pts": 1.9621536394634909
+   },
+   "heartbeat island": {
+    "new_bests": 1,
+    "token_pts": 0.07160759040458231,
+    "hb_pts": 0.05499037668408491,
+    "score_pts": 0.12659796708866367
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "1c4e7d5403a4418cbc5bee562fb37b25": "0.0727166579999999979",
+   "32a96bc6af924e84a99341f2d3b225a0": "0.07991884799999999528",
+   "368f3852242d48b79b2f951d655a31d1": "0.0386571299999999977",
+   "3a4afe152b0b491eb4d248fc8d0e1cac": "0.0619493879999999984",
+   "86420242993e47e98f499feb75738d1a": "0.09417219599999999837",
+   "87fad66c8149472c8b5e600f6d0b8f26": "0.07520369399999999897",
+   "8aaa5b42e6b74bfca9c970783f89d4e2": "0.03037489799999999913",
+   "8b0d363d2fa54f8195c4a1071aaff66b": "0.0898017059999999969",
+   "976c34fcda5a4ba9a940c1c0a19032aa": "0.0357458999999999993",
+   "a3c914efb557419293526bb279a12a85": "0.0900902819999999981",
+   "b1b09fbe6c9e4b76a06cabe26a5ee607": "0.0391411559999999991",
+   "ba297240d8684258bf049b00e11042a4": "0.08040839999999999705",
+   "d97db25c87ad44449e9abc0c2fed4aac": "0.0807362279999999947",
+   "f22481bb0dfc439b9e4a71a13ec31141": "0.07354031999999999887",
+   "f8169d58e3c84f16aad4784c42e6b047": "0.03293097599999999901",
+   "sol": "1.4538795999999999895"
+  },
+  "by_job": {
+   "00e1185d921d45049172f704c6e6e963": "0.07354031999999999887",
+   "1c10d13c66db46b8b79989f099a16d95": "0.03293097599999999901",
+   "1f29a4269e4b44a2a627cdac8f2f46e5": "0.07520369399999999897",
+   "220773da2ae4446298015ea048238f76": "0.0357458999999999993",
+   "2f0a4de639ee4a52b6dc2ed0e9a4ae3c": "0.0619493879999999984",
+   "326ca945a30e43eea3233e81c5d8747d": "0.07991884799999999528",
+   "4e12c861d4e8450d970da16274e57a9b": "0.09417219599999999837",
+   "8aa43862b75741c79b20d4efd9953ec3": "0.0807362279999999947",
+   "8acb1a3fe294498c8d42e89143ec7704": "0.03037489799999999913",
+   "9d245c7db9ff464280528ceba2b00e2c": "0.0898017059999999969",
+   "b0875e7db0534b49a7bd37011f63b347": "0.08040839999999999705",
+   "b291c90ff0464c2d9e49f74c0117c577": "0.0900902819999999981",
+   "cc99f551bec04b60ba838dae84e9aac1": "0.0727166579999999979",
+   "f53b4bf6367542c09eda77497b1cc986": "0.0391411559999999991",
+   "f95cf131fabc4657952fc0aef32a9d36": "0.0386571299999999977"
+  }
+ },
+ {
+  "problem": "Lambda.callOfLFunc_eraseMetadata_congr",
+  "run": "runs/pi-budget/full-Lambda.callOfLFunc_eraseMetadata_congr-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "heartbeat island": 0.144986946,
+   "merge": 0.08299606799999999,
+   "trim": 0.22525573200000001,
+   "family island": 0.231283866,
+   "token island": 0.134014008,
+   "Sol": 1.6841244
+  },
+  "attempts": {
+   "Sol": 170,
+   "token island": 134,
+   "family island": 157,
+   "heartbeat island": 118,
+   "trim": 127,
+   "merge": 93
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 18,
+    "token_pts": 28.8659793814433,
+    "hb_pts": 26.434509803921564,
+    "score_pts": 55.30048918536487
+   },
+   "family island": {
+    "new_bests": 1,
+    "token_pts": 0.572737686139746,
+    "hb_pts": -0.32627450980392325,
+    "score_pts": 0.2464631763358227
+   },
+   "merge": {
+    "new_bests": 4,
+    "token_pts": 0.11454753722794919,
+    "hb_pts": 0.704313725490195,
+    "score_pts": 0.8188612627181442
+   },
+   "trim": {
+    "new_bests": 5,
+    "token_pts": 0.0,
+    "hb_pts": 2.2258823529411806,
+    "score_pts": 2.225882352941177
+   }
+  },
+  "final": "merge",
+  "by_actor": {
+   "31ac948dbda140568c7a83464f7b4fc5": "0.19881246599999999291",
+   "39cb0ae057714823854273f82067cf01": "0.02298779999999999923",
+   "5221564168af4e7e9969cb9ab3699aca": "0.03226633199999999959",
+   "567d501ee7b645a2b67e2273c8c080f8": "0.0356018700000000000",
+   "895a2da6989940ed8f051c644b22121f": "0.03247139999999999892",
+   "93e96cd1322941488eb14f614440ab3e": "0.02440639799999999958",
+   "9e1ad593013845e78b049b97a0b1963e": "0.11846433599999999778",
+   "a23eaa330b3242a49fef990e2f216f0b": "0.13401400799999999593",
+   "ba7d3e1ffa93426a9bfdd04f0a90b20b": "0.02652260999999999925",
+   "d1eb958634b342c88a04ad73250316dd": "0.19298939999999999741",
+   "sol": "1.6841244000000000460"
+  },
+  "by_job": {
+   "1064c8c7b532449fbb388ef89429734e": "0.02652260999999999925",
+   "13de2d63efea4beb8f4aa27bfe04a6ec": "0.02298779999999999923",
+   "5fbc4376573b4dcda430d44759ab9c7e": "0.03226633199999999959",
+   "93980e517ec449bca0083260b3c46005": "0.11846433599999999778",
+   "b9ab7ffab55840f696c39dc4f5695693": "0.19881246599999999291",
+   "c01d8550f3a24f9c81c9b8deaecef509": "0.0356018700000000000",
+   "cdb0755761ab4af39b9778549ea4a479": "0.19298939999999999741",
+   "df02038e0e354e6fbdcae69630d923d2": "0.02440639799999999958",
+   "df81989ed96e4f6297fe423456da0ca1": "0.13401400799999999593",
+   "f53c2d346dc744caa8231f69dd47c697": "0.03247139999999999892"
+  }
+ },
+ {
+  "problem": "Lambda.liftBVars_typeCheck",
+  "run": "runs/pi-budget/full-Lambda.liftBVars_typeCheck-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "heartbeat island": 0.073420206,
+   "token island": 0.07062964799999999,
+   "merge": 0.060014562,
+   "trim": 0.15495831599999998,
+   "family island": 0.194979498,
+   "Sol": 1.4587620000000001
+  },
+  "attempts": {
+   "Sol": 147,
+   "trim": 236,
+   "heartbeat island": 46,
+   "family island": 127,
+   "token island": 116,
+   "merge": 61
+  },
+  "gains": {
+   "trim": {
+    "new_bests": 5,
+    "token_pts": 7.496012759170649,
+    "hb_pts": -2.4630915784280245,
+    "score_pts": 5.032921180742617
+   },
+   "Sol": {
+    "new_bests": 18,
+    "token_pts": 19.29824561403509,
+    "hb_pts": 30.16243500702114,
+    "score_pts": 49.460680621056234
+   },
+   "merge": {
+    "new_bests": 3,
+    "token_pts": -0.4784688995215305,
+    "hb_pts": 1.4896200994345108,
+    "score_pts": 1.0111511999129803
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "064358d42e7649a99992ddaa33fcf762": "0.04481037599999999856",
+   "4133234aad3142279cc29de676cc5295": "0.03199046999999999863",
+   "42898f526e6a4f68803f84116ee639df": "0.01437046199999999897",
+   "4b059dd65e024e089148b54f19bd3e43": "0.0411559079999999983",
+   "4e0517e5eca148aabd7371dfe3c409ce": "0.02748595199999999994",
+   "63c200a861e940d9a63bd194123f3d98": "0.0059420160000000000",
+   "65eeb603b1364bcc91d71693c9dd22a2": "0.0773386679999999983",
+   "8a9a2c192e0643ab855221d196d3a3c4": "0.04593425399999999938",
+   "d51361d6277a4a878e7de771a51f71e7": "0.0077116140000000000",
+   "d5e82ce2ee6c4317804cbd92dbcde934": "0.02947373999999999963",
+   "db6ba9ba64bc4b029e16947e403e3575": "0.11764082999999999584",
+   "e284599bffa7413fbcb9c2c1d8323a03": "0.1101479399999999961",
+   "sol": "1.4587620000000000265"
+  },
+  "by_job": {
+   "057bfb3231eb410cbccf0b7a1858327d": "0.02748595199999999994",
+   "1ff656d3c6644220a0ef8c38bff8b862": "0.0411559079999999983",
+   "385221def6ea41fc8a24493027f18b45": "0.03199046999999999863",
+   "3c16dfa5c1da4e8e93ba1bf90f882689": "0.04593425399999999938",
+   "752ec6563f6d40b1a7dd48915924638a": "0.0077116140000000000",
+   "7eea2df7d36e40ecb3dffee7fa67d95d": "0.04481037599999999856",
+   "7fd34c1a5bc74ec1b3fb2a4f080fd2a3": "0.01437046199999999897",
+   "a19a41c4b09545daa33e7a5880c0ac69": "0.02947373999999999963",
+   "afebf3317bee4dbab92c8d1c83512e9d": "0.1101479399999999961",
+   "b2817af96fad40589a332ab0c4de135c": "0.0059420160000000000",
+   "c79fe33158ba407a84c46a09e359d950": "0.11764082999999999584",
+   "f10c886ee7444190a4dc69baf5dea442": "0.0773386679999999983"
+  }
+ },
+ {
+  "problem": "Lambda.liftBVars_denote",
+  "run": "runs/pi-budget/full-Lambda.liftBVars_denote-gpt-6.1-sol-r1",
+  "source": "best available",
+  "schema": "v10",
+  "spend": {
+   "merge": 0.17285236799999998,
+   "heartbeat island": 0.229105014,
+   "family island": 0.206886282,
+   "trim": 0.212355444,
+   "token island": 0.23785336199999998,
+   "Sol": 1.4457772
+  },
+  "attempts": {
+   "Sol": 49,
+   "family island": 39,
+   "trim": 58,
+   "heartbeat island": 45,
+   "token island": 40,
+   "merge": 57
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 19,
+    "token_pts": 15.946502057613163,
+    "hb_pts": 4.399561609519337,
+    "score_pts": 20.346063667132487
+   },
+   "heartbeat island": {
+    "new_bests": 4,
+    "token_pts": -3.257887517146778,
+    "hb_pts": 12.040081415374981,
+    "score_pts": 8.782193898228206
+   },
+   "family island": {
+    "new_bests": 3,
+    "token_pts": 0.2057613168724277,
+    "hb_pts": 0.29747925473618153,
+    "score_pts": 0.503240571608611
+   },
+   "merge": {
+    "new_bests": 4,
+    "token_pts": 0.5144032921810737,
+    "hb_pts": 0.5401596993893865,
+    "score_pts": 1.0545629915704566
+   },
+   "trim": {
+    "new_bests": 13,
+    "token_pts": 1.8861454046639299,
+    "hb_pts": 1.115547205260686,
+    "score_pts": 3.0016926099246213
+   },
+   "token island": {
+    "new_bests": 2,
+    "token_pts": 0.7887517146776393,
+    "hb_pts": 0.011742602160637716,
+    "score_pts": 0.8004943168382788
+   }
+  },
+  "final": "merge",
+  "by_actor": {
+   "103cbaa4f5114566abc97e6029cb788e": "0.1829504279999999925",
+   "2bfa089e38b04ccbb35f9167b55015da": "0.0381730139999999987",
+   "35afae08f6b441f2866e14bd2f4bba0b": "0.03410257799999999923",
+   "7ad1d25ccf41486485d44f001775bcfa": "0.0968240639999999977",
+   "85fe9209ce7c4d1db58a3c2e9eab9070": "0.19500243599999999545",
+   "8abff255414a4e2ca7151114b713133e": "0.02393585399999999963",
+   "8fe6bca0b4894777a042f783fd2a006d": "0.17418242999999999701",
+   "a05557393b57410bb6dfd06b5eac12bf": "0.20029723799999999506",
+   "a66ded1212e74b4286d49d4a1022dbc7": "0.03755612399999999936",
+   "d81c107d8c1c4f7ab759eff19f925205": "0.0613423739999999951",
+   "fac7a03a12204198beaaf2be19a85d55": "0.0146859299999999982",
+   "sol": "1.4457772000000000310"
+  },
+  "by_job": {
+   "0149f23932c24602b2c7b3cc18f93671": "0.0613423739999999951",
+   "14fbfb4d85dd4f73887c17704295b0d3": "0.03410257799999999923",
+   "466ebf53e0a2480f80e982b4f6f94430": "0.0146859299999999982",
+   "5379901a96624b168f122648e0060b99": "0.1829504279999999925",
+   "579ab9a95fa144108fe20342d3bf3267": "0.17418242999999999701",
+   "589449a8ef3b44d48d6e9ea13c94c8c1": "0.02393585399999999963",
+   "74bc723845814a9d865c33e015ebbe85": "0.19500243599999999545",
+   "7f38b52ecd5a4b11b11a08b209d21acd": "0.03755612399999999936",
+   "aa447d9489ed479a891c6e6d21bb6afa": "0.0968240639999999977",
+   "ad2700b1be5e4cca90b688bf77faab65": "0.0381730139999999987",
+   "ce9a30a647d0473b873ca5f0ac8f32c5": "0.20029723799999999506"
+  }
+ },
+ {
+  "problem": "Lambda.LExpr.typeCheck_to_HasTypeA",
+  "run": "runs/pi-budget/full-Lambda.LExpr.typeCheck_to_HasTypeA-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "merge": 0.09507299999999999,
+   "family island": 0.089593866,
+   "trim": 0.345670824,
+   "heartbeat island": 0.362949708,
+   "token island": 0.22800906599999998,
+   "Sol": 1.3885064
+  },
+  "attempts": {
+   "Sol": 80,
+   "heartbeat island": 84,
+   "trim": 110,
+   "token island": 91,
+   "family island": 27,
+   "merge": 50
+  },
+  "gains": {
+   "trim": {
+    "new_bests": 14,
+    "token_pts": 10.644910644910645,
+    "hb_pts": -0.9213557091148366,
+    "score_pts": 9.723554935795818
+   },
+   "heartbeat island": {
+    "new_bests": 2,
+    "token_pts": -7.1484071484071485,
+    "hb_pts": 27.631269684576694,
+    "score_pts": 20.48286253616954
+   },
+   "Sol": {
+    "new_bests": 12,
+    "token_pts": 18.414918414918414,
+    "hb_pts": -3.6055093310769557,
+    "score_pts": 14.809409083841444
+   },
+   "token island": {
+    "new_bests": 5,
+    "token_pts": 4.118104118104121,
+    "hb_pts": -0.3713627603064893,
+    "score_pts": 3.746741357797635
+   },
+   "merge": {
+    "new_bests": 4,
+    "token_pts": 2.175602175602176,
+    "hb_pts": 0.07051191651389033,
+    "score_pts": 2.2461140921160663
+   },
+   "family island": {
+    "new_bests": 1,
+    "token_pts": 0.3885003885003888,
+    "hb_pts": 2.3221924505241383,
+    "score_pts": 2.710692839024528
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "0c7fe677296349e3ad9a7778034875cb": "0.01103328599999999951",
+   "21cf752bef9a4ac0826725ea268b6fdd": "0.22800906599999998715",
+   "427aaf2de9f34c97ac91a5176305669a": "0.03253061999999999815",
+   "52eab7248115456db650dbf00b130860": "0.08959386599999999605",
+   "694cf995db1241e28d791d0fb4f2fff3": "0.0515090939999999987",
+   "9c0525b00bc340c29c37be235d355e73": "0.36294970799999999299",
+   "a6b05ff081084c0aa5a8f13ebff5507f": "0.34567082399999999847",
+   "sol": "1.388506399999999965"
+  },
+  "by_job": {
+   "18b1d67afb7b465d90e029938a43eec2": "0.01103328599999999951",
+   "20ea4bcd40be48f9a0006aa8eb5828fa": "0.08959386599999999605",
+   "3d736856ce3f412aaf14d676a82cc6b1": "0.34567082399999999847",
+   "73fee7e37258435581b9b4e39ba429e5": "0.0515090939999999987",
+   "b24efe750d554e92886b56cc3064764f": "0.36294970799999999299",
+   "b479ebc668d7466fa74e16745d59c2a2": "0.22800906599999998715",
+   "c76410f27c964211b9ea46338a473ed1": "0.03253061999999999815"
+  }
+ },
+ {
+  "problem": "Lambda.callOfLFunc_constr_disjoint_denote",
+  "run": "runs/pi-budget/full-Lambda.callOfLFunc_constr_disjo-cbffa7bd-gpt-6.1-sol-r1",
+  "source": "best available",
+  "schema": "v10",
+  "spend": {
+   "trim": 0.148077768,
+   "family island": 0.205241664,
+   "merge": 0.128855748,
+   "token island": 0.225810504,
+   "heartbeat island": 0.092894964,
+   "Sol": 1.7114144
+  },
+  "attempts": {
+   "Sol": 81,
+   "trim": 105,
+   "family island": 61,
+   "token island": 79,
+   "merge": 35,
+   "heartbeat island": 17
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 15,
+    "token_pts": -0.8953168044077087,
+    "hb_pts": 22.997640032750574,
+    "score_pts": 22.10232322834286
+   },
+   "trim": {
+    "new_bests": 15,
+    "token_pts": 6.439393939393936,
+    "hb_pts": 0.6357462794393873,
+    "score_pts": 7.075140218833335
+   },
+   "heartbeat island": {
+    "new_bests": 3,
+    "token_pts": -3.1336088154269977,
+    "hb_pts": 5.928815681741558,
+    "score_pts": 2.79520686631456
+   },
+   "merge": {
+    "new_bests": 5,
+    "token_pts": 5.475206611570247,
+    "hb_pts": -2.9619997110244185,
+    "score_pts": 2.513206900545825
+   },
+   "token island": {
+    "new_bests": 3,
+    "token_pts": 8.88429752066116,
+    "hb_pts": -6.333381495930265,
+    "score_pts": 2.550916024730892
+   },
+   "family island": {
+    "new_bests": 3,
+    "token_pts": 0.20661157024793297,
+    "hb_pts": 0.11559023262534396,
+    "score_pts": 0.3222018028732734
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "1228a934f6ea499995025c7f18c3915d": "0.0561384599999999969",
+   "12f643afc31a4300872014873d02ce73": "0.04634933399999999516",
+   "39fb4914766146bf8b61d8ca30909dae": "0.03580190999999999944",
+   "466a3b6d06b24c11807ceb6cbb87370a": "0.09644880599999999832",
+   "4ce2e65978714a589a0c6c570d8de4eb": "0.046704504",
+   "5105b2306df34ac69a590d57a72516f5": "0.07884566999999999697",
+   "84d2b45a42f44d8193a17a06cc9354fa": "0.0747039899999999957",
+   "9c2c2bbecc0748d38983d70fce665217": "0.06495324599999999773",
+   "a7d3d6e1128c4a8b945816da1592a41b": "0.06923209799999999951",
+   "b9f6868a91ac4fa89ae7c7bead90181a": "0.09496805399999999560",
+   "d4aae7a6ebb24cae974d9799c4e1d547": "0.03138892799999999795",
+   "e83d054959ca4aa3becf310b00d6ea7f": "0.04383961199999999803",
+   "f3b44ccd8d1d45ac8956bb71c9850c0f": "0.06150603599999999889",
+   "sol": "1.7114143999999999684"
+  },
+  "by_job": {
+   "1d6603dbe9524991a257b95e480c08bb": "0.07884566999999999697",
+   "265e8debe0ef4ab2b520f7dbab66f5cc": "0.04383961199999999803",
+   "2d0c59b5296e445fa620117d9c3c0665": "0.09644880599999999832",
+   "3274159d66e44af29d8a7e907707a07f": "0.046704504",
+   "47380effe9e04a7f8a34ed967fb7c13c": "0.06923209799999999951",
+   "4c676d28ee14492aafbd64265e8fd372": "0.04634933399999999516",
+   "57ef5d1c7ef948a09fe923b7286dd53b": "0.0747039899999999957",
+   "66b5727e14c64a53b173ef7e35455121": "0.09496805399999999560",
+   "6c7d5ef3e9b440fb80ca3aba80377ec4": "0.03138892799999999795",
+   "8993c836298e4336bbd5620fd083be02": "0.06495324599999999773",
+   "8e2607cf93ed455ab466fedb77ad6ca2": "0.06150603599999999889",
+   "c1639708c902436b8c4496c812152a3d": "0.03580190999999999944",
+   "efc6d5d9f53e4323a145f6eb2b173e3a": "0.0561384599999999969"
+  }
+ },
+ {
+  "problem": "Lambda.denote_replaceMetadata",
+  "run": "runs/pi-budget/full-Lambda.denote_replaceMetadata-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "family island": 0.050503679999999995,
+   "merge": 0.02484984,
+   "trim": 0.044973354,
+   "token island": 0.043064592,
+   "heartbeat island": 0.037759752,
+   "Sol": 0.30022920000000003
+  },
+  "attempts": {
+   "Sol": 30,
+   "heartbeat island": 27,
+   "token island": 38,
+   "trim": 14,
+   "merge": 10,
+   "family island": 10
+  },
+  "gains": {
+   "heartbeat island": {
+    "new_bests": 4,
+    "token_pts": 0.46197583511016604,
+    "hb_pts": 3.6345496009122016,
+    "score_pts": 4.096525436022368
+   },
+   "trim": {
+    "new_bests": 2,
+    "token_pts": 2.7718550106609783,
+    "hb_pts": 1.1925123527175965,
+    "score_pts": 3.964367363378578
+   },
+   "Sol": {
+    "new_bests": 5,
+    "token_pts": 8.280028429282163,
+    "hb_pts": -2.565564424173316,
+    "score_pts": 5.714464005108857
+   },
+   "merge": {
+    "new_bests": 2,
+    "token_pts": 7.4271499644633945,
+    "hb_pts": 0.44184720638540576,
+    "score_pts": 7.868997170848795
+   },
+   "family island": {
+    "new_bests": 1,
+    "token_pts": 11.869225302061125,
+    "hb_pts": 27.52280501710376,
+    "score_pts": 39.39203031916488
+   },
+   "token island": {
+    "new_bests": 2,
+    "token_pts": 1.0305614783226709,
+    "hb_pts": -0.7934245534017492,
+    "score_pts": 0.2371369249209181
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "18de0171e4cc421d8eb5e5b2402b93d0": "0.03775975199999999954",
+   "256ebf920d6846a79b6fd7597ac2a198": "0.04497335399999999824",
+   "2c6053ad877d4bf6869adf3319259d9f": "0.0430645919999999977",
+   "a9772129c25d494999ac36fae4d5c6c8": "0.05050367999999999773",
+   "c820b033bfca49f5994546434af0774d": "0.02484983999999999987",
+   "sol": "0.300229200000000012"
+  },
+  "by_job": {
+   "26467ebe1fae49a8abf3022404fd6e71": "0.05050367999999999773",
+   "7972251942184e5c913e0c5ba0cec61b": "0.02484983999999999987",
+   "bea968fd0e2a4e1bbfd104a05f2bd6c1": "0.04497335399999999824",
+   "d149c371ce654c209b8d1f0a3c08d9c7": "0.0430645919999999977",
+   "de64e407388f47268fce7f3a49ee9d7d": "0.03775975199999999954"
+  }
+ },
+ {
+  "problem": "Lambda.denote_ext",
+  "run": "runs/pi-budget/p13d-Lambda.denote_ext-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "token island": 0.10276294799999999,
+   "merge": 0.19927575599999997,
+   "family island": 0.327622032,
+   "trim": 0.5437035299999999,
+   "heartbeat island": 0.252309468,
+   "Sol": 1.082165592
+  },
+  "attempts": {
+   "Sol": 63,
+   "trim": 101,
+   "merge": 63,
+   "heartbeat island": 68,
+   "token island": 26,
+   "family island": 106
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 13,
+    "token_pts": 17.333333333333332,
+    "hb_pts": -2.446552243300208,
+    "score_pts": 14.886781090033125
+   },
+   "trim": {
+    "new_bests": 27,
+    "token_pts": 13.611111111111112,
+    "hb_pts": -0.707618187292991,
+    "score_pts": 12.90349292381812
+   },
+   "merge": {
+    "new_bests": 10,
+    "token_pts": -4.194444444444448,
+    "hb_pts": 11.878952122854567,
+    "score_pts": 7.684507678410109
+   },
+   "family island": {
+    "new_bests": 11,
+    "token_pts": 7.138888888888895,
+    "hb_pts": -3.937067148449265,
+    "score_pts": 3.201821740439634
+   },
+   "token island": {
+    "new_bests": 1,
+    "token_pts": -7.833333333333334,
+    "hb_pts": 9.71093044263776,
+    "score_pts": 1.8775971093044284
+   }
+  },
+  "final": "merge",
+  "by_actor": {
+   "0169135b548c4ecba9ccaaebad724de2": "0.0032763779999999999",
+   "2b6cd5a22b234f1ca2484c7d5743dc1e": "0.54370352999999998094",
+   "3750e4ea604d48a8a7715f109e88a3e7": "0.0556484639999999978",
+   "79a363eb5e45457382853abe32b58719": "0.2314404959999999931",
+   "b597458f18be4dd0a8e393cc2c959840": "0.0961815359999999942",
+   "d7216f19073d49e8acf17b302d4cb024": "0.0994865699999999945",
+   "e2110586610e48478f15be29fa8e1b31": "0.0867099599999999983",
+   "e807b11bfb924c4bb552949ddb7e831d": "0.2523094679999999951",
+   "e95895d5bf1c48c2ba3b975cab79661e": "0.05691733199999999577",
+   "sol": "1.0821655920000000295"
+  },
+  "by_job": {
+   "2b26ac303c1a49938e8fe4fa864b8a1b": "0.0032763779999999999",
+   "2fc604dbe6e1438f887d694cf93f6781": "0.0867099599999999983",
+   "30ee1e6896bc49b6adacc1891d93ce2e": "0.0961815359999999942",
+   "3509cc6a837e4ab99d716f2c582319fa": "0.54370352999999998094",
+   "4b658968bd544280b108baaac1635737": "0.2523094679999999951",
+   "7591ab7136034b7aa745639cd614b228": "0.2314404959999999931",
+   "97fb6ca0b1be45ceb31a2c4070ba97a2": "0.0556484639999999978",
+   "d2aae0662093487195c957da9129b977": "0.05691733199999999577",
+   "e3fde36ea6e64c9fa5010c9a44df4288": "0.0994865699999999945"
+  }
+ },
+ {
+  "problem": "FTheory.SU5.ChargeSpectrum.containsPhenoCompletionsOfMinimallyAllows_viableCompletions",
+  "run": null,
+  "source": "none",
+  "spend": {},
+  "attempts": {},
+  "gains": {},
+  "final": null
+ },
+ {
+  "problem": "FTheory.SU5.ChargeSpectrum.isPhenoClosedQ5_viableCharges",
+  "run": "runs/pi-budget/full-FTheory.SU5.ChargeSpectrum.isPh-ba60bbcb-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "family island": 0.092154924,
+   "merge": 0.070215144,
+   "token island": 0.064854768,
+   "heartbeat island": 0.08315452799999999,
+   "trim": 0.04683366,
+   "Sol": 0.1719848
+  },
+  "attempts": {
+   "Sol": 42,
+   "token island": 39,
+   "family island": 33,
+   "trim": 19,
+   "heartbeat island": 31,
+   "merge": 21
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 2,
+    "token_pts": 16.666666666666668,
+    "hb_pts": -7.1136921241587325,
+    "score_pts": 9.552974542507936
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "081583d9d96141c285221b7b3ef9b82b": "0.0468336599999999985",
+   "ae2062063407443993bd59c09ce065b1": "0.0921549239999999937",
+   "d007c4ab1b9a4013b893ec0d42a269f8": "0.0831545279999999960",
+   "f211a6e7e4e34c429dfe3ceb91527062": "0.0648547679999999980",
+   "f5d76af3f23a4732921c12f9e73803dd": "0.0702151439999999997",
+   "sol": "0.1719848000000000010"
+  },
+  "by_job": {
+   "1711c9da223f4ef2967521c2527cd7aa": "0.0921549239999999937",
+   "18062e888aad465288e0abd3a00a2ab6": "0.0702151439999999997",
+   "3018ff4956ab4784b2a16ee06199e5e1": "0.0648547679999999980",
+   "82cafcb9af3a49b19574bf91d6c11307": "0.0831545279999999960",
+   "c2335ac8ad2b4b0bb76c5191dcc9c97d": "0.0468336599999999985"
+  }
+ },
+ {
+  "problem": "FTheory.SU5.ChargeSpectrum.isPhenoClosedQ10_viableCharges",
+  "run": "runs/pi-budget/full-FTheory.SU5.ChargeSpectrum.isPh-a4f6d2b6-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "merge": 0.016590576,
+   "family island": 0.037398299999999995,
+   "heartbeat island": 0.039601548,
+   "token island": 0.032422691999999996,
+   "trim": 0.033312156,
+   "Sol": 0.1122392
+  },
+  "attempts": {
+   "Sol": 27,
+   "token island": 13,
+   "trim": 10,
+   "family island": 2,
+   "heartbeat island": 9,
+   "merge": 4
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 2,
+    "token_pts": 16.666666666666668,
+    "hb_pts": -6.663548724171638,
+    "score_pts": 10.003117942495031
+   },
+   "trim": {
+    "new_bests": 1,
+    "token_pts": 0.0,
+    "hb_pts": 0.00042134358040790687,
+    "score_pts": 0.0004213435804061305
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "1a5f12d0aa3b466d92c33acfb5ddb388": "0.0373982999999999985",
+   "6a0a203a6828490c8305fd24bd55690f": "0.0165905759999999992",
+   "9de7e9bb41ff4e4f9540c0e07b8e5c7a": "0.03960154799999999816",
+   "c25f92dac7a948baa2482450d12e17bc": "0.0324226919999999989",
+   "f96e10e43aff4dc88a9e04f96991c60c": "0.0333121560000000002",
+   "sol": "0.1122391999999999993"
+  },
+  "by_job": {
+   "30c8975558004e3f975becf23eb77c37": "0.0165905759999999992",
+   "4e6344e70a7247e28303052a831251c7": "0.0373982999999999985",
+   "4f0b797d82524bd38d5381c729cd7bed": "0.03960154799999999816",
+   "54f7fc20ae39485ba5dc56eb9db75535": "0.0324226919999999989",
+   "ac0ff4a071b44783a4f7e6e49bd05b20": "0.0333121560000000002"
+  }
+ },
+ {
+  "problem": "PauliMatrix.pauliContrDown_mul_pauliContr_mul_pauliContrDown",
+  "run": "runs/pi-budget/fullh-PauliMatrix.pauliContrDown_mul-71b5bdd9-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "trim": 0.072247086,
+   "merge": 0.091544214,
+   "heartbeat island": 0.30434344199999996,
+   "family island": 0.25053971399999997,
+   "token island": 0.07932762,
+   "Sol": 1.716388
+  },
+  "attempts": {
+   "Sol": 99,
+   "token island": 59,
+   "heartbeat island": 137,
+   "trim": 52,
+   "merge": 62,
+   "family island": 110
+  },
+  "gains": {
+   "token island": {
+    "new_bests": 2,
+    "token_pts": 8.65561694290976,
+    "hb_pts": 12.620904934177469,
+    "score_pts": 21.276521877087227
+   },
+   "heartbeat island": {
+    "new_bests": 1,
+    "token_pts": 0.3683241252302025,
+    "hb_pts": 0.01538790071349716,
+    "score_pts": 0.3837120259436997
+   },
+   "trim": {
+    "new_bests": 4,
+    "token_pts": 4.972375690607736,
+    "hb_pts": 0.5734348306702799,
+    "score_pts": 5.545810521278014
+   },
+   "merge": {
+    "new_bests": 7,
+    "token_pts": 2.209944751381215,
+    "hb_pts": 2.0591523464978394,
+    "score_pts": 4.2690970978790475
+   },
+   "family island": {
+    "new_bests": 8,
+    "token_pts": -0.5524861878453038,
+    "hb_pts": 1.6807356044618658,
+    "score_pts": 1.1282494166165584
+   },
+   "Sol": {
+    "new_bests": 14,
+    "token_pts": 8.839779005524862,
+    "hb_pts": -0.45818259471409917,
+    "score_pts": 8.381596410810776
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "0bf04b115e7f4b2da1918ed300c8b701": "0.26134091399999999277",
+   "1767a1aeaf734b2989ca39b236c619ab": "0.0722470859999999983",
+   "6986e424fb254a078743c08b97a689e0": "0.0104096339999999996",
+   "8b76ab7ef6a8476ab0f39ab5ca5fb0c6": "0.06257993999999999791",
+   "d2c2c0dec70f4f8dbfec0bc7a02e611a": "0.04300252799999999673",
+   "e04d179bdf4345409893bf42f1b5d072": "0.07932761999999999682",
+   "e314c4d816e14c0996ca61212fe3c0ce": "0.01855463999999999906",
+   "ebc06029948a4331b4e6690930d8d54b": "0.0273236579999999982",
+   "fbddce27ff6743b0a8687dd38e9b846c": "0.2232160559999999907",
+   "sol": "1.716388000000000057"
+  },
+  "by_job": {
+   "0388321a4a95473fb95325817d754fc2": "0.0722470859999999983",
+   "2b4ac58e56d448cf8188bc213f3779f9": "0.06257993999999999791",
+   "379217c467ea46b3a2f3b679696623d5": "0.04300252799999999673",
+   "4b3d25b045c9428b92f258fda9af48ad": "0.0273236579999999982",
+   "5f9a51d2bf474a6cb13c266e2bd0418e": "0.26134091399999999277",
+   "837aef68076f47d3bba6ae20b3ac36d0": "0.0104096339999999996",
+   "9417f797598f42c2a967e4ff05b90ab8": "0.01855463999999999906",
+   "9da9a9084298440a9771b5fb4ba55469": "0.07932761999999999682",
+   "e2af0ff2c34644d5a786b9185b64da01": "0.2232160559999999907"
+  }
+ },
+ {
+  "problem": "PauliMatrix.pauliContr_mul_pauliContrDown_mul_pauliContr",
+  "run": "runs/pi-budget/fullh-PauliMatrix.pauliContr_mul_paul-8eb1c53f-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "family island": 0.14580559199999998,
+   "trim": 0.18774886799999999,
+   "heartbeat island": 0.15809067599999999,
+   "merge": 0.106095162,
+   "token island": 0.228014076,
+   "Sol": 1.6785296
+  },
+  "attempts": {
+   "Sol": 67,
+   "heartbeat island": 58,
+   "family island": 40,
+   "token island": 91,
+   "trim": 54,
+   "merge": 102
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 16,
+    "token_pts": 9.653916211293263,
+    "hb_pts": 3.6462914101436557,
+    "score_pts": 13.300207621436922
+   },
+   "trim": {
+    "new_bests": 4,
+    "token_pts": 4.735883424408015,
+    "hb_pts": 0.06767321411120808,
+    "score_pts": 4.803556638519222
+   },
+   "token island": {
+    "new_bests": 6,
+    "token_pts": 3.460837887067391,
+    "hb_pts": 5.413857128896707,
+    "score_pts": 8.874695015964098
+   },
+   "merge": {
+    "new_bests": 6,
+    "token_pts": 4.18943533697632,
+    "hb_pts": 0.6337339978500944,
+    "score_pts": 4.823169334826412
+   },
+   "heartbeat island": {
+    "new_bests": 1,
+    "token_pts": 0.36429872495446247,
+    "hb_pts": 0.10138766735072835,
+    "score_pts": 0.4656863923051944
+   },
+   "family island": {
+    "new_bests": 3,
+    "token_pts": 2.1857923497267784,
+    "hb_pts": 1.899003224860742,
+    "score_pts": 4.084795574587517
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "05b5c08db3ec4026a1dcf61702444b64": "0.04155914999999999867",
+   "3f12ca2e4bba46e8b8068083274d006a": "0.0615249119999999981",
+   "55de3c525f6f4633b9c47274d2a9bace": "0.1458055919999999965",
+   "a2926e18f88c4080b7d15e7d2e52d5b9": "0.15809067599999998460",
+   "ee3c23ef7d5644b8a72ca00a645dff4a": "0.2280140759999999983",
+   "ee60d5602cac4862a91601ebd6c4b4c9": "0.18774886799999998291",
+   "ef3d6f4b96084a5ab4845b7466c3a4b1": "0.0030111",
+   "sol": "1.678529600000000028"
+  },
+  "by_job": {
+   "15f1ad10a5834639b13f7d9082105cb2": "0.1458055919999999965",
+   "405c4a07a16d4cffa12a26c14e34b9d9": "0.18774886799999998291",
+   "72c613f0606b4d9086f566212228bd90": "0.15809067599999998460",
+   "8ef0cb2653e1420c8ecddfb6f58613c1": "0.0615249119999999981",
+   "bafddbaf0f3b44d3972918d038cecaf7": "0.04155914999999999867",
+   "c9a696749f754096b88e3b4673b45670": "0.2280140759999999983",
+   "e27e574f30444e1688cd29c3456597d5": "0.0030111"
+  }
+ },
+ {
+  "problem": "Electromagnetism.ElectromagneticPotential.time_deriv_time_deriv_electricField_of_isExtrema",
+  "run": "runs/pi-budget/repro-Electromagnetism.Electromagneti-f6bce5f1-gpt-6.1-sol-r1",
+  "source": "best available",
+  "schema": "v10",
+  "spend": {
+   "trim": 0.22733452199999998,
+   "merge": 0.131165442,
+   "heartbeat island": 0.162131586,
+   "token island": 0.198767472,
+   "family island": 0.148356312,
+   "Sol": 2.04894
+  },
+  "attempts": {
+   "Sol": 57,
+   "trim": 71,
+   "heartbeat island": 37,
+   "family island": 32,
+   "token island": 50,
+   "merge": 48
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 22,
+    "token_pts": 20.675413022351805,
+    "hb_pts": 24.836517866008478,
+    "score_pts": 45.5119308883603
+   },
+   "heartbeat island": {
+    "new_bests": 1,
+    "token_pts": 1.093294460641399,
+    "hb_pts": 0.20000851100046546,
+    "score_pts": 1.2933029716418645
+   },
+   "trim": {
+    "new_bests": 14,
+    "token_pts": 1.2633624878522802,
+    "hb_pts": 0.9007475495411299,
+    "score_pts": 2.1641100373933924
+   },
+   "token island": {
+    "new_bests": 8,
+    "token_pts": 2.210884353741495,
+    "hb_pts": -0.08936550491510786,
+    "score_pts": 2.1215188488263905
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "0fd2be85b9994907bce18297593d95a3": "0.19876747199999999390",
+   "1b5cc01ed54f4c169b0578141d2a1d75": "0.0256768319999999992",
+   "251a958cfc504cf9b4ab7afa4a771953": "0.0950591219999999973",
+   "454a2f7f54614838a4165b80f5143e88": "0.1621315859999999969",
+   "bcebda7f512445a0b6cd31326b83ee4e": "0.1483563119999999940",
+   "cc05f07aabf64ec09426a79ed34548d3": "0.01042948799999999961",
+   "f4b3be98af4f478f80271c17c90406a0": "0.22733452199999998598",
+   "sol": "2.0489400000000000675"
+  },
+  "by_job": {
+   "120d43becff2402bab5e68249f57fd1c": "0.22733452199999998598",
+   "2b31531d493d4f1888c1e4bdee4ee446": "0.0256768319999999992",
+   "43267702734f48428b31844664a286ec": "0.0950591219999999973",
+   "780afddac47d4d7191a7ba52efb75564": "0.01042948799999999961",
+   "9a4e7867f7994449bc02dc1fa61446bb": "0.1621315859999999969",
+   "d00452d3277f44daa2416e2357de7a36": "0.19876747199999999390",
+   "e0c89e237df24ee4b3b6ba9e6051153c": "0.1483563119999999940"
+  }
+ },
+ {
+  "problem": "FieldSpecification.WickAlgebra.\u03b9_timeOrderF_superCommuteF_eq_time",
+  "run": "runs/pi-budget/repro-FieldSpecification.WickAlgebra-2fbe0fc3-gpt-6.1-sol-r1",
+  "source": "best available",
+  "schema": "v10",
+  "spend": {
+   "merge": 0.165474612,
+   "family island": 0.21713811,
+   "token island": 0.285365376,
+   "heartbeat island": 0.175250946,
+   "trim": 0.229641732,
+   "Sol": 1.8403324
+  },
+  "attempts": {
+   "Sol": 80,
+   "trim": 84,
+   "heartbeat island": 64,
+   "token island": 82,
+   "merge": 77,
+   "family island": 57
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 32,
+    "token_pts": 27.14324842508901,
+    "hb_pts": 10.740999487681059,
+    "score_pts": 37.88424791277007
+   },
+   "heartbeat island": {
+    "new_bests": 2,
+    "token_pts": -5.970966858394963,
+    "hb_pts": 10.811792650551906,
+    "score_pts": 4.840825792156949
+   },
+   "merge": {
+    "new_bests": 9,
+    "token_pts": 1.9172829361818664,
+    "hb_pts": 1.2649620418238552,
+    "score_pts": 3.1822449780057234
+   },
+   "trim": {
+    "new_bests": 12,
+    "token_pts": 0.9312517118597725,
+    "hb_pts": 2.2961203483768813,
+    "score_pts": 3.2273720602366502
+   },
+   "token island": {
+    "new_bests": 1,
+    "token_pts": 0.4656258559298827,
+    "hb_pts": -0.15183270457826836,
+    "score_pts": 0.3137931513516108
+   }
+  },
+  "final": "merge",
+  "by_actor": {
+   "06a04289e1694898ba8c32117ccd4176": "0.012189096",
+   "2a786f92ac8a474f93658f60ed17fcb3": "0.2171381099999999932",
+   "6071634efb9c46e5a813aaf7e0995611": "0.17525094599999999585",
+   "6f384643523c4c609f975cbf2213c940": "0.2853653759999999935",
+   "85ebb54c98274229af2ab1ad45b83810": "0.04174592999999999797",
+   "9f3121e49a3c409ab3acedf70829f9ba": "0.1115395859999999970",
+   "ef98550056a64b97aaf906161ab4b64b": "0.2296417319999999911",
+   "sol": "1.8403324000000000805"
+  },
+  "by_job": {
+   "26417864d9eb492aab11a24df134bbbe": "0.04174592999999999797",
+   "4799796530e343c299efe6ec7ef44177": "0.2171381099999999932",
+   "57f2045a3c884c5b98e5dfa4ba9d0853": "0.2853653759999999935",
+   "692d52dce84e41cab909111c5d1deeca": "0.012189096",
+   "6a879e4f52a84fa198a0b16e88663c95": "0.1115395859999999970",
+   "87e4ff8c333d436eb1fc086c54d52d7f": "0.17525094599999999585",
+   "af7a84379ebd4a7d83130a5732fc4e74": "0.2296417319999999911"
+  }
+ },
+ {
+  "problem": "fundamental_theorem_of_variational_calculus'",
+  "run": "runs/pi-budget/v5-gen-20261007-physlib-model-gpt-6-luna",
+  "source": "best available",
+  "schema": null,
+  "spend": {
+   "Sol": 0.0
+  },
+  "attempts": {},
+  "gains": {
+   "unattributed": {
+    "new_bests": 6,
+    "token_pts": 2.5068546807677237,
+    "hb_pts": 6.648299386664043,
+    "score_pts": 9.155154067431766
+   }
+  },
+  "final": "unattributed",
+  "by_actor": null,
+  "by_job": null
+ },
+ {
+  "problem": "HermitianMat.inv_convex",
+  "run": "runs/pi-budget/p18-HermitianMat.inv_convex-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "token island": 0.159087168,
+   "heartbeat island": 0.109652556,
+   "family island": 0.113710656,
+   "trim": 0.127137552,
+   "Sol": 0.5098772
+  },
+  "attempts": {
+   "Sol": 47,
+   "trim": 30,
+   "token island": 54,
+   "heartbeat island": 37,
+   "family island": 3
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 6,
+    "token_pts": 7.056910569105693,
+    "hb_pts": 6.634206102648697,
+    "score_pts": 13.691116671754397
+   },
+   "token island": {
+    "new_bests": 4,
+    "token_pts": 19.609756097560982,
+    "hb_pts": 24.281974517203942,
+    "score_pts": 43.89173061476492
+   },
+   "trim": {
+    "new_bests": 6,
+    "token_pts": 4.5853658536585336,
+    "hb_pts": 0.41390352381982254,
+    "score_pts": 4.999269377478356
+   },
+   "heartbeat island": {
+    "new_bests": 2,
+    "token_pts": -0.9756097560975654,
+    "hb_pts": 1.1643190723046537,
+    "score_pts": 0.1887093162070883
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "25ade7cd0c1f4a8aa9f12b385393d898": "0.10965255599999999326",
+   "4398c079963c49729068e346cb09fd49": "0.1590871679999999951",
+   "8f6f1248d0b04f3a88ff335e80fbc9b2": "0.1271375519999999963",
+   "f19c879b44254474ab15cac9a114b303": "0.1137106559999999989",
+   "sol": "0.5098772000000000275"
+  },
+  "by_job": {
+   "62dba3a37b3240f48d366291976ee930": "0.1590871679999999951",
+   "8190ca97aed04f68b27cbb1450a1d265": "0.10965255599999999326",
+   "8283a4581e004dc1b44701aef800921f": "0.1137106559999999989",
+   "842d8e573985413fa19b0725ea918774": "0.1271375519999999963"
+  }
+ },
+ {
+  "problem": "cauchyBinet",
+  "run": "runs/pi-budget/fulli-cauchyBinet-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "merge": 0.135168246,
+   "heartbeat island": 0.175409652,
+   "trim": 0.13878242999999998,
+   "family island": 0.166897194,
+   "token island": 0.15926237999999998,
+   "Sol": 1.2484304
+  },
+  "attempts": {
+   "Sol": 59,
+   "trim": 53,
+   "merge": 62,
+   "heartbeat island": 39,
+   "family island": 50,
+   "token island": 47
+  },
+  "gains": {
+   "trim": {
+    "new_bests": 22,
+    "token_pts": -0.44444444444443487,
+    "hb_pts": 10.190440332259593,
+    "score_pts": 9.745995887815166
+   },
+   "merge": {
+    "new_bests": 14,
+    "token_pts": 10.472222222222213,
+    "hb_pts": 3.0281267866854384,
+    "score_pts": 13.500349008907646
+   },
+   "Sol": {
+    "new_bests": 10,
+    "token_pts": 7.416666666666668,
+    "hb_pts": 9.558738082953333,
+    "score_pts": 16.97540474962001
+   },
+   "family island": {
+    "new_bests": 4,
+    "token_pts": 2.083333333333332,
+    "hb_pts": 7.215304021233376,
+    "score_pts": 9.298637354566708
+   },
+   "token island": {
+    "new_bests": 3,
+    "token_pts": 2.8888888888888857,
+    "hb_pts": -0.5278130272901009,
+    "score_pts": 2.361075861598785
+   },
+   "heartbeat island": {
+    "new_bests": 5,
+    "token_pts": -0.36111111111110716,
+    "hb_pts": 2.6037381526776464,
+    "score_pts": 2.2426270415665286
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "0242519776c84bf3849faefde164284e": "0.1668971939999999964",
+   "3471907f437247e1b6ee5a5a1d66fba8": "0.0367304819999999981",
+   "48c5e04e07b5448fafda1dce4313dca9": "0.0817911359999999968",
+   "4a9ca862d7344f86b8878311809e5965": "0.1592623799999999940",
+   "706f900e32174b518a9fc24f97b4248e": "0.0166466279999999995",
+   "d0208cf8164546aea20056f077bb41cf": "0.1387824299999999957",
+   "daa9837f5b42401fbcaac00304b8c890": "0.17540965199999999364",
+   "sol": "1.2484304000000000435"
+  },
+  "by_job": {
+   "4b13c57e42f04e2197a2c30b14f2aa32": "0.0817911359999999968",
+   "5c36da7d73194fa4882c69df34a75d45": "0.17540965199999999364",
+   "63ef7b8643884954ba44983f196b0512": "0.1387824299999999957",
+   "ac5fc431d5294cc9aafdeca83fd298b6": "0.0367304819999999981",
+   "e2edbcb77722475ea243b73a76dd6f5d": "0.0166466279999999995",
+   "f4a6d1a876c74ef8a18dda384c6727fa": "0.1668971939999999964",
+   "fcce02b0e0e240b2acb065c67a099a73": "0.1592623799999999940"
+  }
+ },
+ {
+  "problem": "Cslib.LambdaCalculus.LocallyNameless.Fsub.Typing.progress",
+  "run": "runs/pi-budget/v8d-08",
+  "source": "origin",
+  "schema": null,
+  "spend": {
+   "token island": 0.15646170599999998,
+   "heartbeat island": 0.212602992,
+   "family island": 0.22273896599999998,
+   "trim": 0.167328186,
+   "Sol": 1.7546912000000001
+  },
+  "attempts": {
+   "Sol": 111,
+   "token island": 122,
+   "family island": 50,
+   "trim": 125,
+   "heartbeat island": 88
+  },
+  "gains": {
+   "trim": {
+    "new_bests": 9,
+    "token_pts": 0.7352941176470598,
+    "hb_pts": 2.5293979697812334,
+    "score_pts": 3.2646920874283074
+   },
+   "Sol": {
+    "new_bests": 2,
+    "token_pts": 26.143790849673202,
+    "hb_pts": 28.279004321752822,
+    "score_pts": 54.422795171426024
+   },
+   "token island": {
+    "new_bests": 5,
+    "token_pts": 0.571895424836601,
+    "hb_pts": -0.1518755513864214,
+    "score_pts": 0.42001987345017966
+   },
+   "heartbeat island": {
+    "new_bests": 2,
+    "token_pts": 0.08169934640522669,
+    "hb_pts": 0.0005583659977403954,
+    "score_pts": 0.08225771240295643
+   }
+  },
+  "final": "unattributed",
+  "by_actor": {
+   "08d3cad5f0e24e3b950c4ec930a696cc": "0.0017789519999999998",
+   "0fe4ef3fc67849719f61f49d80531c80": "0.000886494",
+   "75c9ed920ac14a599bbbffb3e49b7362": "0.21082403999999999245",
+   "c397ef6b39ec482d8a203431e2c2a82d": "0.22273896599999999147",
+   "d346bc53e1db495a9d476efebe0ffdab": "0.15557521199999999673",
+   "e2274aaa8cdd4160bb30caaeff652676": "0.16732818599999999646",
+   "sol": "1.7546912000000000905"
+  },
+  "by_job": {
+   "6cb22998da774169beafd0e81f615a08": "0.15557521199999999673",
+   "9b460f0ab5a3484cad375438dca8a925": "0.0017789519999999998",
+   "ac22669b3ebe45268efadedf9fa8daf2": "0.22273896599999999147",
+   "bdb6b8ce5a9347e4a037bb171887707f": "0.000886494",
+   "be819b8de3fb4ea2afba050191c29afe": "0.16732818599999999646",
+   "f563cee9494f473b9bbaf33132c00116": "0.21082403999999999245"
+  }
+ },
+ {
+  "problem": "Cslib.SKI.parallelReduction_diamond",
+  "run": "runs/pi-budget/trial4sol-Cslib.SKI.parallelReduction_diamond-gpt-6.1-sol-r1",
+  "source": "best available",
+  "schema": "v10",
+  "spend": {
+   "heartbeat island": 0.23495386199999999,
+   "trim": 0.2509398,
+   "family island": 0.153592158,
+   "token island": 0.23926911,
+   "merge": 0.123522534,
+   "Sol": 1.503042
+  },
+  "attempts": {
+   "Sol": 77,
+   "family island": 71,
+   "heartbeat island": 116,
+   "trim": 107,
+   "token island": 92,
+   "merge": 55
+  },
+  "gains": {
+   "heartbeat island": {
+    "new_bests": 1,
+    "token_pts": 0.08190008190008191,
+    "hb_pts": 10.636758321273515,
+    "score_pts": 10.718658403173597
+   },
+   "trim": {
+    "new_bests": 15,
+    "token_pts": 8.681408681408685,
+    "hb_pts": 0.8683068017366118,
+    "score_pts": 9.549715483145295
+   },
+   "token island": {
+    "new_bests": 5,
+    "token_pts": 2.784602784602782,
+    "hb_pts": 13.072841292812353,
+    "score_pts": 15.857444077415144
+   },
+   "Sol": {
+    "new_bests": 6,
+    "token_pts": 8.845208845208846,
+    "hb_pts": -2.1225277375783875,
+    "score_pts": 6.722681107630454
+   },
+   "family island": {
+    "new_bests": 1,
+    "token_pts": -0.1638001638001647,
+    "hb_pts": 0.21707670043415206,
+    "score_pts": 0.05327653663398735
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "00027ec32ca7407b953509c4e31f86d9": "0.23495386199999999247",
+   "27507eb4ac3444129158d407f923adc1": "0.1535921579999999944",
+   "55f5466174dd48e1a5cab1b5838f5ddd": "0.2392691099999999955",
+   "6289f16520014bb2ac483e6a0c2aecff": "0.03447409799999999834",
+   "7a3243de8a994f30996f8397440e6d02": "0.25093979999999999236",
+   "e66a9966b5654e0d95897602723c9265": "0.0334933200000000004",
+   "f19249941dc14d62b801bd6ade4c9e45": "0.0555551159999999994",
+   "sol": "1.5030420000000000845"
+  },
+  "by_job": {
+   "4321b37a03f34550aa7c36e12cbb6504": "0.23495386199999999247",
+   "5c26aa55357243469ecf51e81037eec8": "0.25093979999999999236",
+   "633e27a9590f47a299d61b653da3f249": "0.1535921579999999944",
+   "9a7f411b20af42739cc0773344ea808c": "0.2392691099999999955",
+   "a6cd22af2e3546b591c14f031ebb9944": "0.03447409799999999834",
+   "b7377430a8fb4ec5a53422374b8177aa": "0.0334933200000000004",
+   "fa84c6aef0734f4680ce6a21272a3d1a": "0.0555551159999999994"
+  }
+ },
+ {
+  "problem": "Cslib.CCS.bisimilarity_congr_choice",
+  "run": "runs/pi-budget/v9-sol-ccs-01",
+  "source": "origin",
+  "schema": null,
+  "spend": {
+   "merge": 0.15120173399999998,
+   "token island": 0.256483788,
+   "trim": 0.273960186,
+   "heartbeat island": 0.204526386,
+   "family island": 0.21230643,
+   "Sol": 1.4066652
+  },
+  "attempts": {
+   "Sol": 89,
+   "trim": 106,
+   "heartbeat island": 157,
+   "family island": 116,
+   "token island": 125,
+   "merge": 132
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 17,
+    "token_pts": 13.545816733067731,
+    "hb_pts": -2.7727546714888476,
+    "score_pts": 10.773062061578877
+   },
+   "merge": {
+    "new_bests": 12,
+    "token_pts": 0.7968127490039798,
+    "hb_pts": 1.8599845001291548,
+    "score_pts": 2.6567972491331275
+   },
+   "trim": {
+    "new_bests": 8,
+    "token_pts": 2.523240371845951,
+    "hb_pts": 0.4305519676225025,
+    "score_pts": 2.953792339468464
+   },
+   "heartbeat island": {
+    "new_bests": 1,
+    "token_pts": -0.9296148738379841,
+    "hb_pts": 1.2916559028674754,
+    "score_pts": 0.3620410290294913
+   },
+   "token island": {
+    "new_bests": 3,
+    "token_pts": 0.5312084993359925,
+    "hb_pts": 0.05166623611469845,
+    "score_pts": 0.5828747354506945
+   }
+  },
+  "final": "unattributed",
+  "by_actor": {
+   "120a02965b1641d0af54323b40189c5f": "0.20452638599999999433",
+   "3a8466cc9ba246e090f3f69e33a5c6a6": "0.03986354999999999854",
+   "4714ca636d624421a680c0952056790c": "0.25648378799999998967",
+   "5ff5f8bb945340f987db8c7f2b39ee19": "0.03814234199999999830",
+   "79651ab2ee2c4c39aa7ee5b37a56bd61": "0.0017671499999999999",
+   "8afd0e1c2a0f47e888c58dfc6efb1733": "0.21230642999999999317",
+   "f8101486b3cc4b77bd3fed4fa0b364ca": "0.27396018599999999491",
+   "fc1b8be8f7b84968a5087cff3714afbc": "0.07142869199999999767",
+   "sol": "1.406665200000000052"
+  },
+  "by_job": {
+   "39b169430b5d4669a7fe8b39b4ce21dc": "0.03986354999999999854",
+   "68656b9119db49e5947f38d05f1afb34": "0.25648378799999998967",
+   "72cba3a6167f4634b38d111c6476ef39": "0.03814234199999999830",
+   "7301bea1e7c6426a83021775281f3bad": "0.07142869199999999767",
+   "b549a65d1d784b32ae9fd0ab63e4a04c": "0.27396018599999999491",
+   "be8172d4747d42918c106f1a201b8f1c": "0.20452638599999999433",
+   "e470fc8130644576be6226e36821ba43": "0.0017671499999999999",
+   "f4d5cbf139774d199cc356d6fa83810a": "0.21230642999999999317"
+  }
+ },
+ {
+  "problem": "Cslib.LambdaCalculus.LocallyNameless.Fsub.Typing.preservation",
+  "run": "runs/pi-budget/fulli-Cslib.LambdaCalculus.LocallyNam-e7ee90fc-gpt-6.1-sol-r1",
+  "source": "best available",
+  "schema": "v10",
+  "spend": {
+   "merge": 0.11115395399999999,
+   "token island": 0.25088616599999997,
+   "trim": 0.25591517999999996,
+   "heartbeat island": 0.36098980799999997,
+   "family island": 0.27561555,
+   "Sol": 1.2460432000000001
+  },
+  "attempts": {
+   "Sol": 79,
+   "trim": 121,
+   "token island": 80,
+   "family island": 90,
+   "heartbeat island": 61,
+   "merge": 36
+  },
+  "gains": {
+   "token island": {
+    "new_bests": 1,
+    "token_pts": 1.1082693947144076,
+    "hb_pts": -0.10759742815903424,
+    "score_pts": 1.0006719665553734
+   },
+   "heartbeat island": {
+    "new_bests": 1,
+    "token_pts": -20.20460358056266,
+    "hb_pts": 23.376634737348553,
+    "score_pts": 3.1720311567858914
+   },
+   "Sol": {
+    "new_bests": 8,
+    "token_pts": 9.12190963341859,
+    "hb_pts": 4.33451428071557,
+    "score_pts": 13.456423914134158
+   },
+   "family island": {
+    "new_bests": 15,
+    "token_pts": 10.400682011935206,
+    "hb_pts": -0.3945239032497909,
+    "score_pts": 10.006158108685407
+   },
+   "trim": {
+    "new_bests": 9,
+    "token_pts": 5.967604433077579,
+    "hb_pts": 1.5667235270961832,
+    "score_pts": 7.534327960173762
+   },
+   "merge": {
+    "new_bests": 3,
+    "token_pts": 0.937766410912191,
+    "hb_pts": 0.05598565367624175,
+    "score_pts": 0.9937520645884383
+   }
+  },
+  "final": "family island",
+  "by_actor": {
+   "6ab5945f0b6f424b95a78eaad8442728": "0.36098980799999998435",
+   "70d62fa78a3e48e0a66221c0cd426911": "0.0125491259999999994",
+   "7189d19c5e8746c7a81e0492ab2185b0": "0.25591517999999998245",
+   "7c0a52b01fc84903921a820f826a90fb": "0.27561554999999998244",
+   "884af5ffc10b4073a2daf62214fd6e42": "0.2508861659999999900",
+   "a6ee8ad5958042319ad4d26f1decc191": "0.0704556719999999980",
+   "ad2a115d26a94e8bb1ae2c270ab2c075": "0.0281491559999999993",
+   "sol": "1.2460432000000000499"
+  },
+  "by_job": {
+   "0e2eac8c61a944e9a90b2042d58e47a1": "0.0125491259999999994",
+   "390599edb8ba4d6aaadaf7c88d252fc9": "0.2508861659999999900",
+   "6108d28807fe48c6a5a3fe65163cdb7d": "0.25591517999999998245",
+   "8b1311d16eac4f49b717f718d388dfb3": "0.0704556719999999980",
+   "c03be3fedd9d47478b585faaa4aca9c8": "0.36098980799999998435",
+   "ca3938a607e44b1a80c1f6ca74a82073": "0.0281491559999999993",
+   "efcad5cc432d47f0b68b503805c4b94b": "0.27561554999999998244"
+  }
+ },
+ {
+  "problem": "Cslib.FLP.PseudoConsensus.of_consensus",
+  "run": "runs/pi-budget/fulli-Cslib.FLP.PseudoConsensus.of_consensus-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "trim": 0.351202344,
+   "merge": 0.178029684,
+   "token island": 0.381339636,
+   "heartbeat island": 0.22030263,
+   "family island": 0.18615267,
+   "Sol": 1.1853792
+  },
+  "attempts": {
+   "Sol": 141,
+   "trim": 91,
+   "token island": 75,
+   "merge": 85,
+   "family island": 62,
+   "heartbeat island": 54
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 20,
+    "token_pts": 4.234026173979987,
+    "hb_pts": 17.982380376576263,
+    "score_pts": 22.216406550556243
+   },
+   "token island": {
+    "new_bests": 2,
+    "token_pts": 3.7721324095458053,
+    "hb_pts": 0.5959578510969079,
+    "score_pts": 4.368090260642713
+   },
+   "merge": {
+    "new_bests": 10,
+    "token_pts": 2.0785219399538093,
+    "hb_pts": 2.628548396383948,
+    "score_pts": 4.707070336337761
+   },
+   "trim": {
+    "new_bests": 11,
+    "token_pts": 4.695919938414162,
+    "hb_pts": 3.593021247192951,
+    "score_pts": 8.288941185607115
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "64ad36600a1c460e92fde60e052e6eea": "0.3813396359999999875",
+   "75a97d74062f4094834bc4ceabbc704a": "0.18615266999999999053",
+   "778dd60e46eb41109da493906e0b5631": "0.22030262999999999192",
+   "b649bb6a973c4a9e84363a81b7dcd2f8": "0.3512023439999999802",
+   "b6de401458cc4355ae90f37e3e5d4b89": "0.08325370199999999595",
+   "d9af22b4ce4c4ebc8ac2fd4040956cf7": "0.0947759819999999964",
+   "sol": "1.1853792000000000180"
+  },
+  "by_job": {
+   "25c4575e6e734251b5d8b9acb0f2b700": "0.3512023439999999802",
+   "66373054e84f4b9ba4c97a3f6df5080c": "0.08325370199999999595",
+   "88f3d6b5cd0d4b07a0a67a906d2c2c4a": "0.3813396359999999875",
+   "960bd78feea14cd29aa790f667c1afd3": "0.22030262999999999192",
+   "9c4a1c83ec7a4267b00cfb1d2b45ee73": "0.0947759819999999964",
+   "9f3d3580e7504a0ebcdfeab103803979": "0.18615266999999999053"
+  }
+ },
+ {
+  "problem": "Cslib.Automata.NA.Buchi.buchiFamily_saturation",
+  "run": "runs/pi-budget/full-Cslib.Automata.NA.Buchi.buchiFa-f03270d8-gpt-6.1-sol-r1",
+  "source": "best available",
+  "schema": "v10",
+  "spend": {
+   "heartbeat island": 0.20550475799999998,
+   "merge": 0.14690446199999999,
+   "family island": 0.27662694,
+   "token island": 0.20315565,
+   "trim": 0.223409058,
+   "Sol": 1.4622328
+  },
+  "attempts": {
+   "Sol": 73,
+   "trim": 63,
+   "heartbeat island": 64,
+   "family island": 72,
+   "token island": 64,
+   "merge": 67
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 15,
+    "token_pts": 4.547886570358484,
+    "hb_pts": 16.72788840653578,
+    "score_pts": 21.275774976894258
+   },
+   "heartbeat island": {
+    "new_bests": 1,
+    "token_pts": -8.025682182985554,
+    "hb_pts": 12.62632476228975,
+    "score_pts": 4.600642579304196
+   },
+   "merge": {
+    "new_bests": 5,
+    "token_pts": 4.22685928303906,
+    "hb_pts": 0.014646349250988067,
+    "score_pts": 4.241505632290043
+   },
+   "trim": {
+    "new_bests": 15,
+    "token_pts": 4.387372926698763,
+    "hb_pts": 1.5976237762975174,
+    "score_pts": 5.984996702996291
+   },
+   "family island": {
+    "new_bests": 14,
+    "token_pts": 3.2637774210807917,
+    "hb_pts": -0.35444165187384513,
+    "score_pts": 2.909335769206944
+   },
+   "token island": {
+    "new_bests": 2,
+    "token_pts": 2.94275013376137,
+    "hb_pts": -2.5279598807201324,
+    "score_pts": 0.4147902530412395
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "3c57b50d06584903a57f15f90ce28296": "0.20550475799999999495",
+   "402202d21fc2441094076cfcbee953a5": "0.22340905799999999344",
+   "506af194fc9c432e86a32c9758028023": "0.20315564999999999361",
+   "bb48c3b13b844474b78807445927922e": "0.2766269399999999944",
+   "c34d316166104d80b53864130ef5edc9": "0.02623318799999999857",
+   "e5fc90407b2b4f67acebe1078f69ba7f": "0.1206712739999999978",
+   "sol": "1.4622328000000000045"
+  },
+  "by_job": {
+   "1e06ccbf2293413792d913d5b0b506f9": "0.20550475799999999495",
+   "5d027fb663ed4e1fa51a423f49b96c50": "0.1206712739999999978",
+   "77f8937d52e04fcc87750372cf546f01": "0.02623318799999999857",
+   "88cbb81d883c4e3093ec83a43688a377": "0.2766269399999999944",
+   "92a9747cd4ab4a8992a902501114955f": "0.20315564999999999361",
+   "d38aed2859b842559241b0084209ba76": "0.22340905799999999344"
+  }
+ },
+ {
+  "problem": "Cslib.FLP.OnePseudoConsensus.nonUniform_step",
+  "run": "runs/pi-budget/full-Cslib.FLP.OnePseudoConsensus.no-02eef49d-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "token island": 0.288886092,
+   "merge": 0.278207106,
+   "trim": 0.313646964,
+   "heartbeat island": 0.247795626,
+   "family island": 0.154871244,
+   "Sol": 1.2225580360000001
+  },
+  "attempts": {
+   "Sol": 118,
+   "trim": 71,
+   "token island": 82,
+   "family island": 19,
+   "heartbeat island": 92,
+   "merge": 56
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 13,
+    "token_pts": 12.681159420289854,
+    "hb_pts": 17.856309418723818,
+    "score_pts": 30.537468839013673
+   },
+   "family island": {
+    "new_bests": 1,
+    "token_pts": 2.4456521739130435,
+    "hb_pts": 3.2285230166702164,
+    "score_pts": 5.674175190583259
+   },
+   "trim": {
+    "new_bests": 4,
+    "token_pts": 2.3550724637681153,
+    "hb_pts": 0.2739475846954562,
+    "score_pts": 2.6290200484635733
+   },
+   "merge": {
+    "new_bests": 2,
+    "token_pts": 0.6340579710144958,
+    "hb_pts": 0.016233930944913766,
+    "score_pts": 0.650291901959406
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "0f650cadc9a1480b89651f4bfc92f93d": "0.24779562599999999956",
+   "3fe4d6ddd273420fa3477192895f7573": "0.0711757199999999995",
+   "4d97c8f7d4f04455a8caa985873aa389": "0.0344869619999999986",
+   "57f0656dcfb743158c76af856e8b1278": "0.03445099799999999857",
+   "7fdb2d5ea9114c019707d65bae0616aa": "0.1344189899999999939",
+   "9ef98c2c73ed4977bab8a97d71040e09": "0.27919596599999998397",
+   "a9cb6ce9ee1048c78b00f3259ecc4bc0": "0.0874333079999999917",
+   "c84cb9a4554c42de82daf69dc1fdde36": "0.2543991299999999970",
+   "cea6a2678cbd41bd82d4241afb0e6dd5": "0.0563548079999999997",
+   "f9e76c3303354f73bb056e401f67096d": "0.08369552399999999793",
+   "sol": "1.2225580360000000246"
+  },
+  "by_job": {
+   "09d30fa926cd474fa3a7c1c347963f2f": "0.2543991299999999970",
+   "453deba0365f4f4cbbb766a166e201c6": "0.0563548079999999997",
+   "5c1a7b4d9a604994b12c3b856b855b98": "0.03445099799999999857",
+   "910797976b334ff59d6a46d52ec20d61": "0.1344189899999999939",
+   "91e445f51a68410996e4b96ec79647b1": "0.0874333079999999917",
+   "bbb409b619504e69a44448a75c8aa3f8": "0.24779562599999999956",
+   "c655ae80899549cfacc40bb7cdee3255": "0.27919596599999998397",
+   "d1b0580df7b141ea9aa8c324a34a9dc9": "0.0344869619999999986",
+   "dc15dda7da754d1fb3a80d25a230fed6": "0.08369552399999999793",
+   "ea384973dcc64ffebbc75d310d6b4c29": "0.0711757199999999995"
+  }
+ },
+ {
+  "problem": "Cslib.LTS.OmegaExecution.flatten_execution",
+  "run": "runs/pi-budget/full-Cslib.LTS.OmegaExecution.flatte-cf13d24e-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "trim": 0.311386356,
+   "token island": 0.23260433399999997,
+   "merge": 0.098206146,
+   "heartbeat island": 0.162166182,
+   "family island": 0.29097704999999996,
+   "Sol": 1.4313084
+  },
+  "attempts": {
+   "Sol": 249,
+   "token island": 119,
+   "family island": 106,
+   "heartbeat island": 58,
+   "trim": 124,
+   "merge": 42
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 13,
+    "token_pts": 6.303418803418807,
+    "hb_pts": 23.867522142071746,
+    "score_pts": 30.170940945490557
+   },
+   "token island": {
+    "new_bests": 2,
+    "token_pts": 6.6239316239316235,
+    "hb_pts": 2.2812677468856126,
+    "score_pts": 8.905199370817238
+   },
+   "trim": {
+    "new_bests": 15,
+    "token_pts": 2.777777777777777,
+    "hb_pts": 0.8760164811928384,
+    "score_pts": 3.65379425897061
+   },
+   "merge": {
+    "new_bests": 3,
+    "token_pts": -1.388888888888891,
+    "hb_pts": 1.8257391766653335,
+    "score_pts": 0.4368502877764442
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "11e4f2954f98406f9e39f8fd69e99502": "0.001854294",
+   "1609572cd8354dc8b1d40e65128ed8f9": "0.0333788099999999982",
+   "3f5fbda911334763a8834d228c3d91e3": "0.1133972759999999988",
+   "40f2b55e9577425ebb4a0fd00b6a3212": "0.0244098059999999997",
+   "535278531e6849ee8483f6e088516a63": "0.04003555199999999854",
+   "76c422f146e6432aa3818c9c0cabde21": "0.19922552399999999706",
+   "7df80688b84845d289bd728c3f73dd3b": "0.2509414979999999932",
+   "964abf1c046e4b98a1348d8202a09d29": "0.04876890599999999921",
+   "a2cf88651e384325a5212349e88efc2c": "0.0488953799999999959",
+   "a5f17d29c02a4a34bc447068fea4373a": "0.02304666599999999870",
+   "cebe858151e34a859c22c5a220563ef9": "0.31138635599999999665",
+   "sol": "1.4313084000000000409"
+  },
+  "by_job": {
+   "12bdb4b849b04b07a6be362e3af574ad": "0.31138635599999999665",
+   "2d712d14548d4ae4a82237c02652c276": "0.19922552399999999706",
+   "476a976b6a314e8091e2fb53cfd55f51": "0.0488953799999999959",
+   "9b635eea03fa436d808224f87b3662e7": "0.1133972759999999988",
+   "a1aadc0d8016450a882149719e9da5e6": "0.04876890599999999921",
+   "ba681c03fa914422a2e227f8c4399bc7": "0.2509414979999999932",
+   "bfc7feaebcd84c80b1c2cdf1ab1a87a5": "0.04003555199999999854",
+   "cb2bf38e11ed4f00bac0fcf1f79154c1": "0.001854294",
+   "d9e9343d383445e0b644596ce7dad0d1": "0.02304666599999999870",
+   "e293fbc471a648d5a7ef0e10d648d63d": "0.0244098059999999997",
+   "ec570b25a59b4467b0fdd93a19482eb5": "0.0333788099999999982"
+  }
+ },
+ {
+  "problem": "Cslib.FLP.CanReachVia.subset_inp",
+  "run": "runs/pi-budget/p18-Cslib.FLP.CanReachVia.subset_inp-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "family island": 0.325840452,
+   "token island": 0.258815952,
+   "merge": 0.265688976,
+   "trim": 0.2282349,
+   "heartbeat island": 0.207895968,
+   "Sol": 0.7374108
+  },
+  "attempts": {
+   "Sol": 65,
+   "trim": 88,
+   "token island": 54,
+   "heartbeat island": 73,
+   "merge": 107,
+   "family island": 8
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 7,
+    "token_pts": 12.545787545787547,
+    "hb_pts": 27.851669963394944,
+    "score_pts": 40.39745750918249
+   },
+   "trim": {
+    "new_bests": 9,
+    "token_pts": 1.9230769230769251,
+    "hb_pts": 3.5036264011095213,
+    "score_pts": 5.426703324186455
+   },
+   "family island": {
+    "new_bests": 4,
+    "token_pts": 1.190476190476197,
+    "hb_pts": 0.07161857990586995,
+    "score_pts": 1.2620947703820633
+   },
+   "merge": {
+    "new_bests": 7,
+    "token_pts": 1.282051282051274,
+    "hb_pts": 0.037514494236415175,
+    "score_pts": 1.319565776287682
+   }
+  },
+  "final": "family island",
+  "by_actor": {
+   "035167d9091f49c5842ecdb27c87767c": "0.2078959679999999870",
+   "14f79fc56a4d4477b314dc0a88d9cfbd": "0.2588159519999999908",
+   "9f509131d5da4798b46f151ddd998fe6": "0.033657324",
+   "de5a215bcdc44b52be76e518a9cda6ea": "0.2320316519999999932",
+   "e8d5941cba714f6ba357fb1f1af0b546": "0.2282348999999999912",
+   "f975f8ddfbb44fce8bed1a27e69ccfcf": "0.3258404519999999849",
+   "sol": "0.7374108000000000244"
+  },
+  "by_job": {
+   "0ed80e4cc5d14c38b330269b4784fd13": "0.3258404519999999849",
+   "1dc4b5b0989742519cb7643f2109aa25": "0.2588159519999999908",
+   "3297e70fa90d4f66b8ac62baa4a94cf1": "0.2320316519999999932",
+   "cfd3c37d4885441caedcbfa3fc2390e6": "0.033657324",
+   "d8ed7cdfc5784e99b3d307702f4c9406": "0.2282348999999999912",
+   "e0ef879ba19649079ff46faf14e47032": "0.2078959679999999870"
+  }
+ },
+ {
+  "problem": "Cslib.LambdaCalculus.LocallyNameless.Untyped.Term.parallel_diamond",
+  "run": "runs/pi-budget/fulli-Cslib.LambdaCalculus.LocallyNam-b736ffc6-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "merge": 0.115407726,
+   "heartbeat island": 0.258172788,
+   "token island": 0.305091078,
+   "trim": 0.287126226,
+   "family island": 0.283105032,
+   "Sol": 1.2556268
+  },
+  "attempts": {
+   "Sol": 43,
+   "token island": 58,
+   "trim": 90,
+   "family island": 49,
+   "heartbeat island": 52,
+   "merge": 55
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 16,
+    "token_pts": 6.358381502890176,
+    "hb_pts": 20.81525774807519,
+    "score_pts": 27.17363925096537
+   },
+   "merge": {
+    "new_bests": 7,
+    "token_pts": -0.4495825305073864,
+    "hb_pts": 5.2995661859538075,
+    "score_pts": 4.84998365544642
+   },
+   "heartbeat island": {
+    "new_bests": 2,
+    "token_pts": -7.193320488118177,
+    "hb_pts": 8.820885605971784,
+    "score_pts": 1.6275651178536066
+   },
+   "trim": {
+    "new_bests": 12,
+    "token_pts": 8.542068079640336,
+    "hb_pts": -6.225817798100602,
+    "score_pts": 2.3162502815397303
+   },
+   "token island": {
+    "new_bests": 2,
+    "token_pts": 1.2202954399486199,
+    "hb_pts": -0.785555164732088,
+    "score_pts": 0.4347402752165337
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "3b818532c5a042b48f7bd87b46b5b91d": "0.2581727879999999929",
+   "3f21fa67d9354453a296f63e3240a1b7": "0.3050910779999999929",
+   "7315c066410f4863b18c0c3ffcad808f": "0.28712622599999999227",
+   "8be2aaa2c361447e97d8986c666f586b": "0.2831050319999999889",
+   "c49af99c054746049c423704352864a9": "0.0643844879999999984",
+   "e90356f7ff404d2da9c97eb8215c3051": "0.0510232379999999956",
+   "sol": "1.2556268000000000104"
+  },
+  "by_job": {
+   "2d97d36e33bc443dac46cbb10639451d": "0.0510232379999999956",
+   "7c13637ce3f6489395061d5cc5fc0481": "0.0643844879999999984",
+   "af626e9649c441059c91c78516876ab7": "0.2581727879999999929",
+   "b219e501b8d945d2b4a1f8de02780bbd": "0.3050910779999999929",
+   "c9c5fe051b24465eac54fb1bf1307e1c": "0.28712622599999999227",
+   "f8fc88c312fe4e5c96f397021c50030f": "0.2831050319999999889"
+  }
+ },
+ {
+  "problem": "interleaved_affine_gaps_imply_tensor_gaps",
+  "run": "runs/pi-budget/v8d-10",
+  "source": "best available",
+  "schema": null,
+  "spend": {
+   "family island": 0.30216731399999996,
+   "token island": 0.30381414,
+   "heartbeat island": 0.271502826,
+   "trim": 0.25163775,
+   "Sol": 0.255666144
+  },
+  "attempts": {
+   "Sol": 56,
+   "trim": 92,
+   "family island": 47,
+   "token island": 61,
+   "heartbeat island": 148
+  },
+  "gains": {
+   "trim": {
+    "new_bests": 10,
+    "token_pts": 5.666420300566638,
+    "hb_pts": 7.165948275862068,
+    "score_pts": 12.832368576428712
+   },
+   "heartbeat island": {
+    "new_bests": 16,
+    "token_pts": 5.838876570583902,
+    "hb_pts": 18.038793103448267,
+    "score_pts": 23.877669674032177
+   },
+   "family island": {
+    "new_bests": 8,
+    "token_pts": 10.027100271002704,
+    "hb_pts": 0.9159482758620765,
+    "score_pts": 10.943048546864777
+   },
+   "Sol": {
+    "new_bests": 7,
+    "token_pts": 4.409953190440994,
+    "hb_pts": 3.7607758620689644,
+    "score_pts": 8.170729052509955
+   },
+   "token island": {
+    "new_bests": 9,
+    "token_pts": 4.2867701404286755,
+    "hb_pts": -2.945402298850574,
+    "score_pts": 1.3413678415780979
+   }
+  },
+  "final": "unattributed",
+  "by_actor": {
+   "1ff9119ca9174d44a7410237075cabb2": "0.3021673139999999883",
+   "a4ce0588e36e40c1a3373079bc56a8b8": "0.30381413999999999637",
+   "d907b2f397a645328b61fcc6a3b0a29c": "0.27150282599999999147",
+   "dd8e461c46b647c090edcb3f728eea1c": "0.25163774999999999508",
+   "sol": "0.25566614399999999456"
+  },
+  "by_job": {
+   "28273b23f25746eea125b5fd69ec1979": "0.3021673139999999883",
+   "41373644ff714df399e26b5e5e1a5052": "0.30381413999999999637",
+   "73266668e2fa4a80b1fc58e068de7152": "0.27150282599999999147",
+   "7d75ed0b6d4c42a9a5e6fa306f1a488b": "0.25163774999999999508"
+  }
+ },
+ {
+  "problem": "Binius.BinaryBasefold.fold_advances_evaluation_poly",
+  "run": "runs/pi-budget/v6ark-Binius.BinaryBasefold.fold_advances_eval-deepseek-v4.1-flash-r1",
+  "source": "best available",
+  "schema": null,
+  "spend": {
+   "Sol": 0.0
+  },
+  "attempts": {},
+  "gains": {
+   "unattributed": {
+    "new_bests": 39,
+    "token_pts": 17.471143756558238,
+    "hb_pts": 10.10536081107945,
+    "score_pts": 27.576504567637688
+   }
+  },
+  "final": "unattributed",
+  "by_actor": null,
+  "by_job": null
+ },
+ {
+  "problem": "Binius.BinaryBasefold.fiberwise_dist_lt_imp_dist_lt_unique_decoding_radius",
+  "run": "runs/pi-budget/v8c-Binius.BinaryBasefold.fiberwise_dist_lt-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": null,
+  "spend": {
+   "Sol": 0.0
+  },
+  "attempts": {},
+  "gains": {
+   "unattributed": {
+    "new_bests": 16,
+    "token_pts": 1.2759170653907468,
+    "hb_pts": 3.351443485671677,
+    "score_pts": 4.627360551062424
+   }
+  },
+  "final": "unattributed",
+  "by_actor": null,
+  "by_job": null
+ },
+ {
+  "problem": "Combine.master_lemma",
+  "run": "runs/pi-budget/full-Combine.master_lemma-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "family island": 0.241963674,
+   "heartbeat island": 0.271945506,
+   "token island": 0.40401465,
+   "merge": 0.218478978,
+   "trim": 0.302123736,
+   "Sol": 1.087839032
+  },
+  "attempts": {
+   "Sol": 186,
+   "token island": 52,
+   "family island": 39,
+   "trim": 72,
+   "heartbeat island": 83,
+   "merge": 67
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 20,
+    "token_pts": 14.163614163614165,
+    "hb_pts": 18.721449167013265,
+    "score_pts": 32.88506333062741
+   },
+   "trim": {
+    "new_bests": 17,
+    "token_pts": -7.549516567451064e-15,
+    "hb_pts": 13.682111976301172,
+    "score_pts": 13.682111976301183
+   },
+   "merge": {
+    "new_bests": 11,
+    "token_pts": 2.9304029304029307,
+    "hb_pts": -0.5377164949448776,
+    "score_pts": 2.39268643545806
+   },
+   "heartbeat island": {
+    "new_bests": 6,
+    "token_pts": 1.526251526251528,
+    "hb_pts": 1.2447856066070422,
+    "score_pts": 2.7710371328585737
+   },
+   "token island": {
+    "new_bests": 7,
+    "token_pts": 5.799755799755806,
+    "hb_pts": -0.004211878550485437,
+    "score_pts": 5.795543921205315
+   },
+   "family island": {
+    "new_bests": 1,
+    "token_pts": 0.30525030525030505,
+    "hb_pts": -0.11512468037983936,
+    "score_pts": 0.19012562487046125
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "06d340b460c14d7d9eb40dad575c9572": "0.03124249199999999838",
+   "0d8321f1443f40bea987ee66c0f1d1e8": "0.11403849599999999327",
+   "12a0f47ff16f49d1ba167c717ad0b496": "0.27076174199999999049",
+   "4637fc02de6b4104824ac51c142bdf8f": "0.03136199400000000005",
+   "55591569c3f14fdab73957ba413c8358": "0.06272585399999999685",
+   "711158c735eb45d4b1162ab63acb428e": "0.2508367139999999927",
+   "83b7f2e45e464d8ebb6d69467a6ccd91": "0.0518739659999999986",
+   "bd7ed83c958146d780cc5d351a847df2": "0.17923781999999999233",
+   "e22a450b99ec4532980da275b2c89cd1": "0.0525665159999999977",
+   "e6e28ab515404c1889353408c5544517": "0.02110879199999999874",
+   "f16cb3471b874955a766f8225a981333": "0.37277215799999998945",
+   "sol": "1.0878390320000000109"
+  },
+  "by_job": {
+   "0cc93fb109f440f78dc733f5c6ef6ca7": "0.06272585399999999685",
+   "16b16de3bf934a6189bfeb6b14aaf612": "0.02110879199999999874",
+   "1776460913c74b49ae1eb54edf0b8a00": "0.03124249199999999838",
+   "1f640c5b531647b1b140389e8e577961": "0.2508367139999999927",
+   "6f2d886de8e649c0a36c86554cf58e93": "0.37277215799999998945",
+   "7e25874eeece43d19eeefb57ed61300e": "0.0525665159999999977",
+   "88af3e2c483d4d7c8c5a3b801aa3d48d": "0.0518739659999999986",
+   "e63ce07a716e44929d5172d3e3ec1884": "0.03136199400000000005",
+   "eb27f572a22843eeb4c94ea48de44549": "0.17923781999999999233",
+   "ee9d4f2846b04d198805e109e1fbc683": "0.11403849599999999327",
+   "f39be8e23acf457bbb759f2697c23ff9": "0.27076174199999999049"
+  }
+ },
+ {
+  "problem": "JohnsonBound.johnson_bound_alphabet_free",
+  "run": "runs/pi-budget/full-JohnsonBound.johnson_bound_alphabet_free-gpt-6.1-sol-r1",
+  "source": "best available",
+  "schema": "v10",
+  "spend": {
+   "heartbeat island": 0.22995286199999998,
+   "trim": 0.200068734,
+   "merge": 0.054118674,
+   "token island": 0.11130908399999999,
+   "family island": 0.123845364,
+   "Sol": 1.2816964
+  },
+  "attempts": {
+   "Sol": 81,
+   "trim": 39,
+   "heartbeat island": 40,
+   "token island": 10,
+   "merge": 8,
+   "family island": 4
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 19,
+    "token_pts": 7.759562841530055,
+    "hb_pts": 17.324970401080215,
+    "score_pts": 25.084533242610263
+   },
+   "trim": {
+    "new_bests": 16,
+    "token_pts": 6.379781420765021,
+    "hb_pts": 0.6786963012239533,
+    "score_pts": 7.058477721988987
+   },
+   "heartbeat island": {
+    "new_bests": 5,
+    "token_pts": -2.213114754098358,
+    "hb_pts": 7.344887801285321,
+    "score_pts": 5.131773047186957
+   },
+   "merge": {
+    "new_bests": 2,
+    "token_pts": 0.1775956284153022,
+    "hb_pts": 0.1769995604708896,
+    "score_pts": 0.35459518888619
+   }
+  },
+  "final": "unattributed",
+  "by_actor": {
+   "0b3067c0d68443dcac06bb82e0c57d58": "0.0811406159999999979",
+   "11e6cf18d618436d8cda9e0aced2bb89": "0.0375716999999999970",
+   "1d171a0a07f345e3b4e3844559618c99": "0.02251159199999999807",
+   "31f1e0e00d764d9b93dee00452235390": "0.0404557799999999991",
+   "3f6ba1c0baac428192a63a8beda4e072": "0.0427047479999999990",
+   "6a15044c476b4179b3ac8cb1dc2ab116": "0.0165469739999999989",
+   "6e2b07b05fe14d56bf8002ba28e3c8a2": "0.17755714199999999417",
+   "7414294f425e475d9794325f13c1b92f": "0.1941258119999999923",
+   "90855c2b83f7415e9118dbb56f50a5df": "0.0708533039999999956",
+   "d69b62ec3d6d4c4b95f6921d5e5c3d7d": "0.03582704999999999815",
+   "sol": "1.2816964000000000275"
+  },
+  "by_job": {
+   "01749b9f0ef1423da17ace4d3f1157d7": "0.1941258119999999923",
+   "291e44f67a214867984f598c28f37b44": "0.02251159199999999807",
+   "370b36b93bb74929a97aeefd98ebe83b": "0.0375716999999999970",
+   "4c971b8c6aa04587bd8fadf92a4c67ca": "0.0404557799999999991",
+   "51dadc4830264f2fa9c9890268938be7": "0.0708533039999999956",
+   "590fc6003b964ab48793ed76b86a46fc": "0.0165469739999999989",
+   "99c08f8df21340aa89cd5148106eb8c6": "0.0811406159999999979",
+   "9a2a744f069d498ab093c41addcfc52c": "0.0427047479999999990",
+   "a37170594a794a919c8ec10c82d255e3": "0.17755714199999999417",
+   "d4cd73cdc0f74e66a780ebb6144f978b": "0.03582704999999999815"
+  }
+ },
+ {
+  "problem": "ProximityToRS.dir_close_of_many_close_pts",
+  "run": "runs/pi-budget/p17-ProximityToRS.dir_close_of_many-9cb72044-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "trim": 0.13866046199999998,
+   "merge": 0.085376946,
+   "token island": 0.20148887999999998,
+   "heartbeat island": 0.14343224999999998,
+   "family island": 0.16361252399999998,
+   "Sol": 1.2757868
+  },
+  "attempts": {
+   "Sol": 27,
+   "trim": 67,
+   "token island": 35,
+   "merge": 71,
+   "family island": 44,
+   "heartbeat island": 49
+  },
+  "gains": {
+   "trim": {
+    "new_bests": 38,
+    "token_pts": 5.1092043681747175,
+    "hb_pts": 2.3993727623959717,
+    "score_pts": 7.508577130570686
+   },
+   "Sol": {
+    "new_bests": 12,
+    "token_pts": 10.107904316172661,
+    "hb_pts": 6.4827147548829664,
+    "score_pts": 16.590619071055627
+   },
+   "family island": {
+    "new_bests": 2,
+    "token_pts": 6.480759230369217,
+    "hb_pts": 18.348274309393137,
+    "score_pts": 24.829033539762364
+   },
+   "merge": {
+    "new_bests": 7,
+    "token_pts": 2.4505980239209535,
+    "hb_pts": 1.2821844998000493,
+    "score_pts": 3.732782523720992
+   },
+   "token island": {
+    "new_bests": 14,
+    "token_pts": 5.4862194487779465,
+    "hb_pts": 1.3278418555149436,
+    "score_pts": 6.814061304292892
+   },
+   "heartbeat island": {
+    "new_bests": 7,
+    "token_pts": 0.08450338013520664,
+    "hb_pts": 1.7847302909790521,
+    "score_pts": 1.8692336711142659
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "00fff4f90376468c83adc19397ded5f3": "0.14343224999999999695",
+   "8052a750f559427bb0071127c323ab66": "0.2014888799999999943",
+   "b7f272f76f424e928cd540ef05c126c2": "0.13866046199999999474",
+   "cba2235d0d7743f49f805cbcfdb91638": "0.0853769459999999969",
+   "fe05b25e1453498dbc9dfc1ab2ee396c": "0.1636125239999999940",
+   "sol": "1.2757868000000000600"
+  },
+  "by_job": {
+   "0eeba96524704d8695745a3926026b79": "0.13866046199999999474",
+   "37650778c54e45f989f7fd6271d8eaff": "0.0853769459999999969",
+   "85ea3fa540a046798340f4bf9aa03fe3": "0.2014888799999999943",
+   "969bd8e8d53b4c9d829acc38c5863e34": "0.14343224999999999695",
+   "d8f9665e7b254fedad599c1632683dad": "0.1636125239999999940"
+  }
+ },
+ {
+  "problem": "ProximityGap.RS_exists_nonzero_kernelVec_of_det_eq_zero_natDegree_le_one",
+  "run": "runs/pi-budget/full-ProximityGap.RS_exists_nonzero-6051591c-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "trim": 0.157980912,
+   "merge": 0.102450744,
+   "family island": 0.28941216,
+   "token island": 0.222386322,
+   "heartbeat island": 0.14257635,
+   "Sol": 1.0962152
+  },
+  "attempts": {
+   "Sol": 76,
+   "trim": 64,
+   "merge": 28,
+   "heartbeat island": 42,
+   "token island": 44,
+   "family island": 39
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 13,
+    "token_pts": 9.205152371976123,
+    "hb_pts": 30.066541976863117,
+    "score_pts": 39.27169434883926
+   },
+   "trim": {
+    "new_bests": 19,
+    "token_pts": 5.953502984605718,
+    "hb_pts": -0.30051872588208717,
+    "score_pts": 5.652984258723633
+   },
+   "merge": {
+    "new_bests": 15,
+    "token_pts": 5.623625510524666,
+    "hb_pts": 0.9037973342460912,
+    "score_pts": 6.52742284477076
+   },
+   "heartbeat island": {
+    "new_bests": 3,
+    "token_pts": -2.0106817467797686,
+    "hb_pts": 2.976867189059888,
+    "score_pts": 0.9661854422801142
+   },
+   "token island": {
+    "new_bests": 19,
+    "token_pts": 5.152371976123154,
+    "hb_pts": -0.9889612850384424,
+    "score_pts": 4.163410691084707
+   },
+   "family island": {
+    "new_bests": 4,
+    "token_pts": 0.10995915802701717,
+    "hb_pts": -0.023430273543358027,
+    "score_pts": 0.08652888448364848
+   }
+  },
+  "final": "heartbeat island",
+  "by_actor": {
+   "1521dc5affac4ac4ad34648358069367": "0.22238632199999999159",
+   "3726671abf9b4620b76ddc305bce0499": "0.14257634999999999403",
+   "4600d71414ac4191bec004850de4e31b": "0.2894121599999999899",
+   "9b0b45dfd13e401b887174ef14963b6f": "0.0574607879999999967",
+   "b93ba721a26a44da8fb93f29516c3d38": "0.0449899559999999982",
+   "cafffc9b89614cadbfd0d7515a13854d": "0.15798091199999999441",
+   "sol": "1.096215200000000026"
+  },
+  "by_job": {
+   "4acb94d942954576adb3469e25d570bc": "0.15798091199999999441",
+   "a117243d6bdf41c6a054901cf94ce98d": "0.0449899559999999982",
+   "a570b0fc592d448db777a23723e45aa0": "0.2894121599999999899",
+   "bc7bc579e026436fb7787b7255ca1c36": "0.0574607879999999967",
+   "d58100e581974ab3ba9b643c9de05653": "0.22238632199999999159",
+   "dac54ec3bd924595858b2ccf144ef81d": "0.14257634999999999403"
+  }
+ },
+ {
+  "problem": "ProximityGap.RS_jointAgreement_of_goodCoeffs_card_gt",
+  "run": "runs/pi-budget/full-ProximityGap.RS_jointAgreement-923e59ac-gpt-6.1-sol-r1",
+  "source": "best available",
+  "schema": "v10",
+  "spend": {
+   "family island": 0.348897576,
+   "token island": 0.299235276,
+   "trim": 0.370417776,
+   "merge": 0.06123606,
+   "heartbeat island": 0.21234329999999998,
+   "Sol": 1.2165256
+  },
+  "attempts": {
+   "Sol": 51,
+   "token island": 32,
+   "heartbeat island": 19,
+   "family island": 34,
+   "trim": 30,
+   "merge": 3
+  },
+  "gains": {
+   "family island": {
+    "new_bests": 8,
+    "token_pts": 13.765498976766585,
+    "hb_pts": 8.3905065161015,
+    "score_pts": 22.15600549286808
+   },
+   "Sol": {
+    "new_bests": 11,
+    "token_pts": 7.006139400505601,
+    "hb_pts": 1.2922780640996168,
+    "score_pts": 8.298417464605219
+   },
+   "merge": {
+    "new_bests": 3,
+    "token_pts": 1.3903936439147717,
+    "hb_pts": 1.0624911094333012,
+    "score_pts": 2.452884753348073
+   },
+   "heartbeat island": {
+    "new_bests": 3,
+    "token_pts": -0.1625135427952369,
+    "hb_pts": 6.291238551685652,
+    "score_pts": 6.12872500889042
+   },
+   "trim": {
+    "new_bests": 11,
+    "token_pts": -0.9570241964608144,
+    "hb_pts": 5.504491787851929,
+    "score_pts": 4.5474675913911184
+   },
+   "token island": {
+    "new_bests": 2,
+    "token_pts": 0.3912363067292617,
+    "hb_pts": -0.0448631673396136,
+    "score_pts": 0.346373139389641
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "4f3bb4bf7ecf45cab345a88f52d94340": "0.3119597399999999846",
+   "534c04c4f05244fbba3e2e40ef9dcf92": "0.0272288039999999979",
+   "6e0d5646c9e74650a8c19ff61cad6d5b": "0.0104568359999999998",
+   "97d7334a616641a292092621f63bdf73": "0.1713982439999999911",
+   "a15ec26545d84740b9d70795d98a3cd7": "0.0584580359999999969",
+   "b9ac8fe3a4ef4cba8ea2108b7f02a9ff": "0.0032193",
+   "cb69dc847d0e481c9248cd08d964c7bd": "0.32166877199999998423",
+   "cda3672ff72d437fbc2455d8831bb08d": "0.02949206999999999830",
+   "d43a1adeb33c4d4abb1a2ce39be57a12": "0.04094505599999999753",
+   "d7e9c4bbb5d74b09b64e4a93dc608236": "0.2697432059999999870",
+   "df534585dbf44252b463abe44eac3604": "0.0475599239999999969",
+   "sol": "1.2165256000000000140"
+  },
+  "by_job": {
+   "17aee245d5f8446cadae35ef4fc04a13": "0.32166877199999998423",
+   "28575bbf433d42ffb3f821c042670f68": "0.02949206999999999830",
+   "512b5d5ef58b48b7ac2fd6608b846c90": "0.0584580359999999969",
+   "557b5d6e6f2845deba009dc8c131b616": "0.0475599239999999969",
+   "58df64faa4ad451ea233c7af90f1e841": "0.0104568359999999998",
+   "656b9c8b460e4fbe896dc0bb0731d417": "0.0032193",
+   "8016394bee454880a3e8e422b475fd71": "0.1713982439999999911",
+   "97294f35354f4fb8aa122a6edd9a7548": "0.2697432059999999870",
+   "994d29cba1964bf68e803fe823c2f6f7": "0.0272288039999999979",
+   "af69f77664ea4fbd9374eb5c1a0323a7": "0.3119597399999999846",
+   "afe281ab66df42a797955b35586ae344": "0.04094505599999999753"
+  }
+ },
+ {
+  "problem": "Sumcheck.Spec.SingleRound.Simple.reduction_perfectCompleteness",
+  "run": "runs/pi-budget/p13d-Sumcheck.Spec.SingleRound.Simpl-a5596171-gpt-6.1-sol-r1",
+  "source": "best available",
+  "schema": "v10",
+  "spend": {
+   "heartbeat island": 0.30047679,
+   "family island": 0.29184931199999997,
+   "merge": 0.137912136,
+   "trim": 0.354423186,
+   "token island": 0.351838818,
+   "Sol": 1.0665516560000001
+  },
+  "attempts": {
+   "Sol": 54,
+   "family island": 42,
+   "token island": 77,
+   "heartbeat island": 143,
+   "trim": 68,
+   "merge": 75
+  },
+  "gains": {
+   "trim": {
+    "new_bests": 16,
+    "token_pts": 9.607293127629731,
+    "hb_pts": 2.336789944950258,
+    "score_pts": 11.944083072579986
+   },
+   "Sol": {
+    "new_bests": 1,
+    "token_pts": 17.88218793828892,
+    "hb_pts": 18.623530563525595,
+    "score_pts": 36.50571850181451
+   },
+   "heartbeat island": {
+    "new_bests": 9,
+    "token_pts": -0.748013090229076,
+    "hb_pts": 5.775327775644076,
+    "score_pts": 5.027314685415
+   },
+   "merge": {
+    "new_bests": 17,
+    "token_pts": 1.005142589995323,
+    "hb_pts": 1.1725368818200224,
+    "score_pts": 2.1776794718153454
+   },
+   "token island": {
+    "new_bests": 2,
+    "token_pts": 0.16362786348761205,
+    "hb_pts": -0.0858504846033945,
+    "score_pts": 0.0777773788842211
+   }
+  },
+  "final": "merge",
+  "by_actor": {
+   "00581110e2a94f43b51e768bac99709c": "0.1264864139999999947",
+   "0e22bfe95cfc487e85fb9b47fb5ef18d": "0.3544231859999999874",
+   "1a8b63aadcfe446cbdeecb6917d90554": "0.002095476",
+   "272d151ded22407aad6aebbbb2f4f496": "0.0382378139999999993",
+   "51ce908bf5d9432db77a62c21d27cd94": "0.0975788460000000007",
+   "585871d85fd44c29b0cffb822f0241d0": "0.1653628979999999940",
+   "8201541ff5404476a9b010107203ad72": "0.3518388179999999809",
+   "cef12b1bc4ff4c378310ee7655402ae0": "0.3004767899999999950",
+   "sol": "1.0665516560000000440"
+  },
+  "by_job": {
+   "05cac8635d29438ba96722ffb2bda73b": "0.3004767899999999950",
+   "087c23f79be24d68b8168e42f3bc7622": "0.1264864139999999947",
+   "25e6a06c15674787993c42a434d9c888": "0.0382378139999999993",
+   "2b027475952a448d85a17d2ec7892952": "0.3544231859999999874",
+   "52a9d67f16d041ffaa068c983a94c303": "0.002095476",
+   "71dc7efd440344eaaca3bed74ad7c0a5": "0.0975788460000000007",
+   "7580915916f54e2db33bba1ef0ed54ef": "0.1653628979999999940",
+   "d2da4b15ccd84a9f9f7412d25673a337": "0.3518388179999999809"
+  }
+ },
+ {
+  "problem": "ps_coprime_case_constant",
+  "run": "runs/pi-budget/full-ps_coprime_case_constant-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "heartbeat island": 0.185458272,
+   "family island": 0.369461154,
+   "merge": 0.175473108,
+   "trim": 0.23667967199999998,
+   "token island": 0.22287212999999997,
+   "Sol": 1.3234611760000001
+  },
+  "attempts": {
+   "Sol": 101,
+   "family island": 66,
+   "trim": 28,
+   "heartbeat island": 48,
+   "token island": 29,
+   "merge": 28
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 35,
+    "token_pts": 10.527903469079941,
+    "hb_pts": 26.72698168439858,
+    "score_pts": 37.254885153478526
+   },
+   "trim": {
+    "new_bests": 7,
+    "token_pts": 6.455505279034693,
+    "hb_pts": 1.616654727476945,
+    "score_pts": 8.07216000651163
+   },
+   "token island": {
+    "new_bests": 1,
+    "token_pts": 0.4223227752639511,
+    "hb_pts": 0.2750435559328892,
+    "score_pts": 0.6973663311968394
+   },
+   "merge": {
+    "new_bests": 7,
+    "token_pts": 2.081447963800903,
+    "hb_pts": 1.468078144207709,
+    "score_pts": 3.5495261080086173
+   },
+   "family island": {
+    "new_bests": 9,
+    "token_pts": 1.4781297134238311,
+    "hb_pts": 0.70043246398345,
+    "score_pts": 2.1785621774072794
+   }
+  },
+  "final": "family island",
+  "by_actor": {
+   "0786806fd7414c0791e95e735b0bcf84": "0.0556529579999999990",
+   "4591f932222548bc94684a7f0db9e0af": "0.1742726339999999946",
+   "47fd1a9f5b5047859b3db4bbc1cfc4df": "0.016322208",
+   "817fabdebd3b423b954ac5bf8f8b7969": "0.0746872199999999978",
+   "879a8d59889c40dda7bf68179dfaf30b": "0.15440711999999999652",
+   "88961b67f00a40dfb62582a6d0fd5efc": "0.16107944999999999296",
+   "8f62467addc9450abfcdad2a190e0b47": "0.0493567379999999978",
+   "9acff4da79ad427ea09ce24e5e358ba5": "0.1951885199999999929",
+   "9fea1bd31e0947c59970face3418bc55": "0.0617926799999999987",
+   "a971b8dce2a941e0930d5bfc9dc95933": "0.03105115199999999822",
+   "af4974166f5744d9b6960ae67a7f3837": "0.1619924519999999914",
+   "cfa60f022f534e20afd0117b37831e40": "0.0541412039999999996",
+   "sol": "1.3234611760000000478"
+  },
+  "by_job": {
+   "1a74d76a43c841f1bf04229245ca1dec": "0.15440711999999999652",
+   "1cfa3ae72ceb40e0a3ff111ce64ed0d5": "0.03105115199999999822",
+   "51f8aa1d99fa40e49c7cfdc5206663a5": "0.1951885199999999929",
+   "8128bb6299b24cd98a9a924b198de9cf": "0.0541412039999999996",
+   "8750258a556349529dbea135a42475db": "0.0556529579999999990",
+   "bd6b60b5abf84aef8dadb8c0197249c9": "0.0746872199999999978",
+   "c1033e70516d4113b9d2170e5217e5b3": "0.1742726339999999946",
+   "c967c5a7ad944ff598a4bdf684bf6f64": "0.0493567379999999978",
+   "ea60f2fddc97477089f1183c003bd9d4": "0.0617926799999999987",
+   "f0a5da39527142b28690ceff9e158344": "0.016322208",
+   "f0d6c7177e1e48449345851ad6850731": "0.1619924519999999914",
+   "faa2039a29384628ae74becdd531ab3d": "0.16107944999999999296"
+  }
+ },
+ {
+  "problem": "LeanPool.Erdos132ConvexK3.erlv_case12_other_d1_bone_impossible",
+  "run": "runs/pi-budget/fullf-LeanPool.Erdos132ConvexK3.erlv-8f226edb-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "heartbeat island": 0.337501974,
+   "merge": 0.17782156799999999,
+   "family island": 0.21474642,
+   "token island": 0.316276686,
+   "trim": 0.30663378599999996,
+   "Sol": 1.1471356
+  },
+  "attempts": {
+   "Sol": 26,
+   "heartbeat island": 28,
+   "trim": 36,
+   "family island": 28,
+   "token island": 16,
+   "merge": 14
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 14,
+    "token_pts": 13.11986863711002,
+    "hb_pts": 5.995399116467498,
+    "score_pts": 19.115267753577523
+   },
+   "heartbeat island": {
+    "new_bests": 3,
+    "token_pts": -1.8719211822660133,
+    "hb_pts": 21.225137924716513,
+    "score_pts": 19.353216742450503
+   },
+   "trim": {
+    "new_bests": 15,
+    "token_pts": 5.155993431855505,
+    "hb_pts": 0.2626168034038443,
+    "score_pts": 5.418610235259337
+   },
+   "token island": {
+    "new_bests": 8,
+    "token_pts": 6.847290640394085,
+    "hb_pts": 3.8998934603665774,
+    "score_pts": 10.747184100760663
+   },
+   "family island": {
+    "new_bests": 5,
+    "token_pts": 0.29556650246304983,
+    "hb_pts": 0.09771788033631523,
+    "score_pts": 0.39328438279937217
+   },
+   "merge": {
+    "new_bests": 5,
+    "token_pts": 1.0016420361247995,
+    "hb_pts": 0.49266098002890146,
+    "score_pts": 1.494303016153701
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "071759ef9f714893bc2934cf31a66470": "0.1703082959999999870",
+   "12add8b4de6c4328ba49e3baf8ae86a4": "0.30663378599999998105",
+   "179fa1ec1509498cb14b6ec5c417512a": "0.2147464199999999890",
+   "39c8699990c84054bdf8175d8c691e8c": "0.0075132719999999994",
+   "b575970a71f84f8d9e7bd0946aa12d29": "0.3162766859999999897",
+   "f19cb82d4609476b8d3c24459287c5ac": "0.33750197399999998067",
+   "sol": "1.1471356000000000260"
+  },
+  "by_job": {
+   "2522f31fceaa4ad0b40fb18c95b9e31f": "0.33750197399999998067",
+   "5a457b95e03943769f3fc2b925ec1fcf": "0.0075132719999999994",
+   "801224cdeb314db7957b1151a2ffbbac": "0.2147464199999999890",
+   "bf40b3252ede4f7895720c6b19203019": "0.1703082959999999870",
+   "f23a72687f56451ca678243dd545b06d": "0.3162766859999999897",
+   "f2bd961e4ecf41c28316ba07254dfd75": "0.30663378599999998105"
+  }
+ },
+ {
+  "problem": "CoxeterSystem.matsumoto_reduced_aux",
+  "run": "runs/pi-budget/fullf-CoxeterSystem.matsumoto_reduced_aux-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "trim": 0.40055799,
+   "heartbeat island": 0.356872392,
+   "merge": 0.144412506,
+   "family island": 0.311722446,
+   "token island": 0.37644363,
+   "Sol": 0.929684024
+  },
+  "attempts": {
+   "Sol": 34,
+   "trim": 91,
+   "merge": 38,
+   "heartbeat island": 39,
+   "family island": 36,
+   "token island": 26
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 6,
+    "token_pts": 17.55934863645281,
+    "hb_pts": 21.823568136932188,
+    "score_pts": 39.382916773385
+   },
+   "merge": {
+    "new_bests": 7,
+    "token_pts": 1.0202079654698872,
+    "hb_pts": 0.66929997805574,
+    "score_pts": 1.68950794352563
+   },
+   "trim": {
+    "new_bests": 20,
+    "token_pts": 3.5118697272905637,
+    "hb_pts": 1.5799868334430576,
+    "score_pts": 5.091856560733628
+   },
+   "heartbeat island": {
+    "new_bests": 1,
+    "token_pts": 0.37276829507553444,
+    "hb_pts": 1.382488479262669,
+    "score_pts": 1.7552567743382
+   },
+   "family island": {
+    "new_bests": 5,
+    "token_pts": 0.8240141259564453,
+    "hb_pts": -0.07680491551458957,
+    "score_pts": 0.7472092104418522
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "1551d8730aa242938e0ae9088356ec2b": "0.35687239199999998591",
+   "33719800abe6473dbecf4ba93acef8e3": "0.3764436299999999895",
+   "65ad83b8476247d88bb37c6d83f9590d": "0.40055798999999998593",
+   "c15235071248419fbd9749a4ea959847": "0.0641414099999999989",
+   "c82f8825da9d46b580fe85720e463578": "0.31172244599999998526",
+   "eefad4f472bc47f2812c7bb0639a8950": "0.0802710959999999967",
+   "sol": "0.9296840240000000240"
+  },
+  "by_job": {
+   "2243917607414dbfb06fb2cc54245ed5": "0.40055798999999998593",
+   "34e5af37b6ad47f7a7751293edf637d7": "0.35687239199999998591",
+   "579cb043f81849b585c236ff57f9dec6": "0.0641414099999999989",
+   "abb884996f2c47d495917f89a66069fb": "0.31172244599999998526",
+   "bdb05be191d94590b6fb832120fc1e12": "0.3764436299999999895",
+   "f4f99fb888b34b8ea6b241fcf3c57648": "0.0802710959999999967"
+  }
+ },
+ {
+  "problem": "Vlasov.transportedIntegral_continuousOn",
+  "run": "runs/pi-budget/fullg-Vlasov.transportedIntegral_continuousOn-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "family island": 0.30409803599999996,
+   "token island": 0.115263396,
+   "heartbeat island": 0.153130296,
+   "merge": 0.178559478,
+   "trim": 0.30283300799999996,
+   "Sol": 1.4529932
+  },
+  "attempts": {
+   "Sol": 81,
+   "heartbeat island": 41,
+   "trim": 40,
+   "family island": 36,
+   "token island": 14,
+   "merge": 34
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 13,
+    "token_pts": 12.888520513883133,
+    "hb_pts": 8.303273901542475,
+    "score_pts": 21.1917944154256
+   },
+   "trim": {
+    "new_bests": 20,
+    "token_pts": 6.865589169774834,
+    "hb_pts": 5.774846267477416,
+    "score_pts": 12.640435437252258
+   },
+   "merge": {
+    "new_bests": 10,
+    "token_pts": 5.290786020168527,
+    "hb_pts": 3.0402968154179097,
+    "score_pts": 8.331082835586436
+   },
+   "token island": {
+    "new_bests": 2,
+    "token_pts": 2.8733250448957035,
+    "hb_pts": -1.4050637259953973,
+    "score_pts": 1.468261318900307
+   },
+   "heartbeat island": {
+    "new_bests": 3,
+    "token_pts": -4.752037574250586,
+    "hb_pts": 6.853550448314954,
+    "score_pts": 2.101512874064369
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "04f8f1f32b014bba9acf4cfcb031b3c1": "0.11526339599999999733",
+   "327e2e5efed24dbfae51dc4ea3f481b2": "0.1075661759999999956",
+   "63c8d5177aa346d282930031873060ed": "0.0550914239999999955",
+   "7ca3cdfc7c44406daede97b9312dbbaa": "0.1586026019999999947",
+   "7e2143c8cfad4f29852668c44f7f9383": "0.1454954339999999942",
+   "8deeff2dfb1743309c0494684a2365bc": "0.01590187799999999903",
+   "92cc928578354e0094623973f3eea6e9": "0.06707324399999999735",
+   "f558101168ec4be48ef71990ba34bc64": "0.08605705199999999577",
+   "f96ded47ec4140a0b22693096eac50c3": "0.3028330079999999867",
+   "sol": "1.4529931999999999998"
+  },
+  "by_job": {
+   "08ff39a22386498490c3bfe0edd82402": "0.1586026019999999947",
+   "45f318881f35481689bdf1df0ebf61f5": "0.11526339599999999733",
+   "4ed1ec747ae14079b3fdef6a5d04bee5": "0.1454954339999999942",
+   "6423ea702a9145d9a903327c8be2370f": "0.06707324399999999735",
+   "7c78c605967e4cfe80c1bb8fc0775669": "0.08605705199999999577",
+   "85d1d431873a40158514014bc490e040": "0.0550914239999999955",
+   "86f83d74bcfd41c5af7fb7fe1c030d89": "0.3028330079999999867",
+   "d51b18ba30514a2292267eb19ee39b78": "0.01590187799999999903",
+   "f1a7f287cacc48db87fdec778535d7a2": "0.1075661759999999956"
+  }
+ },
+ {
+  "problem": "ZetaZeros.step1_double",
+  "run": "runs/pi-budget/fullc-ZetaZeros.step1_double-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "merge": 0.19059032399999998,
+   "heartbeat island": 0.25515135,
+   "family island": 0.299414802,
+   "token island": 0.26106453,
+   "trim": 0.460364916,
+   "Sol": 1.037973084
+  },
+  "attempts": {
+   "Sol": 50,
+   "family island": 22,
+   "trim": 61,
+   "heartbeat island": 51,
+   "merge": 24,
+   "token island": 23
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 19,
+    "token_pts": 11.346292296616275,
+    "hb_pts": 10.684725357411581,
+    "score_pts": 22.031017654027856
+   },
+   "trim": {
+    "new_bests": 11,
+    "token_pts": 4.751619870410372,
+    "hb_pts": 1.2039127163280725,
+    "score_pts": 5.955532586738451
+   },
+   "heartbeat island": {
+    "new_bests": 8,
+    "token_pts": 5.802735781137502,
+    "hb_pts": 7.19234062427026,
+    "score_pts": 12.995076405407755
+   },
+   "family island": {
+    "new_bests": 2,
+    "token_pts": 2.2462203023758107,
+    "hb_pts": 6.1077813237850584,
+    "score_pts": 8.354001626160873
+   },
+   "merge": {
+    "new_bests": 3,
+    "token_pts": 0.23038156947443866,
+    "hb_pts": 0.0960016605692644,
+    "score_pts": 0.32638323004369596
+   },
+   "token island": {
+    "new_bests": 1,
+    "token_pts": 0.33117350611951224,
+    "hb_pts": 0.07264990529565907,
+    "score_pts": 0.40382341141517486
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "06d8f99c78ca480c812e4e4138ad45a8": "0.03989191199999999904",
+   "42e7a58bc2cf4ac49e9863743ba1fa12": "0.0806977139999999971",
+   "4b869968d1e64e9386489847e6ff3d4e": "0.1050100139999999968",
+   "5248f3624a544498b0dcb379722118e6": "0.1442297399999999935",
+   "5a070390ba2c4741aadfe224ce35f0af": "0.0561976379999999965",
+   "60d3d35acb5148c590e014ca5d0e1774": "0.0989874239999999978",
+   "8ca08ee8cc234c76a732be3889964789": "0.0589326839999999983",
+   "a127cd84a3d64cc99a57ad7c4f282c57": "0.0861109559999999950",
+   "b1761ec07c964d1e9bdc1cf916c24c46": "0.1345617239999999952",
+   "caf6f5c553a3400088e809abc0feb542": "0.1560545159999999961",
+   "d15d0df9f0014e26a1364e4f28262986": "0.4603649159999999904",
+   "e058ef1b59d342d3a5b27bee7b494a29": "0.04554668399999999837",
+   "sol": "1.0379730840000000217"
+  },
+  "by_job": {
+   "083fc6902ce04d90822acd84215ab28f": "0.0861109559999999950",
+   "0ad81dcaa474416c9e744a54bd2c1667": "0.0806977139999999971",
+   "147a7cf9eb7e466f87dad002ab0f9497": "0.03989191199999999904",
+   "1bfff3b4dbd94aadabfe221160d19a39": "0.0561976379999999965",
+   "7efb2efb2a5d4b189c2f15293ab8183d": "0.1050100139999999968",
+   "846b60f9ee7b4e94bb708f8600b7a977": "0.1442297399999999935",
+   "89f3cc4dabef42b9b3e85df3af7cfe13": "0.1560545159999999961",
+   "a2069e33d71545218871f0c592acce7b": "0.0589326839999999983",
+   "b93282d9ec6d4f04b039b9e97d853d06": "0.0989874239999999978",
+   "cd6097ed92d74fce8af6ba80c686ef8e": "0.04554668399999999837",
+   "e012f2a2422e4d09963377602718aef8": "0.1345617239999999952",
+   "f2115ec3ece84a2a8c7d6d7d53630f79": "0.4603649159999999904"
+  }
+ },
+ {
+  "problem": "LocalComplexGeometry.holomorphic_constant_rank",
+  "run": "runs/pi-budget/fullg-LocalComplexGeometry.holomorphi-25694cab-gpt-6.1-sol-r1",
+  "source": "best available",
+  "schema": "v10",
+  "spend": {
+   "merge": 0.092143122,
+   "token island": 0.263836146,
+   "family island": 0.297794886,
+   "trim": 0.311372112,
+   "heartbeat island": 0.25337267399999996,
+   "Sol": 1.2834908
+  },
+  "attempts": {
+   "Sol": 74,
+   "heartbeat island": 76,
+   "token island": 48,
+   "merge": 32,
+   "trim": 55,
+   "family island": 45
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 16,
+    "token_pts": 3.701594533029611,
+    "hb_pts": 6.836078431372545,
+    "score_pts": 10.537672964402152
+   },
+   "heartbeat island": {
+    "new_bests": 5,
+    "token_pts": -0.9870918754745621,
+    "hb_pts": 1.4970980392156865,
+    "score_pts": 0.5100061637411207
+   },
+   "trim": {
+    "new_bests": 25,
+    "token_pts": 9.567198177676536,
+    "hb_pts": 1.8873725490196107,
+    "score_pts": 11.45457072669615
+   },
+   "merge": {
+    "new_bests": 11,
+    "token_pts": 5.258162490508733,
+    "hb_pts": 0.170039215686276,
+    "score_pts": 5.428201706195009
+   },
+   "token island": {
+    "new_bests": 5,
+    "token_pts": 1.1009870918754743,
+    "hb_pts": 0.9863529411764693,
+    "score_pts": 2.087340033051948
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "05979aed5fd843a6855b4fa54ccf7fb9": "0.1093446479999999954",
+   "5032be7f66a44143b23e716af530d2ee": "0.1884502379999999927",
+   "67d9cdf0150e41e080ce7a66600309f4": "0.03484525199999999879",
+   "750efd91e6f84166a23612e7f68ebbbf": "0.25337267399999998940",
+   "7c7cdec4e7634fbab8a778fff6aa8488": "0.05729786999999999902",
+   "91ae8ca068c04a46a18e034cefd2e5ad": "0.10709915399999999788",
+   "d01b6536276a452eb7391bc12c258afb": "0.15673699199999999253",
+   "fe0b64df760b4f0ebd9699a7186a4ff1": "0.31137211199999998983",
+   "sol": "1.2834908000000000318"
+  },
+  "by_job": {
+   "2daad0e98198458e9a8f5857e5e2ede9": "0.03484525199999999879",
+   "6361997e762e436e80a8bc486d6616c5": "0.10709915399999999788",
+   "9c3358c93206426fa069abc67585b362": "0.1884502379999999927",
+   "a13a6e129a9140ecaaf474148308d7e2": "0.15673699199999999253",
+   "a6ae6f6327f3455e9264925d214730c7": "0.31137211199999998983",
+   "b1129bb088054610a8cfde2983d3af1d": "0.05729786999999999902",
+   "d2be296d1b5f49159dc2cfc11a7108f3": "0.25337267399999998940",
+   "ebad7eb38a4148ea81fe6f658423cabe": "0.1093446479999999954"
+  }
+ },
+ {
+  "problem": "LeanEval.Topology.ClassificationOfSurfaces.Moise.PartialTriangulation.exists_chartMatchingControlOn_of_metricSpace",
+  "run": "runs/pi-budget/fullc-LeanEval.Topology.Classificatio-a99d05da-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "heartbeat island": 0.22571039399999998,
+   "merge": 0.181014306,
+   "family island": 0.442896588,
+   "token island": 0.338922348,
+   "trim": 0.29409999,
+   "Sol": 1.1750427
+  },
+  "attempts": {
+   "Sol": 56,
+   "trim": 64,
+   "heartbeat island": 40,
+   "merge": 24,
+   "token island": 39,
+   "family island": 38
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 16,
+    "token_pts": 13.47517730496453,
+    "hb_pts": 12.339957817188003,
+    "score_pts": 25.815135122152515
+   },
+   "trim": {
+    "new_bests": 34,
+    "token_pts": 2.6747720364741756,
+    "hb_pts": 4.048955826872229,
+    "score_pts": 6.723727863346429
+   },
+   "heartbeat island": {
+    "new_bests": 6,
+    "token_pts": 0.060790273556229124,
+    "hb_pts": 9.990196952143297,
+    "score_pts": 10.050987225699526
+   },
+   "merge": {
+    "new_bests": 12,
+    "token_pts": 3.1205673758865267,
+    "hb_pts": -0.9981285090455252,
+    "score_pts": 2.1224388668409837
+   },
+   "family island": {
+    "new_bests": 7,
+    "token_pts": 1.1347517730496435,
+    "hb_pts": 0.41885749933161165,
+    "score_pts": 1.5536092723812658
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "4bb92c6d77fb4f48b203e24b81ddd131": "0.0262672499999999979",
+   "4db84903d7dd4b04851771ad39b0feef": "0.18678569399999998785",
+   "5686a8ff4f964dc5b59921af23ca3e5f": "0.0232071839999999986",
+   "615d0ab996c84f769b64314a31acf0d9": "0.4428965879999999775",
+   "98fbf685e4c34d3e9338ce4e26419445": "0.0389246999999999981",
+   "9cc077f66e1e43a3afb5a2525fa088ed": "0.2940999899999999861",
+   "cb4714c7a3c44e9b9ef01e5ae0184dab": "0.0335534399999999987",
+   "ccc79c52f0ea4a2a996b61c4e06489ab": "0.3389223479999999865",
+   "eab94d43a98b4513838c10bb8c3643ea": "0.0979864319999999960",
+   "sol": "1.1750427000000000345"
+  },
+  "by_job": {
+   "1f6d99d8f8a643cfaef35c4de0567d8d": "0.18678569399999998785",
+   "2cf221c31e77420cbde543bdc4813ca0": "0.0262672499999999979",
+   "2f2709b0d30a40aa976053a874cea41d": "0.0389246999999999981",
+   "4892ad1510a34d23bed734f1248f90bf": "0.0232071839999999986",
+   "5b4a97bc74f24f10859cb28738cfa987": "0.4428965879999999775",
+   "89f1d3a9b2d84a09be4468376fae2bac": "0.0335534399999999987",
+   "a5d04597c935475a88c399415917005f": "0.3389223479999999865",
+   "a6fabafd4dd641cab5470891dbcad6b5": "0.0979864319999999960",
+   "d0190562e33448eb8a12c4eec96b5819": "0.2940999899999999861"
+  }
+ },
+ {
+  "problem": "LeanEval.Topology.ClassificationOfSurfaces.Moise.PolygonalCircle.insertZero_nonadjacent_disjoint",
+  "run": "runs/pi-budget/fullc-LeanEval.Topology.Classificatio-850f3c45-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "family island": 0.17554999799999998,
+   "heartbeat island": 0.277836228,
+   "trim": 0.45294559199999995,
+   "merge": 0.16565682599999998,
+   "token island": 0.311099808,
+   "Sol": 1.1412784
+  },
+  "attempts": {
+   "Sol": 32,
+   "trim": 39,
+   "heartbeat island": 41,
+   "family island": 21,
+   "merge": 23,
+   "token island": 36
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 12,
+    "token_pts": 9.145129224652086,
+    "hb_pts": 13.324390789179525,
+    "score_pts": 22.469520013831605
+   },
+   "heartbeat island": {
+    "new_bests": 19,
+    "token_pts": 4.660923348796111,
+    "hb_pts": 13.033758104180643,
+    "score_pts": 17.694681452976752
+   },
+   "family island": {
+    "new_bests": 3,
+    "token_pts": 5.389882924674177,
+    "hb_pts": -2.341828750279456,
+    "score_pts": 3.0480541743947214
+   },
+   "trim": {
+    "new_bests": 11,
+    "token_pts": 1.1486635741108913,
+    "hb_pts": 2.0511960652805676,
+    "score_pts": 3.1998596393914553
+   },
+   "merge": {
+    "new_bests": 3,
+    "token_pts": 0.5522421029379281,
+    "hb_pts": -0.13413816230717757,
+    "score_pts": 0.4181039406307576
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "413d2d20b74e404a909300509ec7bb37": "0.1755499979999999886",
+   "5ed8ad5d9a234fcb912e1f52b1c24622": "0.0957459179999999947",
+   "6e75dbdffbc444efa40817270e9b75b0": "0.3110998079999999854",
+   "72ffc60fe9f245afac1fb3e1144c8f24": "0.0110973359999999996",
+   "7cf00734f5c24da190c1b261f35673f2": "0.4529455919999999627",
+   "8ea775a3c87a4c35ae132361efd75842": "0.27783622799999999517",
+   "911d35aa896e421bb7e2cea95781cca1": "0.0588135719999999966",
+   "sol": "1.1412784000000000228"
+  },
+  "by_job": {
+   "0203e70a988540f49ebadc6949014e65": "0.1755499979999999886",
+   "1d167e7066514ca295f99ed02ee83ff5": "0.27783622799999999517",
+   "49a8ddc3d4b349939570b088d8a3ca49": "0.4529455919999999627",
+   "7672a4e447d34614ade90250a2c63c39": "0.0110973359999999996",
+   "851fc162f3264ed7ab47bcad509b66cd": "0.0588135719999999966",
+   "877795b162aa4dbdbcd7af1f8c08ab42": "0.0957459179999999947",
+   "a8d3df08ce7842debb1d235d70fd1605": "0.3110998079999999854"
+  }
+ },
+ {
+  "problem": "IsoGraph.Canon.dfsNode_dom",
+  "run": "runs/pi-budget/fullg-IsoGraph.Canon.dfsNode_dom-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "trim": 0.37778870999999997,
+   "family island": 0.133916028,
+   "heartbeat island": 0.294828792,
+   "merge": 0.170632212,
+   "token island": 0.37897402199999997,
+   "Sol": 1.1464504
+  },
+  "attempts": {
+   "Sol": 42,
+   "trim": 50,
+   "heartbeat island": 44,
+   "token island": 43,
+   "merge": 27,
+   "family island": 17
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 12,
+    "token_pts": 7.352089846011345,
+    "hb_pts": 1.7075341911467135,
+    "score_pts": 9.05962403715806
+   },
+   "trim": {
+    "new_bests": 18,
+    "token_pts": 5.210142410559219,
+    "hb_pts": 2.0069596180302773,
+    "score_pts": 7.217102028589483
+   },
+   "heartbeat island": {
+    "new_bests": 6,
+    "token_pts": -1.539886534676388,
+    "hb_pts": 7.558468884033339,
+    "score_pts": 6.018582349356956
+   },
+   "family island": {
+    "new_bests": 5,
+    "token_pts": -1.771448419590138,
+    "hb_pts": 4.976936149550864,
+    "score_pts": 3.205487729960728
+   },
+   "token island": {
+    "new_bests": 4,
+    "token_pts": 0.8567789741808514,
+    "hb_pts": 0.6716840657117409,
+    "score_pts": 1.5284630398925927
+   },
+   "merge": {
+    "new_bests": 3,
+    "token_pts": 1.1346532360773418,
+    "hb_pts": 0.22659221493889703,
+    "score_pts": 1.3612454510162415
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "0ab8767994b94657a8bc77bde513a66c": "0.1010736179999999970",
+   "1307d1d017ed49a8b5afaf37852e6e43": "0.05043788999999999765",
+   "5651f0c9323c40e581d26c2ebd619093": "0.03284240999999999833",
+   "60799094954745028688e44bb56e82ff": "0.37778870999999998263",
+   "630c3d26acbe40b9b45ee4d1e5606483": "0.2948287919999999908",
+   "9bd44596ad664f7cb54dbe0721508621": "0.0913869719999999969",
+   "ab67a696c042446d973d492191a11793": "0.3789740219999999915",
+   "b891cfa75fa643cf814ee8364449956d": "0.0288073499999999989",
+   "sol": "1.146450400000000058"
+  },
+  "by_job": {
+   "0c483b94f93d4427b5e12a21da6c6f4d": "0.37778870999999998263",
+   "0ed916b1c29d4c69b040a93639480cfe": "0.03284240999999999833",
+   "37bfd508ad664cf79648bf776e9c8d36": "0.2948287919999999908",
+   "7fa91e60ebf64b65b98ba6e87ce35a3a": "0.0913869719999999969",
+   "7fda7fce2254429aa55c5587adcff57a": "0.0288073499999999989",
+   "b4338afd8e98476cad796ef6d140e5bb": "0.05043788999999999765",
+   "c1653608aab34189b1d4c50cb6f9f2d6": "0.3789740219999999915",
+   "e6e9fea17ccc4217abfe8bf20ae3c7f4": "0.1010736179999999970"
+  }
+ },
+ {
+  "problem": "FirstOrder.Language.schemaTruthStage_imp",
+  "run": "runs/pi-budget/fullc-FirstOrder.Language.schemaTruthStage_imp-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "family island": 0.192939366,
+   "merge": 0.18932022599999995,
+   "heartbeat island": 0.201613422,
+   "trim": 0.398047002,
+   "token island": 0.43661069399999997,
+   "Sol": 1.0908816080000001
+  },
+  "attempts": {
+   "Sol": 119,
+   "trim": 63,
+   "token island": 79,
+   "family island": 27,
+   "heartbeat island": 54,
+   "merge": 43
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 25,
+    "token_pts": 14.387846291331549,
+    "hb_pts": 14.032430613152542,
+    "score_pts": 28.42027690448409
+   },
+   "trim": {
+    "new_bests": 5,
+    "token_pts": 2.457551385165327,
+    "hb_pts": 17.27171413803703,
+    "score_pts": 19.72926552320235
+   },
+   "token island": {
+    "new_bests": 16,
+    "token_pts": 4.423592493297589,
+    "hb_pts": -1.263842596647038,
+    "score_pts": 3.159749896650567
+   },
+   "heartbeat island": {
+    "new_bests": 2,
+    "token_pts": -1.1170688114387861,
+    "hb_pts": 2.9161107304701126,
+    "score_pts": 1.7990419190313247
+   },
+   "merge": {
+    "new_bests": 4,
+    "token_pts": 2.0107238605898097,
+    "hb_pts": -0.4777187641130496,
+    "score_pts": 1.5330050964767565
+   },
+   "family island": {
+    "new_bests": 1,
+    "token_pts": -0.31277926720285976,
+    "hb_pts": 0.48681980455086205,
+    "score_pts": 0.17404053734799874
+   }
+  },
+  "final": "merge",
+  "by_actor": {
+   "11ed1dcb30ab4baa838cc7a45d383f62": "0.03979690199999999875",
+   "28525b952bae4b16941e8f8943f00906": "0.0748570799999999959",
+   "3808f61303ba4af49876a758370be6da": "0.0687041279999999935",
+   "4db6c07c8c9f432baf6639b3e42c3d2d": "0.0891533999999999989",
+   "55d51b7ee1824f9ebbe7503fb6d7dafe": "0.4036604039999999882",
+   "7b2e37e8e4ae4cce9f00179864637ff6": "0.02892888599999999992",
+   "8696675a16414b75a342af01256dab47": "0.03295028999999999967",
+   "b9b4db5ad68643679c61a0c34c2dbfc1": "0.0786340799999999955",
+   "c5759092f50242c88cd1859fd8a1b98a": "0.001267002",
+   "c669504a26db428781ae2d80fa02706f": "0.0440605499999999977",
+   "d28f3e5f670a465a8d73d922fbc7260d": "0.0713736479999999968",
+   "dd2c33c5f7434ea99ef1911cfbe1af45": "0.08318243999999999597",
+   "dff6e66ef97b41dabdd623ea9f982438": "0.3967799999999999795",
+   "fc9e5b9b8e444980ac3c9bf053bbe436": "0.0051819",
+   "sol": "1.0908816080000000176"
+  },
+  "by_job": {
+   "1d5aa9b683f44b37a074a71bf861de18": "0.0748570799999999959",
+   "49e2ef460ca5437db73d15dd0842ce43": "0.0713736479999999968",
+   "5f55026522064e4a9b0cf6c44cd2ff99": "0.03979690199999999875",
+   "6d2487a7d75442ee93375ae08e311ecf": "0.0440605499999999977",
+   "7c0fa7f19148462bac81336c835d9ac2": "0.3967799999999999795",
+   "844235aede26435ba2bbd4ea75d756f6": "0.08318243999999999597",
+   "935bbdd07a3c49d48f5298014bd4976e": "0.001267002",
+   "c1b883baa9ce49a38d2e1140b61b07bf": "0.0891533999999999989",
+   "c6b01f8bb5534c3dbe21638fb537fae4": "0.4036604039999999882",
+   "cdc2ead1a8114326871706d177bfa560": "0.03295028999999999967",
+   "d687b987a3e64be3a97d20b65ded5df0": "0.0687041279999999935",
+   "e0daacb0c764448f9088268707bde98c": "0.02892888599999999992",
+   "eefeaba05b6c4871b05c74d05253a9b6": "0.0786340799999999955",
+   "ff36dc0f7d9e4aa89482af10a800a87b": "0.0051819"
+  }
+ },
+ {
+  "problem": "RS.cechCount",
+  "run": "runs/pi-budget/fullc-RS.cechCount-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "merge": 0.09260906399999999,
+   "token island": 0.34126809,
+   "heartbeat island": 0.169871052,
+   "family island": 0.302706828,
+   "trim": 0.346597062,
+   "Sol": 1.2544348
+  },
+  "attempts": {
+   "Sol": 47,
+   "token island": 40,
+   "family island": 46,
+   "trim": 63,
+   "heartbeat island": 39,
+   "merge": 24
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 15,
+    "token_pts": 14.526161727039886,
+    "hb_pts": 27.461821509599442,
+    "score_pts": 41.98798323663933
+   },
+   "token island": {
+    "new_bests": 10,
+    "token_pts": 6.439809732894256,
+    "hb_pts": 4.527188338745795,
+    "score_pts": 10.966998071640049
+   },
+   "trim": {
+    "new_bests": 18,
+    "token_pts": 2.451518477863157,
+    "hb_pts": -0.046392506021501134,
+    "score_pts": 2.405125971841663
+   },
+   "family island": {
+    "new_bests": 1,
+    "token_pts": 0.3658982802780777,
+    "hb_pts": 0.038766340648095365,
+    "score_pts": 0.4046646209261695
+   },
+   "merge": {
+    "new_bests": 2,
+    "token_pts": 0.2927186242224664,
+    "hb_pts": 0.0,
+    "score_pts": 0.2927186242224593
+   },
+   "heartbeat island": {
+    "new_bests": 1,
+    "token_pts": 0.03658982802780386,
+    "hb_pts": -0.02245482026610901,
+    "score_pts": 0.014135007761694851
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "13788775cd12451aab9af4195633d8b1": "0.020559371999999999",
+   "38a19c4c32c041b68c734c275227f06a": "0.2995273679999999885",
+   "39381d7cfd6343b88a950384b978c25f": "0.03477184799999999804",
+   "4352753cb9d04f808287fb53755f38bc": "0.03727784399999999894",
+   "6e43a05c922945709b1a5ddc294c75d0": "0.1698710519999999892",
+   "78bed940919b4400b6c7448ec7fd4f0e": "0.2717667119999999887",
+   "b523b6f2f63148fa964a372415e0c8aa": "0.3465970619999999873",
+   "b63dac054e70481193f48427d4c4d46f": "0.04174072199999999905",
+   "cf70975c3e0c40759b692c78d078e78f": "0.0309401159999999999",
+   "sol": "1.254434800000000027"
+  },
+  "by_job": {
+   "13478cd6bb644076bed9d5e1c370f481": "0.03477184799999999804",
+   "30600fc6e44642979a764a090a80a087": "0.2995273679999999885",
+   "400859143afd417eb7f7b3819017ff07": "0.1698710519999999892",
+   "4af720610817444e874ea9808e3b2ab2": "0.0309401159999999999",
+   "65ba1a183d054279bb1f0396df1794e0": "0.020559371999999999",
+   "7e57778ebf264069acd7282460982636": "0.2717667119999999887",
+   "91da20068fa84e88b51dead9ac33337e": "0.04174072199999999905",
+   "b36eed16229c4282b13b0ecd2c9a8e18": "0.03727784399999999894",
+   "b57943a7d7e247f5853c8e85a56c6294": "0.3465970619999999873"
+  }
+ },
+ {
+  "problem": "putnam_1964_a4",
+  "run": "runs/pi-budget/full-putnam_1964_a4-gpt-6.1-sol-r1",
+  "source": "best available",
+  "schema": "v10",
+  "spend": {
+   "heartbeat island": 0.0016443,
+   "token island": 0.036993498,
+   "family island": 0.040802069999999996,
+   "merge": 0.037057823999999996,
+   "trim": 0.034982639999999995,
+   "Sol": 0.21423840000000002
+  },
+  "attempts": {
+   "Sol": 29,
+   "token island": 20,
+   "family island": 14,
+   "trim": 6,
+   "merge": 13
+  },
+  "gains": {
+   "token island": {
+    "new_bests": 6,
+    "token_pts": 23.384209534576975,
+    "hb_pts": 31.744351549511407,
+    "score_pts": 55.12856108408838
+   },
+   "Sol": {
+    "new_bests": 5,
+    "token_pts": 2.638025249670246,
+    "hb_pts": 0.11811211979857816,
+    "score_pts": 2.7561373694688243
+   },
+   "merge": {
+    "new_bests": 1,
+    "token_pts": 1.3190126248351213,
+    "hb_pts": -0.9149951559079987,
+    "score_pts": 0.40401746892712254
+   }
+  },
+  "final": "merge",
+  "by_actor": {
+   "074b2ef0d4cc44bfaa117d63617ef96b": "0.0408020699999999989",
+   "7a9e8693bcc140ea80e54bf87b77e2f7": "0.0349826399999999986",
+   "8150fd0870a24dcb9600259b2d153c05": "0.0369934979999999980",
+   "ca6620977ec44e638f2af979211bfc33": "0.0016443",
+   "e9f1382d471f4cbfbe056d33a45c142a": "0.0370578239999999988",
+   "sol": "0.2142384000000000100"
+  },
+  "by_job": {
+   "3f1ed03fafeb42e19dc1616b6017d08c": "0.0016443",
+   "7a6d4c5ca57f4d5995449aceb9051364": "0.0369934979999999980",
+   "98ddc32901a0420e8795135efadded59": "0.0408020699999999989",
+   "ce0011818a0b4545bdb69588954641c4": "0.0370578239999999988",
+   "ff662022b6814c80bc43e6dd6b78d6f9": "0.0349826399999999986"
+  }
+ },
+ {
+  "problem": "putnam_1995_a3",
+  "run": "runs/pi-budget/v6cov-putnam_1995_a3-deepseek-v4.1-flash-r1",
+  "source": "best available",
+  "schema": null,
+  "spend": {
+   "Sol": 0.0
+  },
+  "attempts": {},
+  "gains": {
+   "unattributed": {
+    "new_bests": 25,
+    "token_pts": 3.7454100367197043,
+    "hb_pts": 9.370134465675868,
+    "score_pts": 13.115544502395572
+   }
+  },
+  "final": "unattributed",
+  "by_actor": null,
+  "by_job": null
+ },
+ {
+  "problem": "putnam_1988_a2",
+  "run": "runs/pi-budget/full-putnam_1988_a2-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "family island": 0.038731128,
+   "token island": 0.045885978,
+   "heartbeat island": 0.025818402,
+   "trim": 0.052306427999999995,
+   "merge": 0.021313727999999997,
+   "Sol": 0.320178
+  },
+  "attempts": {
+   "Sol": 35,
+   "heartbeat island": 33,
+   "trim": 18,
+   "family island": 4,
+   "merge": 16,
+   "token island": 5
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 8,
+    "token_pts": 5.812519272278757,
+    "hb_pts": 6.9143198145470395,
+    "score_pts": 12.726839086825803
+   },
+   "heartbeat island": {
+    "new_bests": 1,
+    "token_pts": 23.250077089115017,
+    "hb_pts": 23.329660997498223,
+    "score_pts": 46.57973808661323
+   },
+   "trim": {
+    "new_bests": 4,
+    "token_pts": 1.5109466543324075,
+    "hb_pts": 0.16869792742546252,
+    "score_pts": 1.67964458175787
+   },
+   "merge": {
+    "new_bests": 1,
+    "token_pts": 0.030835646006782014,
+    "hb_pts": 0.0005738024742356629,
+    "score_pts": 0.031409448481014124
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "8d36bf5842d34156b858580b0463d81f": "0.03873112799999999900",
+   "cd7fb5fa0c164c55a2c327a62ebfffe5": "0.0523064279999999983",
+   "da02a9500c644e37a68cafc6c3009cf2": "0.0213137279999999983",
+   "e12d46948d7945989778af19ce18a6cc": "0.02581840199999999918",
+   "f79aeb4a998f49f58d2c34685575973b": "0.04588597799999999785",
+   "sol": "0.3201780000000000154"
+  },
+  "by_job": {
+   "147e54c6388b4352b7ebfdbdca4ffb3d": "0.03873112799999999900",
+   "8b67b6a55f5c450b8f67ce37b73620af": "0.04588597799999999785",
+   "967433e272174d85ae22b8dd8401d5d3": "0.02581840199999999918",
+   "97b0e4040f4f49e6a253379588da40f7": "0.0523064279999999983",
+   "c443a150b2664cf1a92382ae3144eb2e": "0.0213137279999999983"
+  }
+ },
+ {
+  "problem": "putnam_2001_b1",
+  "run": "runs/pi-budget/full-putnam_2001_b1-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "heartbeat island": 0.028325634,
+   "merge": 0.02583519,
+   "token island": 0.02955459,
+   "family island": 0.032559318,
+   "trim": 0.032401284,
+   "Sol": 0.3528076
+  },
+  "attempts": {
+   "Sol": 51,
+   "trim": 24,
+   "family island": 6,
+   "token island": 15,
+   "merge": 10,
+   "heartbeat island": 9
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 7,
+    "token_pts": 30.77407174323474,
+    "hb_pts": 12.900529395374754,
+    "score_pts": 43.674601138609496
+   },
+   "trim": {
+    "new_bests": 3,
+    "token_pts": -0.2517306482064221,
+    "hb_pts": 16.394008146585463,
+    "score_pts": 16.14227749837903
+   },
+   "token island": {
+    "new_bests": 1,
+    "token_pts": 0.15733165512901337,
+    "hb_pts": -0.13069033687590093,
+    "score_pts": 0.026641318253112445
+   },
+   "merge": {
+    "new_bests": 1,
+    "token_pts": -0.24124187119781837,
+    "hb_pts": 0.8365508365508383,
+    "score_pts": 0.595308965353027
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "714cbf2be9db45e9a6bd59c82b4ea87f": "0.0295545899999999990",
+   "98cbdc6e40b94b39ab4607a124a757a0": "0.0283256339999999989",
+   "9b37b227d57c428e8df9bcaf1fa754be": "0.03240128399999999956",
+   "f037f0bdba964db0a40fa7ea1e157d5e": "0.02583518999999999937",
+   "f9b66f4d5f9440f0bf5b87ab2619cb3e": "0.0325593179999999986",
+   "sol": "0.3528076000000000125"
+  },
+  "by_job": {
+   "64e03593416c4a76b5a1ca0ab571c862": "0.0283256339999999989",
+   "b9be6d68427946ee9725f3a91f28b36a": "0.02583518999999999937",
+   "cc43a377fc234cdaae97b44f18a9c728": "0.0295545899999999990",
+   "d95434e7d39f4441b6c9c8cb5fe4e4ae": "0.0325593179999999986",
+   "d9bc4cbbf59142d492717b5226f9f437": "0.03240128399999999956"
+  }
+ },
+ {
+  "problem": "putnam_1964_b2",
+  "run": "runs/pi-budget/reh5-putnam_1964_b2-gpt-6.1-sol-r1",
+  "source": "best available",
+  "schema": "v10",
+  "spend": {
+   "family island": 0.044367798,
+   "token island": 0.063204066,
+   "trim": 0.050783405999999996,
+   "heartbeat island": 0.044159622,
+   "merge": 0.026251944,
+   "Sol": 0.27735360000000003
+  },
+  "attempts": {
+   "Sol": 30,
+   "heartbeat island": 29,
+   "token island": 71,
+   "family island": 27,
+   "trim": 38,
+   "merge": 24
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 5,
+    "token_pts": 1.8244013683010216,
+    "hb_pts": -0.13209515808047456,
+    "score_pts": 1.6923062102205364
+   },
+   "trim": {
+    "new_bests": 5,
+    "token_pts": 0.9692132269099183,
+    "hb_pts": 0.13680399110774744,
+    "score_pts": 1.1060172180176693
+   },
+   "token island": {
+    "new_bests": 8,
+    "token_pts": 2.5275560623337263,
+    "hb_pts": -0.27831681524274643,
+    "score_pts": 2.2492392470909977
+   },
+   "merge": {
+    "new_bests": 3,
+    "token_pts": 0.07601672367920997,
+    "hb_pts": 0.03791849753529419,
+    "score_pts": 0.11393522121448996
+   },
+   "heartbeat island": {
+    "new_bests": 1,
+    "token_pts": 0.03800836183960854,
+    "hb_pts": 0.0007434999516746643,
+    "score_pts": 0.038751861791297415
+   },
+   "family island": {
+    "new_bests": 1,
+    "token_pts": 0.17103762827821356,
+    "hb_pts": -0.004956666344483551,
+    "score_pts": 0.1660809619337158
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "5a43db6675ec4cce9e9e6e69742122dc": "0.0443677979999999981",
+   "6d3c95084fd4414297fb2a76787a2528": "0.04415962200000000020",
+   "733a9522bea74d49bf5c12ed4a2efe87": "0.05078340599999999737",
+   "8a031e4915d14eed9a278af66dfb135b": "0.0632040659999999969",
+   "8d4e505c2fc0402ebbb7fb35c9fd182c": "0.02625194399999999824",
+   "sol": "0.2773536000000000094"
+  },
+  "by_job": {
+   "1818dc297dd84355bf971d4db1a2cc88": "0.0443677979999999981",
+   "2e562585fde24159ba2f7a6aa49c2771": "0.0632040659999999969",
+   "2f763557eb484636ba648809417fe221": "0.05078340599999999737",
+   "977784d6dc5949859533b98f38688b6e": "0.04415962200000000020",
+   "f5a891d0f9654ca58d57424e6c7dbc0f": "0.02625194399999999824"
+  }
+ },
+ {
+  "problem": "putnam_2007_a1",
+  "run": "runs/pi-budget/full-putnam_2007_a1-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "family island": 0.038250294,
+   "merge": 0.025223087999999998,
+   "heartbeat island": 0.064994016,
+   "token island": 0.048663168,
+   "trim": 0.049446053999999996,
+   "Sol": 0.2905624
+  },
+  "attempts": {
+   "Sol": 24,
+   "heartbeat island": 12,
+   "trim": 5,
+   "merge": 8,
+   "token island": 6,
+   "family island": 6
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 10,
+    "token_pts": 10.602733040507562,
+    "hb_pts": 18.532810491177514,
+    "score_pts": 29.135543531685073
+   },
+   "trim": {
+    "new_bests": 3,
+    "token_pts": 22.077842850170818,
+    "hb_pts": 11.616323228039084,
+    "score_pts": 33.6941660782099
+   },
+   "heartbeat island": {
+    "new_bests": 3,
+    "token_pts": -2.3975109809663273,
+    "hb_pts": 2.6762525269547055,
+    "score_pts": 0.27874154598838174
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "02e69804d3e34e58a87ba0e6ea0b3130": "0.0209150519999999987",
+   "35e473f0b887499ab695736841e68cce": "0.06499401599999999737",
+   "3884a795028a4ad2a53f79aa7ab411cb": "0.0382502939999999992",
+   "5f0e5cc607bf4f66b507fa1734f5fb23": "0.0043080359999999995",
+   "666640b45c724ec29aad298431e01e7c": "0.04944605399999999910",
+   "672f8c5c217d4dde9e17602ff3c2a0e1": "0.04866316799999999746",
+   "sol": "0.2905624000000000056"
+  },
+  "by_job": {
+   "144731fc19764e9c8da0847b107f898a": "0.0382502939999999992",
+   "17aa2449cf6141eb8e2ccd51df100806": "0.0043080359999999995",
+   "298ca0c43588477997efde04c2a27cec": "0.06499401599999999737",
+   "826faa984f664da1abe8e86f8ebb987d": "0.04866316799999999746",
+   "8278fbef2b21455c9c095546b21fb47a": "0.0209150519999999987",
+   "c99eb438c782476f96b2215ed8467374": "0.04944605399999999910"
+  }
+ },
+ {
+  "problem": "putnam_1970_b5",
+  "run": "runs/pi-budget/full-putnam_1970_b5-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "merge": 0.023039927999999998,
+   "token island": 0.052984859999999995,
+   "family island": 0.051948894,
+   "heartbeat island": 0.039267737999999996,
+   "trim": 0.013718628,
+   "Sol": 0.3324768
+  },
+  "attempts": {
+   "Sol": 45,
+   "token island": 10,
+   "heartbeat island": 20,
+   "family island": 25,
+   "merge": 5,
+   "trim": 16
+  },
+  "gains": {
+   "family island": {
+    "new_bests": 1,
+    "token_pts": 20.446735395189005,
+    "hb_pts": 32.06494340985203,
+    "score_pts": 52.51167880504103
+   },
+   "Sol": {
+    "new_bests": 9,
+    "token_pts": 11.51202749140893,
+    "hb_pts": -1.7136818838849273,
+    "score_pts": 9.798345607524006
+   },
+   "heartbeat island": {
+    "new_bests": 2,
+    "token_pts": -0.7810059356451085,
+    "hb_pts": 2.6115335232168952,
+    "score_pts": 1.8305275875717868
+   },
+   "trim": {
+    "new_bests": 1,
+    "token_pts": 0.031240237425805617,
+    "hb_pts": -0.00011536061150252408,
+    "score_pts": 0.031124876814303093
+   }
+  },
+  "final": "trim",
+  "by_actor": {
+   "089c43618d884988b28fd8224d52e6d0": "0.0385472039999999990",
+   "1d5bfce4c2f34198b9d8781528b06e1f": "0.01374595199999999934",
+   "83e891bc577a4e7886eff8e49cb464dd": "0.0427646399999999978",
+   "91fb14b4d8924cf88ff958ec38fd78f2": "0.0392677379999999979",
+   "ae8c822d5f454aa9a40c07ddce9a55a5": "0.00929397599999999927",
+   "c8222774bf484cafb64cea17f531b22e": "0.01340168999999999956",
+   "dc94a49235c142deb87b85f9ea95b5cb": "0.01022021999999999946",
+   "f5c142ade9d048a9980d9ae196b3fc80": "0.0137186279999999993",
+   "sol": "0.332476800000000014"
+  },
+  "by_job": {
+   "1761ff6c37854d659cb68bea7a95067e": "0.01374595199999999934",
+   "2caf2d88d70a439bac657493a0e81088": "0.01022021999999999946",
+   "308f1cf4f046424999850520dd16ffbd": "0.01340168999999999956",
+   "4a8099eca4a741bdb417af3690ace5ca": "0.0392677379999999979",
+   "7b903dc53985446a82911bb519cfe839": "0.0427646399999999978",
+   "92b75504144d4b3186af3bde03bfc64e": "0.0385472039999999990",
+   "a1e07c16930c42648200db50c23a9b82": "0.0137186279999999993",
+   "f8282d0c88e64cb7a05c1698535dbda0": "0.00929397599999999927"
+  }
+ },
+ {
+  "problem": "putnam_1968_a1",
+  "run": "runs/pi-budget/full-putnam_1968_a1-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "family island": 0.040551984,
+   "token island": 0.040916358,
+   "heartbeat island": 0.027612168,
+   "trim": 0.033607319999999996,
+   "merge": 0.04078218,
+   "Sol": 0.31997600000000004
+  },
+  "attempts": {
+   "Sol": 35,
+   "trim": 57,
+   "merge": 49,
+   "family island": 9,
+   "token island": 43,
+   "heartbeat island": 48
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 8,
+    "token_pts": 32.10332103321033,
+    "hb_pts": 25.72026022304832,
+    "score_pts": 57.823581256258656
+   },
+   "trim": {
+    "new_bests": 4,
+    "token_pts": 0.2460024600245987,
+    "hb_pts": 0.39553460789520756,
+    "score_pts": 0.6415370679198062
+   },
+   "merge": {
+    "new_bests": 2,
+    "token_pts": 0.21525215252152563,
+    "hb_pts": 0.39166224110462267,
+    "score_pts": 0.6069143936261483
+   },
+   "token island": {
+    "new_bests": 1,
+    "token_pts": 0.0,
+    "hb_pts": 0.7766861391396702,
+    "score_pts": 0.7766861391396702
+   },
+   "heartbeat island": {
+    "new_bests": 1,
+    "token_pts": -1.199261992619924,
+    "hb_pts": 2.5961453354575994,
+    "score_pts": 1.3968833428376684
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "27f7789142aa48cd9035abd3cf473536": "0.04055198399999999911",
+   "93d8de19023e4d7da968915087f33daf": "0.03360731999999999842",
+   "a2cfd50c1fe3484cbb6db25beca3a4d8": "0.04078217999999999809",
+   "ad33b70cc5924936bee4b611723f5871": "0.02761216799999999932",
+   "b4455a47fc42472b8daa089aec8a79a2": "0.04091635799999999830",
+   "sol": "0.3199760000000000165"
+  },
+  "by_job": {
+   "00711af6ff2b47808dc13e86944239fe": "0.04055198399999999911",
+   "5a264ad75b024b0295d8564245546e9b": "0.04091635799999999830",
+   "7ceeed6cd5b94b16ba48844a23818210": "0.02761216799999999932",
+   "ccc21837d9b04e9d9f9eb00dfdbf2807": "0.03360731999999999842",
+   "fe74eda077c54a31a81f79035cfb6aa0": "0.04078217999999999809"
+  }
+ },
+ {
+  "problem": "putnam_1991_b1",
+  "run": "runs/pi-budget/full-putnam_1991_b1-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "heartbeat island": 0.059971685999999996,
+   "token island": 0.12386007,
+   "trim": 0.173616372,
+   "merge": 0.092119896,
+   "family island": 0.12921744,
+   "Sol": 0.9443172
+  },
+  "attempts": {
+   "Sol": 73,
+   "trim": 38,
+   "family island": 30,
+   "token island": 42,
+   "merge": 30,
+   "heartbeat island": 22
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 13,
+    "token_pts": 21.54140255558911,
+    "hb_pts": 31.10112796577206,
+    "score_pts": 52.642530521361174
+   },
+   "family island": {
+    "new_bests": 9,
+    "token_pts": 4.447127477613439,
+    "hb_pts": 1.7257876312718885,
+    "score_pts": 6.172915108885327
+   },
+   "trim": {
+    "new_bests": 20,
+    "token_pts": 2.827246201831162,
+    "hb_pts": -0.03131077401788218,
+    "score_pts": 2.7959354278132835
+   },
+   "token island": {
+    "new_bests": 4,
+    "token_pts": 0.5634369654894869,
+    "hb_pts": -0.19904706339946188,
+    "score_pts": 0.364389902090025
+   },
+   "merge": {
+    "new_bests": 2,
+    "token_pts": -0.04024549753496842,
+    "hb_pts": 0.0458965383119434,
+    "score_pts": 0.005651040776967875
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "077efa63d5f54b2fbf6b2be256cbb23b": "0.0286412039999999993",
+   "24b241f09239429880fba9bf63b43410": "0.17361637199999998866",
+   "3e15e5615c1d431884e6e706c11eaec4": "0.003002718",
+   "4512b1d7f7aa4c37814405b885c812f8": "0.1292174399999999955",
+   "8eeb0590c5d64f52b9ad4a7cdeac1c55": "0.05997168599999999859",
+   "992ef1d92d4642b59e27d2993473ecc4": "0.06047597399999999898",
+   "e129e68b5a6d404e9e2e4cbfbeb0ce33": "0.1238600699999999963",
+   "sol": "0.9443172000000000178"
+  },
+  "by_job": {
+   "01bce395293742f69726872184fd78cc": "0.05997168599999999859",
+   "04a09ecb312b4f7197270b6b3422a457": "0.1238600699999999963",
+   "3a4b72911b7545f19240f1eeaa237a12": "0.17361637199999998866",
+   "42b1838966b34c9dbc4cc5127659861c": "0.003002718",
+   "5766baa8b7a2489f914bd6e6a891962d": "0.1292174399999999955",
+   "9df6d342956d4dde9bc0bb1e6158ea5e": "0.0286412039999999993",
+   "f64dac6e7b4b4ff4981d06b180faef16": "0.06047597399999999898"
+  }
+ },
+ {
+  "problem": "putnam_2019_a1",
+  "run": "runs/pi-budget/full-putnam_2019_a1-gpt-6.1-sol-r1",
+  "source": "origin",
+  "schema": "v10",
+  "spend": {
+   "heartbeat island": 0.02316546,
+   "trim": 0.026474358,
+   "token island": 0.04691535,
+   "family island": 0.039738671999999996,
+   "merge": 0.037760214,
+   "Sol": 0.3287852
+  },
+  "attempts": {
+   "Sol": 23,
+   "family island": 11,
+   "token island": 14,
+   "merge": 29,
+   "trim": 10,
+   "heartbeat island": 3
+  },
+  "gains": {
+   "Sol": {
+    "new_bests": 12,
+    "token_pts": 20.579588408231828,
+    "hb_pts": 0.3607276673612844,
+    "score_pts": 20.940316075593106
+   },
+   "family island": {
+    "new_bests": 1,
+    "token_pts": 4.591908161836763,
+    "hb_pts": 32.7078914450427,
+    "score_pts": 37.29979960687946
+   },
+   "token island": {
+    "new_bests": 4,
+    "token_pts": 2.7159456810863816,
+    "hb_pts": 0.01467188030225941,
+    "score_pts": 2.730617561388648
+   },
+   "merge": {
+    "new_bests": 3,
+    "token_pts": 1.9459610807783854,
+    "hb_pts": -0.008157937673352933,
+    "score_pts": 1.937803143105036
+   }
+  },
+  "final": "Sol",
+  "by_actor": {
+   "0550972c347b47eeb96f05a7cfff3d52": "0.0377602139999999971",
+   "0a4bf35ba2fc42cb819a19cbdef14ebb": "0.02316545999999999768",
+   "1ca3d394067e4f36984e43a9d1524dee": "0.0469153499999999996",
+   "3aad41542e974ecca4313bbd716d53e6": "0.0397386719999999976",
+   "5104e1ef6a644b30bf7a593dc7135493": "0.0264743579999999983",
+   "sol": "0.3287852000000000144"
+  },
+  "by_job": {
+   "84d4449b1899441fb0fc0b96092e190d": "0.02316545999999999768",
+   "a56b555594cc4f0e9b8496104e4b98b4": "0.0264743579999999983",
+   "a882edc84de34afa844113c24bcfbfef": "0.0469153499999999996",
+   "b4ba1d93700f428ab837219ce5deafce": "0.0397386719999999976",
+   "f80a09afcf05461aa06457e68066417a": "0.0377602139999999971"
+  }
+ }
+]

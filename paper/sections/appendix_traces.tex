@@ -1,0 +1,135 @@
+\section{Agent traces}\label{app:traces}
+
+% ---- trace-card layout ------------------------------------------------------------------------------------
+\definecolor{tcDS}{HTML}{2F855A}\definecolor{tcSol}{HTML}{4A5AA0}\definecolor{tcMiss}{HTML}{B7791F}
+\definecolor{tcGood}{HTML}{2F855A}\definecolor{tcBad}{HTML}{B91C1C}
+\lstdefinestyle{trace}{basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,breaklines=true,
+  frame=none,aboveskip=1pt,belowskip=1pt,xleftmargin=2pt,
+  literate={ℝ}{{$\mathbb{R}$}}1 {ℕ}{{$\mathbb{N}$}}1 {ℤ}{{$\mathbb{Z}$}}1 {≤}{{$\le$}}1 {ω}{{$\omega$}}1
+           {·}{{$\cdot$}}1 {→}{{$\to$}}1 {↔}{{$\leftrightarrow$}}1 {∧}{{$\wedge$}}1 {₀}{{$_0$}}1
+           {τ}{{$\tau$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1}
+\newtcolorbox{tracecard}[3]{enhanced,breakable,colback=white,colframe=#1,boxrule=0.6pt,arc=3pt,
+  left=5pt,right=5pt,top=3pt,bottom=3pt,fonttitle=\bfseries\small,coltitle=white,colbacktitle=#1,
+  fontupper=\small,title={#2\\[-1pt]{\normalfont\footnotesize #3}},before skip=8pt,after skip=8pt}
+\newcommand{\tstep}[1]{\par\smallskip\noindent{\scriptsize\bfseries\MakeUppercase{#1}}\par\nopagebreak}
+\newtcolorbox{thought}{blanker,borderline west={1.5pt}{0pt}{black!25},left=6pt,before skip=2pt,after skip=2pt,
+  fontupper=\small\itshape}
+\newtcolorbox{toolout}{colback=black!3,colframe=black!12,boxrule=0.4pt,arc=2pt,left=3pt,right=3pt,top=1pt,bottom=1pt,
+  before skip=2pt,after skip=2pt}
+\newcommand{\tdelta}[3]{#1 & #2 & $\to$ & \textbf{#3}}
+\newcommand{\outcome}[3]{{\small\begin{tabular}{@{}lrcr@{\hspace{14pt}}lrcr@{\hspace{14pt}}lrcr@{}}
+  #1 & #2 & #3\end{tabular}}}
+% ------------------------------------------------------------------------------------------------------------
+
+Each card follows one actor through one decision: what it asked for, what the tool returned, what it thought, what it changed and what the harness measured. Quotes are verbatim from the run's Pi session files, and ``\ldots'' marks a cut. DeepSeek workers write their reasoning in full. Sol's visible reasoning is only the provider's one-line summary, so Sol's card quotes that title and its move note. File paths and line numbers are in \path{paper/notes/trace-examples-*.md}.
+
+\begin{tracecard}{tcDS}{Heartbeat island finds a \texttt{simp\_all} sink}{\texttt{putnam\_1970\_b5} \textperiodcentered{} DeepSeek V4.1 Flash worker}
+\tstep{Asked}
+After Sol relayed ``s1 clamp proof 23295 HB dominates. Optimize that exact identity now.'', the worker requested the prices of the best node:
+\begin{lstlisting}[style=trace]
+read {"node": "n28", "view": "prices"}
+\end{lstlisting}
+\tstep{Tool showed}
+\begin{toolout}\scriptsize
+\begin{tabular}{@{}llrrl@{}}
+\textbf{step} & \textbf{lines} & \textbf{tokens} & \textbf{incl\_hb} & \textbf{text}\\
+s1 & 6--12 & 66 & \textcolor{tcBad}{\textbf{23295}} & \texttt{have hr (n : $\mathbb{N}$) : ramp n = fun x => max \ldots}\\
+s4 & 17--23 & 99 & 741 & \texttt{\textperiodcentered{} intro h}\\
+\multicolumn{5}{@{}l}{Nested span 12:4--12:39: incl\_hb \textcolor{tcBad}{\textbf{23083}}; \texttt{split\_ifs <;> simp\_all <;> linarith}}\\
+\multicolumn{5}{@{}l}{\textit{s1 holds 96\% of this proof's heartbeats.}}
+\end{tabular}
+\end{toolout}
+\tstep{Thought}
+\begin{thought}``The huge 23k came from \texttt{simp\_all} exploring many cases and linarith. \ldots{} Proof by cases on x $\le$ -n, -n < x $\wedge$ x $\le$ n, and x > n. \ldots{} For max/min simplifications, maybe use \texttt{max\_eq\_left}, \texttt{max\_eq\_right}, \texttt{min\_eq\_left}, \texttt{min\_eq\_right}.''\end{thought}
+\tstep{Did}
+Three drafts in one \texttt{compile}. The one that compiled replaced the single expensive line:
+\begin{lstlisting}[style=trace,backgroundcolor=\color{tcBad!7}]
+    split_ifs <;> simp_all <;> linarith
+\end{lstlisting}
+\begin{lstlisting}[style=trace,backgroundcolor=\color{tcGood!8}]
+    split_ifs with h1 h2
+    · rw [max_eq_left (le_trans (min_le_left _ _) h1)]
+    · rw [min_eq_left h2.2, max_eq_right h2.1.le]
+    · have hnlt : (n:ℝ) < x := by
+        by_contra hx
+        exact h2 ⟨not_le.mp h1, le_of_not_gt hx⟩
+      rw [min_eq_right hnlt.le, max_eq_right (neg_le_self hn)]
+\end{lstlisting}
+\tstep{Outcome}
+\outcome{\tdelta{tokens}{181}{231}}{\tdelta{heartbeats}{24,682}{2,098}}{\tdelta{score}{94.33}{96.15}}\\[2pt]
+{\small Fifty more tokens bought 22,584 fewer heartbeats, and the score went up.}
+\end{tracecard}
+
+\begin{tracecard}{tcDS}{A \texttt{diagnose} call explains a costly \texttt{assumption}}{\texttt{schemaTruthStage\_imp} \textperiodcentered{} DeepSeek V4.1 Flash worker}
+\tstep{Thought}
+\begin{thought}``Key insight: step s11 costs 18220 HB (79\%), mostly on line 23 \texttt{assumption} (16938). That's suspicious.''\end{thought}
+\tstep{Asked}
+\begin{lstlisting}[style=trace]
+diagnose {"measure": "unfolds", "node": "n238"}
+\end{lstlisting}
+\tstep{Tool showed}
+\begin{toolout}\scriptsize
+n238: what Lean unfolded and tried inside its costliest steps (counts, not heartbeats).\\[1pt]
+\textbf{L23 \texttt{\textperiodcentered{} assumption}} \textcolor{tcBad}{\textbf{16938 HB}}: elaborator unfolded\\
+\begin{tabular}{@{}lrlrlr@{}}
+\texttt{BoundedFormula$\omega$} & \textcolor{tcBad}{\textbf{52479}} & \texttt{BoundedFormula$\omega$.imp} & 13121 & \texttt{Formula$\omega$} & 10332\\
+\texttt{Sigma.snd} & 6561 & \texttt{BoundedFormulaInf.rec} & 4373 & generic plumbing & 19490
+\end{tabular}
+\end{toolout}
+\tstep{Thought}
+\begin{thought}``after rcases, do \texttt{simpa only [BoundedFormula$\omega$.mapLanguage\_imp] using hp} --- that would rewrite hp to goal form and match cheaply. \ldots{} +6 tokens = 0.27 pts, but saves perhaps 16000 HB = 2.7 pts. Big win!''\end{thought}
+\tstep{Did}
+\begin{lstlisting}[style=trace,backgroundcolor=\color{tcBad!7}]
+    · assumption
+\end{lstlisting}
+\begin{lstlisting}[style=trace,backgroundcolor=\color{tcGood!8}]
+    · simpa only [BoundedFormulaω.mapLanguage_imp] using hp
+\end{lstlisting}
+\tstep{Outcome}
+\outcome{\tdelta{tokens}{256}{262}}{\tdelta{heartbeats}{23,014}{6,109}}{\tdelta{score}{84.61}{87.24}}\\[2pt]
+{\small A one-line change. This line of work became the submitted proof: 257 tokens, 2,142 heartbeats, 88.15.}
+\end{tracecard}
+
+\begin{tracecard}{tcSol}{A name search replaces a failing \texttt{nlinarith}}{\texttt{putnam\_1991\_b1} \textperiodcentered{} Sol (GPT-6.1)}
+\tstep{Context}
+Best node n2: 2,505 tokens, 290,043 heartbeats, 46.59. A shorter draft failed: \texttt{linarith failed to find a contradiction}.
+\tstep{Thought and asked}
+\begin{thought}``Fixing nlinarith square bounds''\end{thought}
+\begin{lstlisting}[style=trace]
+search {"queries": ["sq_le_sq₀", "sq_lt_sq₀", "sq_abs"], "kind": "name"}
+\end{lstlisting}
+\tstep{Tool showed}
+\begin{toolout}\scriptsize
+3 queries, 3 exact\\
+\texttt{sq\_lt\_sq$_0$} : \texttt{0 $\le$ a $\to$ 0 $\le$ b $\to$ (a\textasciicircum 2 < b\textasciicircum 2 $\leftrightarrow$ a < b)} \hfill \texttt{Mathlib/Algebra/Order/GroupWithZero/\ldots:697}
+\end{toolout}
+\tstep{Did}
+Move note: ``Use square-order equivalence for positive roots''. The failing \texttt{nlinarith} became \texttt{apply (sq\_lt\_sq$_0$ hp ht0).mp} followed by \texttt{omega}.
+\tstep{Outcome}
+\outcome{\tdelta{tokens}{2,505}{1,452}}{\tdelta{heartbeats}{290,043}{35,043}}{\tdelta{score}{46.59}{84.86}}\\[2pt]
+{\small The final score is the run's next full evaluation, a later node of the same line.}
+\end{tracecard}
+
+\begin{tracecard}{tcMiss}{A hint read, then argued away}{\texttt{Lambda.denote\_suffix\_irrel} \textperiodcentered{} DeepSeek V4.1 Flash worker}
+\tstep{Context}
+Five runs got the same packet. Four stalled at 481--634 tokens and 2.6k--3.5k heartbeats (scores 50.5--59.2). The winner reached 349 tokens, 676 heartbeats and 81.53 by working through the library's relational semantics \texttt{Denotes}.
+\tstep{Tool showed}
+The library source the agents read. \texttt{denote\_app}'s own proof uses the bridge lemmas:
+\begin{toolout}
+\begin{lstlisting}[style=trace]
+have hd_fn := denote_Denotes tcInterp opInterp fvarVal vt bvarVal fn (.arrow aty τ) h_fn
+...
+exact (Denotes_denote hd_app).symm
+\end{lstlisting}
+\end{toolout}
+\tstep{Thought}
+\begin{thought}``Use \texttt{Denotes} and prove the theorem via \texttt{Denotes\_denote} + a generalized Denotes congruence. But the same context mismatch issue appears in Denotes (indices $\Delta_1$++$\Delta_2$ vs $\Delta_1$++$\Delta_2'$).''\end{thought}
+\tstep{Did}
+Dropped the route and built a typing-induction proof that scored \textcolor{tcBad}{\textbf{31.4}}. In another run Sol scoped the same lemmas to one step: ``use denote\_Denotes/Denotes\_denote for binder. Do not repeat app transport trials''.
+\tstep{What worked}
+\begin{thought}``I-relation-retry: read Denotes relation and denote equivalence. Explore transporting relation across suffixes rather than denotation expression induction.''\end{thought}
+The winning Sol framed the idea as a whole new proof family, not an edit. Its first such proof verified at 392 tokens, 648 heartbeats and 80.18 about 13 minutes into the run.
+\tstep{Outcome}
+\outcome{\tdelta{tokens}{481}{349}}{\tdelta{heartbeats}{2,981}{676}}{\tdelta{score}{57.86}{81.53}}\\[2pt]
+{\small Before: the previously submitted proof. After: the winner.}
+\end{tracecard}

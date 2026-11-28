@@ -1,0 +1,13 @@
+diff --git a/utils/generation_utils.py b/utils/generation_utils.py
+index 2ea29d4..a5dd0fb 100755
+--- a/utils/generation_utils.py
++++ b/utils/generation_utils.py
+@@ -338,7 +338,7 @@ async def call_gemini_with_retry_async(
+ 
+             # If we are using Image Generation models to generate images
+             if (
+-                "nanoviz" in model_name
++                "nanoviz" in model_name or "nano-banana" in model_name
+                 or "image" in model_name
+             ):
+                 raw_response_list = []

@@ -1,0 +1,68 @@
+\section{Packet excerpt and a strategy card}\label{app:examples}
+
+\paragraph{Packet excerpt.} The listing is taken from the packet of a development run on \texttt{Cslib.LambdaCalculus.LocallyNameless.Untyped.Term.parallel\_diamond} (\texttt{runs/pi-budget/full-Cslib.LambdaCalculus.LocallyNam-b736ffc6-gpt-6.1-sol-r1/packet.txt}, 208 lines). It shows the scoring text with this row's numbers, the step table with tokens and inclusive heartbeats per step, and the start of the team text. Lines marked \texttt{...} are elided. The full packet also holds the reference proof, the goals before each step, and ranked declarations. It contains no proof hint. The packet came from the shipped code and contains no secrets.
+
+\lstset{literate={⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1 {·}{{$\cdot$}}1 {⭢}{{$\rightarrowtail$}}1 {ₚ}{{$_p$}}1 {→}{{$\to$}}1 {×}{{$\times$}}1}
+\begin{lstlisting}[basicstyle=\ttfamily\tiny, frame=single, breaklines=true]
+Theorem: Cslib.LambdaCalculus.LocallyNameless.Untyped.Term.parallel_diamond
+Original proof: node n1.
+Statement:
+theorem parallel_diamond : Diamond ((· ⭢ₚ ·) : Term Var → Term Var → Prop)
+
+Score: the mean of three percentages: token reduction, heartbeat reduction
+and compatibility.
+Token reduction: percent fewer tokens than the reference proof (519 tokens).
+Heartbeat reduction: percent fewer heartbeats than the reference proof
+(8529 heartbeats).
+Compatibility: percent of the listed versions on which the proof compiles.
+A run compiles only the measurement version; submit checks the rest.
+A proof that does not compile scores zero.
+Rates: 1 token = 0.064 points; 100 heartbeats = 0.391 points;
+1 version = 16.67 points.
+On this theorem one token is worth 16.4 heartbeats: ...
+Token count: proof text after `:=`, without comments and attributes.
+Each identifier or number counts 1 token, whatever its length.
+Spaces and line breaks count 0; a tab counts 1.
+
+Lean toolchain and source revisions: 2 required (Lean v4.34.1; Lean v4.33.1).
+...
+Original proof and step prices (519 tokens)
+| step | lines | tokens | incl_hb | text |
+|---|---|---|---|---|
+| s1 | 2-2 | 5 | 0 | `intros t t1 t2 tpt1` |
+| s2 | 3-3 | 2 | 0 | `revert t2` |
+| s3 | 4-4 | 6 | 12 | `induction tpt1 <;> intros t2 tpt2` |
+| s4 | 5-5 | 11 | 34 | `case fvar x => exact ⟨t2, by grind⟩` |
+| s5 | 6-16 | 110 | 2658 | `case abs s1 s2' xs mem ih =>` |
+| s6 | 17-41 | 210 | 4040 | `case beta s1 s1' s2 s2' xs mem ps ih1 ih` |
+| s7 | 42-61 | 174 | 1481 | `case app s1 s1' s2 s2' s1ps1' _ ih1 ih2 ` |
+Proof total (not a step): 519 tokens; ... local heartbeats 8524 (measured).
+incl_hb: heartbeats of the step with its nested measured spans.
+
+Original proof heartbeats by line
+Measured 8524 heartbeats; 8225 are attributed to lines; 299 (3.5%) are not
+tied to any line.
+...
+Team
+You lead up to 4 worker sessions (deepseek-v4.1-flash) with the same six
+proof tools; a worker request costs about 17× less than yours. ...
+\end{lstlisting}
+
+\paragraph{A strategy card.} Table~\ref{tab:card} shows the card \texttt{S43-swap-to-library-lemma} from \texttt{agent-text/cards.json}. The fields \texttt{proof\_signals}, \texttt{goal\_tags} and \texttt{replaces} (regular expressions) decide when the \texttt{patterns} tool ranks the card. The example is small and was written for the card. \texttt{leak\_check.py} confirms that no card contains a benchmark identifier or a 25-character piece of a benchmark proof, and it passed for the deck we shipped. The check was written for the 15 warm-up rows.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lp{0.8\textwidth}@{}}
+\toprule
+Title & Swap a hand-written argument for one library lemma \\
+When & Several steps, or a small induction, recompute a fact about lists, sets, finite sums, cardinalities or ordering that has a named lemma. \\
+How & Search the sub-goal with \texttt{exact?}, \texttt{apply?} or \texttt{rw?}, or grep the lemma namespace of the main constant in the goal. Then use the lemma directly. \\
+Before & \texttt{induction xs with | nil => rfl | cons x t ih => simp [ih]} (18 tokens) \\
+After & \texttt{List.length\_map ..} (3 tokens) \\
+Effect & Tokens down, heartbeats down (74 to 34 on the example, Lean 4.27). Confidence: high. \\
+Verified & v4.25.0, v4.27.0, v4.33.0-rc2: pass. Note: standard-library \texttt{List} lemma names change between versions. \\
+\bottomrule
+\end{tabular}
+\caption{One strategy card, abridged. The example is the card's own, for the goal \texttt{(xs.map (· + 1)).length = xs.length}.}
+\label{tab:card}
+\end{table}

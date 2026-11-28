@@ -1,0 +1,80 @@
+\section{Per-problem spend and results}\label{app:budget}
+
+Table~\ref{tab:budget-rows} lists all 60 problems in score order. Tokens and heartbeats are the submitted proof against the reference proof. Cost is in US\$ at list prices, as described in Section~\ref{sec:budget}. For the 13 warm-up problems the cost is a flat US\$0.50 for the three Putnam problems and US\$2.50 for the other ten, as the README of the code states. The FTheory problem that kept the reference proof is costed at what its runs spent.
+
+{\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{longtable}{@{}p{0.32\textwidth}lrrrr@{}}
+\caption{Per-problem results and spend for the 60 benchmark problems.}\label{tab:budget-rows}\\
+\toprule Problem & Project & Score \% & Tokens & Heartbeats & Cost \\ \midrule
+\endfirsthead
+\toprule Problem & Project & Score \% & Tokens & Heartbeats & Cost \\ \midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{putnam\_\allowbreak{}1964\_\allowbreak{}b2} & putnambench & 99.11 & 32/1\,754 & 1\,131/134\,499 & 0.50 \\
+\texttt{putnam\_\allowbreak{}1970\_\allowbreak{}b5} & putnambench & 97.51 & 136/2\,134 & 3\,211/288\,949 & 0.51 \\
+\texttt{putnam\_\allowbreak{}2007\_\allowbreak{}a1} & putnambench & 96.44 & 500/5\,464 & 8\,069/528\,139 & 0.52 \\
+\texttt{putnam\_\allowbreak{}1964\_\allowbreak{}a4} & putnambench & 96.39 & 147/1\,769 & 2\,810/111\,476 & 0.50 \\
+\texttt{putnam\_\allowbreak{}2019\_\allowbreak{}a1} & putnambench & 96.24 & 250/2\,381 & 24\,987/3\,223\,854 & 0.50 \\
+\texttt{inv\_\allowbreak{}convex} & QuantumInfo & 96.10 & 94/1\,025 & 5\,354/212\,771 & 1.02 \\
+\texttt{putnam\_\allowbreak{}1995\_\allowbreak{}a3} & putnambench & 95.66 & 220/4\,085 & 1\,079/14\,130 & 0.50 \\
+\texttt{putnam\_\allowbreak{}1991\_\allowbreak{}b1} & putnambench & 95.31 & 397/3\,313 & 7\,124/342\,800 & 1.52 \\
+\texttt{dir\_\allowbreak{}close\_\allowbreak{}of\_\allowbreak{}many\_\allowbreak{}close\_\allowbreak{}pts} & ArkLib & 94.68 & 556/5\,128 & 5\,428/105\,861 & 2.02 \\
+\texttt{denote\_\allowbreak{}replace\allowbreak{}Metadata} & Strata & 94.61 & 42/938 & 820/7\,016 & 0.50 \\
+\texttt{putnam\_\allowbreak{}1968\_\allowbreak{}a1} & putnambench & 94.57 & 64/1\,084 & 6\,264/60\,256 & 0.50 \\
+\texttt{putnam\_\allowbreak{}1988\_\allowbreak{}a2} & putnambench & 94.34 & 177/2\,162 & 5\,110/58\,092 & 0.50 \\
+\texttt{fold\_\allowbreak{}advances\_\allowbreak{}evaluation\_\allowbreak{}poly} & ArkLib & 94.04 & 124/1\,906 & 5\,152/45\,273 & 2.50 \\
+\texttt{putnam\_\allowbreak{}2001\_\allowbreak{}b1} & putnambench & 93.78 & 276/3\,178 & 5\,021/50\,246 & 0.50 \\
+\texttt{fiberwise\_\allowbreak{}dist\_\allowbreak{}lt\_\allowbreak{}imp\_\allowbreak{}dist\_\allowbreak{}lt\_\allowbreak{}unique\_\allowbreak{}decoding\_\allowbreak{}radius} & ArkLib & 92.21 & 162/1\,463 & 1\,924/15\,645 & 2.50 \\
+\texttt{fundamental\_\allowbreak{}theorem\_\allowbreak{}of\_\allowbreak{}variational\_\allowbreak{}calculus'} & Physlib & 91.53 & 112/851 & 1\,246/10\,163 & 2.50 \\
+\texttt{progress} & Cslib & 91.46 & 71/408 & 4\,912/59\,698 & 2.50 \\
+\texttt{call\allowbreak{}Of\allowbreak{}LFunc\_\allowbreak{}erase\allowbreak{}Metadata\_\allowbreak{}congr} & Strata & 91.21 & 62/291 & 1\,078/21\,250 & 2.50 \\
+\texttt{master\_\allowbreak{}lemma} & ArkLib & 91.05 & 141/546 & 1\,949/189\,939 & 2.53 \\
+\texttt{interleaved\_\allowbreak{}affine\_\allowbreak{}gaps\_\allowbreak{}imply\_\allowbreak{}tensor\_\allowbreak{}gaps} & ArkLib & 90.60 & 128/1\,353 & 1\,298/6\,925 & 2.50 \\
+\texttt{RS\_\allowbreak{}exists\_\allowbreak{}nonzero\_\allowbreak{}kernel\allowbreak{}Vec\_\allowbreak{}of\_\allowbreak{}det\_\allowbreak{}eq\_\allowbreak{}zero\_\allowbreak{}nat\allowbreak{}Degree\_\allowbreak{}le\_\allowbreak{}one} & ArkLib & 90.00 & 592/2\,122 & 3\,432/163\,606 & 2.01 \\
+\texttt{erlv\_\allowbreak{}case12\_\allowbreak{}other\_\allowbreak{}d1\_\allowbreak{}bone\_\allowbreak{}impossible} & LeanPool & 89.86 & 535/2\,030 & 2\,005/49\,121 & 2.50 \\
+\texttt{cech\allowbreak{}Count} & LeanPool & 89.41 & 252/911 & 6\,490/157\,353 & 2.00 \\
+\texttt{Inits\allowbreak{}Updates\allowbreak{}Comm} & Strata & 88.98 & 64/224 & 180/4\,021 & 2.50 \\
+\texttt{lift\allowbreak{}BVars\_\allowbreak{}type\allowbreak{}Check} & Strata & 88.83 & 43/209 & 2\,271/17\,566 & 2.01 \\
+\texttt{bisimilarity\_\allowbreak{}congr\_\allowbreak{}choice} & Cslib & 88.46 & 68/251 & 291/3\,871 & 2.50 \\
+\texttt{schema\allowbreak{}Truth\allowbreak{}Stage\_\allowbreak{}imp} & LeanPool & 88.15 & 257/746 & 2\,142/194\,117 & 2.51 \\
+\texttt{reduction\_\allowbreak{}perfect\allowbreak{}Completeness} & ArkLib & 87.49 & 209/1\,426 & 10\,121/44\,263 & 2.50 \\
+\texttt{cauchy\allowbreak{}Binet} & QuantumInfo & 87.46 & 406/1\,200 & 5\,452/143\,422 & 2.02 \\
+\texttt{type\allowbreak{}Check\_\allowbreak{}to\_\allowbreak{}Has\allowbreak{}Type\allowbreak{}A} & Strata & 87.05 & 61/429 & 1\,746/7\,091 & 2.51 \\
+\texttt{time\_\allowbreak{}deriv\_\allowbreak{}time\_\allowbreak{}deriv\_\allowbreak{}electric\allowbreak{}Field\_\allowbreak{}of\_\allowbreak{}is\allowbreak{}Extrema} & Physlib & 86.97 & 287/1\,372 & 4\,272/23\,499 & 2.50 \\
+\texttt{non\allowbreak{}Uniform\_\allowbreak{}step} & Cslib & 86.33 & 147/368 & 353/32\,853 & 2.51 \\
+\texttt{ps\_\allowbreak{}coprime\_\allowbreak{}case\_\allowbreak{}constant} & ArkLib & 85.07 & 410/1\,105 & 2\,894/37\,691 & 2.51 \\
+\texttt{$\iota$\_\allowbreak{}time\allowbreak{}Order\allowbreak{}F\_\allowbreak{}super\allowbreak{}Commute\allowbreak{}F\_\allowbreak{}eq\_\allowbreak{}time} & Physlib & 84.77 & 321/1\,217 & 6\,910/35\,785 & 2.50 \\
+\texttt{step1\_\allowbreak{}double} & LeanPool & 83.39 & 599/2\,315 & 3\,080/12\,847 & 2.50 \\
+\texttt{matsumoto\_\allowbreak{}reduced\_\allowbreak{}aux} & LeanPool & 82.00 & 512/1\,699 & 725/3\,038 & 2.52 \\
+\texttt{subset\_\allowbreak{}inp} & Cslib & 81.71 & 179/364 & 1\,666/29\,322 & 2.02 \\
+\texttt{denote\_\allowbreak{}suffix\_\allowbreak{}irrel} & Strata & 81.53 & 349/904 & 676/4\,025 & 2.53 \\
+\texttt{parallel\allowbreak{}Reduction\_\allowbreak{}diamond} & Cslib & 81.18 & 130/407 & 339/1\,382 & 2.50 \\
+\texttt{insert\allowbreak{}Zero\_\allowbreak{}nonadjacent\_\allowbreak{}disjoint} & LeanPool & 80.15 & 563/1\,509 & 1\,326/5\,964 & 2.52 \\
+\texttt{exists\_\allowbreak{}chart\allowbreak{}Matching\allowbreak{}Control\allowbreak{}On\_\allowbreak{}of\_\allowbreak{}metric\allowbreak{}Space} & LeanPool & 79.60 & 635/1\,645 & 2\,536/11\,221 & 2.66 \\
+\texttt{denote\_\allowbreak{}Denotes} & Strata & 79.41 & 335/931 & 2\,815/10\,911 & 2.00 \\
+\texttt{transported\allowbreak{}Integral\_\allowbreak{}continuous\allowbreak{}On} & LeanPool & 79.07 & 736/2\,413 & 3\,133/9\,703 & 2.51 \\
+\texttt{RS\_\allowbreak{}joint\allowbreak{}Agreement\_\allowbreak{}of\_\allowbreak{}good\allowbreak{}Coeffs\_\allowbreak{}card\_\allowbreak{}gt} & ArkLib & 77.35 & 1\,981/5\,538 & 19\,613/60\,926 & 2.51 \\
+\texttt{buchi\allowbreak{}Family\_\allowbreak{}saturation} & Cslib & 76.94 & 373/623 & 5\,291/56\,897 & 2.52 \\
+\texttt{pauli\allowbreak{}Contr\allowbreak{}Down\_\allowbreak{}mul\_\allowbreak{}pauli\allowbreak{}Contr\_\allowbreak{}mul\_\allowbreak{}pauli\allowbreak{}Contr\allowbreak{}Down} & Physlib & 74.32 & 46/181 & 109\,627/212\,288 & 2.51 \\
+\texttt{johnson\_\allowbreak{}bound\_\allowbreak{}alphabet\_\allowbreak{}free} & ArkLib & 73.98 & 1\,385/2\,440 & 17\,941/84\,181 & 2.00 \\
+\texttt{denote\_\allowbreak{}ext} & Strata & 73.89 & 262/1\,200 & 2\,502/4\,428 & 2.51 \\
+\texttt{of\_\allowbreak{}consensus} & Cslib & 72.90 & 241/433 & 2\,968/11\,578 & 2.50 \\
+\texttt{call\allowbreak{}Of\allowbreak{}LFunc\_\allowbreak{}constr\_\allowbreak{}disjoint\_\allowbreak{}denote} & Strata & 70.97 & 471/968 & 2\,659/6\,921 & 2.51 \\
+\texttt{preservation} & Cslib & 70.58 & 294/391 & 4\,980/38\,105 & 2.50 \\
+\texttt{parallel\_\allowbreak{}diamond} & Cslib & 69.73 & 387/519 & 1\,385/8\,529 & 2.50 \\
+\texttt{pauli\allowbreak{}Contr\_\allowbreak{}mul\_\allowbreak{}pauli\allowbreak{}Contr\allowbreak{}Down\_\allowbreak{}mul\_\allowbreak{}pauli\allowbreak{}Contr} & Physlib & 69.69 & 48/183 & 88\,287/136\,440 & 2.00 \\
+\texttt{lift\allowbreak{}BVars\_\allowbreak{}denote} & Strata & 69.66 & 389/972 & 4\,342/8\,516 & 2.50 \\
+\texttt{flatten\_\allowbreak{}execution} & Cslib & 68.39 & 195/312 & 8\,918/27\,587 & 2.53 \\
+\texttt{holomorphic\_\allowbreak{}constant\_\allowbreak{}rank} & LeanPool & 65.41 & 743/1\,756 & 32\,658/53\,125 & 2.50 \\
+\texttt{dfs\allowbreak{}Node\_\allowbreak{}dom} & LeanPool & 61.72 & 1\,908/2\,879 & 2\,000/4\,119 & 2.50 \\
+\texttt{is\allowbreak{}Pheno\allowbreak{}Closed\allowbreak{}Q10\_\allowbreak{}viable\allowbreak{}Charges} & Physlib & 43.34 & 6/12 & 94\,927/79\,112 & 0.27 \\
+\texttt{is\allowbreak{}Pheno\allowbreak{}Closed\allowbreak{}Q5\_\allowbreak{}viable\allowbreak{}Charges} & Physlib & 42.89 & 6/12 & 89\,848/74\,045 & 0.53 \\
+\texttt{contains\allowbreak{}Pheno\allowbreak{}Completions\allowbreak{}Of\allowbreak{}Minimally\allowbreak{}Allows\_\allowbreak{}viable\allowbreak{}Completions} & Physlib & 33.33 & 4/4 & 64\,055/64\,055 & 0.72 \\
+\midrule
+Total & & & & & 117.57 \\
+Mean & & & & & 1.96 \\
+Maximum & & & & & 2.66 \\
+\end{longtable}
+}
