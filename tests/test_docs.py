@@ -29,7 +29,7 @@ OPERATORS = {"|", "||", "&&", ";", ">", ">>", "<", "&", "2>&1"}
 
 
 def doc_files() -> list[Path]:
-    files = [ROOT / "README.md", *sorted((ROOT / "docs" / "how-to").glob("*.md"))]
+    files = [ROOT / "README.md", ROOT / "REPRODUCE.md", *sorted((ROOT / "docs" / "how-to").glob("*.md"))]
     return [path for path in files if path.is_file()]
 
 
