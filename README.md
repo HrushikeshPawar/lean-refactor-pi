@@ -1,5 +1,22 @@
 # Lean Refactor Arena harness
 
+This is the code behind the paper *The Harness Measures, the Agents Refactor: A System for Lean Proof Refactoring* (Competition track, NeurIPS 2026 Workshop on AI for Verifiable Coding). A blog series on the work is at <https://hrushikeshpawar.github.io/essays/lean-refactor-arena/>.
+
+The code submitted to the competition is the tag `vericode-submission`. `main` may have moved on since.
+
+```bibtex
+@inproceedings{pawar2026harness,
+  title     = {The Harness Measures, the Agents Refactor: A System for Lean Proof Refactoring},
+  author    = {Pawar, Hrushikesh},
+  booktitle = {NeurIPS 2026 Workshop on AI for Verifiable Coding},
+  year      = {2026}
+}
+```
+
+Licensed under the MIT License (see [LICENSE](LICENSE)).
+
+---
+
 Combined score: **82.65%** (expected, 60 of 60 rows, closed-source LLM track). The per-row table is at the end of this file.
 
 **We never ran a full $3.00 budget.** See [Hardware and budget](#hardware-and-budget): every row stopped at our own $2.50 cap (passed by at most one call, max $2.66) or earlier, on one laptop CPU.
