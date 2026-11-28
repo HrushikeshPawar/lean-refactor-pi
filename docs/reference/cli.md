@@ -40,8 +40,8 @@ Parameters:
       --all-toolchains              [default: False]
       --pi-extension PATH...        [default: []]
         --empty-pi-extension
-   *  --profile CHOICE              [choices: subscription, openrouter, deepseek, deepseek-or]
-                                    [required]
+   *  --profile CHOICE              [choices: subscription, openrouter, deepseek, deepseek-or,
+                                    sol-terra] [required]
    *  --theorem STR                 [required]
    *  --run-id STR                  [required]
    *  --agent-dir PATH              [required]
@@ -69,7 +69,8 @@ Parameters:
    --pi-extension PATH...              [default: []]
      --empty-pi-extension
    --prefix STR                        [default: final]
-   --profile CHOICE                    [choices: subscription, openrouter, deepseek, deepseek-or]
+   --profile CHOICE                    [choices: subscription, openrouter, deepseek, deepseek-or,
+                                       sol-terra]
    --benchmark PATH
    --agent-dir PATH
    --lean-workers INT
@@ -178,8 +179,8 @@ Live smoke check (costs a few cents): both profile models answer and our cost ma
 bill.
 
 Parameters:
-   --profile CHOICE  [choices: subscription, openrouter, deepseek, deepseek-or] [default:
-                     openrouter]
+   --profile CHOICE  [choices: subscription, openrouter, deepseek, deepseek-or, sol-terra]
+                     [default: openrouter]
    --agent-dir PATH  [default: .pi-agent]
 ```
 

@@ -111,6 +111,11 @@ class Base(unittest.TestCase):
         patcher = patch.object(lean_session, "_available_gb", return_value=100.0)
         patcher.start()
         self.addCleanup(patcher.stop)
+        # PRIMARY_MAX_WORKERS is read from the machine's free memory at import: pin it so a busy machine does not
+        # shrink the worker count a test expects.
+        patcher = patch.object(lean_session, "PRIMARY_MAX_WORKERS", 3)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         # Nothing a test does may reach the machine-wide service directory: a memory marker left there holds back
         # every real run's route extraction for two minutes (and every later test that extracts routes).
         patcher = patch.dict(os.environ, {lean_session.SERVICE_DIR_ENV: str(self.dir / "machine")})
